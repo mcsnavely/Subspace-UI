@@ -1,0 +1,14 @@
+# editors
+.vs
+.idea
+
+# code coverage
+.nyc_output
+coverage
+
+# files
+secrets.*.yml
+package-lock.json
+.DS_Store
+nohup.out
+*.gz
