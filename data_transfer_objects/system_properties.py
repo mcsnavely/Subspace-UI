@@ -1,0 +1,106 @@
+class SystemPropertiesBuilder:
+    def __init__(self):
+        self.__system_name = ""
+        self.__description = ""
+        self.__system_information = ""
+        self.__subspace_version = ""
+        self.__system_banner = ""
+
+        self.__owner_name = ""
+        self.__owner_avatar = ""
+
+    def with_system_name(self, name):
+        self.__system_name = name
+        return self
+
+    def with_description(self, description):
+        self.__description = description
+        return self
+
+    def with_system_information(self, info):
+        self.__system_information = info
+        return self
+
+    def with_subspace_version(self, version):
+        self.__subspace_version = version
+        return self
+
+    def with_system_banner(self, banner):
+        self.__system_banner = banner
+        return self
+
+    def with_owner_name(self, name):
+        self.__owner_name = name
+        return self
+
+    def with_owner_avatar(self, avatar):
+        self.__owner_avatar = avatar
+        return self
+
+    def reset(self):
+        self.__init__()
+
+    def build(self):
+        sp = SystemProperties()
+        sp.set_system_name(self.__system_name)
+        sp.set_description(self.__description)
+        sp.set_system_information(self.__system_information)
+        sp.set_subspace_version(self.__subspace_version)
+        sp.set_system_banner(self.__system_banner)
+        sp.set_owner_name(self.__owner_name)
+        sp.set_owner_avatar(self.__owner_avatar)
+        return sp
+
+
+class SystemProperties:
+    def __init__(self):
+        self.__system_name = ""
+        self.__description = ""
+        self.__system_information = ""
+        self.__subspace_version = ""
+        self.__system_banner = ""
+
+        self.__owner_name = ""
+        self.__owner_avatar = ""
+
+    def set_system_name(self, name):
+        self.__system_name = name
+
+    def get_system_name(self):
+        return self.__system_name
+
+    def set_description(self, description):
+        self.__description = description
+
+    def get_description(self):
+        return self.__description
+
+    def set_system_information(self, system_information):
+        self.__system_information = system_information
+
+    def get_system_information(self):
+        return self.__system_information
+
+    def set_subspace_version(self, subspace_version):
+        self.__subspace_version = subspace_version
+
+    def get_subspace_version(self):
+        return self.__subspace_version
+
+    def set_system_banner(self, system_banner):
+        self.__system_banner = system_banner
+
+    def get_system_banner(self):
+        return self.__system_banner
+
+    def set_owner_name(self, owner_name):
+        self.__owner_name = owner_name
+
+    def get_owner_name(self):
+        return self.__owner_name
+
+    def set_owner_avatar(self, owner_avatar):
+        self.__owner_avatar = owner_avatar
+
+    def get_owner_avatar(self):
+        return self.__owner_avatar

@@ -10,7 +10,7 @@ import socket
 
 from PyQt5 import QtCore, QtWidgets
 
-from admin_window import Ui_AdminWindow
+from admin_main import Ui_AdminWindow
 
 global s
 
