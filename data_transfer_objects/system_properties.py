@@ -1,13 +1,15 @@
 class SystemPropertiesBuilder:
-    def __init__(self):
-        self.__system_name = ""
-        self.__description = ""
-        self.__system_information = ""
-        self.__subspace_version = ""
-        self.__system_banner = ""
+    default_tuple = (-1, "")
 
-        self.__owner_name = ""
-        self.__owner_avatar = ""
+    def __init__(self):
+        self.__system_name = self.default_tuple
+        self.__description = self.default_tuple
+        self.__system_information = self.default_tuple
+        self.__subspace_version = self.default_tuple
+        self.__system_banner = self.default_tuple
+
+        self.__owner_name = self.default_tuple
+        self.__owner_avatar = self.default_tuple
 
     def with_system_name(self, name):
         self.__system_name = name
@@ -54,53 +56,53 @@ class SystemPropertiesBuilder:
 
 class SystemProperties:
     def __init__(self):
-        self.__system_name = ""
-        self.__description = ""
-        self.__system_information = ""
-        self.__subspace_version = ""
-        self.__system_banner = ""
+        self.__system_name = SystemPropertiesBuilder.default_tuple
+        self.__description = SystemPropertiesBuilder.default_tuple
+        self.__system_information = SystemPropertiesBuilder.default_tuple
+        self.__subspace_version = SystemPropertiesBuilder.default_tuple
+        self.__system_banner = SystemPropertiesBuilder.default_tuple
 
-        self.__owner_name = ""
-        self.__owner_avatar = ""
+        self.__owner_name = SystemPropertiesBuilder.default_tuple
+        self.__owner_avatar = SystemPropertiesBuilder.default_tuple
 
-    def set_system_name(self, name):
-        self.__system_name = name
+    def set_system_name(self, item_id, name):
+        self.__system_name = (item_id, name)
 
     def get_system_name(self):
         return self.__system_name
 
-    def set_description(self, description):
-        self.__description = description
+    def set_description(self, item_id, description):
+        self.__description = (item_id, description)
 
     def get_description(self):
         return self.__description
 
-    def set_system_information(self, system_information):
-        self.__system_information = system_information
+    def set_system_information(self, item_id, system_information):
+        self.__system_information = (item_id, system_information)
 
     def get_system_information(self):
         return self.__system_information
 
-    def set_subspace_version(self, subspace_version):
-        self.__subspace_version = subspace_version
+    def set_subspace_version(self, item_id, subspace_version):
+        self.__subspace_version = (item_id, subspace_version)
 
     def get_subspace_version(self):
         return self.__subspace_version
 
-    def set_system_banner(self, system_banner):
-        self.__system_banner = system_banner
+    def set_system_banner(self, item_id, system_banner):
+        self.__system_banner = (item_id, system_banner)
 
     def get_system_banner(self):
         return self.__system_banner
 
-    def set_owner_name(self, owner_name):
-        self.__owner_name = owner_name
+    def set_owner_name(self, item_id, owner_name):
+        self.__owner_name = (item_id, owner_name)
 
     def get_owner_name(self):
         return self.__owner_name
 
-    def set_owner_avatar(self, owner_avatar):
-        self.__owner_avatar = owner_avatar
+    def set_owner_avatar(self, item_id, owner_avatar):
+        self.__owner_avatar = (item_id, owner_avatar)
 
     def get_owner_avatar(self):
         return self.__owner_avatar
