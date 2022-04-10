@@ -11,32 +11,32 @@ class SystemPropertiesBuilder:
         self.__owner_name = self.default_tuple
         self.__owner_avatar = self.default_tuple
 
-    def with_system_name(self, name):
-        self.__system_name = name
+    def with_system_name(self, item_id, name):
+        self.__system_name = (item_id, name)
         return self
 
-    def with_description(self, description):
-        self.__description = description
+    def with_description(self, item_id, description):
+        self.__description = (item_id, description)
         return self
 
-    def with_system_information(self, info):
-        self.__system_information = info
+    def with_system_information(self, item_id, info):
+        self.__system_information = (item_id, info)
         return self
 
-    def with_subspace_version(self, version):
-        self.__subspace_version = version
+    def with_subspace_version(self, item_id, version):
+        self.__subspace_version = (item_id, version)
         return self
 
-    def with_system_banner(self, banner):
-        self.__system_banner = banner
+    def with_system_banner(self, item_id, banner):
+        self.__system_banner = (item_id, banner)
         return self
 
-    def with_owner_name(self, name):
-        self.__owner_name = name
+    def with_owner_name(self, item_id, name):
+        self.__owner_name = (item_id, name)
         return self
 
-    def with_owner_avatar(self, avatar):
-        self.__owner_avatar = avatar
+    def with_owner_avatar(self, item_id, avatar):
+        self.__owner_avatar = (item_id, avatar)
         return self
 
     def reset(self):
@@ -44,13 +44,13 @@ class SystemPropertiesBuilder:
 
     def build(self):
         sp = SystemProperties()
-        sp.set_system_name(self.__system_name)
-        sp.set_description(self.__description)
-        sp.set_system_information(self.__system_information)
-        sp.set_subspace_version(self.__subspace_version)
-        sp.set_system_banner(self.__system_banner)
-        sp.set_owner_name(self.__owner_name)
-        sp.set_owner_avatar(self.__owner_avatar)
+        sp.set_system_name(*self.__system_name)
+        sp.set_description(*self.__description)
+        sp.set_system_information(*self.__system_information)
+        sp.set_subspace_version(*self.__subspace_version)
+        sp.set_system_banner(*self.__system_banner)
+        sp.set_owner_name(*self.__owner_name)
+        sp.set_owner_avatar(*self.__owner_avatar)
         return sp
 
 

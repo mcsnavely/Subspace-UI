@@ -1,7 +1,9 @@
 import base64
+from io import BytesIO
 
+import buffer as buffer
 from PyQt5 import QtGui, QtCore
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QByteArray, QBuffer, QIODevice
 from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QLabel, QScrollArea
 
@@ -14,12 +16,17 @@ class DragAndDropViewer(QScrollArea):
         self.setWidget(self.ddi)
 
     def image_to_base64(self):
-        with open(self.ddi.file_path, "rb") as f:
-            encoded_pic = base64.b64encode(f.read())
-            print(encoded_pic.decode())
-            return encoded_pic.decode()
+        if self.ddi.pixmap is None:
+            return ""
+        b = QByteArray()
+        buf = QBuffer(b)
+        buf.open(QIODevice.WriteOnly)
+        self.ddi.pixmap.save(buf, "PNG")
+        return base64.b64encode(b).decode()
 
     def base64_to_image(self, base64_string):
+        if len(base64_string) == 0:
+            return
         decoded_string = base64.b64decode(base64_string)
         qimg = QtGui.QImage.fromData(decoded_string)
         self.ddi.set_image(QtGui.QPixmap.fromImage(qimg))
