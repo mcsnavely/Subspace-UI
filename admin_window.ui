@@ -14,7 +14,7 @@
    <string>Admin</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <widget class="QTabWidget" name="tabWidget">
+   <widget class="QTabWidget" name="TabWidget">
     <property name="geometry">
      <rect>
       <x>10</x>
@@ -33,7 +33,7 @@
      <enum>QTabWidget::Rounded</enum>
     </property>
     <property name="currentIndex">
-     <number>3</number>
+     <number>4</number>
     </property>
     <widget class="QWidget" name="system_tab">
      <attribute name="title">
@@ -59,7 +59,7 @@
        <rect>
         <x>10</x>
         <y>70</y>
-        <width>371</width>
+        <width>501</width>
         <height>22</height>
        </rect>
       </property>
@@ -76,7 +76,7 @@
       <property name="title">
        <string>User Info</string>
       </property>
-      <widget class="QLabel" name="label">
+      <widget class="QLabel" name="user_id_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -89,7 +89,7 @@
         <string>User Id: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_2">
+      <widget class="QLabel" name="first_name_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -102,7 +102,7 @@
         <string>First Name: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_3">
+      <widget class="QLabel" name="last_name_label">
        <property name="geometry">
         <rect>
          <x>390</x>
@@ -115,7 +115,7 @@
         <string>Last Name: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_4">
+      <widget class="QLabel" name="assigned_roles_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -128,7 +128,7 @@
         <string>Assigned Roles: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_5">
+      <widget class="QLabel" name="ip_address_label">
        <property name="geometry">
         <rect>
          <x>390</x>
@@ -141,7 +141,7 @@
         <string>IP Address: </string>
        </property>
       </widget>
-      <widget class="QListWidget" name="listWidget">
+      <widget class="QListWidget" name="assigned_roles_list">
        <property name="geometry">
         <rect>
          <x>30</x>
@@ -162,14 +162,14 @@
        </property>
        <layout class="QVBoxLayout" name="verticalLayout">
         <item>
-         <widget class="QPushButton" name="pushButton_2">
+         <widget class="QPushButton" name="assign_role_button">
           <property name="text">
            <string>&lt;&lt;</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QPushButton" name="pushButton_3">
+         <widget class="QPushButton" name="unassign_role_button">
           <property name="text">
            <string>&gt;&gt;</string>
           </property>
@@ -177,7 +177,7 @@
         </item>
        </layout>
       </widget>
-      <widget class="QListWidget" name="listWidget_2">
+      <widget class="QListWidget" name="unassigned_roles_list">
        <property name="geometry">
         <rect>
          <x>550</x>
@@ -187,7 +187,7 @@
         </rect>
        </property>
       </widget>
-      <widget class="QLabel" name="label_6">
+      <widget class="QLabel" name="exclude_from_lookup_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -200,12 +200,12 @@
         <string>Exclude User from Lookup Results: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_7">
+      <widget class="QLabel" name="key_label">
        <property name="geometry">
         <rect>
          <x>20</x>
          <y>140</y>
-         <width>60</width>
+         <width>31</width>
          <height>16</height>
         </rect>
        </property>
@@ -213,7 +213,7 @@
         <string>Key: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_8">
+      <widget class="QLabel" name="first_log_in_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -226,7 +226,7 @@
         <string>First Log In: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_9">
+      <widget class="QLabel" name="last_log_in_label">
        <property name="geometry">
         <rect>
          <x>20</x>
@@ -239,7 +239,7 @@
         <string>Last Log In: </string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_10">
+      <widget class="QLabel" name="first_log_in_value_label">
        <property name="geometry">
         <rect>
          <x>110</x>
@@ -252,7 +252,7 @@
         <string>Never</string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_11">
+      <widget class="QLabel" name="last_log_in_value_label">
        <property name="geometry">
         <rect>
          <x>110</x>
@@ -265,7 +265,7 @@
         <string>Never</string>
        </property>
       </widget>
-      <widget class="QLabel" name="label_12">
+      <widget class="QLabel" name="banned_label">
        <property name="geometry">
         <rect>
          <x>390</x>
@@ -278,7 +278,7 @@
         <string>Banned: </string>
        </property>
       </widget>
-      <widget class="QCheckBox" name="checkBox">
+      <widget class="QCheckBox" name="exclude_from_lookup_checkbox">
        <property name="geometry">
         <rect>
          <x>250</x>
@@ -291,7 +291,7 @@
         <string/>
        </property>
       </widget>
-      <widget class="QCheckBox" name="checkBox_2">
+      <widget class="QCheckBox" name="banned_checkbox">
        <property name="geometry">
         <rect>
          <x>470</x>
@@ -304,7 +304,7 @@
         <string/>
        </property>
       </widget>
-      <widget class="QPlainTextEdit" name="plainTextEdit">
+      <widget class="QPlainTextEdit" name="key_text">
        <property name="geometry">
         <rect>
          <x>70</x>
@@ -314,17 +314,7 @@
         </rect>
        </property>
       </widget>
-      <widget class="QPlainTextEdit" name="plainTextEdit_2">
-       <property name="geometry">
-        <rect>
-         <x>90</x>
-         <y>36</y>
-         <width>271</width>
-         <height>20</height>
-        </rect>
-       </property>
-      </widget>
-      <widget class="QLabel" name="label_13">
+      <widget class="QLabel" name="ip_address_value_label">
        <property name="geometry">
         <rect>
          <x>480</x>
@@ -337,27 +327,27 @@
         <string>127.0.0.1</string>
        </property>
       </widget>
-      <widget class="QPlainTextEdit" name="plainTextEdit_3">
+      <widget class="QPlainTextEdit" name="first_name_text">
        <property name="geometry">
         <rect>
          <x>110</x>
-         <y>66</y>
+         <y>60</y>
          <width>251</width>
-         <height>20</height>
+         <height>31</height>
         </rect>
        </property>
       </widget>
-      <widget class="QPlainTextEdit" name="plainTextEdit_4">
+      <widget class="QPlainTextEdit" name="last_name_text">
        <property name="geometry">
         <rect>
          <x>480</x>
-         <y>66</y>
+         <y>60</y>
          <width>421</width>
-         <height>20</height>
+         <height>31</height>
         </rect>
        </property>
       </widget>
-      <widget class="QLabel" name="label_14">
+      <widget class="QLabel" name="black_listed_label">
        <property name="geometry">
         <rect>
          <x>640</x>
@@ -370,7 +360,7 @@
         <string>Black Listed: </string>
        </property>
       </widget>
-      <widget class="QCheckBox" name="checkBox_3">
+      <widget class="QCheckBox" name="black_listed_checkbox">
        <property name="geometry">
         <rect>
          <x>740</x>
@@ -383,33 +373,46 @@
         <string/>
        </property>
       </widget>
+      <widget class="QLabel" name="user_id_value_label">
+       <property name="geometry">
+        <rect>
+         <x>110</x>
+         <y>40</y>
+         <width>81</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Unknown</string>
+       </property>
+      </widget>
      </widget>
      <widget class="QWidget" name="horizontalLayoutWidget">
       <property name="geometry">
        <rect>
-        <x>520</x>
+        <x>580</x>
         <y>60</y>
-        <width>421</width>
+        <width>361</width>
         <height>41</height>
        </rect>
       </property>
       <layout class="QHBoxLayout" name="horizontalLayout">
        <item>
-        <widget class="QPushButton" name="pushButton_5">
+        <widget class="QPushButton" name="submit_button">
          <property name="text">
           <string>Submit</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="pushButton_4">
+        <widget class="QPushButton" name="new_user_button">
          <property name="text">
           <string>New User</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="pushButton">
+        <widget class="QPushButton" name="delete_user_button">
          <property name="text">
           <string>Delete User</string>
          </property>
@@ -417,11 +420,579 @@
        </item>
       </layout>
      </widget>
+     <widget class="QLabel" name="total_users_label">
+      <property name="geometry">
+       <rect>
+        <x>10</x>
+        <y>690</y>
+        <width>101</width>
+        <height>16</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>Total Users: </string>
+      </property>
+     </widget>
+     <widget class="QLabel" name="total_users_value_label">
+      <property name="geometry">
+       <rect>
+        <x>130</x>
+        <y>690</y>
+        <width>121</width>
+        <height>16</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>Unknown</string>
+      </property>
+     </widget>
     </widget>
     <widget class="QWidget" name="user_roles_tab">
      <attribute name="title">
       <string>User Roles</string>
      </attribute>
+     <widget class="QComboBox" name="role_selection_box">
+      <property name="geometry">
+       <rect>
+        <x>20</x>
+        <y>80</y>
+        <width>461</width>
+        <height>22</height>
+       </rect>
+      </property>
+     </widget>
+     <widget class="QWidget" name="horizontalLayoutWidget_2">
+      <property name="geometry">
+       <rect>
+        <x>500</x>
+        <y>70</y>
+        <width>411</width>
+        <height>41</height>
+       </rect>
+      </property>
+      <layout class="QHBoxLayout" name="horizontalLayout_2">
+       <item>
+        <widget class="QPushButton" name="submit_role_button">
+         <property name="text">
+          <string>Submit</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="clone_role_button">
+         <property name="text">
+          <string>Clone Role</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="new_role_button">
+         <property name="text">
+          <string>New Role</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="delete_role_button">
+         <property name="text">
+          <string>Delete Role</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QGroupBox" name="role_group_box">
+      <property name="geometry">
+       <rect>
+        <x>20</x>
+        <y>150</y>
+        <width>921</width>
+        <height>811</height>
+       </rect>
+      </property>
+      <property name="title">
+       <string>Role</string>
+      </property>
+      <widget class="QLabel" name="role_name_label">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>50</y>
+         <width>60</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Name: </string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="role_enabled_label">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>80</y>
+         <width>60</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Enabled: </string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="role_access_modifiers_label">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>170</y>
+         <width>121</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Access Modifiers: </string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="date_created_label">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>110</y>
+         <width>91</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Date Created:</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="role_enabled_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>180</x>
+         <y>80</y>
+         <width>31</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+      </widget>
+      <widget class="QPlainTextEdit" name="role_name_text">
+       <property name="geometry">
+        <rect>
+         <x>180</x>
+         <y>40</y>
+         <width>441</width>
+         <height>31</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QLabel" name="date_created_value_label">
+       <property name="geometry">
+        <rect>
+         <x>180</x>
+         <y>110</y>
+         <width>231</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Never</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="access_all_plugins_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>700</x>
+         <y>200</y>
+         <width>171</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Access All Plug-Ins</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="subscribe_feeds_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>520</x>
+         <y>220</y>
+         <width>171</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Feeds Subscribe</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="limit_daily_connections_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>390</y>
+         <width>171</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Limit Daily Connections</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="edit_user_roles_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>300</y>
+         <width>191</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Edit User Roles</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="edit_users_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>260</y>
+         <width>191</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Edit Users</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="limit_connection_time_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>350</y>
+         <width>171</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Limit Connection Time</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="connect_remotely_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>700</x>
+         <y>220</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Connect Remotely</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="edit_properties_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>220</y>
+         <width>191</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Edit Properties</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="user_lookup_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>520</x>
+         <y>280</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>User Lookup</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="post_messages_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>520</x>
+         <y>260</y>
+         <width>151</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Post Messages</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="super_admin_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>200</y>
+         <width>151</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Is Super Admin</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="edit_system_properties_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>240</y>
+         <width>161</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Edit System Properties</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="edit_plugins_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>280</y>
+         <width>161</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Edit Plug-Ins</string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="max_daily_connections_label">
+       <property name="geometry">
+        <rect>
+         <x>240</x>
+         <y>390</y>
+         <width>151</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Max Daily Connections: </string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="time_per_connection_label">
+       <property name="geometry">
+        <rect>
+         <x>240</x>
+         <y>350</y>
+         <width>181</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Time Limit Per Connection: </string>
+       </property>
+      </widget>
+      <widget class="QPlainTextEdit" name="minutes_per_connection_text">
+       <property name="geometry">
+        <rect>
+         <x>430</x>
+         <y>340</y>
+         <width>101</width>
+         <height>31</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QPlainTextEdit" name="daily_connections_text">
+       <property name="geometry">
+        <rect>
+         <x>430</x>
+         <y>380</y>
+         <width>101</width>
+         <height>31</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QListWidget" name="accessible_plugins_list">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>460</y>
+         <width>341</width>
+         <height>321</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QListWidget" name="unaccessible_plugins_list">
+       <property name="geometry">
+        <rect>
+         <x>540</x>
+         <y>460</y>
+         <width>341</width>
+         <height>321</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QPushButton" name="access_plugin_add_button">
+       <property name="geometry">
+        <rect>
+         <x>400</x>
+         <y>560</y>
+         <width>119</width>
+         <height>26</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>&lt;&lt;</string>
+       </property>
+      </widget>
+      <widget class="QPushButton" name="access_plugin_remove_button">
+       <property name="geometry">
+        <rect>
+         <x>400</x>
+         <y>590</y>
+         <width>119</width>
+         <height>26</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>&gt;&gt;</string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="minutes_label">
+       <property name="geometry">
+        <rect>
+         <x>540</x>
+         <y>350</y>
+         <width>60</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>minutes</string>
+       </property>
+      </widget>
+      <widget class="Line" name="line">
+       <property name="geometry">
+        <rect>
+         <x>420</x>
+         <y>200</y>
+         <width>20</width>
+         <height>121</height>
+        </rect>
+       </property>
+       <property name="orientation">
+        <enum>Qt::Vertical</enum>
+       </property>
+      </widget>
+      <widget class="QLabel" name="accessible_plugins_label">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>430</y>
+         <width>141</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>Accessible Plug-Ins: </string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_system_properties_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>220</y>
+         <width>171</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View System Properties</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_properties_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>200</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View Properties</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_plugins_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>40</x>
+         <y>260</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View Plug-Ins</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_messages_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>520</x>
+         <y>240</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View Messages</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_feeds_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>520</x>
+         <y>200</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View Feeds</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_user_roles_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>280</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View User Roles</string>
+       </property>
+      </widget>
+      <widget class="QCheckBox" name="view_users_checkbox">
+       <property name="geometry">
+        <rect>
+         <x>220</x>
+         <y>240</y>
+         <width>141</width>
+         <height>21</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>View Users</string>
+       </property>
+      </widget>
+     </widget>
     </widget>
    </widget>
   </widget>
