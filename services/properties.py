@@ -1,27 +1,7 @@
 import base64
 import json
 
-from data_transfer_objects.system_properties import SystemPropertiesBuilder
 from messaging.messages import create_socket_message, send_all
-
-
-def find_value_in_properties(properties_list, property_name):
-    for i in range(len(properties_list)):
-        if properties_list[i]["Name"] == property_name:
-            return properties_list[i]["Id"], properties_list[i]["Value"]
-    return None
-
-
-def extract_system_property_model(payload):
-    builder = SystemPropertiesBuilder()
-    return builder.with_system_name(*find_value_in_properties(payload["Properties"], "SystemName")) \
-        .with_system_banner(*find_value_in_properties(payload["Properties"], "SystemBanner")) \
-        .with_system_information(*find_value_in_properties(payload["Properties"], "SystemInfo")) \
-        .with_description(*find_value_in_properties(payload["Properties"], "SystemDescription")) \
-        .with_owner_name(*find_value_in_properties(payload["Properties"], "OwnerName")) \
-        .with_owner_avatar(*find_value_in_properties(payload["Properties"], "OwnerAvatar")) \
-        .with_subspace_version(*find_value_in_properties(payload["Properties"], "SubspaceVersion")) \
-        .build()
 
 
 class PropertiesService:
