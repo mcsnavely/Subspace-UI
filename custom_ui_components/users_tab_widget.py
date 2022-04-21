@@ -1,10 +1,16 @@
+import base64
+import json
+
 from PyQt5 import QtWidgets, QtCore
 
+from PyQt5.QtWidgets import QListWidgetItem
 
-# TODO: finish code
+from data_transfer_objects.user_model import UserBuilder
+
+
 class UsersTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, service, roles_provider):
         super().__init__()
         self.service = service
 
@@ -15,6 +21,7 @@ class UsersTab(QtWidgets.QWidget):
         self.user_selection_box = user_selection_box
         user_selection_box.setGeometry(QtCore.QRect(10, 70, 501, 22))
         user_selection_box.setObjectName("user_selection_box")
+        user_selection_box.currentIndexChanged.connect(self.user_selection_changed)
 
         user_info_group = QtWidgets.QGroupBox(self)
         user_info_group.setGeometry(QtCore.QRect(9, 139, 931, 531))
@@ -50,6 +57,7 @@ class UsersTab(QtWidgets.QWidget):
         self.assigned_roles_list = assigned_roles_list
         assigned_roles_list.setGeometry(QtCore.QRect(30, 310, 341, 192))
         assigned_roles_list.setObjectName("assigned_roles_list")
+        assigned_roles_list.currentRowChanged.connect(self.assigned_roles_selection_changed)
 
         vertical_layout_widget = QtWidgets.QWidget(user_info_group)
         vertical_layout_widget.setGeometry(QtCore.QRect(400, 310, 121, 71))
@@ -64,17 +72,22 @@ class UsersTab(QtWidgets.QWidget):
         assign_role_button.setObjectName("assign_role_button")
         vertical_layout.addWidget(assign_role_button)
         assign_role_button.setText("<<")
+        assign_role_button.clicked.connect(self.assign_role)
+        assign_role_button.setEnabled(False)
 
         unassign_role_button = QtWidgets.QPushButton(vertical_layout_widget)
         self.unassign_role_button = unassign_role_button
         unassign_role_button.setObjectName("unassign_role_button")
         vertical_layout.addWidget(unassign_role_button)
         unassign_role_button.setText(">>")
+        unassign_role_button.clicked.connect(self.unassign_role)
+        unassign_role_button.setEnabled(False)
 
         unassigned_roles_list = QtWidgets.QListWidget(user_info_group)
         self.unassigned_roles_list = unassigned_roles_list
         unassigned_roles_list.setGeometry(QtCore.QRect(550, 310, 351, 192))
         unassigned_roles_list.setObjectName("unassigned_roles_list")
+        unassigned_roles_list.currentRowChanged.connect(self.unassigned_roles_selection_changed)
 
         exclude_from_lookup_label = QtWidgets.QLabel(user_info_group)
         exclude_from_lookup_label.setGeometry(QtCore.QRect(20, 100, 231, 16))
@@ -176,18 +189,21 @@ class UsersTab(QtWidgets.QWidget):
         submit_button.setObjectName("submit_button")
         horizontal_layout.addWidget(submit_button)
         submit_button.setText("Submit")
+        submit_button.clicked.connect(self.update_user)
 
         new_user_button = QtWidgets.QPushButton(horizontal_layout_widget)
         self.new_user_button = new_user_button
         new_user_button.setObjectName("new_user_button")
         horizontal_layout.addWidget(new_user_button)
         new_user_button.setText("New User")
+        new_user_button.clicked.connect(self.add_user)
 
         delete_user_button = QtWidgets.QPushButton(horizontal_layout_widget)
         self.delete_user_button = delete_user_button
         delete_user_button.setObjectName("delete_user_button")
         horizontal_layout.addWidget(delete_user_button)
         delete_user_button.setText("Delete User")
+        delete_user_button.clicked.connect(self.delete_user)
 
         total_users_label = QtWidgets.QLabel(self)
         total_users_label.setGeometry(QtCore.QRect(10, 690, 101, 16))
@@ -199,3 +215,181 @@ class UsersTab(QtWidgets.QWidget):
         total_users_value_label.setGeometry(QtCore.QRect(130, 690, 121, 16))
         total_users_value_label.setObjectName("total_users_value_label")
         total_users_value_label.setText("Unknown")
+
+        self.users = None
+        self.roles = None
+        self.roles_provider = roles_provider
+        self.roles_provider.roles_changed.connect(self.roles_changed)
+        self.get_users()
+
+        # TODO: this is a dummy call to force an update roles signal so we call roles_changed here
+        #  roles provider should probably be it's own separate QObject shared by this widget and the roles widget.
+        #  It should serve as a roles container only -- emitting events to any interested listeners.  It should also
+        #  encapsulate all saving and retrieving of roles.
+#        roles_provider.update_roles()
+
+    def roles_changed(self, new_roles):
+        self.roles = new_roles
+        self.user_selection_changed()
+
+    def assigned_roles_selection_changed(self):
+        if self.unassign_role_button is not None:
+            self.unassign_role_button.setEnabled(self.assigned_roles_list.currentItem() is not None)
+
+    def unassigned_roles_selection_changed(self):
+        if self.assign_role_button is not None:
+            self.assign_role_button.setEnabled(self.unassigned_roles_list.currentItem() is not None)
+
+    def user_selection_changed(self):
+        if self.users is None:
+            return
+
+        selected_index = self.user_selection_box.currentIndex()
+        selected_user = self.users[selected_index]
+
+        self.user_id_value_label.setText(selected_user.Id)
+        self.first_name_text.setPlainText(selected_user.FirstName)
+        self.last_name_text.setPlainText(selected_user.LastName)
+        self.ip_address_value_label.setText(selected_user.IpAddress)
+        self.key_text.setPlainText(selected_user.Key)
+        self.first_log_in_value_label.setText(selected_user.FirstLogIn)
+        self.last_log_in_value_label.setText(selected_user.LastLogIn)
+        self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.ExcludeFromLookup))
+        self.black_listed_checkbox.setChecked(bool(selected_user.BlackListed))
+        self.banned_checkbox.setChecked(bool(selected_user.Banned))
+
+        if self.roles is not None:
+            self.assigned_roles_list.clear()
+            for role_id in selected_user.AssignedRoleIds:
+                new_item = QListWidgetItem()
+                new_item.setText(self.roles[role_id]["Id"] + ": " + self.roles[role_id]["Name"])
+                self.assigned_roles_list.addItem(new_item)
+
+            self.unassigned_roles_list.clear()
+            for key, value in self.roles.items():
+                if key not in selected_user.AssignedRoleIds:
+                    new_item = QListWidgetItem()
+                    new_item.setText(value["Id"] + ": " + value["Name"])
+                    self.unassigned_roles_list.addItem(new_item)
+
+    def get_users(self):
+        payload = self.service.read_properties_by_group("users")
+        users = []
+        user_names = []
+        print(payload)
+        if payload["Properties"] is not None:
+            for i in range(len(payload["Properties"])):
+                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+                user_data = json.loads(decoded_value)
+
+                user = UserBuilder() \
+                    .with_id(str(payload["Properties"][i]["Id"])) \
+                    .with_first_name(user_data["FirstName"]) \
+                    .with_last_name(user_data["LastName"]) \
+                    .with_ip_address(user_data["IpAddress"]) \
+                    .with_key(user_data["Key"]) \
+                    .with_first_log_in(user_data["FirstLogIn"]) \
+                    .with_last_log_in(user_data["LastLogIn"]) \
+                    .exclude_from_lookup(user_data["ExcludeFromLookup"]) \
+                    .banned(user_data["Banned"]) \
+                    .black_listed(user_data["BlackListed"]) \
+                    .with_role_ids(user_data["AssignedRoleIds"]) \
+                    .build()
+
+                user_names.append(user.Id + " : " + user.FirstName + " " + user.LastName)
+                users.append(user)
+
+            self.users = users
+            self.user_selection_box.clear()
+            self.user_selection_box.addItems(user_names)
+            self.total_users_value_label.setText(str(len(users)))
+
+    def validate_user(self, user, is_new=False):
+        errors = []
+        if len(user.FirstName) == 0:
+            errors.append("First Name is required!")
+        if len(user.LastName) == 0:
+            errors.append("Last Name is required!")
+        if is_new:
+            for existing_user in self.users:
+                if existing_user.FirstName == user.FirstName and existing_user.LastName == user.LastName:
+                    errors.append("First/last name already exists!")
+        return errors
+
+    def add_user(self):
+        assigned_roles = []
+        for i in range(self.assigned_roles_list.count()):
+            pieces = self.assigned_roles_list.item(i).text().split(":")
+            assigned_roles.append(pieces[0].strip(" "))
+
+        new_user = UserBuilder() \
+            .with_first_name(self.first_name_text.toPlainText()) \
+            .with_last_name(self.last_name_text.toPlainText()) \
+            .with_key(self.key_text.toPlainText()) \
+            .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \
+            .black_listed(self.black_listed_checkbox.isChecked()) \
+            .banned(self.banned_checkbox.isChecked()) \
+            .with_role_ids(assigned_roles) \
+            .build()
+
+        errors = self.validate_user(new_user, is_new=True)
+        message = "\n".join(errors)
+        if len(errors) > 0:
+            error_dialog = QtWidgets.QErrorMessage(self)
+            error_dialog.showMessage(message)
+        else:
+            self.service.send_add_user(new_user)
+            self.get_users()
+            self.user_selection_box.setCurrentIndex(self.user_selection_box.count()-1)
+
+    def update_user(self):
+        assigned_roles = []
+        for i in range(self.assigned_roles_list.count()):
+            pieces = self.assigned_roles_list.item(i).text().split(":")
+            assigned_roles.append(pieces[0].strip(" "))
+
+        updated_user = UserBuilder() \
+            .with_id(self.user_id_value_label.text()) \
+            .with_first_name(self.first_name_text.toPlainText()) \
+            .with_last_name(self.last_name_text.toPlainText()) \
+            .with_ip_address(self.ip_address_value_label.text()) \
+            .with_key(self.key_text.toPlainText()) \
+            .with_first_log_in(self.first_log_in_value_label.text()) \
+            .with_last_log_in(self.last_log_in_value_label.text()) \
+            .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \
+            .banned(self.banned_checkbox.isChecked()) \
+            .black_listed(self.black_listed_checkbox.isChecked()) \
+            .with_role_ids(assigned_roles) \
+            .build()
+
+        errors = self.validate_user(updated_user)
+        message = "\n".join(errors)
+        if len(errors) > 0:
+            error_dialog = QtWidgets.QErrorMessage(self)
+            error_dialog.showMessage(message)
+        else:
+            self.service.send_update_user(updated_user)
+            index = self.user_selection_box.currentIndex()
+            self.get_users()
+            self.user_selection_box.setCurrentIndex(index)
+
+    def delete_user(self):
+        self.service.send_delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
+        self.get_users()
+
+    def assign_role(self):
+        item = self.unassigned_roles_list.currentItem()
+        if item is not None:
+            new_item = QListWidgetItem()
+            new_item.setText(item.text())
+            self.assigned_roles_list.addItem(new_item)
+            self.unassigned_roles_list.takeItem(self.unassigned_roles_list.row(item))
+
+    def unassign_role(self):
+        item = self.assigned_roles_list.currentItem()
+        if item is not None:
+            new_item = QListWidgetItem()
+            new_item.setText(item.text())
+            self.unassigned_roles_list.addItem(new_item)
+            self.assigned_roles_list.takeItem(self.assigned_roles_list.row(item))
+

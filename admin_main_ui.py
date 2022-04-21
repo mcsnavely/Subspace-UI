@@ -3,9 +3,9 @@
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtWidgets import QWidget
 
-
 from custom_ui_components.plugins_tab_widget import PluginsTab
 from custom_ui_components.properties_tab_widget import PropertiesTab
+from custom_ui_components.roles_provider import RolesProvider
 from custom_ui_components.system_properties_tab_widget import SystemPropertiesTab
 from custom_ui_components.user_roles_tab_widget import UserRolesTab
 from custom_ui_components.users_tab_widget import UsersTab
@@ -34,7 +34,7 @@ class UiAdminWindow(QWidget):
         SystemPropertiesTab(self.tab_widget, service)
         PropertiesTab(self.tab_widget, service)
         PluginsTab(self.tab_widget, service)
-        UsersTab(self.tab_widget, service)
+        UsersTab(self.tab_widget, service, RolesProvider(service))
         UserRolesTab(self.tab_widget, service)
 
         self.tab_widget.setCurrentIndex(0)
