@@ -1,9 +1,9 @@
 from PyQt5 import QtWidgets, QtCore
 
 
-# TODO: finish code
 from PyQt5.QtWidgets import QListWidgetItem
 
+from custom_ui_components.list_item_mover_button import ListItemMoverButton
 from data_transfer_objects.user_role_model import RoleBuilder
 from utils.utilities import extract_id_from_label, build_id_name_label, get_now_timestamp
 
@@ -199,29 +199,23 @@ class UserRolesTab(QtWidgets.QWidget):
         self.accessible_plugins_list = accessible_plugins_list
         accessible_plugins_list.setGeometry(QtCore.QRect(40, 460, 341, 321))
         accessible_plugins_list.setObjectName("accessible_plugins_list")
-        accessible_plugins_list.currentRowChanged.connect(self.accessible_plugins_selection_changed)
 
         unaccessible_plugins_list = QtWidgets.QListWidget(role_group_box)
         self.unaccessible_plugins_list = unaccessible_plugins_list
         unaccessible_plugins_list.setGeometry(QtCore.QRect(540, 460, 341, 321))
         unaccessible_plugins_list.setObjectName("unaccessible_plugins_list")
-        unaccessible_plugins_list.currentRowChanged.connect(self.unaccessible_plugins_selection_changed)
 
-        access_plugin_add_button = QtWidgets.QPushButton(role_group_box)
+        access_plugin_add_button = ListItemMoverButton(role_group_box, self.unaccessible_plugins_list, self.accessible_plugins_list)
         self.access_plugin_add_button = access_plugin_add_button
         access_plugin_add_button.setGeometry(QtCore.QRect(400, 560, 119, 26))
         access_plugin_add_button.setObjectName("access_plugin_add_button")
         access_plugin_add_button.setText("<<")
-        access_plugin_add_button.setEnabled(False)
-        access_plugin_add_button.clicked.connect(self.add_plugin_to_role)
 
-        access_plugin_remove_button = QtWidgets.QPushButton(role_group_box)
+        access_plugin_remove_button = ListItemMoverButton(role_group_box, self.accessible_plugins_list, self.unaccessible_plugins_list)
         self.access_plugin_remove_button = access_plugin_remove_button
         access_plugin_remove_button.setGeometry(QtCore.QRect(400, 590, 119, 26))
         access_plugin_remove_button.setObjectName("access_plugin_remove_button")
         access_plugin_remove_button.setText(">>")
-        access_plugin_remove_button.setEnabled(False)
-        access_plugin_remove_button.clicked.connect(self.remove_plugin_from_role)
 
         minutes_label = QtWidgets.QLabel(role_group_box)
         minutes_label.setGeometry(QtCore.QRect(540, 350, 60, 16))
@@ -290,6 +284,8 @@ class UserRolesTab(QtWidgets.QWidget):
     def roles_changed(self, new_roles):
         self.roles = new_roles
         if self.roles is None:
+            self.role_selection_box.clear()
+            self.clear_roles_ui()
             return
 
         role_names = []
@@ -314,20 +310,53 @@ class UserRolesTab(QtWidgets.QWidget):
         self.plug_ins = new_plugins
         self.role_selection_changed()
 
-    def accessible_plugins_selection_changed(self):
-        if self.access_plugin_remove_button is not None:
-            self.access_plugin_remove_button.setEnabled(self.accessible_plugins_list.currentItem() is not None)
+    def clear_roles_ui(self):
+        self.role_name_text.clear()
+        self.role_enabled_checkbox.setChecked(False)
+        self.date_created_value_label.clear()
 
-    def unaccessible_plugins_selection_changed(self):
-        if self.access_plugin_add_button is not None:
-            self.access_plugin_add_button.setEnabled(self.unaccessible_plugins_list.currentItem() is not None)
+        self.super_admin_checkbox.setChecked(False)
+        self.view_system_properties_checkbox.setChecked(False)
+        self.edit_system_properties_checkbox.setChecked(False)
+        self.view_plugins_checkbox.setChecked(False)
+        self.edit_plugins_checkbox.setChecked(False)
+        self.view_properties_checkbox.setChecked(False)
+        self.edit_properties_checkbox.setChecked(False)
+        self.view_users_checkbox.setChecked(False)
+        self.edit_users_checkbox.setChecked(False)
+        self.view_user_roles_checkbox.setChecked(False)
+        self.edit_user_roles_checkbox.setChecked(False)
+        self.view_feeds_checkbox.setChecked(False)
+        self.subscribe_feeds_checkbox.setChecked(False)
+        self.view_messages_checkbox.setChecked(False)
+        self.post_messages_checkbox.setChecked(False)
+        self.user_lookup_checkbox.setChecked(False)
+        self.access_all_plugins_checkbox.setChecked(False)
+        self.connect_remotely_checkbox.setChecked(False)
+
+        self.limit_connection_time_checkbox.setChecked(False)
+        self.minutes_per_connection_text.clear()
+
+        self.limit_daily_connections_checkbox.setChecked(False)
+        self.daily_connections_text.clear()
+        self.accessible_plugins_list.clear()
+
+        if self.plug_ins is not None:
+            self.unaccessible_plugins_list.clear()
+            for plugin_id, plugin in self.plug_ins.items():
+                new_item = QListWidgetItem()
+                new_item.setText(build_id_name_label(plugin.Id, plugin.Name))
+                self.unaccessible_plugins_list.addItem(new_item)
+
 
     def role_selection_changed(self):
         if self.roles is None or len(self.roles) == 0:
+            self.clear_roles_ui()
             return
 
         selected_index = self.role_selection_box.currentIndex()
         if selected_index < 0:
+            self.clear_roles_ui()
             return
         plugin_id = extract_id_from_label(self.role_selection_box.itemText(selected_index))
         selected_role = self.roles[plugin_id]
@@ -473,20 +502,4 @@ class UserRolesTab(QtWidgets.QWidget):
 
     def delete_role(self):
         self.service.send_delete_role(self.role_name_text.toPlainText())
-
-    def add_plugin_to_role(self):
-        item = self.unaccessible_plugins_list.currentItem()
-        if item is not None:
-            new_item = QListWidgetItem()
-            new_item.setText(item.text())
-            self.accessible_plugins_list.addItem(new_item)
-            self.unaccessible_plugins_list.takeItem(self.unaccessible_plugins_list.row(item))
-
-    def remove_plugin_from_role(self):
-        item = self.accessible_plugins_list.currentItem()
-        if item is not None:
-            new_item = QListWidgetItem()
-            new_item.setText(item.text())
-            self.unaccessible_plugins_list.addItem(new_item)
-            self.accessible_plugins_list.takeItem(self.accessible_plugins_list.row(item))
 

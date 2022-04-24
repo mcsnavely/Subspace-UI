@@ -5,6 +5,7 @@ from PyQt5 import QtWidgets, QtCore
 
 from PyQt5.QtWidgets import QListWidgetItem
 
+from custom_ui_components.list_item_mover_button import ListItemMoverButton
 from data_transfer_objects.user_model import UserBuilder
 
 
@@ -13,6 +14,8 @@ class UsersTab(QtWidgets.QWidget):
     def __init__(self, tab_widget, service):
         super().__init__()
         self.service = service
+        self.roles = None
+        self.users = None
 
         self.setObjectName("users_tab")
         tab_widget.addTab(self, "Users")
@@ -57,7 +60,6 @@ class UsersTab(QtWidgets.QWidget):
         self.assigned_roles_list = assigned_roles_list
         assigned_roles_list.setGeometry(QtCore.QRect(30, 310, 341, 192))
         assigned_roles_list.setObjectName("assigned_roles_list")
-        assigned_roles_list.currentRowChanged.connect(self.assigned_roles_selection_changed)
 
         vertical_layout_widget = QtWidgets.QWidget(user_info_group)
         vertical_layout_widget.setGeometry(QtCore.QRect(400, 310, 121, 71))
@@ -67,27 +69,22 @@ class UsersTab(QtWidgets.QWidget):
         vertical_layout.setContentsMargins(0, 0, 0, 0)
         vertical_layout.setObjectName("verticalLayout")
 
-        assign_role_button = QtWidgets.QPushButton(vertical_layout_widget)
-        self.assign_role_button = assign_role_button
-        assign_role_button.setObjectName("assign_role_button")
-        vertical_layout.addWidget(assign_role_button)
-        assign_role_button.setText("<<")
-        assign_role_button.clicked.connect(self.assign_role)
-        assign_role_button.setEnabled(False)
-
-        unassign_role_button = QtWidgets.QPushButton(vertical_layout_widget)
-        self.unassign_role_button = unassign_role_button
-        unassign_role_button.setObjectName("unassign_role_button")
-        vertical_layout.addWidget(unassign_role_button)
-        unassign_role_button.setText(">>")
-        unassign_role_button.clicked.connect(self.unassign_role)
-        unassign_role_button.setEnabled(False)
-
         unassigned_roles_list = QtWidgets.QListWidget(user_info_group)
         self.unassigned_roles_list = unassigned_roles_list
         unassigned_roles_list.setGeometry(QtCore.QRect(550, 310, 351, 192))
         unassigned_roles_list.setObjectName("unassigned_roles_list")
-        unassigned_roles_list.currentRowChanged.connect(self.unassigned_roles_selection_changed)
+
+        assign_role_button = ListItemMoverButton(vertical_layout_widget, self.unassigned_roles_list, self.assigned_roles_list)
+        self.assign_role_button = assign_role_button
+        assign_role_button.setObjectName("assign_role_button")
+        vertical_layout.addWidget(assign_role_button)
+        assign_role_button.setText("<<")
+
+        unassign_role_button = ListItemMoverButton(vertical_layout_widget, self.assigned_roles_list, self.unassigned_roles_list)
+        self.unassign_role_button = unassign_role_button
+        unassign_role_button.setObjectName("unassign_role_button")
+        vertical_layout.addWidget(unassign_role_button)
+        unassign_role_button.setText(">>")
 
         exclude_from_lookup_label = QtWidgets.QLabel(user_info_group)
         exclude_from_lookup_label.setGeometry(QtCore.QRect(20, 100, 231, 16))
@@ -214,12 +211,11 @@ class UsersTab(QtWidgets.QWidget):
         self.total_users_value_label = total_users_value_label
         total_users_value_label.setGeometry(QtCore.QRect(130, 690, 121, 16))
         total_users_value_label.setObjectName("total_users_value_label")
-        total_users_value_label.setText("Unknown")
+        total_users_value_label.setText("0")
 
-        self.roles = self.service.get_roles()
+        self.roles_changed(self.service.get_roles())
         self.service.roles_changed.connect(self.roles_changed)
 
-        self.users = None
         self.get_users()
 
     def roles_changed(self, new_roles):
@@ -227,24 +223,18 @@ class UsersTab(QtWidgets.QWidget):
         if self.roles is not None and len(self.roles) > 0 and len(self.roles) > len(new_roles):
             for key in set(self.roles) - set(new_roles):
                 print("removing role key " + key + " from all users")
-                for user in self.users:
-                    if key in user.AssignedRoleIds:
-                        user.AssignedRoleIds.remove(key)
-                        self.service.send_update_user(user)
+                if self.users is not None:
+                    for user in self.users:
+                        if key in user.AssignedRoleIds:
+                            user.AssignedRoleIds.remove(key)
+                            self.service.send_update_user(user)
 
         self.roles = new_roles
         self.user_selection_changed()
 
-    def assigned_roles_selection_changed(self):
-        if self.unassign_role_button is not None:
-            self.unassign_role_button.setEnabled(self.assigned_roles_list.currentItem() is not None)
-
-    def unassigned_roles_selection_changed(self):
-        if self.assign_role_button is not None:
-            self.assign_role_button.setEnabled(self.unassigned_roles_list.currentItem() is not None)
-
     def user_selection_changed(self):
         if self.users is None:
+            self.clear_user_ui()
             return
 
         selected_index = self.user_selection_box.currentIndex()
@@ -306,6 +296,32 @@ class UsersTab(QtWidgets.QWidget):
             self.user_selection_box.clear()
             self.user_selection_box.addItems(user_names)
             self.total_users_value_label.setText(str(len(users)))
+        else:
+            self.users = None
+            self.clear_user_ui()
+
+    def clear_user_ui(self):
+        self.total_users_value_label.setText("0")
+        self.user_id_value_label.clear()
+        self.first_name_text.clear()
+        self.last_name_text.clear()
+        self.ip_address_value_label.clear()
+        self.key_text.clear()
+        self.first_log_in_value_label.clear()
+        self.last_log_in_value_label.clear()
+        self.exclude_from_lookup_checkbox.setChecked(False)
+        self.banned_checkbox.setChecked(False)
+        self.black_listed_checkbox.setChecked(False)
+        self.assigned_roles_list.clear()
+        self.user_selection_box.clear()
+
+        if self.roles is not None:
+            self.unassigned_roles_list.clear()
+            for key, value in self.roles.items():
+                new_item = QListWidgetItem()
+                new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
+                self.unassigned_roles_list.addItem(new_item)
+
 
     def validate_user(self, user, is_new=False):
         errors = []
@@ -379,20 +395,4 @@ class UsersTab(QtWidgets.QWidget):
     def delete_user(self):
         self.service.send_delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
         self.get_users()
-
-    def assign_role(self):
-        item = self.unassigned_roles_list.currentItem()
-        if item is not None:
-            new_item = QListWidgetItem()
-            new_item.setText(item.text())
-            self.assigned_roles_list.addItem(new_item)
-            self.unassigned_roles_list.takeItem(self.unassigned_roles_list.row(item))
-
-    def unassign_role(self):
-        item = self.assigned_roles_list.currentItem()
-        if item is not None:
-            new_item = QListWidgetItem()
-            new_item.setText(item.text())
-            self.unassigned_roles_list.addItem(new_item)
-            self.assigned_roles_list.takeItem(self.assigned_roles_list.row(item))
 

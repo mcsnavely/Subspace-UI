@@ -85,9 +85,9 @@ class PropertiesService(QObject):
 
                 roles[role.Id] = role
 
-            if self.__roles != roles:
-                self.__roles = roles
-                self.roles_changed.emit(self.__roles)
+        if self.__roles != roles:
+            self.__roles = roles
+            self.roles_changed.emit(self.__roles)
 
     def get_roles(self):
         return self.__roles
