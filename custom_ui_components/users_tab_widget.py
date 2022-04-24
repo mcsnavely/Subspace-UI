@@ -10,7 +10,7 @@ from data_transfer_objects.user_model import UserBuilder
 
 class UsersTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service, roles_provider):
+    def __init__(self, tab_widget, service):
         super().__init__()
         self.service = service
 
@@ -216,19 +216,22 @@ class UsersTab(QtWidgets.QWidget):
         total_users_value_label.setObjectName("total_users_value_label")
         total_users_value_label.setText("Unknown")
 
+        self.roles = self.service.get_roles()
+        self.service.roles_changed.connect(self.roles_changed)
+
         self.users = None
-        self.roles = None
-        self.roles_provider = roles_provider
-        self.roles_provider.roles_changed.connect(self.roles_changed)
         self.get_users()
 
-        # TODO: this is a dummy call to force an update roles signal so we call roles_changed here
-        #  roles provider should probably be it's own separate QObject shared by this widget and the roles widget.
-        #  It should serve as a roles container only -- emitting events to any interested listeners.  It should also
-        #  encapsulate all saving and retrieving of roles.
-#        roles_provider.update_roles()
-
     def roles_changed(self, new_roles):
+        # remove the deleted role(s) from all users
+        if self.roles is not None and len(self.roles) > 0 and len(self.roles) > len(new_roles):
+            for key in set(self.roles) - set(new_roles):
+                print("removing role key " + key + " from all users")
+                for user in self.users:
+                    if key in user.AssignedRoleIds:
+                        user.AssignedRoleIds.remove(key)
+                        self.service.send_update_user(user)
+
         self.roles = new_roles
         self.user_selection_changed()
 
@@ -262,14 +265,14 @@ class UsersTab(QtWidgets.QWidget):
             self.assigned_roles_list.clear()
             for role_id in selected_user.AssignedRoleIds:
                 new_item = QListWidgetItem()
-                new_item.setText(self.roles[role_id]["Id"] + ": " + self.roles[role_id]["Name"])
+                new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
                 self.assigned_roles_list.addItem(new_item)
 
             self.unassigned_roles_list.clear()
             for key, value in self.roles.items():
                 if key not in selected_user.AssignedRoleIds:
                     new_item = QListWidgetItem()
-                    new_item.setText(value["Id"] + ": " + value["Name"])
+                    new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
                     self.unassigned_roles_list.addItem(new_item)
 
     def get_users(self):
@@ -310,7 +313,7 @@ class UsersTab(QtWidgets.QWidget):
             errors.append("First Name is required!")
         if len(user.LastName) == 0:
             errors.append("Last Name is required!")
-        if is_new:
+        if is_new and self.users is not None:
             for existing_user in self.users:
                 if existing_user.FirstName == user.FirstName and existing_user.LastName == user.LastName:
                     errors.append("First/last name already exists!")

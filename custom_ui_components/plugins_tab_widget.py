@@ -1,14 +1,5 @@
-import base64
-import json
-
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtWidgets import QTableWidgetItem
-
-
-def populate_id_in_table_row(table_widget, payload, row):
-    table_widget.setItem(row, 0, QTableWidgetItem(str(payload["Properties"][row]["Id"])))
-    table_widget.item(row, 0).setFlags(QtCore.Qt.ItemIsEnabled)
-    table_widget.setItem(row, 1, QTableWidgetItem(payload["Properties"][row]["Name"]))
 
 
 class PluginsTab(QtWidgets.QWidget):
@@ -47,21 +38,24 @@ class PluginsTab(QtWidgets.QWidget):
         plugin_delete_button.clicked.connect(self.delete_plugin)
 
         tab_widget.addTab(self, "Plug-ins")
-        self.get_plugins()
 
-    def get_plugins(self):
+        self.plugins_changed(self.service.get_plugins())
+        self.service.plugins_changed.connect(self.plugins_changed)
+
+    def plugins_changed(self, new_plugins):
         self.is_accepting_user_input = False
-        payload = self.service.read_properties_by_group("plugins")
-        if payload["Properties"] is not None:
-            self.plugins_table_widget.setRowCount(len(payload["Properties"]))
-            for i in range(len(payload["Properties"])):
-                populate_id_in_table_row(self.plugins_table_widget, payload, i)
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
-                plugin_data = json.loads(decoded_value)
-                self.plugins_table_widget.setItem(i, 2, QTableWidgetItem(plugin_data["Version"]))
-                self.plugins_table_widget.setItem(i, 3, QTableWidgetItem(plugin_data["Key"]))
-                self.plugins_table_widget.setItem(i, 4, QTableWidgetItem(plugin_data["Description"]))
+        if new_plugins is not None:
+            self.plugins_table_widget.setRowCount(len(new_plugins))
+            i = 0
+            for id, plugin in new_plugins.items():
+                self.plugins_table_widget.setItem(i, 0, QTableWidgetItem(str(plugin.Id)))
+                self.plugins_table_widget.item(i, 0).setFlags(QtCore.Qt.ItemIsEnabled)
+                self.plugins_table_widget.setItem(i, 1, QTableWidgetItem(plugin.Name))
+                self.plugins_table_widget.setItem(i, 2, QTableWidgetItem(plugin.Version))
+                self.plugins_table_widget.setItem(i, 3, QTableWidgetItem(plugin.Key))
+                self.plugins_table_widget.setItem(i, 4, QTableWidgetItem(plugin.Description))
                 self.plugins_table_widget.setRowHeight(i, 10)
+                i += 1
 
         self.plugins_table_widget.resizeColumnsToContents()
         self.is_accepting_user_input = True
@@ -75,7 +69,6 @@ class PluginsTab(QtWidgets.QWidget):
         if name_done and version_done and key_done and description_done and name != "" and version != "" \
                 and key != "" and description != "":
             self.service.send_add_plugin(name, version, key, description)
-            self.get_plugins()
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
@@ -85,11 +78,10 @@ class PluginsTab(QtWidgets.QWidget):
                 self.plugins_table_widget.item(item.row(), 2).text(),
                 self.plugins_table_widget.item(item.row(), 3).text(),
                 self.plugins_table_widget.item(item.row(), 4).text())
-            self.get_plugins()
 
     def plugin_item_selection_change(self):
         self.plugin_delete_button.setEnabled(len(self.plugins_table_widget.selectedItems()) == 1)
 
     def delete_plugin(self):
-        self.service.send_delete_plugin(self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())
-        self.get_plugins()
+        self.service.send_delete_plugin(
+            self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())

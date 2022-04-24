@@ -165,6 +165,7 @@ class RoleBuilder:
         role.LimitDailyConns = self.__limit_daily_conns
         role.MaxDailyConns = self.__max_daily_conns
         role.AccessiblePlugins = self.__accessible_plugins
+        return role
 
 
 class Role:

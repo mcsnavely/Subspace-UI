@@ -57,13 +57,13 @@ class UiMainWindow(object):
             self.s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             print("Socket successfully created")
             self.s.connect(("127.0.0.1", 700))
-            print("the socket has successfully connected to sub-space")
+            print("the __socket has successfully connected to sub-space")
             self.statusbar.showMessage("Status: connected")
             self.connect_button.setEnabled(False)
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
         except socket.error as err:
-            print("socket creation failed with error %s" % err)
+            print("__socket creation failed with error %s" % err)
             self.s = None
             self.statusbar.showMessage("Status: not connected")
 
