@@ -3,6 +3,7 @@ import socket
 from PyQt5 import QtCore, QtWidgets
 
 from admin_main_ui import UiAdminWindow
+from messaging.messages import send_all
 
 
 class UiMainWindow(object):
@@ -79,11 +80,9 @@ class UiMainWindow(object):
             return
         shutdown_message = b'{"originalRequestId":"","requestId":"test_1","originator":"TEST","originatorType":0,' \
                            b'"targetType":0,"targetKey":"AdminComponent","targetAction":"SHUTDOWN",' \
-                           b'"payLoadType":0,"payload":""}\n'
+                           b'"payLoadType":0,"payload":""}'
 
-        self.s.sendall(shutdown_message)
-        resp = self.s.recv(4096)
-        print(resp)
+        send_all(self.s, shutdown_message)
         self.s.close()
         self.s = None
         self.statusbar.showMessage("Status: not connected")
