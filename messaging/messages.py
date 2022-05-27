@@ -5,8 +5,7 @@ import struct
 def create_socket_message(request_id, target_key, target_action, payload):
     payload_bytes = payload.encode("ascii")
     base64_bytes = base64.b64encode(payload_bytes)
-    return b'{"originalRequestId":"","' + request_id.encode("ascii") + \
-           b'":"chg_prop_1","originator":"",' \
+    return b'{"requestId":"' + request_id.encode("ascii") + b'","originator":"",' \
            b'"originatorType":0,"targetType":0,"targetKey":"' + target_key.encode("ascii") + \
            b'","targetAction":"' + target_action.encode("ascii") + \
            b'","payLoadType":0,"payload":"' + base64_bytes + b'"}'
