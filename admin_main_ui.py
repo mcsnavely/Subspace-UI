@@ -13,9 +13,10 @@ from services.properties import PropertiesService
 
 class UiAdminWindow(QWidget):
 
-    def __init__(self, sock):
+    def __init__(self, sock, protocol):
         super().__init__()
-        service = PropertiesService(sock)
+        service = PropertiesService(sock, protocol)
+
         self.setObjectName("AdminWindow")
         self.setWindowTitle("Admin")
         self.resize(989, 1124)

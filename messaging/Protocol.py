@@ -1,0 +1,137 @@
+import base64
+import os
+import struct
+from enum import Enum
+
+from Crypto.Cipher import AES
+from cryptography.hazmat.primitives import serialization, hashes
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+from services.properties import PropertiesService
+
+
+class Phase(Enum):
+    KEY_EXCHANGE_SERVER = 1
+    KEY_EXCHANGE_CLIENT = 2
+    SHARED_SECRET = 3
+    COMPLETE = 4
+
+
+class Options:
+
+    def __init__(self, use_encryption=False, private_key=None, public_key=None):
+        self.use_encryption = use_encryption
+        self.private_key = private_key
+        self.public_key = public_key
+        self.remote_public_key = None
+        self.shared_secret = None
+        self.phase = Phase.KEY_EXCHANGE_SERVER
+
+
+# clear message: nnnnJSON message in the clear with base64-encoded payload
+# encrypted message: nnnn... encrypted content ...
+class Protocol:
+
+    def __init__(self, use_encryption=False):
+        super().__init__()
+        if use_encryption:
+            # generate private/public key pair
+            key_pair = rsa.generate_private_key(backend=default_backend(), public_exponent=65537, key_size=2048)
+            self._opts = Options(True,
+                                 private_key=key_pair.private_bytes(
+                                     encoding=serialization.Encoding.PEM,
+                                     format=serialization.PrivateFormat.TraditionalOpenSSL,
+                                     encryption_algorithm=serialization.NoEncryption()),
+                                 public_key=key_pair.public_key())
+        else:
+            self._opts = Options()
+
+    @staticmethod
+    def encrypt_aes_gcm(msg, password):
+        nonce = os.urandom(12)
+        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
+        ciphertext, auth_tag = aes_cipher.encrypt_and_digest(msg)
+        return ciphertext, aes_cipher.nonce, auth_tag
+
+    @staticmethod
+    def decrypt_aes_gcm(encrypted_msg, password):
+        nonce = encrypted_msg[:12]
+        ciphertext = encrypted_msg[12:-16]
+        auth_tag = encrypted_msg[-16:]
+        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
+        plaintext = aes_cipher.decrypt_and_verify(ciphertext, auth_tag)
+        return plaintext
+
+    def login_to_subspace(self, socket):
+        login_message = PropertiesService.create_socket_message("ui_login_1", "ConnectionHandler", "LOGON",
+                                                                "{ \"userid\": \"9\", \"password\": \"letmein\" }")
+        self.send_all(socket, login_message)
+
+    def connect_as_client(self, socket):
+        if not self._opts.use_encryption:
+            self._opts.phase = Phase.COMPLETE
+            return True
+
+        if self._opts.phase == Phase.KEY_EXCHANGE_SERVER:
+            server_key_bytes = self.recv_all(socket)
+            self._opts.remote_public_key = load_pem_public_key(server_key_bytes)
+            if isinstance(self._opts.remote_public_key, rsa.RSAPublicKey):
+                self._opts.phase = Phase.KEY_EXCHANGE_CLIENT
+                return False
+            else:
+                self._opts.phase = Phase.COMPLETE
+                raise Exception("there was a problem with the server's public key")
+
+        elif self._opts.phase == Phase.KEY_EXCHANGE_CLIENT:
+            self.send_all(socket, self._opts.public_key.public_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PublicFormat.SubjectPublicKeyInfo), expect_response=False)
+            self._opts.phase = Phase.SHARED_SECRET
+            return False
+
+        elif self._opts.phase == Phase.SHARED_SECRET:
+            encrypted_secret_bytes = self.recv_all(socket)
+            rsa_private_key = serialization.load_pem_private_key(self._opts.private_key, password=None)
+            self._opts.shared_secret = rsa_private_key.decrypt(encrypted_secret_bytes,
+                                                               padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA512()),
+                                                                            algorithm=hashes.SHA512(), label=None)
+                                                               ).decode("utf-8")
+            self._opts.phase = Phase.COMPLETE
+            return True
+
+    # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
+    def send_all(self, socket, message, expect_response=True):
+        if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+            data = self.encrypt_aes_gcm(message, self._opts.shared_secret)
+            message = data[1] + data[0] + data[2]
+
+        socket.sendall(struct.pack("<1I", len(message)) + message)
+        if expect_response:
+            resp = self.recv_all(socket)
+            print(resp)
+            return resp
+
+    def recv_all(self, socket):
+        buffer_size = 4096
+        leng_tup = struct.unpack_from("<1I", socket.recv(4))
+        leng = leng_tup[0]
+
+        if leng < buffer_size:
+            resp = socket.recv(leng)
+            if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                resp = self.decrypt_aes_gcm(resp, self._opts.shared_secret)
+            return resp
+
+        resp = b''
+        while leng > 0:
+            data_chunk = socket.recv(buffer_size)
+            resp += data_chunk
+            leng -= buffer_size
+            if leng < buffer_size:
+                buffer_size = leng
+
+        if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+            resp = self.decrypt_aes_gcm(resp, self._opts.shared_secret)
+        return resp

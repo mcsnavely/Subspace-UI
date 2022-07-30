@@ -12,31 +12,38 @@ class SystemPropertiesBuilder:
         self.__owner_avatar = self.default_tuple
 
     def with_system_name(self, item_id, name):
-        self.__system_name = (item_id, name)
+        if name is not None:
+            self.__system_name = (item_id, name)
         return self
 
     def with_description(self, item_id, description):
-        self.__description = (item_id, description)
+        if description is not None:
+            self.__description = (item_id, description)
         return self
 
     def with_system_information(self, item_id, info):
-        self.__system_information = (item_id, info)
+        if info is not None:
+            self.__system_information = (item_id, info)
         return self
 
     def with_subspace_version(self, item_id, version):
-        self.__subspace_version = (item_id, version)
+        if version is not None:
+            self.__subspace_version = (item_id, version)
         return self
 
     def with_system_banner(self, item_id, banner):
-        self.__system_banner = (item_id, banner)
+        if banner is not None:
+            self.__system_banner = (item_id, banner)
         return self
 
     def with_owner_name(self, item_id, name):
-        self.__owner_name = (item_id, name)
+        if name is not None:
+            self.__owner_name = (item_id, name)
         return self
 
     def with_owner_avatar(self, item_id, avatar):
-        self.__owner_avatar = (item_id, avatar)
+        if avatar is not None:
+            self.__owner_avatar = (item_id, avatar)
         return self
 
     def reset(self):

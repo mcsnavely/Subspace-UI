@@ -3,13 +3,14 @@ import socket
 from PyQt5 import QtCore, QtWidgets
 
 from admin_main_ui import UiAdminWindow
-from messaging.messages import send_all
+from messaging.Protocol import Protocol
 
 
 class UiMainWindow(object):
 
-    def __init__(self):
+    def __init__(self, MainWindow):
         self.s = None
+        self.protocol = Protocol(use_encryption=True)
         self.admin_window = None
 
         MainWindow.setObjectName("MainWindow")
@@ -42,7 +43,7 @@ class UiMainWindow(object):
 
         self.statusbar = QtWidgets.QStatusBar(MainWindow)
         self.statusbar.setObjectName("statusbar")
-        self.statusbar.showMessage("Status: not connected")
+        self.statusbar.showMessage("Phase: not connected")
         MainWindow.setStatusBar(self.statusbar)
 
         self.connect_button.setEnabled(True)
@@ -59,20 +60,27 @@ class UiMainWindow(object):
             print("Socket successfully created")
             self.s.connect(("127.0.0.1", 700))
             print("the __socket has successfully connected to sub-space")
-            self.statusbar.showMessage("Status: connected")
+
+            done = False
+            while not done:
+                done = self.protocol.connect_as_client(self.s)
+            self.protocol.login_to_subspace(self.s)
+
+            self.statusbar.showMessage("Phase: connected")
             self.connect_button.setEnabled(False)
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
         except socket.error as err:
             print("__socket creation failed with error %s" % err)
+            self.s.close()
             self.s = None
-            self.statusbar.showMessage("Status: not connected")
+            self.statusbar.showMessage("Phase: not connected")
 
     def admin_on_click(self):
         if self.s is None:
             return
         if self.admin_window is None:
-            self.admin_window = UiAdminWindow(self.s)
+            self.admin_window = UiAdminWindow(self.s, self.protocol)
         self.admin_window.show()
 
     def shutdown_on_click(self):
@@ -82,10 +90,10 @@ class UiMainWindow(object):
                            b'"targetType":0,"targetKey":"AdminComponent","targetAction":"SHUTDOWN",' \
                            b'"payLoadType":0,"payload":""}'
 
-        send_all(self.s, shutdown_message)
+        self.protocol.send_all(self.s, shutdown_message)
         self.s.close()
         self.s = None
-        self.statusbar.showMessage("Status: not connected")
+        self.statusbar.showMessage("Phase: not connected")
         self.connect_button.setEnabled(True)
         self.admin_button.setEnabled(False)
         self.shutdown_button.setEnabled(False)
@@ -99,6 +107,6 @@ if __name__ == "__main__":
 
     app = QtWidgets.QApplication(sys.argv)
     MainWindow = QtWidgets.QMainWindow()
-    ui = UiMainWindow()
+    ui = UiMainWindow(MainWindow)
     MainWindow.show()
     sys.exit(app.exec_())

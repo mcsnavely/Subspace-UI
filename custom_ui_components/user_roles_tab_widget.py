@@ -115,18 +115,6 @@ class UserRolesTab(QtWidgets.QWidget):
         limit_daily_connections_checkbox.setObjectName("limit_daily_connections_checkbox")
         limit_daily_connections_checkbox.setText("Limit Daily Connections")
 
-        edit_user_roles_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.edit_user_roles_checkbox = edit_user_roles_checkbox
-        edit_user_roles_checkbox.setGeometry(QtCore.QRect(220, 300, 191, 21))
-        edit_user_roles_checkbox.setObjectName("edit_user_roles_checkbox")
-        edit_user_roles_checkbox.setText("Edit User Roles")
-
-        edit_users_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.edit_users_checkbox = edit_users_checkbox
-        edit_users_checkbox.setGeometry(QtCore.QRect(220, 260, 191, 21))
-        edit_users_checkbox.setObjectName("edit_users_checkbox")
-        edit_users_checkbox.setText("Edit Users")
-
         limit_connection_time_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.limit_connection_time_checkbox = limit_connection_time_checkbox
         limit_connection_time_checkbox.setGeometry(QtCore.QRect(40, 350, 171, 21))
@@ -162,18 +150,6 @@ class UserRolesTab(QtWidgets.QWidget):
         super_admin_checkbox.setGeometry(QtCore.QRect(40, 200, 151, 21))
         super_admin_checkbox.setObjectName("super_admin_checkbox")
         super_admin_checkbox.setText("Is Super Admin")
-
-        edit_system_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.edit_system_properties_checkbox = edit_system_properties_checkbox
-        edit_system_properties_checkbox.setGeometry(QtCore.QRect(40, 240, 161, 21))
-        edit_system_properties_checkbox.setObjectName("edit_system_properties_checkbox")
-        edit_system_properties_checkbox.setText("Edit System Properties")
-
-        edit_plugins_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.edit_plugins_checkbox = edit_plugins_checkbox
-        edit_plugins_checkbox.setGeometry(QtCore.QRect(40, 280, 161, 21))
-        edit_plugins_checkbox.setObjectName("edit_plugins_checkbox")
-        edit_plugins_checkbox.setText("Edit Plug-Ins")
 
         max_daily_connections_label = QtWidgets.QLabel(role_group_box)
         max_daily_connections_label.setGeometry(QtCore.QRect(240, 390, 151, 16))
@@ -233,23 +209,11 @@ class UserRolesTab(QtWidgets.QWidget):
         accessible_plugins_label.setObjectName("accessible_plugins_label")
         accessible_plugins_label.setText("Accessible Plug-Ins: ")
 
-        view_system_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_system_properties_checkbox = view_system_properties_checkbox
-        view_system_properties_checkbox.setGeometry(QtCore.QRect(40, 220, 171, 21))
-        view_system_properties_checkbox.setObjectName("view_system_properties_checkbox")
-        view_system_properties_checkbox.setText("View System Properties")
-
         view_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.view_properties_checkbox = view_properties_checkbox
         view_properties_checkbox.setGeometry(QtCore.QRect(220, 200, 141, 21))
         view_properties_checkbox.setObjectName("view_properties_checkbox")
         view_properties_checkbox.setText("View Properties")
-
-        view_plugins_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_plugins_checkbox = view_plugins_checkbox
-        view_plugins_checkbox.setGeometry(QtCore.QRect(40, 260, 141, 21))
-        view_plugins_checkbox.setObjectName("view_plugins_checkbox")
-        view_plugins_checkbox.setText("View Plug-Ins")
 
         view_messages_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.view_messages_checkbox = view_messages_checkbox
@@ -262,18 +226,6 @@ class UserRolesTab(QtWidgets.QWidget):
         view_feeds_checkbox.setGeometry(QtCore.QRect(520, 200, 141, 21))
         view_feeds_checkbox.setObjectName("view_feeds_checkbox")
         view_feeds_checkbox.setText("View Feeds")
-
-        view_user_roles_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_user_roles_checkbox = view_user_roles_checkbox
-        view_user_roles_checkbox.setGeometry(QtCore.QRect(220, 280, 141, 21))
-        view_user_roles_checkbox.setObjectName("view_user_roles_checkbox")
-        view_user_roles_checkbox.setText("View User Roles")
-
-        view_users_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_users_checkbox = view_users_checkbox
-        view_users_checkbox.setGeometry(QtCore.QRect(220, 240, 141, 21))
-        view_users_checkbox.setObjectName("view_users_checkbox")
-        view_users_checkbox.setText("View Users")
 
         self.roles_changed(self.service.get_roles())
         self.service.roles_changed.connect(self.roles_changed)
@@ -316,16 +268,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.date_created_value_label.clear()
 
         self.super_admin_checkbox.setChecked(False)
-        self.view_system_properties_checkbox.setChecked(False)
-        self.edit_system_properties_checkbox.setChecked(False)
-        self.view_plugins_checkbox.setChecked(False)
-        self.edit_plugins_checkbox.setChecked(False)
         self.view_properties_checkbox.setChecked(False)
         self.edit_properties_checkbox.setChecked(False)
-        self.view_users_checkbox.setChecked(False)
-        self.edit_users_checkbox.setChecked(False)
-        self.view_user_roles_checkbox.setChecked(False)
-        self.edit_user_roles_checkbox.setChecked(False)
         self.view_feeds_checkbox.setChecked(False)
         self.subscribe_feeds_checkbox.setChecked(False)
         self.view_messages_checkbox.setChecked(False)
@@ -366,16 +310,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.date_created_value_label.setText(selected_role.DateCreated)
 
         self.super_admin_checkbox.setChecked(bool(selected_role.SuperAdmin))
-        self.view_system_properties_checkbox.setChecked(bool(selected_role.ViewSystemProps))
-        self.edit_system_properties_checkbox.setChecked(bool(selected_role.EditSystemProps))
-        self.view_plugins_checkbox.setChecked(bool(selected_role.ViewPlugins))
-        self.edit_plugins_checkbox.setChecked(bool(selected_role.EditPlugins))
         self.view_properties_checkbox.setChecked(bool(selected_role.ViewProps))
         self.edit_properties_checkbox.setChecked(bool(selected_role.EditProps))
-        self.view_users_checkbox.setChecked(bool(selected_role.ViewUsers))
-        self.edit_users_checkbox.setChecked(bool(selected_role.EditUsers))
-        self.view_user_roles_checkbox.setChecked(bool(selected_role.ViewRoles))
-        self.edit_user_roles_checkbox.setChecked(bool(selected_role.EditRoles))
         self.view_feeds_checkbox.setChecked(bool(selected_role.ViewFeeds))
         self.subscribe_feeds_checkbox.setChecked(bool(selected_role.SubscribeFeeds))
         self.view_messages_checkbox.setChecked(bool(selected_role.ViewMessages))
@@ -424,16 +360,8 @@ class UserRolesTab(QtWidgets.QWidget):
             .with_name(self.role_name_text.toPlainText()) \
             .enabled(self.role_enabled_checkbox.isChecked()) \
             .super_admin(self.super_admin_checkbox.isChecked()) \
-            .view_system_props(self.view_system_properties_checkbox.isChecked()) \
-            .edit_system_props(self.edit_system_properties_checkbox.isChecked()) \
-            .view_plugins(self.view_plugins_checkbox.isChecked()) \
-            .edit_plugins(self.edit_plugins_checkbox.isChecked()) \
             .view_props(self.view_properties_checkbox.isChecked()) \
             .edit_props(self.edit_properties_checkbox.isChecked()) \
-            .view_users(self.view_users_checkbox.isChecked()) \
-            .edit_users(self.edit_users_checkbox.isChecked()) \
-            .view_roles(self.view_user_roles_checkbox.isChecked()) \
-            .edit_roles(self.edit_user_roles_checkbox.isChecked()) \
             .view_feeds(self.view_feeds_checkbox.isChecked()) \
             .subscribe_feeds(self.subscribe_feeds_checkbox.isChecked()) \
             .view_messages(self.view_messages_checkbox.isChecked()) \
@@ -468,16 +396,8 @@ class UserRolesTab(QtWidgets.QWidget):
             .enabled(self.role_enabled_checkbox.isChecked()) \
             .with_date_created(self.date_created_value_label.text()) \
             .super_admin(self.super_admin_checkbox.isChecked()) \
-            .view_system_props(self.view_system_properties_checkbox.isChecked()) \
-            .edit_system_props(self.edit_system_properties_checkbox.isChecked()) \
-            .view_plugins(self.view_plugins_checkbox.isChecked()) \
-            .edit_plugins(self.edit_plugins_checkbox.isChecked()) \
             .view_props(self.view_properties_checkbox.isChecked()) \
             .edit_props(self.edit_properties_checkbox.isChecked()) \
-            .view_users(self.view_users_checkbox.isChecked()) \
-            .edit_users(self.edit_users_checkbox.isChecked()) \
-            .view_roles(self.view_user_roles_checkbox.isChecked()) \
-            .edit_roles(self.edit_user_roles_checkbox.isChecked()) \
             .view_feeds(self.view_feeds_checkbox.isChecked()) \
             .subscribe_feeds(self.subscribe_feeds_checkbox.isChecked()) \
             .view_messages(self.view_messages_checkbox.isChecked()) \

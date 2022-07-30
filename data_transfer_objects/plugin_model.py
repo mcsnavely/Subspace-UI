@@ -7,23 +7,28 @@ class PluginBuilder:
         self.__description = ""
 
     def with_id(self, plugin_id):
-        self.__id = plugin_id
+        if plugin_id is not None:
+            self.__id = plugin_id
         return self
 
     def with_name(self, name):
-        self.__name = name
+        if name is not None:
+            self.__name = name
         return self
 
     def with_version(self, version):
-        self.__version = version
+        if version is not None:
+            self.__version = version
         return self
 
     def with_key(self, key):
-        self.__key = key
+        if key is not None:
+            self.__key = key
         return self
 
     def with_description(self, description):
-        self.__description = description
+        if description is not None:
+            self.__description = description
         return self
 
     def build(self):

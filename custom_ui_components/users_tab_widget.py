@@ -1,4 +1,5 @@
 import base64
+import datetime
 import json
 
 from PyQt5 import QtWidgets, QtCore
@@ -108,13 +109,13 @@ class UsersTab(QtWidgets.QWidget):
 
         first_log_in_value_label = QtWidgets.QLabel(user_info_group)
         self.first_log_in_value_label = first_log_in_value_label
-        first_log_in_value_label.setGeometry(QtCore.QRect(110, 200, 60, 16))
+        first_log_in_value_label.setGeometry(QtCore.QRect(110, 200, 250, 16))
         first_log_in_value_label.setObjectName("first_log_in_value_label")
         first_log_in_value_label.setText("Never")
 
         last_log_in_value_label = QtWidgets.QLabel(user_info_group)
         self.last_log_in_value_label = last_log_in_value_label
-        last_log_in_value_label.setGeometry(QtCore.QRect(110, 230, 60, 16))
+        last_log_in_value_label.setGeometry(QtCore.QRect(110, 230, 250, 16))
         last_log_in_value_label.setObjectName("last_log_in_value_label")
         last_log_in_value_label.setText("Never")
 
@@ -244,9 +245,12 @@ class UsersTab(QtWidgets.QWidget):
         self.first_name_text.setPlainText(selected_user.FirstName)
         self.last_name_text.setPlainText(selected_user.LastName)
         self.ip_address_value_label.setText(selected_user.IpAddress)
-        self.key_text.setPlainText(selected_user.Key)
-        self.first_log_in_value_label.setText(selected_user.FirstLogIn)
-        self.last_log_in_value_label.setText(selected_user.LastLogIn)
+
+        if selected_user.FirstLogIn is not None:
+            self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.FirstLogIn))))
+        if selected_user.LastLogIn is not None:
+            self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.LastLogIn))))
+
         self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.ExcludeFromLookup))
         self.black_listed_checkbox.setChecked(bool(selected_user.BlackListed))
         self.banned_checkbox.setChecked(bool(selected_user.Banned))
@@ -277,16 +281,15 @@ class UsersTab(QtWidgets.QWidget):
 
                 user = UserBuilder() \
                     .with_id(str(payload["Properties"][i]["Id"])) \
-                    .with_first_name(user_data["FirstName"]) \
-                    .with_last_name(user_data["LastName"]) \
-                    .with_ip_address(user_data["IpAddress"]) \
-                    .with_key(user_data["Key"]) \
-                    .with_first_log_in(user_data["FirstLogIn"]) \
-                    .with_last_log_in(user_data["LastLogIn"]) \
-                    .exclude_from_lookup(user_data["ExcludeFromLookup"]) \
-                    .banned(user_data["Banned"]) \
-                    .black_listed(user_data["BlackListed"]) \
-                    .with_role_ids(user_data["AssignedRoleIds"]) \
+                    .with_first_name(user_data.get("FirstName")) \
+                    .with_last_name(user_data.get("LastName")) \
+                    .with_ip_address(user_data.get("IpAddress")) \
+                    .with_first_log_in(user_data.get("FirstLogIn")) \
+                    .with_last_log_in(user_data.get("LastLogIn")) \
+                    .exclude_from_lookup(user_data.get("ExcludeFromLookup")) \
+                    .banned(user_data.get("Banned")) \
+                    .black_listed(user_data.get("BlackListed")) \
+                    .with_role_ids(user_data.get("AssignedRoleIds")) \
                     .build()
 
                 user_names.append(user.Id + " : " + user.FirstName + " " + user.LastName)
