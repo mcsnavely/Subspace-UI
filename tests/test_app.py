@@ -3,7 +3,7 @@ import sys
 import unittest
 from unittest import mock
 
-from pyqt5_plugins.examplebutton import QtWidgets
+from PyQt5 import QtWidgets
 
 from main_control_bar import UiMainWindow
 from messaging import Protocol
