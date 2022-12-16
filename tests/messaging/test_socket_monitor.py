@@ -1,0 +1,128 @@
+import base64
+import unittest
+from time import sleep
+from unittest import mock
+
+from messaging.MessageMatcher import MessageMatcherBuilder
+from messaging.MinimalProtocol import MinimalProtocol
+from messaging.SocketMonitor import SocketMonitor
+
+
+class TestSocketMonitor(unittest.TestCase):
+
+    @staticmethod
+    def to_base64_string(text):
+        text_bytes = text.encode("utf-8")
+        base64_bytes = base64.b64encode(text_bytes)
+        return base64_bytes.decode("utf-8")
+
+    @staticmethod
+    def setup_socket(mock_socket, message):
+        mock_socket.recv.return_value = bytes(message.encode("utf-8"))
+        mock_socket.fileno.return_value = 101
+
+    def test_instantiation(self):
+        sm = SocketMonitor(None, None)
+        self.assertIsNotNone(sm)
+
+    @mock.patch('socket.socket', autospec=True)
+    def test_finds_single_match(self, mock_socket):
+        test_message = "{ \"requestId\": \"123\" }"
+        self.setup_socket(mock_socket, test_message)
+        self.message = None
+        self.message_count = 0
+
+        sm = SocketMonitor(MinimalProtocol(), mock_socket)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+
+        sm.listen()
+        sm.stop_listening()
+
+        self.assertIsNotNone(self.message)
+        self.assertEqual(self.message, test_message)
+        self.assertEqual(len(sm.get_undelivered_messages()), 0)
+        self.assertEqual(1, self.message_count)
+
+    @mock.patch('socket.socket', autospec=True)
+    def test_finds_single_match_multiple_listeners(self, mock_socket):
+        test_message = "{ \"requestId\": \"123\" }"
+        self.setup_socket(mock_socket, test_message)
+        self.message = None
+        self.message_count = 0
+
+        sm = SocketMonitor(MinimalProtocol(), mock_socket)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+
+        sm.listen()
+        sm.stop_listening()
+
+        self.assertIsNotNone(self.message)
+        self.assertEqual(self.message, test_message)
+        self.assertEqual(len(sm.get_undelivered_messages()), 0)
+        self.assertEqual(2, self.message_count)
+
+    @mock.patch('socket.socket', autospec=True)
+    def test_no_match(self, mock_socket):
+        test_message = "{ \"requestId\": \"456\" }"
+        self.setup_socket(mock_socket, test_message)
+        self.message = None
+        self.message_count = 0
+
+        sm = SocketMonitor(MinimalProtocol(), mock_socket)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+
+        sm.listen()
+        sm.stop_listening()
+
+        self.assertIsNone(self.message)
+        self.assertEqual(len(sm.get_undelivered_messages()), 1)
+        self.assertEqual(0, self.message_count)
+
+    @mock.patch('socket.socket', autospec=True)
+    def test_raise_when_listen_called_more_than_once(self, mock_socket):
+        test_message = "{ \"requestId\": \"456\" }"
+        self.setup_socket(mock_socket, test_message)
+        self.message = None
+        self.message_count = 0
+
+        sm = SocketMonitor(MinimalProtocol(), mock_socket)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+
+        sm.listen()
+        with self.assertRaises(Exception):
+            sm.listen()
+        sm.stop_listening()
+
+        self.assertIsNone(self.message)
+        self.assertEqual(len(sm.get_undelivered_messages()), 1)
+        self.assertEqual(0, self.message_count)
+
+    @mock.patch('socket.socket', autospec=True)
+    def test_late_comer_finds_match(self, mock_socket):
+        test_message = "{ \"requestId\": \"123\" }"
+        self.setup_socket(mock_socket, test_message)
+        self.message = None
+        self.message_count = 0
+
+        sm = SocketMonitor(MinimalProtocol(), mock_socket)
+        sm.listen()
+        sleep(0.5)
+        self.assertEqual(len(sm.get_undelivered_messages()), 1)
+
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.stop_listening()
+
+        self.assertIsNotNone(self.message)
+        self.assertEqual(self.message, test_message)
+        self.assertEqual(len(sm.get_undelivered_messages()), 0)
+        self.assertTrue(self.message_count > 0)
+
+    def message_received(self, message):
+        self.message_count += 1
+        self.message = message
+        print("RECEIVED MESSAGE  --->  ", message)
+
+
+if __name__ == '__main__':
+    unittest.main()

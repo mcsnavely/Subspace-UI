@@ -8,14 +8,12 @@ from custom_ui_components.properties_tab_widget import PropertiesTab
 from custom_ui_components.system_properties_tab_widget import SystemPropertiesTab
 from custom_ui_components.user_roles_tab_widget import UserRolesTab
 from custom_ui_components.users_tab_widget import UsersTab
-from services.properties import PropertiesService
 
 
 class UiAdminWindow(QWidget):
 
-    def __init__(self, sock, protocol):
+    def __init__(self):
         super().__init__()
-        service = PropertiesService(sock, protocol)
 
         self.setObjectName("AdminWindow")
         self.setWindowTitle("Admin")

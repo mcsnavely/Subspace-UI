@@ -1,16 +1,14 @@
-import socket
-
 from PyQt5 import QtCore, QtWidgets
 
+from ApplicationRegistry import ApplicationRegistry
 from admin_main_ui import UiAdminWindow
-from messaging.Protocol import Protocol
 
 
 class UiMainWindow(object):
 
     def __init__(self, MainWindow):
-        self.s = None
-        self.protocol = Protocol(use_encryption=True)
+        self.app_reg = ApplicationRegistry.get_instance()
+
         self.admin_window = None
 
         MainWindow.setObjectName("MainWindow")
@@ -52,61 +50,36 @@ class UiMainWindow(object):
 
         QtCore.QMetaObject.connectSlotsByName(MainWindow)
 
-    def connect_on_click(self):
-        if self.s is not None:
-            return
-        try:
-            self.s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            print("Socket successfully created")
-            self.s.connect(("127.0.0.1", 700))
-            print("the __socket has successfully connected to sub-space")
+        self.app_reg.get_service("network_service").ready_status_changed.connect(self.connected_status_change)
 
-            done = False
-            while not done:
-                done = self.protocol.connect_as_client(self.s)
-            self.protocol.login_to_subspace(self.s)
-
+    def connected_status_change(self):
+        if self.app_reg.get_service("network_service").is_ready():
             self.statusbar.showMessage("Phase: connected")
             self.connect_button.setEnabled(False)
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
-        except socket.error as err:
-            print("__socket creation failed with error %s" % err)
-            self.s.close()
-            self.s = None
+        else:
             self.statusbar.showMessage("Phase: not connected")
+            self.connect_button.setEnabled(True)
+            self.shutdown_button.setEnabled(False)
+            self.admin_button.setEnabled(False)
+
+    def connect_on_click(self):
+        self.app_reg.get_service("network_service").connect_to_subspace("127.0.0.1", 700)
 
     def admin_on_click(self):
-        if self.s is None:
-            return
         if self.admin_window is None:
             self.admin_window = UiAdminWindow(self.s, self.protocol)
         self.admin_window.show()
 
     def shutdown_on_click(self):
-        if self.s is None:
-            return
-        shutdown_message = b'{"originalRequestId":"","requestId":"test_1","originator":"TEST","originatorType":0,' \
-                           b'"targetType":0,"targetKey":"AdminComponent","targetAction":"SHUTDOWN",' \
-                           b'"payLoadType":0,"payload":""}'
-
-        self.protocol.send_all(self.s, shutdown_message)
-        self.s.close()
-        self.s = None
+        self.app_reg.get_service("network_service").shutdown()
         self.statusbar.showMessage("Phase: not connected")
         self.connect_button.setEnabled(True)
         self.admin_button.setEnabled(False)
         self.shutdown_button.setEnabled(False)
         if self.admin_window is not None:
             self.admin_window.close()
+        QtWidgets.qApp.quit()
 
 
-# make this an executable stand-alone
-if __name__ == "__main__":
-    import sys
-
-    app = QtWidgets.QApplication(sys.argv)
-    MainWindow = QtWidgets.QMainWindow()
-    ui = UiMainWindow(MainWindow)
-    MainWindow.show()
-    sys.exit(app.exec_())

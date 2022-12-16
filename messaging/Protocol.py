@@ -1,7 +1,7 @@
-import base64
 import os
 import struct
 from enum import Enum
+from socket import MSG_PEEK
 
 from Crypto.Cipher import AES
 from cryptography.hazmat.primitives import serialization, hashes
@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
-from services.properties import PropertiesService
+from messaging.MessageCreator import MessageCreator
 
 
 class Phase(Enum):
@@ -65,8 +65,10 @@ class Protocol:
         return plaintext
 
     def login_to_subspace(self, socket):
-        login_message = PropertiesService.create_socket_message("ui_login_1", "ConnectionHandler", "LOGON",
-                                                                "{ \"userid\": \"9\", \"password\": \"letmein\" }")
+        login_message = MessageCreator.create_socket_message("ui_login_1", "ConnectionHandler", "LOGON",
+                                                                "{ \"UserName\": \"AdminGUI User\", \"UserId\": "
+                                                                "\"8\", \"Password\": "
+                                                                "\"letmein\" }")
         self.send_all(socket, login_message)
 
     def connect_as_client(self, socket):
@@ -87,7 +89,7 @@ class Protocol:
         elif self._opts.phase == Phase.KEY_EXCHANGE_CLIENT:
             self.send_all(socket, self._opts.public_key.public_bytes(
                 encoding=serialization.Encoding.PEM,
-                format=serialization.PublicFormat.SubjectPublicKeyInfo), expect_response=False)
+                format=serialization.PublicFormat.SubjectPublicKeyInfo))
             self._opts.phase = Phase.SHARED_SECRET
             return False
 
@@ -101,37 +103,50 @@ class Protocol:
             self._opts.phase = Phase.COMPLETE
             return True
 
+    def connect_as_server(self, socket):
+        if not self._opts.use_encryption:
+            self._opts.phase = Phase.COMPLETE
+            return True
+
     # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
-    def send_all(self, socket, message, expect_response=True):
+    def send_all(self, socket, message):
         if self._opts.shared_secret is not None and self._opts.use_encryption is True:
             data = self.encrypt_aes_gcm(message, self._opts.shared_secret)
             message = data[1] + data[0] + data[2]
 
         socket.sendall(struct.pack("<1I", len(message)) + message)
-        if expect_response:
-            resp = self.recv_all(socket)
-            print(resp)
-            return resp
 
     def recv_all(self, socket):
-        buffer_size = 4096
-        leng_tup = struct.unpack_from("<1I", socket.recv(4))
-        leng = leng_tup[0]
+        try:
+            pkt = socket.recv(4, MSG_PEEK)
+            x = len(pkt)
+            if x < 4:
+                return None
 
-        if leng < buffer_size:
-            resp = socket.recv(leng)
-            if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-                resp = self.decrypt_aes_gcm(resp, self._opts.shared_secret)
-            return resp
+            buffer_size = 4096
+            leng_tup = struct.unpack_from("<1I", socket.recv(4))
+            leng = leng_tup[0]
 
-        resp = b''
-        while leng > 0:
-            data_chunk = socket.recv(buffer_size)
-            resp += data_chunk
-            leng -= buffer_size
             if leng < buffer_size:
-                buffer_size = leng
+                message = socket.recv(leng)
+                if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                    message = self.decrypt_aes_gcm(message, self._opts.shared_secret)
+                return message
 
-        if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-            resp = self.decrypt_aes_gcm(resp, self._opts.shared_secret)
-        return resp
+            message = b''
+            while leng > 0:
+                data_chunk = socket.recv(buffer_size)
+                message += data_chunk
+                leng -= buffer_size
+                if leng < buffer_size:
+                    buffer_size = leng
+
+            if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                message = self.decrypt_aes_gcm(message, self._opts.shared_secret)
+            return message
+
+        except (BrokenPipeError, ConnectionResetError) as e:
+            print("-------- ERROR --------")
+            print(e)
+            print("-------- ERROR --------")
+            return None
