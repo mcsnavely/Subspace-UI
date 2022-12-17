@@ -3,8 +3,8 @@ import unittest
 from socket import socket, AF_INET, SOCK_STREAM
 from time import sleep
 
-from messaging.MessageMatcher import MessageMatcherBuilder
-from messaging.Protocol import Protocol
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.Protocol import Protocol
 from tests.tools.MockServer import MockServer
 
 

@@ -3,9 +3,9 @@ import json
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
-from data_transfer_objects.plugin_model import PluginBuilder
-from data_transfer_objects.user_role_model import RoleBuilder
-from messaging.MessageCreator import MessageCreator
+from controller.data_transfer_objects.plugin_model import PluginBuilder
+from controller.data_transfer_objects.user_role_model import RoleBuilder
+from controller.services.messaging.MessageCreator import MessageCreator
 
 
 class PropertiesService(QObject):

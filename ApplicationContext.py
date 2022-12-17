@@ -1,23 +1,25 @@
-from messaging.MessageMatcher import MessageMatcherBuilder
-from messaging.Protocol import Protocol
-from services.NetworkService import NetworkService
-from services.PropertiesService import PropertiesService
+from controller.main_controller import MainController
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.Protocol import Protocol
+from controller.services.NetworkService import NetworkService
+from controller.services.PropertiesService import PropertiesService
 
 
-class ApplicationRegistry:
-    __instance = None
+class ApplicationContext:
 
     def __init__(self, use_encryption=False):
-        self.__services = dict()
-        ApplicationRegistry.__instance = self
         self.__protocol = Protocol(use_encryption=use_encryption)
+        self.__services = dict()
+        self.__controllers = dict()
 
         network_service = NetworkService(self.__protocol)
         properties_service = PropertiesService(network_service)
 
-        network_service.add_message_listener(
-            MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
-            network_service.received_logon_response)
+        self.__controllers["main_controller"] = MainController(network_service)
+
+
+
+# -----
 
         network_service.add_message_listener(
             MessageMatcherBuilder(False).having("targetAction", "GET_GROUP_PROPERTIES").having("requestId", "plugins_1").build(),
@@ -30,18 +32,11 @@ class ApplicationRegistry:
         self.__services["network_service"] = network_service
         self.__services["properties_service"] = properties_service
 
-    @staticmethod
-    def get_instance():
-        return ApplicationRegistry.__instance
-
     def get_service(self, name):
         return self.__services[name]
 
-    def reset(self):
-        self.__protocol = None
-        self.__services.clear()
-        self.__services = None
-        ApplicationRegistry.__instance = None
+    def get_controller(self, name):
+        return self.__controllers[name]
 
     def close(self):
         self.__services["network_service"].close()

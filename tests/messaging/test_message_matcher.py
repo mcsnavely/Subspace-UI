@@ -2,7 +2,7 @@ import base64
 import json
 import unittest
 
-from messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 
 
 class DummyMessage:

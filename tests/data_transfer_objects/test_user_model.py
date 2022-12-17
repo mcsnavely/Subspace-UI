@@ -1,6 +1,6 @@
 import unittest
 
-from data_transfer_objects.user_model import UserBuilder
+from controller.data_transfer_objects.user_model import UserBuilder
 
 
 # TODO: Add more unit tests!

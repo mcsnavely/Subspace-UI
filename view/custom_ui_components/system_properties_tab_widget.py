@@ -1,7 +1,7 @@
 from PyQt5 import QtWidgets, QtCore
 
-from custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
-from data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties
+from view.custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
+from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties
 
 
 def find_value_in_properties(properties_list, property_name):

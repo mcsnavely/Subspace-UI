@@ -1,6 +1,6 @@
 import unittest
 
-from data_transfer_objects.system_properties import SystemPropertiesBuilder
+from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder
 
 
 class TestSystemProperties(unittest.TestCase):

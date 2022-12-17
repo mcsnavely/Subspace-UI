@@ -1,6 +1,6 @@
 import unittest
 
-from data_transfer_objects.user_role_model import RoleBuilder
+from controller.data_transfer_objects.user_role_model import RoleBuilder
 
 
 class TestUserRoleModel(unittest.TestCase):

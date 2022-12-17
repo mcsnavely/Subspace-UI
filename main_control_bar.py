@@ -1,22 +1,24 @@
+from time import sleep
+
 from PyQt5 import QtCore, QtWidgets
 
-from ApplicationRegistry import ApplicationRegistry
 from admin_main_ui import UiAdminWindow
+from model.NetworkStatusModel import NetworkStatusModel
 
 
 class UiMainWindow(object):
 
-    def __init__(self, MainWindow):
-        self.app_reg = ApplicationRegistry.get_instance()
-
+    def __init__(self, main_window, context):
+        self.__context = context
+        self.__controller = context.get_controller("main_controller")
         self.admin_window = None
 
-        MainWindow.setObjectName("MainWindow")
-        MainWindow.setFixedSize(451, 74)
-        MainWindow.setWindowOpacity(0.9)
-        MainWindow.setWindowTitle("Sub-Space")
+        main_window.setObjectName("MainWindow")
+        main_window.setFixedSize(451, 74)
+        main_window.setWindowOpacity(0.9)
+        main_window.setWindowTitle("Sub-Space")
 
-        self.centralwidget = QtWidgets.QWidget(MainWindow)
+        self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
 
         self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
@@ -37,23 +39,22 @@ class UiMainWindow(object):
         self.admin_button.clicked.connect(self.admin_on_click)
         self.admin_button.setText("Admin")
 
-        MainWindow.setCentralWidget(self.centralwidget)
+        main_window.setCentralWidget(self.centralwidget)
 
-        self.statusbar = QtWidgets.QStatusBar(MainWindow)
+        self.statusbar = QtWidgets.QStatusBar(main_window)
         self.statusbar.setObjectName("statusbar")
         self.statusbar.showMessage("Phase: not connected")
-        MainWindow.setStatusBar(self.statusbar)
+        main_window.setStatusBar(self.statusbar)
 
         self.connect_button.setEnabled(True)
         self.shutdown_button.setEnabled(False)
         self.admin_button.setEnabled(False)
 
-        QtCore.QMetaObject.connectSlotsByName(MainWindow)
-
-        self.app_reg.get_service("network_service").ready_status_changed.connect(self.connected_status_change)
+        QtCore.QMetaObject.connectSlotsByName(main_window)
+        self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
 
     def connected_status_change(self):
-        if self.app_reg.get_service("network_service").is_ready():
+        if self.__controller.network_status_model.connected:
             self.statusbar.showMessage("Phase: connected")
             self.connect_button.setEnabled(False)
             self.shutdown_button.setEnabled(True)
@@ -65,21 +66,19 @@ class UiMainWindow(object):
             self.admin_button.setEnabled(False)
 
     def connect_on_click(self):
-        self.app_reg.get_service("network_service").connect_to_subspace("127.0.0.1", 700)
+        self.__controller.connect_to_subspace("127.0.0.1", 700)
 
     def admin_on_click(self):
         if self.admin_window is None:
+            # todo -- pass in network and properties services
             self.admin_window = UiAdminWindow(self.s, self.protocol)
         self.admin_window.show()
 
     def shutdown_on_click(self):
-        self.app_reg.get_service("network_service").shutdown()
-        self.statusbar.showMessage("Phase: not connected")
-        self.connect_button.setEnabled(True)
-        self.admin_button.setEnabled(False)
-        self.shutdown_button.setEnabled(False)
+        self.__controller.shutdown()
         if self.admin_window is not None:
             self.admin_window.close()
+        sleep(1)
         QtWidgets.qApp.quit()
 
 

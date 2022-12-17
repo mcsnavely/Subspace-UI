@@ -3,9 +3,9 @@ import unittest
 from time import sleep
 from unittest import mock
 
-from messaging.MessageMatcher import MessageMatcherBuilder
-from messaging.MinimalProtocol import MinimalProtocol
-from messaging.SocketMonitor import SocketMonitor
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.MinimalProtocol import MinimalProtocol
+from controller.services.messaging.SocketMonitor import SocketMonitor
 
 
 class TestSocketMonitor(unittest.TestCase):

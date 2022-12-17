@@ -1,6 +1,6 @@
 import unittest
 
-from data_transfer_objects.plugin_model import PluginBuilder
+from controller.data_transfer_objects.plugin_model import PluginBuilder
 
 
 class TestPluginModel(unittest.TestCase):

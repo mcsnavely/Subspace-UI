@@ -1,6 +1,6 @@
 from PyQt5 import QtWidgets
 
-from ApplicationRegistry import ApplicationRegistry
+from ApplicationContext import ApplicationContext
 from main_control_bar import UiMainWindow
 
 
@@ -8,10 +8,10 @@ from main_control_bar import UiMainWindow
 if __name__ == "__main__":
     import sys
 
-    ApplicationRegistry(use_encryption=True)
-
+    context = ApplicationContext(use_encryption=True)
     app = QtWidgets.QApplication(sys.argv)
     MainWindow = QtWidgets.QMainWindow()
-    ui = UiMainWindow(MainWindow)
+
+    ui = UiMainWindow(MainWindow, context)
     MainWindow.show()
     sys.exit(app.exec_())

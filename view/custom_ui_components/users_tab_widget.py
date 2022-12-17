@@ -6,8 +6,8 @@ from PyQt5 import QtWidgets, QtCore
 
 from PyQt5.QtWidgets import QListWidgetItem
 
-from custom_ui_components.list_item_mover_button import ListItemMoverButton
-from data_transfer_objects.user_model import UserBuilder
+from view.custom_ui_components.list_item_mover_button import ListItemMoverButton
+from controller.data_transfer_objects.user_model import UserBuilder
 
 
 class UsersTab(QtWidgets.QWidget):

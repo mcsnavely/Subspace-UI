@@ -5,10 +5,10 @@ from PyQt5 import QtWidgets
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
-from ApplicationRegistry import ApplicationRegistry
+from ApplicationContext import ApplicationContext
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.Protocol import Protocol
 from main_control_bar import UiMainWindow
-from messaging.MessageMatcher import MessageMatcherBuilder
-from messaging.Protocol import Protocol
 from tests.tools.MockServer import MockServer
 
 
@@ -45,23 +45,21 @@ def test_logon(qtbot):
          create_response_message(target_action="LOGON", response_code=0))
     ]
     server = start_server(matcher_response_list)
+    context = ApplicationContext(use_encryption=False)
 
     try:
-        ApplicationRegistry()
-        assert ApplicationRegistry.get_instance() is not None
-
         main_window = QtWidgets.QMainWindow()
-        widget = UiMainWindow(main_window)
+        widget = UiMainWindow(main_window, context)
         qtbot.addWidget(main_window)
         main_window.show()
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitSignal(ApplicationRegistry.get_instance().get_service("network_service").ready_status_changed)
+        qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qApp.processEvents()
         assert widget.statusbar.currentMessage() == "Phase: connected"
 
     finally:
         # CLIENT SOCKET MUST CLOSE FIRST OR IT WILL HANG FOREVER
-        ApplicationRegistry.get_instance().close()
+        context.close()
         server.shutdown()
 
 
@@ -71,17 +69,15 @@ def test_logon_and_shutdown(qtbot):
          create_response_message(target_action="LOGON", response_code=0))
     ]
     server = start_server(matcher_response_list)
+    context = ApplicationContext(use_encryption=False)
 
     try:
-        ApplicationRegistry()
-        assert ApplicationRegistry.get_instance() is not None
-
         main_window = QtWidgets.QMainWindow()
-        widget = UiMainWindow(main_window)
+        widget = UiMainWindow(main_window, context)
         qtbot.addWidget(main_window)
         main_window.show()
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitSignal(ApplicationRegistry.get_instance().get_service("network_service").ready_status_changed)
+        qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qApp.processEvents()
         assert widget.statusbar.currentMessage() == "Phase: connected"
         qtbot.mouseClick(widget.shutdown_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -89,5 +85,5 @@ def test_logon_and_shutdown(qtbot):
 
     finally:
         # CLIENT SOCKET MUST CLOSE FIRST OR IT WILL HANG FOREVER
-        ApplicationRegistry.get_instance().close()
+        context.close()
         server.shutdown()
