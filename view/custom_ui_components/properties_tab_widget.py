@@ -2,17 +2,11 @@ from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtWidgets import QTableWidgetItem
 
 
-def populate_id_in_table_row(table_widget, payload, row):
-    table_widget.setItem(row, 0, QTableWidgetItem(str(payload["Properties"][row]["Id"])))
-    table_widget.item(row, 0).setFlags(QtCore.Qt.ItemIsEnabled)
-    table_widget.setItem(row, 1, QTableWidgetItem(payload["Properties"][row]["Name"]))
-
-
 class PropertiesTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, admin_controller):
         super().__init__()
-        self.service = service
+        self.__controller = admin_controller
         self.is_accepting_user_input = False
         self.setObjectName("properties_tab")
 
@@ -55,17 +49,28 @@ class PropertiesTab(QtWidgets.QWidget):
         horizontal_layout.addWidget(delete_button)
 
         tab_widget.addTab(self, "Properties")
+
+        self.__controller.properties_model.properties_model_changed.connect(self.properties_change)
         self.get_properties()
+
+    @staticmethod
+    def populate_id_in_table_row(table_widget, received_properties, row):
+        table_widget.setItem(row, 0, QTableWidgetItem(str(received_properties[row]["Id"])))
+        table_widget.item(row, 0).setFlags(QtCore.Qt.ItemIsEnabled)
+        table_widget.setItem(row, 1, QTableWidgetItem(received_properties[row]["Name"]))
 
     def get_properties(self):
         self.is_accepting_user_input = False
-        payload = self.service.read_properties_by_group("properties")
-        if payload["Properties"] is not None:
-            self.table_widget.setRowCount(len(payload["Properties"]))
-            for i in range(len(payload["Properties"])):
-                populate_id_in_table_row(self.table_widget, payload, i)
+        self.__controller.get_properties().read_properties_by_group("properties")
+
+    def properties_change(self):
+        received_properties = self.__controller.system_props_model.contents
+        if received_properties is not None:
+            self.table_widget.setRowCount(len(received_properties))
+            for i in range(len(received_properties)):
+                PropertiesTab.populate_id_in_table_row(self.table_widget, received_properties, i)
                 self.table_widget.item(i, 1).setFlags(QtCore.Qt.ItemIsEnabled)
-                self.table_widget.setItem(i, 2, QTableWidgetItem(payload["Properties"][i]["Value"]))
+                self.table_widget.setItem(i, 2, QTableWidgetItem(received_properties[i]["Value"]))
                 self.table_widget.setRowHeight(i, 10)
 
         self.table_widget.resizeColumnsToContents()
@@ -75,16 +80,16 @@ class PropertiesTab(QtWidgets.QWidget):
         name, name_done = QtWidgets.QInputDialog.getText(self, 'Add Property Name', 'Property Name:')
         value, value_done = QtWidgets.QInputDialog.getText(self, 'Add Property Value', 'Property Value:')
         if name_done and value_done and name != "" and value != "":
-            self.service.send_add_property(name, value)
+            self.__controller.add_property(name, value)
             self.get_properties()
 
     def delete_property(self):
-        self.service.send_delete_property(self.table_widget.item(self.table_widget.selectedItems()[0].row(), 1).text())
+        self.__controller.delete_property(self.table_widget.item(self.table_widget.selectedItems()[0].row(), 1).text())
         self.get_properties()
 
     def property_cell_modified(self, item):
         if self.is_accepting_user_input and item.column() == 2:
-            self.service.send_update_property(
+            self.__controller.update_property(
                 self.table_widget.item(item.row(), 0).text(),
                 self.table_widget.item(item.row(), 1).text(),
                 item.text())

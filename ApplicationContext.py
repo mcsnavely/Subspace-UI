@@ -1,4 +1,5 @@
-from controller.main_controller import MainController
+from controller.AdminController import AdminController
+from controller.MainController import MainController
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from controller.services.NetworkService import NetworkService
@@ -16,7 +17,7 @@ class ApplicationContext:
         properties_service = PropertiesService(network_service)
 
         self.__controllers["main_controller"] = MainController(network_service)
-
+        self.__controllers["admin_controller"] = AdminController(properties_service)
 
 
 # -----

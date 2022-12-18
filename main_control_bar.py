@@ -3,7 +3,6 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets
 
 from admin_main_ui import UiAdminWindow
-from model.NetworkStatusModel import NetworkStatusModel
 
 
 class UiMainWindow(object):
@@ -70,8 +69,7 @@ class UiMainWindow(object):
 
     def admin_on_click(self):
         if self.admin_window is None:
-            # todo -- pass in network and properties services
-            self.admin_window = UiAdminWindow(self.s, self.protocol)
+            self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"))
         self.admin_window.show()
 
     def shutdown_on_click(self):
@@ -80,5 +78,3 @@ class UiMainWindow(object):
             self.admin_window.close()
         sleep(1)
         QtWidgets.qApp.quit()
-
-

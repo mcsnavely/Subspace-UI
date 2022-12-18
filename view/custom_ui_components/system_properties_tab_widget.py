@@ -1,33 +1,14 @@
 from PyQt5 import QtWidgets, QtCore
 
 from view.custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
-from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties
-
-
-def find_value_in_properties(properties_list, property_name):
-    for i in range(len(properties_list)):
-        if properties_list[i]["Name"] == property_name:
-            return properties_list[i]["Id"], properties_list[i]["Value"]
-    return None
-
-
-def extract_system_property_model(payload):
-    builder = SystemPropertiesBuilder()
-    return builder.with_system_name(*find_value_in_properties(payload["Properties"], "SystemName")) \
-        .with_system_banner(*find_value_in_properties(payload["Properties"], "SystemBanner")) \
-        .with_system_information(*find_value_in_properties(payload["Properties"], "SystemInfo")) \
-        .with_description(*find_value_in_properties(payload["Properties"], "SystemDescription")) \
-        .with_owner_name(*find_value_in_properties(payload["Properties"], "OwnerName")) \
-        .with_owner_avatar(*find_value_in_properties(payload["Properties"], "OwnerAvatar")) \
-        .with_subspace_version(*find_value_in_properties(payload["Properties"], "SubspaceVersion")) \
-        .build()
+from controller.data_transfer_objects.system_properties import SystemProperties
 
 
 class SystemPropertiesTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, admin_controller):
         super().__init__()
-        self.service = service
+        self.__controller = admin_controller
         self.system_properties = None
         self.setObjectName("system_tab")
         self.setAcceptDrops(True)
@@ -118,11 +99,12 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         owner_name_edit.setObjectName("owner_name_edit")
 
         tab_widget.addTab(self, "System")
-        self.get_system_properties()
 
-    def get_system_properties(self):
-        payload = self.service.read_properties_by_group("system")
-        self.system_properties = extract_system_property_model(payload)
+        self.__controller.system_props_model.system_properties_model_changed.connect(self.system_properties_change)
+        self.__controller.get_system_properties()
+
+    def system_properties_change(self):
+        self.system_properties = self.__controller.system_props_model.contents
 
         self.system_name_edit.setPlainText(self.system_properties.get_system_name()[1])
         self.system_description_edit.setPlainText(self.system_properties.get_description()[1])
@@ -152,5 +134,5 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         new_system_properties.set_owner_avatar(
             self.system_properties.get_owner_avatar()[0], self.owner_avatar_view.image_to_base64())
 
-        if self.service.send_update_system_info(self.system_properties, new_system_properties):
-            self.get_system_properties()
+        if self.__controller.update_system_properties(self.system_properties, new_system_properties):
+            self.__controller.get_system_properties()

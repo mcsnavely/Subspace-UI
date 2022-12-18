@@ -1,0 +1,39 @@
+import socket
+
+from PyQt5.QtCore import QObject
+
+
+class BaseTcpService(QObject):
+
+    def __init__(self, protocol):
+        super().__init__()
+        self._ready = False
+        self._socket = None
+        self._protocol = protocol
+        self._socket_monitor = None
+
+    def connect(self, address, port):
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        print("Socket successfully created")
+
+        self._socket.settimeout(5)
+        self._socket.connect((address, port))
+        print("Socket successfully connected")
+        self._ready = True
+        self._handshake()
+
+    def _handshake(self):
+        done = False
+        while not done:
+            done = self._protocol.connect_as_client(self._socket)
+
+    def is_ready(self) -> bool:
+        return self._ready
+
+    def close(self) -> None:
+        self._ready = False
+        self._socket_monitor.stop_listening()
+        self._socket.close()
+
+    def set_protocol(self, protocol):
+        self._protocol = protocol

@@ -19,7 +19,6 @@ class MainController:
 
     def received_logon_response(self, resp):
         resp = json.loads(resp)
-
         if resp["responseCode"] == 0:
             self.__network_status_model.connected = True
         else:

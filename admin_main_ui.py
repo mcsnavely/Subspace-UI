@@ -12,7 +12,7 @@ from view.custom_ui_components.users_tab_widget import UsersTab
 
 class UiAdminWindow(QWidget):
 
-    def __init__(self):
+    def __init__(self, admin_controller):
         super().__init__()
 
         self.setObjectName("AdminWindow")
@@ -29,11 +29,12 @@ class UiAdminWindow(QWidget):
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
-        SystemPropertiesTab(self.tab_widget, service)
-        PropertiesTab(self.tab_widget, service)
-        PluginsTab(self.tab_widget, service)
-        UsersTab(self.tab_widget, service)
-        UserRolesTab(self.tab_widget, service)
+        # todo -- convert the following tabs to the new MVC architecture
+        SystemPropertiesTab(self.tab_widget, admin_controller)  # [X] model, [X] view, [X] controller, [X] service
+        PropertiesTab(self.tab_widget, admin_controller)        # [X] model, [X] view, [X] controller, [X] service
+        PluginsTab(self.tab_widget, service)                    # [ ] model, [ ] view, [ ] controller, [ ] service
+        UsersTab(self.tab_widget, service)                      # [ ] model, [ ] view, [ ] controller, [ ] service
+        UserRolesTab(self.tab_widget, service)                  # [ ] model, [ ] view, [ ] controller, [ ] service
 
         self.tab_widget.setCurrentIndex(0)
         QtCore.QMetaObject.connectSlotsByName(self)
