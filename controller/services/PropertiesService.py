@@ -3,8 +3,6 @@ import json
 
 from PyQt5.QtCore import pyqtSignal
 
-from controller.data_transfer_objects.plugin_model import PluginBuilder
-from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.BaseService import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 
@@ -16,71 +14,6 @@ class PropertiesService(BaseService):
 
     def __init__(self, network):
         super().__init__(network)
-
-        # self.__roles = None
-        # self.request_properties_by_group("roles")
-        # self.__plugins = None
-        # self.request_properties_by_group("plugins")
-
-    def received_plugins_response(self, resp):
-        resp_json = json.loads(resp)
-        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
-        payload = json.loads(resp_json["payload"])
-
-        plugins = {}
-        print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
-                plugin_data = json.loads(decoded_value)
-
-                plugin = PluginBuilder()\
-                    .with_id(str(payload["Properties"][i]["Id"]))\
-                    .with_name(payload["Properties"][i]["Name"])\
-                    .with_version(plugin_data["Version"])\
-                    .with_key(plugin_data["Key"])\
-                    .with_description(plugin_data["Description"])\
-                    .build()
-
-                plugins[plugin.Id] = plugin
-            self.plugins_changed.emit(self.__plugins)
-
-    def received_roles_response(self, resp):
-        resp_json = json.loads(resp)
-        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
-        payload = json.loads(resp_json["payload"])
-
-        roles = {}
-        print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
-                role_data = json.loads(decoded_value)
-
-                role = RoleBuilder() \
-                    .with_id(str(payload["Properties"][i]["Id"])) \
-                    .with_name(payload["Properties"][i]["Name"]) \
-                    .enabled(role_data.get("Enabled")) \
-                    .with_date_created(role_data.get("DateCreated")) \
-                    .super_admin(role_data.get("SuperAdmin")) \
-                    .view_props(role_data.get("ViewProps")) \
-                    .edit_props(role_data.get("EditProps")) \
-                    .view_feeds(role_data.get("ViewFeeds")) \
-                    .subscribe_feeds(role_data.get("SubscribeFeeds")) \
-                    .view_messages(role_data.get("ViewMessages")) \
-                    .post_messages(role_data.get("PostMessages")) \
-                    .user_lookup(role_data.get("UserLookup")) \
-                    .all_plugins(role_data.get("AllPlugins")) \
-                    .connect_remotely(role_data.get("ConnectRemotely")) \
-                    .limit_conn_time(role_data.get("LimitConnTime")) \
-                    .minutes_limit(role_data.get("MinutesLimit")) \
-                    .limit_daily_conns(role_data.get("LimitDailyConns")) \
-                    .max_daily_conns(role_data.get("MaxDailyConns")) \
-                    .accessible_plugins(role_data.get("AccessiblePlugins")) \
-                    .build()
-
-                roles[role.Id] = role
-            self.roles_changed.emit(self.__roles)
 
     def send_add_role(self, new_role):
         payload = '{"PropertyName":"","GroupId":0,"GroupName":"Testing","Properties":[{' \

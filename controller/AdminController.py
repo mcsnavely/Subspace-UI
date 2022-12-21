@@ -1,6 +1,10 @@
+import base64
 import json
 
+from controller.data_transfer_objects.plugin_model import PluginBuilder
 from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties
+from controller.data_transfer_objects.user_model import UserBuilder
+from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from model.PluginsModel import PluginsModel
 from model.PropertiesModel import PropertiesModel
@@ -31,6 +35,20 @@ class AdminController:
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_properties_response)
+
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "plugins")
+            .having("targetAction", "GET_GROUP_PROPERTIES")
+            .build(),
+            self.received_plugins_response)
+
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "users")
+            .having("targetAction", "GET_GROUP_PROPERTIES")
+            .build(),
+            self.received_users_response)
 
     @staticmethod
     def find_value_in_properties(properties_list, property_name):
@@ -82,6 +100,128 @@ class AdminController:
 
     def delete_property(self, name):
         self.__prop_service.send_delete_property(name)
+
+    def get_plugins(self):
+        self.__prop_service.request_properties_by_group("plugins")
+
+    def received_plugins_response(self, resp):
+        resp_json = json.loads(resp)
+        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
+        payload = json.loads(resp_json["payload"])
+
+        plugins = {}
+        print(payload)
+        if payload["Properties"] is not None:
+            for i in range(len(payload["Properties"])):
+                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+                plugin_data = json.loads(decoded_value)
+
+                plugin = PluginBuilder()\
+                    .with_id(str(payload["Properties"][i]["Id"]))\
+                    .with_name(payload["Properties"][i]["Name"])\
+                    .with_version(plugin_data["Version"])\
+                    .with_key(plugin_data["Key"])\
+                    .with_description(plugin_data["Description"])\
+                    .build()
+
+                plugins[plugin.Id] = plugin
+            self.__plugins_model.contents = plugins
+
+    def add_plugin(self, name, version, key, description):
+        self.__prop_service.send_add_plugin(name, version, key, description)
+
+    def update_plugin(self, plugin_id, name, version, key, description):
+        self.__prop_service.send_update_plugin(plugin_id, name, version, key, description)
+
+    def delete_plugin(self, name):
+        self.__prop_service.send_delete_plugin(name)
+
+    def get_users(self):
+        self.__prop_service.read_properties_by_group("users")
+
+    def received_users_response(self, resp):
+        resp = json.loads(resp)
+        payload = resp["payload"]
+        users = []
+        print(payload)
+        if payload["Properties"] is not None:
+            for i in range(len(payload["Properties"])):
+                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+                user_data = json.loads(decoded_value)
+
+                user = UserBuilder() \
+                    .with_id(str(payload["Properties"][i]["Id"])) \
+                    .with_first_name(user_data.get("FirstName")) \
+                    .with_last_name(user_data.get("LastName")) \
+                    .with_ip_address(user_data.get("IpAddress")) \
+                    .with_first_log_in(user_data.get("FirstLogIn")) \
+                    .with_last_log_in(user_data.get("LastLogIn")) \
+                    .exclude_from_lookup(user_data.get("ExcludeFromLookup")) \
+                    .banned(user_data.get("Banned")) \
+                    .black_listed(user_data.get("BlackListed")) \
+                    .with_role_ids(user_data.get("AssignedRoleIds")) \
+                    .build()
+
+                users.append(user)
+            self.__users_model.contents = users
+
+    def add_user(self, new_user):
+        self.__prop_service.send_add_user(new_user)
+
+    def update_user(self, updated_user):
+        self.__prop_service.send_update_user(updated_user)
+
+    def delete_user(self, name):
+        self.__prop_service.send_delete_user(name)
+
+    def get_roles(self):
+        self.__prop_service.request_properties_by_group("roles")
+
+    def received_roles_response(self, resp):
+        resp_json = json.loads(resp)
+        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
+        payload = json.loads(resp_json["payload"])
+
+        roles = {}
+        print(payload)
+        if payload["Properties"] is not None:
+            for i in range(len(payload["Properties"])):
+                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+                role_data = json.loads(decoded_value)
+
+                role = RoleBuilder() \
+                    .with_id(str(payload["Properties"][i]["Id"])) \
+                    .with_name(payload["Properties"][i]["Name"]) \
+                    .enabled(role_data.get("Enabled")) \
+                    .with_date_created(role_data.get("DateCreated")) \
+                    .super_admin(role_data.get("SuperAdmin")) \
+                    .view_props(role_data.get("ViewProps")) \
+                    .edit_props(role_data.get("EditProps")) \
+                    .view_feeds(role_data.get("ViewFeeds")) \
+                    .subscribe_feeds(role_data.get("SubscribeFeeds")) \
+                    .view_messages(role_data.get("ViewMessages")) \
+                    .post_messages(role_data.get("PostMessages")) \
+                    .user_lookup(role_data.get("UserLookup")) \
+                    .all_plugins(role_data.get("AllPlugins")) \
+                    .connect_remotely(role_data.get("ConnectRemotely")) \
+                    .limit_conn_time(role_data.get("LimitConnTime")) \
+                    .minutes_limit(role_data.get("MinutesLimit")) \
+                    .limit_daily_conns(role_data.get("LimitDailyConns")) \
+                    .max_daily_conns(role_data.get("MaxDailyConns")) \
+                    .accessible_plugins(role_data.get("AccessiblePlugins")) \
+                    .build()
+
+                roles[role.Id] = role
+            self.__roles_model.contents = roles
+
+    def add_role(self, new_role):
+        self.__prop_service.send_add_role(new_role)
+
+    def update_role(self, updated_role):
+        self.__prop_service.send_update_role(updated_role)
+
+    def delete_role(self, name):
+        self.__prop_service.send_delete_role(name)
 
     @property
     def system_props_model(self) -> SystemPropertiesModel:

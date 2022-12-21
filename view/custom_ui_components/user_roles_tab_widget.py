@@ -1,6 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
 
-
 from PyQt5.QtWidgets import QListWidgetItem
 
 from view.custom_ui_components.list_item_mover_button import ListItemMoverButton
@@ -10,9 +9,9 @@ from utils.utilities import extract_id_from_label, build_id_name_label, get_now_
 
 class UserRolesTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, admin_controller):
         super().__init__()
-        self.service = service
+        self.__controller = admin_controller
 
         self.setObjectName("user_roles_tab")
         tab_widget.addTab(self, "User Roles")
@@ -181,13 +180,15 @@ class UserRolesTab(QtWidgets.QWidget):
         unaccessible_plugins_list.setGeometry(QtCore.QRect(540, 460, 341, 321))
         unaccessible_plugins_list.setObjectName("unaccessible_plugins_list")
 
-        access_plugin_add_button = ListItemMoverButton(role_group_box, self.unaccessible_plugins_list, self.accessible_plugins_list)
+        access_plugin_add_button = ListItemMoverButton(role_group_box, self.unaccessible_plugins_list,
+                                                       self.accessible_plugins_list)
         self.access_plugin_add_button = access_plugin_add_button
         access_plugin_add_button.setGeometry(QtCore.QRect(400, 560, 119, 26))
         access_plugin_add_button.setObjectName("access_plugin_add_button")
         access_plugin_add_button.setText("<<")
 
-        access_plugin_remove_button = ListItemMoverButton(role_group_box, self.accessible_plugins_list, self.unaccessible_plugins_list)
+        access_plugin_remove_button = ListItemMoverButton(role_group_box, self.accessible_plugins_list,
+                                                          self.unaccessible_plugins_list)
         self.access_plugin_remove_button = access_plugin_remove_button
         access_plugin_remove_button.setGeometry(QtCore.QRect(400, 590, 119, 26))
         access_plugin_remove_button.setObjectName("access_plugin_remove_button")
@@ -227,14 +228,14 @@ class UserRolesTab(QtWidgets.QWidget):
         view_feeds_checkbox.setObjectName("view_feeds_checkbox")
         view_feeds_checkbox.setText("View Feeds")
 
-        self.roles_changed(self.service.get_roles())
-        self.service.roles_changed.connect(self.roles_changed)
+        self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
+        self.__controller.get_roles()
 
-        self.plugins_changed(self.service.get_plugins())
-        self.service.plugins_changed.connect(self.plugins_changed)
+        self.__controller.plugins_model.plugins_model_changed.connect(self.plugins_change)
+        self.__controller.get_plugins()
 
-    def roles_changed(self, new_roles):
-        self.roles = new_roles
+    def roles_change(self):
+        self.roles = self.__controller.roles_model.contents
         if self.roles is None:
             self.role_selection_box.clear()
             self.clear_roles_ui()
@@ -249,7 +250,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_selection_box.addItems(role_names)
         self.role_selection_box.setCurrentIndex(index)
 
-    def plugins_changed(self, new_plugins):
+    def plugins_change(self):
+        new_plugins = self.__controller.get_plugins.contents
         # remove the deleted plugin(s) from all roles
         if self.plug_ins is not None and len(self.plug_ins) > 0 and len(self.plug_ins) > len(new_plugins):
             for key in set(self.plug_ins) - set(new_plugins):
@@ -257,7 +259,7 @@ class UserRolesTab(QtWidgets.QWidget):
                 for role_id, role in self.roles.items():
                     if key in role.AccessiblePlugins:
                         role.AccessiblePlugins.remove(key)
-                        self.service.send_update_role(role)
+                        self.__controller.update_role(role)
 
         self.plug_ins = new_plugins
         self.role_selection_changed()
@@ -291,7 +293,6 @@ class UserRolesTab(QtWidgets.QWidget):
                 new_item = QListWidgetItem()
                 new_item.setText(build_id_name_label(plugin.Id, plugin.Name))
                 self.unaccessible_plugins_list.addItem(new_item)
-
 
     def role_selection_changed(self):
         if self.roles is None or len(self.roles) == 0:
@@ -382,8 +383,8 @@ class UserRolesTab(QtWidgets.QWidget):
             error_dialog = QtWidgets.QErrorMessage(self)
             error_dialog.showMessage(message)
         else:
-            self.service.send_add_role(new_role)
-            self.role_selection_box.setCurrentIndex(self.role_selection_box.count()-1)
+            self.__controller.add_role(new_role)
+            self.role_selection_box.setCurrentIndex(self.role_selection_box.count() - 1)
 
     def update_role(self):
         accessible_plugins = []
@@ -418,8 +419,7 @@ class UserRolesTab(QtWidgets.QWidget):
             error_dialog = QtWidgets.QErrorMessage(self)
             error_dialog.showMessage(message)
         else:
-            self.service.send_update_role(updated_role)
+            self.__controller.update_role(updated_role)
 
     def delete_role(self):
-        self.service.send_delete_role(self.role_name_text.toPlainText())
-
+        self.__controller.delete_role(self.role_name_text.toPlainText())

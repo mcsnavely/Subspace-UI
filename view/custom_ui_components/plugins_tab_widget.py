@@ -4,9 +4,9 @@ from PyQt5.QtWidgets import QTableWidgetItem
 
 class PluginsTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, admin_controller):
         super().__init__()
-        self.service = service
+        self.__controller = admin_controller
         self.is_accepting_user_input = False
 
         self.setObjectName("plugins_tab")
@@ -39,10 +39,11 @@ class PluginsTab(QtWidgets.QWidget):
 
         tab_widget.addTab(self, "Plug-ins")
 
-        self.plugins_changed(self.service.get_plugins())
-        self.service.plugins_changed.connect(self.plugins_changed)
+        self.__controller.plugins_model.plugin_model_changed.connect(self.plugins_change)
+        self.__controller.get_plugins()
 
-    def plugins_changed(self, new_plugins):
+    def plugins_change(self):
+        new_plugins = self.__controller.plugins_model.contents
         self.is_accepting_user_input = False
         if new_plugins is not None:
             self.plugins_table_widget.setRowCount(len(new_plugins))
@@ -68,11 +69,11 @@ class PluginsTab(QtWidgets.QWidget):
 
         if name_done and version_done and key_done and description_done and name != "" and version != "" \
                 and key != "" and description != "":
-            self.service.send_add_plugin(name, version, key, description)
+            self.__controller.add_plugin(name, version, key, description)
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
-            self.service.send_update_plugin(
+            self.__controller.update_plugin(
                 self.plugins_table_widget.item(item.row(), 0).text(),
                 self.plugins_table_widget.item(item.row(), 1).text(),
                 self.plugins_table_widget.item(item.row(), 2).text(),
@@ -83,5 +84,5 @@ class PluginsTab(QtWidgets.QWidget):
         self.plugin_delete_button.setEnabled(len(self.plugins_table_widget.selectedItems()) == 1)
 
     def delete_plugin(self):
-        self.service.send_delete_plugin(
+        self.__controller.send_delete_plugin(
             self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())

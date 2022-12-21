@@ -1,6 +1,4 @@
-import base64
 import datetime
-import json
 
 from PyQt5 import QtWidgets, QtCore
 
@@ -12,9 +10,9 @@ from controller.data_transfer_objects.user_model import UserBuilder
 
 class UsersTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, service):
+    def __init__(self, tab_widget, admin_controller):
         super().__init__()
-        self.service = service
+        self.__controller = admin_controller
         self.roles = None
         self.users = None
 
@@ -214,12 +212,14 @@ class UsersTab(QtWidgets.QWidget):
         total_users_value_label.setObjectName("total_users_value_label")
         total_users_value_label.setText("0")
 
-        self.roles_changed(self.service.get_roles())
-        self.service.roles_changed.connect(self.roles_changed)
+        self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
+        self.__controller.get_roles()
 
+        self.__controller.users_model.user_model_changed.connect(self.users_change)
         self.get_users()
 
-    def roles_changed(self, new_roles):
+    def roles_change(self):
+        new_roles = self.__controller.roles_model.contents
         # remove the deleted role(s) from all users
         if self.roles is not None and len(self.roles) > 0 and len(self.roles) > len(new_roles):
             for key in set(self.roles) - set(new_roles):
@@ -270,35 +270,20 @@ class UsersTab(QtWidgets.QWidget):
                     self.unassigned_roles_list.addItem(new_item)
 
     def get_users(self):
-        payload = self.service.read_properties_by_group("users")
-        users = []
+        self.__controller.get_users()
+
+    def users_change(self):
+        users = self.__controller.users_model.contents
         user_names = []
-        print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
-                user_data = json.loads(decoded_value)
-
-                user = UserBuilder() \
-                    .with_id(str(payload["Properties"][i]["Id"])) \
-                    .with_first_name(user_data.get("FirstName")) \
-                    .with_last_name(user_data.get("LastName")) \
-                    .with_ip_address(user_data.get("IpAddress")) \
-                    .with_first_log_in(user_data.get("FirstLogIn")) \
-                    .with_last_log_in(user_data.get("LastLogIn")) \
-                    .exclude_from_lookup(user_data.get("ExcludeFromLookup")) \
-                    .banned(user_data.get("Banned")) \
-                    .black_listed(user_data.get("BlackListed")) \
-                    .with_role_ids(user_data.get("AssignedRoleIds")) \
-                    .build()
-
+        if users is not None:
+            for user in users:
                 user_names.append(user.Id + " : " + user.FirstName + " " + user.LastName)
-                users.append(user)
 
             self.users = users
             self.user_selection_box.clear()
             self.user_selection_box.addItems(user_names)
             self.total_users_value_label.setText(str(len(users)))
+
         else:
             self.users = None
             self.clear_user_ui()
@@ -360,7 +345,7 @@ class UsersTab(QtWidgets.QWidget):
             error_dialog = QtWidgets.QErrorMessage(self)
             error_dialog.showMessage(message)
         else:
-            self.service.send_add_user(new_user)
+            self.__controller.add_user(new_user)
             self.get_users()
             self.user_selection_box.setCurrentIndex(self.user_selection_box.count()-1)
 
@@ -390,12 +375,12 @@ class UsersTab(QtWidgets.QWidget):
             error_dialog = QtWidgets.QErrorMessage(self)
             error_dialog.showMessage(message)
         else:
-            self.service.send_update_user(updated_user)
+            self.__controller.update_user(updated_user)
             index = self.user_selection_box.currentIndex()
             self.get_users()
             self.user_selection_box.setCurrentIndex(index)
 
     def delete_user(self):
-        self.service.send_delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
+        self.__controller.delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
         self.get_users()
 

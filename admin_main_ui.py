@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtWidgets import QWidget
 
@@ -29,12 +27,11 @@ class UiAdminWindow(QWidget):
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
-        # todo -- convert the following tabs to the new MVC architecture
-        SystemPropertiesTab(self.tab_widget, admin_controller)  # [X] model, [X] view, [X] controller, [X] service
-        PropertiesTab(self.tab_widget, admin_controller)        # [X] model, [X] view, [X] controller, [X] service
-        PluginsTab(self.tab_widget, service)                    # [ ] model, [ ] view, [ ] controller, [ ] service
-        UsersTab(self.tab_widget, service)                      # [ ] model, [ ] view, [ ] controller, [ ] service
-        UserRolesTab(self.tab_widget, service)                  # [ ] model, [ ] view, [ ] controller, [ ] service
+        SystemPropertiesTab(self.tab_widget, admin_controller)
+        PropertiesTab(self.tab_widget, admin_controller)
+        PluginsTab(self.tab_widget, admin_controller)
+        UsersTab(self.tab_widget, admin_controller)
+        UserRolesTab(self.tab_widget, admin_controller)
 
         self.tab_widget.setCurrentIndex(0)
         QtCore.QMetaObject.connectSlotsByName(self)
