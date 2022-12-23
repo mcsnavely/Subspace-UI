@@ -1,6 +1,7 @@
 import select
 from socket import socket, AF_INET, SOCK_STREAM
 from threading import Thread
+from time import sleep
 
 
 class MockServer:
@@ -58,6 +59,7 @@ class MockServer:
             if mr_tuple[0].matches(message):
                 print("Match found!")
                 self.__protocol.send_all(con, mr_tuple[1].encode("utf-8"))
+                print("Match sent!")
             else:
                 print("Match NOT found!")
 

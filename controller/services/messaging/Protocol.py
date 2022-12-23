@@ -2,6 +2,7 @@ import os
 import struct
 from enum import Enum
 from socket import MSG_PEEK
+from threading import Lock
 
 from Crypto.Cipher import AES
 from cryptography.hazmat.primitives import serialization, hashes
@@ -36,6 +37,7 @@ class Protocol:
 
     def __init__(self, use_encryption=False):
         super().__init__()
+        self.__lock = Lock()
         if use_encryption:
             # generate private/public key pair
             key_pair = rsa.generate_private_key(backend=default_backend(), public_exponent=65537, key_size=2048)
@@ -61,8 +63,11 @@ class Protocol:
         ciphertext = encrypted_msg[12:-16]
         auth_tag = encrypted_msg[-16:]
         aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
-        plaintext = aes_cipher.decrypt_and_verify(ciphertext, auth_tag)
-        return plaintext
+        try:
+            plaintext = aes_cipher.decrypt_and_verify(ciphertext, auth_tag)
+            return plaintext
+        except Exception as e:
+            print(e)
 
     def login_to_subspace(self, socket):
         login_message = MessageCreator.create_socket_message("ui_login_1", "ConnectionHandler", "LOGON",
@@ -110,13 +115,18 @@ class Protocol:
 
     # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
     def send_all(self, socket, message):
-        if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-            data = self.encrypt_aes_gcm(message, self._opts.shared_secret)
-            message = data[1] + data[0] + data[2]
+        self.__lock.acquire()
+        try:
+            if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                data = self.encrypt_aes_gcm(message, self._opts.shared_secret)
+                message = data[1] + data[0] + data[2]
 
-        socket.sendall(struct.pack("<1I", len(message)) + message)
+            socket.sendall(struct.pack("<1I", len(message)) + message)
+        finally:
+            self.__lock.release()
 
     def recv_all(self, socket):
+        self.__lock.acquire()
         try:
             pkt = socket.recv(4, MSG_PEEK)
             x = len(pkt)
@@ -137,7 +147,8 @@ class Protocol:
             while leng > 0:
                 data_chunk = socket.recv(buffer_size)
                 message += data_chunk
-                leng -= buffer_size
+                leng -= len(data_chunk)
+                # leng -= buffer_size
                 if leng < buffer_size:
                     buffer_size = leng
 
@@ -150,3 +161,8 @@ class Protocol:
             print(e)
             print("-------- ERROR --------")
             return None
+        except Exception as e:
+            print(e)
+            return None
+        finally:
+            self.__lock.release()

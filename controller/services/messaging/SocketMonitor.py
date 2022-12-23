@@ -42,7 +42,8 @@ class SocketMonitor:
         self.__listening = True
 
         try:
-            timeout = 0.25
+            timeout = 0
+            self.__sock.setblocking(1)
             while self.__listening:
                 # wait for input from socket...
                 input_ready, output_ready, exception_ready = select.select([self.__sock], [], [], timeout)
@@ -50,8 +51,9 @@ class SocketMonitor:
                     continue
                 for inSock in input_ready:
                     message = self.__protocol.recv_all(inSock)
-                    self.__received_messages.append(message)
-                    self.__deliver_message_to_listeners(message)
+                    if message is not None:
+                        self.__received_messages.append(message)
+                        self.__deliver_message_to_listeners(message)
 
         finally:
             self.__sock.close()

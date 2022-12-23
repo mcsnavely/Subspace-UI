@@ -66,12 +66,8 @@ class TestServerTestCase(unittest.TestCase):
         signal.signal(signal.SIGALRM, self.handler)
         signal.alarm(5)
 
-        resp = None
         try:
             resp = client_protocol.recv_all(client)
-            self.fail("a response was received when none should have been")
-        except IOError as err:
-            self.assertEqual("Timeout", str(err))
             self.assertIsNone(resp)
         finally:
             client.close()
