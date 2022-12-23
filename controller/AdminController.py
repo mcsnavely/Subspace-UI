@@ -11,6 +11,7 @@ from model.PropertiesModel import PropertiesModel
 from model.RolesModel import RolesModel
 from model.SystemPropertiesModel import SystemPropertiesModel
 from model.UsersModel import UsersModel
+from utils.utilities import decode_and_parse
 
 
 class AdminController:
@@ -50,6 +51,13 @@ class AdminController:
             .build(),
             self.received_users_response)
 
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "roles")
+            .having("targetAction", "GET_GROUP_PROPERTIES")
+            .build(),
+            self.received_roles_response)
+
     @staticmethod
     def find_value_in_properties(properties_list, property_name):
         for i in range(len(properties_list)):
@@ -76,6 +84,7 @@ class AdminController:
     def received_system_properties_response(self, resp):
         resp = json.loads(resp)
         payload = resp["payload"]
+        payload = decode_and_parse(payload)
         self.__system_props_model.contents = AdminController.extract_system_property_model(payload)
 
     def update_system_properties(self, current_system_properties, new_system_properties) -> bool:
@@ -87,7 +96,8 @@ class AdminController:
     def received_properties_response(self, resp):
         resp = json.loads(resp)
         payload = resp["payload"]
-        if len(payload["Properties"]) > 0:
+        payload = decode_and_parse(payload)
+        if payload is not None:
             self.__properties_model.contents = payload["Properties"]
         else:
             self.__properties_model.contents = []
@@ -106,8 +116,7 @@ class AdminController:
 
     def received_plugins_response(self, resp):
         resp_json = json.loads(resp)
-        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
-        payload = json.loads(resp_json["payload"])
+        payload = decode_and_parse(resp_json["payload"])
 
         plugins = {}
         print(payload)
@@ -137,11 +146,11 @@ class AdminController:
         self.__prop_service.send_delete_plugin(name)
 
     def get_users(self):
-        self.__prop_service.read_properties_by_group("users")
+        self.__prop_service.request_properties_by_group("users")
 
     def received_users_response(self, resp):
         resp = json.loads(resp)
-        payload = resp["payload"]
+        payload = decode_and_parse(resp["payload"])
         users = []
         print(payload)
         if payload["Properties"] is not None:
@@ -179,9 +188,7 @@ class AdminController:
 
     def received_roles_response(self, resp):
         resp_json = json.loads(resp)
-        resp_json["payload"] = base64.b64decode(resp_json["payload"]).decode('utf-8')
-        payload = json.loads(resp_json["payload"])
-
+        payload = decode_and_parse(resp_json["payload"])
         roles = {}
         print(payload)
         if payload["Properties"] is not None:

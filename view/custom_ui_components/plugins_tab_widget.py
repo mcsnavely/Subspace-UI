@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
 
@@ -42,6 +43,7 @@ class PluginsTab(QtWidgets.QWidget):
         self.__controller.plugins_model.plugin_model_changed.connect(self.plugins_change)
         self.__controller.get_plugins()
 
+    @pyqtSlot()
     def plugins_change(self):
         new_plugins = self.__controller.plugins_model.contents
         self.is_accepting_user_input = False
@@ -84,5 +86,5 @@ class PluginsTab(QtWidgets.QWidget):
         self.plugin_delete_button.setEnabled(len(self.plugins_table_widget.selectedItems()) == 1)
 
     def delete_plugin(self):
-        self.__controller.send_delete_plugin(
+        self.__controller.delete_plugin(
             self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())

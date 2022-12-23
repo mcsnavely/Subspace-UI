@@ -1,5 +1,5 @@
 
-Main class to run: SubSpace_Gui.py
+Main class to run: SubSpace_Gui_Main.py
 
 brew install pyqt
 install pycryptodome instead of crypto

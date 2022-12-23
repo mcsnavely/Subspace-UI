@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from PyQt5.QtCore import pyqtSlot
 
 from PyQt5.QtWidgets import QListWidgetItem
 
@@ -231,9 +232,10 @@ class UserRolesTab(QtWidgets.QWidget):
         self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
         self.__controller.get_roles()
 
-        self.__controller.plugins_model.plugins_model_changed.connect(self.plugins_change)
+        self.__controller.plugins_model.plugin_model_changed.connect(self.plugins_change)
         self.__controller.get_plugins()
 
+    @pyqtSlot()
     def roles_change(self):
         self.roles = self.__controller.roles_model.contents
         if self.roles is None:
@@ -250,16 +252,18 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_selection_box.addItems(role_names)
         self.role_selection_box.setCurrentIndex(index)
 
+    @pyqtSlot()
     def plugins_change(self):
-        new_plugins = self.__controller.get_plugins.contents
+        new_plugins = self.__controller.plugins_model.contents
         # remove the deleted plugin(s) from all roles
         if self.plug_ins is not None and len(self.plug_ins) > 0 and len(self.plug_ins) > len(new_plugins):
             for key in set(self.plug_ins) - set(new_plugins):
                 print("removing key " + key + " from all roles")
-                for role_id, role in self.roles.items():
-                    if key in role.AccessiblePlugins:
-                        role.AccessiblePlugins.remove(key)
-                        self.__controller.update_role(role)
+                if self.roles is not None:
+                    for role_id, role in self.roles.items():
+                        if key in role.AccessiblePlugins:
+                            role.AccessiblePlugins.remove(key)
+                            self.__controller.update_role(role)
 
         self.plug_ins = new_plugins
         self.role_selection_changed()

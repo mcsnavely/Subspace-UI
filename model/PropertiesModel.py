@@ -4,7 +4,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 
 class PropertiesModel(QObject):
-    properties_model_changed = pyqtSignal(object)
+    properties_model_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -17,5 +17,5 @@ class PropertiesModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        self.properties_model_changed.emit(None)
+        self.properties_model_changed.emit()
 

@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
 
@@ -61,10 +62,11 @@ class PropertiesTab(QtWidgets.QWidget):
 
     def get_properties(self):
         self.is_accepting_user_input = False
-        self.__controller.get_properties().read_properties_by_group("properties")
+        self.__controller.get_properties()
 
+    @pyqtSlot()
     def properties_change(self):
-        received_properties = self.__controller.system_props_model.contents
+        received_properties = self.__controller.properties_model.contents
         if received_properties is not None:
             self.table_widget.setRowCount(len(received_properties))
             for i in range(len(received_properties)):

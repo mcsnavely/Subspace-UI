@@ -4,7 +4,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 
 class UsersModel(QObject):
-    user_model_changed = pyqtSignal(object)
+    user_model_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -17,4 +17,4 @@ class UsersModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        self.user_model_changed.emit(None)
+        self.user_model_changed.emit()

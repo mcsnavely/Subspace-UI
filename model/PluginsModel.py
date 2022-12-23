@@ -4,7 +4,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 
 class PluginsModel(QObject):
-    plugin_model_changed = pyqtSignal(object)
+    plugin_model_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -17,4 +17,4 @@ class PluginsModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        self.plugin_model_changed.emit(None)
+        self.plugin_model_changed.emit()

@@ -4,7 +4,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 
 class RolesModel(QObject):
-    roles_model_changed = pyqtSignal(object)
+    roles_model_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -17,4 +17,4 @@ class RolesModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        self.roles_model_changed.emit(None)
+        self.roles_model_changed.emit()

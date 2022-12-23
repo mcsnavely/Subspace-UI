@@ -1,6 +1,7 @@
 import datetime
 
 from PyQt5 import QtWidgets, QtCore
+from PyQt5.QtCore import pyqtSlot
 
 from PyQt5.QtWidgets import QListWidgetItem
 
@@ -90,11 +91,6 @@ class UsersTab(QtWidgets.QWidget):
         exclude_from_lookup_label.setObjectName("exclude_from_lookup_label")
         exclude_from_lookup_label.setText("Exclude User from Lookup Results: ")
 
-        key_label = QtWidgets.QLabel(user_info_group)
-        key_label.setGeometry(QtCore.QRect(20, 140, 31, 16))
-        key_label.setObjectName("key_label")
-        key_label.setText("Key: ")
-
         first_log_in_label = QtWidgets.QLabel(user_info_group)
         first_log_in_label.setGeometry(QtCore.QRect(20, 200, 91, 16))
         first_log_in_label.setObjectName("first_log_in_label")
@@ -133,11 +129,6 @@ class UsersTab(QtWidgets.QWidget):
         banned_checkbox.setGeometry(QtCore.QRect(470, 100, 41, 21))
         banned_checkbox.setText("")
         banned_checkbox.setObjectName("banned_checkbox")
-
-        key_text = QtWidgets.QPlainTextEdit(user_info_group)
-        self.key_text = key_text
-        key_text.setGeometry(QtCore.QRect(70, 140, 831, 41))
-        key_text.setObjectName("key_text")
 
         ip_address_value_label = QtWidgets.QLabel(user_info_group)
         self.ip_address_value_label = ip_address_value_label
@@ -218,6 +209,7 @@ class UsersTab(QtWidgets.QWidget):
         self.__controller.users_model.user_model_changed.connect(self.users_change)
         self.get_users()
 
+    @pyqtSlot()
     def roles_change(self):
         new_roles = self.__controller.roles_model.contents
         # remove the deleted role(s) from all users
@@ -228,7 +220,7 @@ class UsersTab(QtWidgets.QWidget):
                     for user in self.users:
                         if key in user.AssignedRoleIds:
                             user.AssignedRoleIds.remove(key)
-                            self.service.send_update_user(user)
+                            self.__controller.update_user(user)
 
         self.roles = new_roles
         self.user_selection_changed()
@@ -246,10 +238,15 @@ class UsersTab(QtWidgets.QWidget):
         self.last_name_text.setPlainText(selected_user.LastName)
         self.ip_address_value_label.setText(selected_user.IpAddress)
 
-        if selected_user.FirstLogIn is not None:
-            self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.FirstLogIn))))
-        if selected_user.LastLogIn is not None:
-            self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.LastLogIn))))
+        try:
+            self.first_log_in_value_label.clear()
+            self.last_log_in_value_label.clear()
+            if selected_user.FirstLogIn is not None and len(selected_user.FirstLogIn) > 0:
+                self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.FirstLogIn))))
+            if selected_user.LastLogIn is not None and len(selected_user.LastLogIn) > 0:
+                self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.LastLogIn))))
+        except Exception as e:
+            print(e)
 
         self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.ExcludeFromLookup))
         self.black_listed_checkbox.setChecked(bool(selected_user.BlackListed))
@@ -272,6 +269,7 @@ class UsersTab(QtWidgets.QWidget):
     def get_users(self):
         self.__controller.get_users()
 
+    @pyqtSlot()
     def users_change(self):
         users = self.__controller.users_model.contents
         user_names = []
@@ -294,7 +292,6 @@ class UsersTab(QtWidgets.QWidget):
         self.first_name_text.clear()
         self.last_name_text.clear()
         self.ip_address_value_label.clear()
-        self.key_text.clear()
         self.first_log_in_value_label.clear()
         self.last_log_in_value_label.clear()
         self.exclude_from_lookup_checkbox.setChecked(False)
@@ -332,7 +329,6 @@ class UsersTab(QtWidgets.QWidget):
         new_user = UserBuilder() \
             .with_first_name(self.first_name_text.toPlainText()) \
             .with_last_name(self.last_name_text.toPlainText()) \
-            .with_key(self.key_text.toPlainText()) \
             .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \
             .black_listed(self.black_listed_checkbox.isChecked()) \
             .banned(self.banned_checkbox.isChecked()) \
@@ -360,7 +356,6 @@ class UsersTab(QtWidgets.QWidget):
             .with_first_name(self.first_name_text.toPlainText()) \
             .with_last_name(self.last_name_text.toPlainText()) \
             .with_ip_address(self.ip_address_value_label.text()) \
-            .with_key(self.key_text.toPlainText()) \
             .with_first_log_in(self.first_log_in_value_label.text()) \
             .with_last_log_in(self.last_log_in_value_label.text()) \
             .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \

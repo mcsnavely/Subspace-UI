@@ -6,7 +6,7 @@ from controller.data_transfer_objects.system_properties import SystemProperties
 
 
 class SystemPropertiesModel(QObject):
-    system_properties_model_changed = pyqtSignal(object)
+    system_properties_model_changed = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -19,4 +19,4 @@ class SystemPropertiesModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        self.system_properties_model_changed.emit(None)
+        self.system_properties_model_changed.emit()

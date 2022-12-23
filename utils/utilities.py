@@ -1,4 +1,15 @@
+import base64
+import json
 from datetime import datetime
+
+
+def decode_and_parse(value):
+    if value == None or len(value) == 0:
+        return {}
+    decoded_value = base64.b64decode(value)
+    if len(decoded_value) == 0:
+        return {}
+    return json.loads(decoded_value)
 
 
 def extract_id_from_label(label_text):

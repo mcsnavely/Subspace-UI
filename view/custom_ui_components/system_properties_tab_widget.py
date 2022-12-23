@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from PyQt5.QtCore import pyqtSlot
 
 from view.custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
 from controller.data_transfer_objects.system_properties import SystemProperties
@@ -103,6 +104,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.__controller.system_props_model.system_properties_model_changed.connect(self.system_properties_change)
         self.__controller.get_system_properties()
 
+    @pyqtSlot()
     def system_properties_change(self):
         self.system_properties = self.__controller.system_props_model.contents
 
