@@ -1,7 +1,6 @@
 import select
 from socket import socket, AF_INET, SOCK_STREAM
 from threading import Thread
-from time import sleep
 
 
 class MockServer:
@@ -12,6 +11,15 @@ class MockServer:
         self.__stop = False
         self.__protocol = protocol
         self.__t = None
+        self.__received_messages = []
+
+    @property
+    def matcher_response(self):
+        return self.__matcher_response
+
+    @matcher_response.setter
+    def matcher_response(self, value):
+        self.__matcher_response = value
 
     def startup(self, port, matcher_response=None):
         self.__socket = socket(AF_INET, SOCK_STREAM)
@@ -41,6 +49,7 @@ class MockServer:
                         break
                     print("Received message from client: " + message.decode("utf-8"))
                     self.__check_matches(con, message)
+                    self.__received_messages.append(message)
 
         finally:
             con.close()
@@ -52,6 +61,15 @@ class MockServer:
         self.__stop = True
         self.__t.join(3.0)
 
+    def get_received_messages(self, matcher=None):
+        all_matches = []
+        if matcher is None:
+            return self.__received_messages
+        for message in self.__received_messages:
+            if matcher.matches(message):
+                all_matches.append(message)
+        return all_matches
+
     def __check_matches(self, con, message):
         if self.__matcher_response is None:
             return
@@ -62,5 +80,3 @@ class MockServer:
                 print("Match sent!")
             else:
                 print("Match NOT found!")
-
-

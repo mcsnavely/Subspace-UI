@@ -13,4 +13,5 @@ package-lock.json
 nohup.out
 *.gz
 .pytest_cache
+messages_dump.txt
 

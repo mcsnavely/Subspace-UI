@@ -52,7 +52,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         system_info_label.setText("System Info: ")
 
         system_info_edit = QtWidgets.QPlainTextEdit(group_box)
-        self.system_into_edit = system_info_edit
+        self.system_info_edit = system_info_edit
         system_info_edit.setGeometry(QtCore.QRect(130, 230, 751, 51))
         system_info_edit.setObjectName("system_info_edit")
 
@@ -110,7 +110,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
 
         self.system_name_edit.setPlainText(self.system_properties.get_system_name()[1])
         self.system_description_edit.setPlainText(self.system_properties.get_description()[1])
-        self.system_into_edit.setPlainText(self.system_properties.get_system_information()[1])
+        self.system_info_edit.setPlainText(self.system_properties.get_system_information()[1])
         self.version_text.setText(self.system_properties.get_subspace_version()[1])
 
         if self.system_properties.get_system_banner()[1] is not None:
@@ -128,7 +128,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         new_system_properties.set_description(
             self.system_properties.get_description()[0], self.system_description_edit.toPlainText())
         new_system_properties.set_system_information(
-            self.system_properties.get_system_information()[0], self.system_into_edit.toPlainText())
+            self.system_properties.get_system_information()[0], self.system_info_edit.toPlainText())
         new_system_properties.set_owner_name(
             self.system_properties.get_owner_name()[0], self.owner_name_edit.toPlainText())
         new_system_properties.set_system_banner(

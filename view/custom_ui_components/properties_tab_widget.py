@@ -79,7 +79,9 @@ class PropertiesTab(QtWidgets.QWidget):
         self.is_accepting_user_input = True
 
     def add_property(self):
-        name, name_done = QtWidgets.QInputDialog.getText(self, 'Add Property Name', 'Property Name:')
+        self.add_name_dialog.setModal(False)
+        self.add_name_dialog.show()
+        name, name_done = self.add_name_dialog.getText(self, 'Add Property Name', 'Property Name:')
         value, value_done = QtWidgets.QInputDialog.getText(self, 'Add Property Value', 'Property Value:')
         if name_done and value_done and name != "" and value != "":
             self.__controller.add_property(name, value)

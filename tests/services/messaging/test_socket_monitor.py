@@ -40,7 +40,7 @@ class TestSocketMonitor(unittest.TestCase):
         self.assertIsNotNone(self.message)
         self.assertEqual(self.message, test_message)
         self.assertEqual(len(sm.get_undelivered_messages()), 0)
-        self.assertEqual(1, self.message_count)
+        self.assertTrue(self.message_count >= 1)
 
     @mock.patch('socket.socket', autospec=True)
     def test_finds_single_match_multiple_listeners(self, mock_socket):
@@ -59,7 +59,7 @@ class TestSocketMonitor(unittest.TestCase):
         self.assertIsNotNone(self.message)
         self.assertEqual(self.message, test_message)
         self.assertEqual(len(sm.get_undelivered_messages()), 0)
-        self.assertEqual(2, self.message_count)
+        self.assertTrue(self.message_count >= 2)
 
     @mock.patch('socket.socket', autospec=True)
     def test_no_match(self, mock_socket):

@@ -1,0 +1,50 @@
+Payloads
+---
+{'Properties': [{'Id': 15, 'Name': 'Super Chat', 'GroupId': 3, 'GroupName': 'plugins', 'Value': 'eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQ=='}, {'Id': 16, 'Name': 'Operation Overkill ]I[', 'GroupId': 3, 'GroupName': 'plugins', 'Value': 'eyJWZXJzaW9uIjogIjAuNjlCIiwgIktleSI6ICJhYmMxMjMiLCAiRGVzY3JpcHRpb24iOiAiZ2FtZSJ9'}, {'Id': 17, 'Name': 'Trade Wars 2', 'GroupId': 3, 'GroupName': 'plugins', 'Value': 'eyJWZXJzaW9uIjogIjIuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogImdhbWUifQ=='}]}
+{'Properties': [{'Id': 9, 'Name': 'SuperAdminRole', 'GroupId': 5, 'GroupName': 'roles', 'Value': 'eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ=='}, {'Id': 28, 'Name': 'Guest', 'GroupId': 5, 'GroupName': 'roles', 'Value': 'eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ=='}, {'Id': 29, 'Name': 'Registered User', 'GroupId': 5, 'GroupName': 'roles', 'Value': 'eyJJZCI6ICIyOSIsICJOYW1lIjogIlJlZ2lzdGVyZWQgVXNlciIsICJFbmFibGVkIjogdHJ1ZSwgIkRhdGVDcmVhdGVkIjogIjEyLzIyLzIwMjIsIDE5OjUzOjQ5IiwgIlN1cGVyQWRtaW4iOiBmYWxzZSwgIlZpZXdQcm9wcyI6IGZhbHNlLCAiRWRpdFByb3BzIjogZmFsc2UsICJWaWV3RmVlZHMiOiB0cnVlLCAiU3Vic2NyaWJlRmVlZHMiOiB0cnVlLCAiVmlld01lc3NhZ2VzIjogdHJ1ZSwgIlBvc3RNZXNzYWdlcyI6IHRydWUsICJVc2VyTG9va3VwIjogdHJ1ZSwgIkFsbFBsdWdpbnMiOiBmYWxzZSwgIkNvbm5lY3RSZW1vdGVseSI6IHRydWUsICJMaW1pdENvbm5UaW1lIjogdHJ1ZSwgIk1pbnV0ZXNMaW1pdCI6ICI2MCIsICJMaW1pdERhaWx5Q29ubnMiOiB0cnVlLCAiTWF4RGFpbHlDb25ucyI6ICIzIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSIsICIxNiIsICIxNyJdfQ=='}]}
+{'Properties': [{'Id': 8, 'Name': 'AdminGUI.User', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6IiIsIkZpcnN0TmFtZSI6IkFkbWluR1VJIiwiTGFzdE5hbWUiOiJVc2VyIiwiUGFzc3dvcmRIYXNoIjoiSEl2K2o0QWRlWFJjUmpIUW4vODJ5Q3FqZjhUTTVQeVVab1BYc3phMk1EST0iLCJJcEFkZHJlc3MiOiIxMjcuMC4wLjE6NTM2NjEiLCJGaXJzdExvZ0luIjoiMTY3MDY4NzIwOSIsIkxhc3RMb2dJbiI6IjE2NzE4MzQyNzIiLCJFeGNsdWRlRnJvbUxvb2t1cCI6dHJ1ZSwiQmFubmVkIjpmYWxzZSwiQmxhY2tMaXN0ZWQiOmZhbHNlLCJBc3NpZ25lZFJvbGVJZHMiOlsiOSJdfQ=='}, {'Id': 23, 'Name': 'Test.User 3', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciAzIiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0='}, {'Id': 24, 'Name': 'Test.User 4', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA0IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0='}, {'Id': 25, 'Name': 'Test.User 5', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA1IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0='}, {'Id': 26, 'Name': 'Test.User 6', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA2IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IGZhbHNlLCAiQmxhY2tMaXN0ZWQiOiBmYWxzZSwgIkFzc2lnbmVkUm9sZUlkcyI6IFtdfQ=='}, {'Id': 27, 'Name': 'Test.User 7', 'GroupId': 4, 'GroupName': 'users', 'Value': 'eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119'}]}
+
+Value format for plugins (after base64 decode):
+{
+    "Version": "1.0",
+    "Key": "abc123",
+    "Description": "Chat with anyone"
+}
+
+Value format for roles (after base64 decode):
+{
+    "Id": "9",
+    "Name": "SuperAdminRole",
+    "Enabled": true,
+    "DateCreated": "",
+    "SuperAdmin": true,
+    "ViewProps": false,
+    "EditProps": false,
+    "ViewFeeds": false,
+    "SubscribeFeeds": false,
+    "ViewMessages": false,
+    "PostMessages": false,
+    "UserLookup": false,
+    "AllPlugins": true,
+    "ConnectRemotely": true,
+    "LimitConnTime": false,
+    "MinutesLimit": "",
+    "LimitDailyConns": false,
+    "MaxDailyConns": "",
+    "AccessiblePlugins": ["15", "16", "17"]
+}
+
+Value format for users (after base64 decode):
+{
+    "Id":"",
+    "FirstName":"AdminGUI",
+    "LastName":"User",
+    "PasswordHash":"HIv+j4AdeXRcRjHQn/82yCqjf8TM5PyUZoPXsza2MDI=",
+    "IpAddress":"127.0.0.1:53661",
+    "FirstLogIn":"1670687209",
+    "LastLogIn":"1671834272",
+    "ExcludeFromLookup":true,
+    "Banned":false,
+    "BlackListed":false,
+    "AssignedRoleIds":["9"]
+}
