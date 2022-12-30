@@ -1,0 +1,5 @@
+cryptography==38.0.4
+pycryptodome==3.16.0
+PyQt5==5.15.7
+pytest==7.2.0
+pytest_qt==4.2.0
