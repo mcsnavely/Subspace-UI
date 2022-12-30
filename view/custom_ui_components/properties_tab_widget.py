@@ -2,6 +2,8 @@ from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
+from view.dialog.add_property_dialog import AddPropertyDialog
+
 
 class PropertiesTab(QtWidgets.QWidget):
 
@@ -10,6 +12,9 @@ class PropertiesTab(QtWidgets.QWidget):
         self.__controller = admin_controller
         self.is_accepting_user_input = False
         self.setObjectName("properties_tab")
+
+        self.add_property_dialog = AddPropertyDialog()
+        self.add_property_dialog.add_property_ok.connect(self.add_property_ok)
 
         table_widget = QtWidgets.QTableWidget(self)
         self.table_widget = table_widget
@@ -78,15 +83,18 @@ class PropertiesTab(QtWidgets.QWidget):
         self.table_widget.resizeColumnsToContents()
         self.is_accepting_user_input = True
 
+    @pyqtSlot()
     def add_property(self):
-        self.add_name_dialog.setModal(False)
-        self.add_name_dialog.show()
-        name, name_done = self.add_name_dialog.getText(self, 'Add Property Name', 'Property Name:')
-        value, value_done = QtWidgets.QInputDialog.getText(self, 'Add Property Value', 'Property Value:')
-        if name_done and value_done and name != "" and value != "":
-            self.__controller.add_property(name, value)
-            self.get_properties()
+        self.add_property_dialog.show()
 
+    @pyqtSlot()
+    def add_property_ok(self):
+        name = self.add_property_dialog.name_input.text()
+        value = self.add_property_dialog.value_input.text()
+        self.__controller.add_property(name, value)
+        self.get_properties()
+
+    @pyqtSlot()
     def delete_property(self):
         self.__controller.delete_property(self.table_widget.item(self.table_widget.selectedItems()[0].row(), 1).text())
         self.get_properties()
@@ -99,5 +107,6 @@ class PropertiesTab(QtWidgets.QWidget):
                 item.text())
             self.get_properties()
 
+    @pyqtSlot()
     def property_item_selection_change(self):
         self.delete_button.setEnabled(len(self.table_widget.selectedItems()) == 1)

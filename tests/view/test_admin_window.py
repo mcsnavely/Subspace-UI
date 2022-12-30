@@ -1,9 +1,7 @@
 import base64
 import json
 
-import pytest
-from PyQt5.QtCore import Qt, QEvent
-from PyQt5.QtWidgets import qApp, QApplication
+from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -248,9 +246,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload["Properties"][0]["Name"] == "OwnerName"
 
 
-    # FIXME: remove the old QInputDialog usage and replace it with AddPropertyDialog
-    @pytest.mark.skip(reason="remove the old QInputDialog usage and replace it with AddPropertyDialog")
-    def test_props_add(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_props_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
         assert widget.statusbar.currentMessage() == "Phase: connected"
 
@@ -277,38 +273,137 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.waitForWindowShown(widget.admin_window)
         widget.admin_window.tab_widget.setCurrentIndex(1)  # properties tab
 
-        from PyQt5.QtGui import QKeyEvent
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.name_input, "acme", delay=1)
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.value_input, "various explosives", delay=1)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.ok_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        QApplication.postEvent(widget.admin_window.tab_widget.currentWidget().add_name_dialog,
-                       QKeyEvent(QEvent.KeyPress, Qt.Key_A, Qt.NoModifier))
-#        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_name_dialog, "acme", delay=1)
+        qApp.processEvents()
+        add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                 .having("targetAction", "CREATE_NAMED_PROPERTIES")
+                                                                 .build())
+        assert len(add_messages) > 0
+        add_message = add_messages[0].decode("utf-8")
+        add_message = json.loads(add_message)
+        assert add_message["payload"] is not None
+        payload = base64.b64decode(add_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        assert payload["Properties"][0]["Name"] == "acme"
+        assert payload["Properties"][0]["Value"] == "various explosives"
+        assert widget.admin_window.tab_widget.currentWidget().add_property_dialog.isVisible() == False
 
+    def test_props_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
+        TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
+        assert widget.statusbar.currentMessage() == "Phase: connected"
 
+        # give new response matches to mock server...
+        props_resp_payload = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":1,"GroupName":"properties",' \
+                                 '"Value":"Electric Gypsy"},{"Id":2,"Name":"SystemDescription","GroupId":1,' \
+                                 '"GroupName":"properties","Value":"De-Centralize!"},{"Id":3,"Name":"SystemInfo",' \
+                                 '"GroupId":1,"GroupName":"properties","Value":"mac pro"},{"Id":4,"Name":"SubspaceVersion",' \
+                                 '"GroupId":1,"GroupName":"properties","Value":"0.1.0 alpha, April 2022"},{"Id":5,' \
+                                 '"Name":"SystemBanner","GroupId":1,"GroupName":"properties","Value":""},{"Id":6,' \
+                                 '"Name":"OwnerName","GroupId":1,"GroupName":"properties","Value":"jane owner"},{"Id":15,' \
+                                 '"Name":"OwnerAvatar","GroupId":2,"GroupName":"properties","Value":" "}]}'
+        matcher_response_list = [
+            (MessageMatcherBuilder(False)
+             .having("requestId", "properties")
+             .having("targetAction", "GET_GROUP_PROPERTIES")
+             .build(),
+             BaseServerTestWithUi.create_response_message(request_id="properties", target_action="GET_GROUP_PROPERTIES",
+                                                          payload=props_resp_payload, response_code=0))
+        ]
+        server_good_logon.matcher_response = matcher_response_list
 
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitForWindowShown(widget.admin_window)
+        widget.admin_window.tab_widget.setCurrentIndex(1)  # properties tab
 
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
 
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.name_input, "acme", delay=1)
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.value_input, "various explosives", delay=1)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.cancel_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        #qtbot.wait(5000)
+        qApp.processEvents()
+        add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                 .having("targetAction", "CREATE_NAMED_PROPERTIES")
+                                                                 .build())
+        assert len(add_messages) == 0
+        assert widget.admin_window.tab_widget.currentWidget().add_property_dialog.isVisible() == False
 
+    def test_plugins_load_from_response(self, qtbot, server_good_logon, widget, main_window, context):
+        TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
+        assert widget.statusbar.currentMessage() == "Phase: connected"
 
+        # give new response matches to mock server...
+        props_resp_payload = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, " \
+                             "\"GroupName\": \"plugins\", \"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
 
+        matcher_response_list = [
+            (MessageMatcherBuilder(False)
+             .having("requestId", "plugins")
+             .having("targetAction", "GET_GROUP_PROPERTIES")
+             .build(),
+             BaseServerTestWithUi.create_response_message(request_id="plugins", target_action="GET_GROUP_PROPERTIES",
+                                                          payload=props_resp_payload, response_code=0))
+        ]
+        server_good_logon.matcher_response = matcher_response_list
 
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitForWindowShown(widget.admin_window)
+        widget.admin_window.tab_widget.setCurrentIndex(2)  # plugins tab
 
+        assert widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,0).text() == "15"
+        assert widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,1).text() == "Super Chat"
+        assert widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,2).text() == "1.0"
+        assert widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,3).text() == "abc123"
+        assert widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,4).text() == "Chat with anyone"
 
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
+    def test_plugins_modify_name(self, qtbot, server_good_logon, widget, main_window, context):
+        TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
+        assert widget.statusbar.currentMessage() == "Phase: connected"
 
-        item = widget.admin_window.tab_widget.currentWidget().table_widget.item(4,2)
-        rect = widget.admin_window.tab_widget.currentWidget().table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(),
+        # give new response matches to mock server...
+        props_resp_payload = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, " \
+                             "\"GroupName\": \"plugins\", \"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
+
+        matcher_response_list = [
+            (MessageMatcherBuilder(False)
+             .having("requestId", "plugins")
+             .having("targetAction", "GET_GROUP_PROPERTIES")
+             .build(),
+             BaseServerTestWithUi.create_response_message(request_id="plugins", target_action="GET_GROUP_PROPERTIES",
+                                                          payload=props_resp_payload, response_code=0))
+        ]
+        server_good_logon.matcher_response = matcher_response_list
+
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitForWindowShown(widget.admin_window)
+        widget.admin_window.tab_widget.setCurrentIndex(2)  # plugins tab
+
+        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,1)
+        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
+                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
+
+        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,3)
+        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
                          qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
 
         qApp.processEvents()
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                  .having("targetAction", "SET_PROPERTIES_BY_ID")
                                                                  .build())
+
         assert len(update_messages) > 0
         update_message = update_messages[0].decode("utf-8")
         update_message = json.loads(update_message)
@@ -316,5 +411,54 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Value"] == "x"
+        assert payload["Properties"][0]["Name"] == "a"
+
+    def test_plugins_modify_key(self, qtbot, server_good_logon, widget, main_window, context):
+        TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
+        assert widget.statusbar.currentMessage() == "Phase: connected"
+
+        # give new response matches to mock server...
+        props_resp_payload = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, " \
+                             "\"GroupName\": \"plugins\", \"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
+
+        matcher_response_list = [
+            (MessageMatcherBuilder(False)
+             .having("requestId", "plugins")
+             .having("targetAction", "GET_GROUP_PROPERTIES")
+             .build(),
+             BaseServerTestWithUi.create_response_message(request_id="plugins", target_action="GET_GROUP_PROPERTIES",
+                                                          payload=props_resp_payload, response_code=0))
+        ]
+        server_good_logon.matcher_response = matcher_response_list
+
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitForWindowShown(widget.admin_window)
+        widget.admin_window.tab_widget.setCurrentIndex(2)  # plugins tab
+
+        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,3)
+        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
+                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
+
+        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0,4)
+        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
+                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+
+        qApp.processEvents()
+        update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                 .having("targetAction", "SET_PROPERTIES_BY_ID")
+                                                                 .build())
+
+        assert len(update_messages) > 0
+        update_message = update_messages[0].decode("utf-8")
+        update_message = json.loads(update_message)
+        assert update_message["payload"] is not None
+        payload = base64.b64decode(update_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = json.loads(payload_value)
+        assert payload_value["Key"] == "a"
 
