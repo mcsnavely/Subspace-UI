@@ -1,5 +1,6 @@
 import base64
 import unittest
+from time import sleep
 from unittest import mock
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -106,6 +107,7 @@ class TestSocketMonitor(unittest.TestCase):
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
         sm.listen()
+        sleep(0.001)
         self.assertTrue(len(sm.get_undelivered_messages()) >= 1)
 
         sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)

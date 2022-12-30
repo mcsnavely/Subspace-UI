@@ -17,6 +17,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(
             context.get_controller("main_controller").network_status_model.network_status_model_changed)
+        qtbot.waitForWindowShown(main_window)
         qApp.processEvents()
 
     def test_admin_show(self, qtbot, server_good_logon, widget, main_window, context):
