@@ -25,35 +25,35 @@ class AdminController:
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("requestId", "system")
+            .having("request_id", "system")
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_system_properties_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("requestId", "properties")
+            .having("request_id", "properties")
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_properties_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("requestId", "plugins")
+            .having("request_id", "plugins")
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_plugins_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("requestId", "users")
+            .having("request_id", "users")
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_users_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("requestId", "roles")
+            .having("request_id", "roles")
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_roles_response)

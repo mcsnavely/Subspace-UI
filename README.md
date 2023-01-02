@@ -39,3 +39,6 @@ pipreqs --force ./
 
 DO NOT INSTALL buffer-alpaca
 
+## Tips
+* If you get connection reset by peer errors, it could be due to a JSON parse error (like it needs double quotes around name.)
+

@@ -108,7 +108,7 @@ class Protocol:
             self._opts.phase = Phase.COMPLETE
             return True
 
-    def connect_as_server(self, socket):
+    def connect_as_server(self):
         if not self._opts.use_encryption:
             self._opts.phase = Phase.COMPLETE
             return True
@@ -122,6 +122,8 @@ class Protocol:
                 message = data[1] + data[0] + data[2]
 
             socket.sendall(struct.pack("<1I", len(message)) + message)
+        except OSError as e:
+            print(e)
         finally:
             self.__lock.release()
 
@@ -157,9 +159,7 @@ class Protocol:
             return message
 
         except (BrokenPipeError, ConnectionResetError) as e:
-            print("-------- ERROR --------")
-            print(e)
-            print("-------- ERROR --------")
+            print("-------- ERROR: ", e)
             return None
         except Exception as e:
             print(e)

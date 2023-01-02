@@ -38,7 +38,7 @@ class MockServer:
         print("\nConnection from: " + str(address))
 
         try:
-            self.__protocol.connect_as_server(con)
+            self.__protocol.connect_as_server()
             while not self.__stop:
                 input_ready, output_ready, exception_ready = select.select([con], [], [], 0.25)
                 if not input_ready:

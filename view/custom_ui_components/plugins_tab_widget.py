@@ -2,6 +2,8 @@ from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
+from view.dialog.add_plugin_dialog import AddPluginDialog
+
 
 class PluginsTab(QtWidgets.QWidget):
 
@@ -9,8 +11,10 @@ class PluginsTab(QtWidgets.QWidget):
         super().__init__()
         self.__controller = admin_controller
         self.is_accepting_user_input = False
-
         self.setObjectName("plugins_tab")
+
+        self.add_plugin_dialog = AddPluginDialog()
+        self.add_plugin_dialog.add_plugin_ok.connect(self.add_plugin_ok)
 
         plugins_table_widget = QtWidgets.QTableWidget(self)
         self.plugins_table_widget = plugins_table_widget
@@ -63,15 +67,17 @@ class PluginsTab(QtWidgets.QWidget):
         self.plugins_table_widget.resizeColumnsToContents()
         self.is_accepting_user_input = True
 
+    @pyqtSlot()
     def add_plugin(self):
-        name, name_done = QtWidgets.QInputDialog.getText(self, 'Add Plugin Name', 'Name:')
-        version, version_done = QtWidgets.QInputDialog.getText(self, 'Add Plugin Version', 'Version:')
-        key, key_done = QtWidgets.QInputDialog.getText(self, 'Add Plugin Key', 'Key:')
-        description, description_done = QtWidgets.QInputDialog.getText(self, 'Add Plugin Description', 'Description:')
+        self.add_plugin_dialog.show()
 
-        if name_done and version_done and key_done and description_done and name != "" and version != "" \
-                and key != "" and description != "":
-            self.__controller.add_plugin(name, version, key, description)
+    @pyqtSlot()
+    def add_plugin_ok(self):
+        name = self.add_plugin_dialog.name_input.text()
+        version = self.add_plugin_dialog.version_input.text()
+        key = self.add_plugin_dialog.key_input.text()
+        description = self.add_plugin_dialog.description_input.text()
+        self.__controller.add_plugin(name, version, key, description)
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
@@ -82,9 +88,11 @@ class PluginsTab(QtWidgets.QWidget):
                 self.plugins_table_widget.item(item.row(), 3).text(),
                 self.plugins_table_widget.item(item.row(), 4).text())
 
+    @pyqtSlot()
     def plugin_item_selection_change(self):
         self.plugin_delete_button.setEnabled(len(self.plugins_table_widget.selectedItems()) == 1)
 
+    @pyqtSlot()
     def delete_plugin(self):
         self.__controller.delete_plugin(
             self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())

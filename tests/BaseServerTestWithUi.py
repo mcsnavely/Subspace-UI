@@ -49,7 +49,7 @@ class BaseServerTestWithUi:
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",
                                 payload="", response_code=0, error_message="") -> string:
-        template = '{{"originalRequestId":"","requestId":"{rid}","processingKey":"","originator":"AdminComponent",' \
+        template = '{{"originalRequestId":"","request_id":"{rid}","processingKey":"","originator":"AdminComponent",' \
                    '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payLoadType":0,' \
                    '"payload":"{pl}","responseCode":{rc},"errorMessage":"{em}"}}'
         base64_payload = "".encode("utf-8")
