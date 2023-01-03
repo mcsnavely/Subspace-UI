@@ -1,0 +1,49 @@
+SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,"GroupName":"system",' \
+                        '"Value":"Electric Gypsy"},{"Id":2,"Name":"SystemDescription","GroupId":2,' \
+                        '"GroupName":"system","Value":"De-Centralize!"},{"Id":3,"Name":"SystemInfo",' \
+                        '"GroupId":2,"GroupName":"system","Value":"mac pro"},{"Id":4,"Name":"SubspaceVersion",' \
+                        '"GroupId":2,"GroupName":"system","Value":"0.1.0 alpha, April 2022"},{"Id":5,' \
+                        '"Name":"SystemBanner","GroupId":2,"GroupName":"system","Value":""},{"Id":6,' \
+                        '"Name":"OwnerName","GroupId":2,"GroupName":"system","Value":"jane owner"},{"Id":15,' \
+                        '"Name":"OwnerAvatar","GroupId":2,"GroupName":"system","Value":" "}]}'
+
+PLUGINS_RESPONSE = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
+                   "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
+
+PLUGINS_RESPONSE_2 = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
+                     "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}, " \
+                     "{\"Id\": 16, \"Name\": \"Operation Overkill ][\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
+                     "\"Value\": \"eyJWZXJzaW9uIjogIjAuOTc3IGJldGEiLCAiS2V5IjogImFiYzEyMyIsICJEZXNjcmlwdGlvbiI6ICJ0ZXh0IFJQRyBnYW1lIn0K\"}]}"
+
+ROLES_RESPONSE = "{\"Properties\": [{\"Id\": 9, \"Name\": \"SuperAdminRole\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                 "\"Value\": \"eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ==\"}, " \
+                 "{\"Id\": 28, \"Name\": \"Guest\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                 "\"Value\": \"eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ==\"}, " \
+                 "{\"Id\": 29, \"Name\": \"Registered User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                 "\"Value\": \"ICAgIHsiSWQiOiAiMjkiLCAiTmFtZSI6ICJSZWdpc3RlcmVkIFVzZXIiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIxMi8yMi8yMDIyLCAxOTo1Mzo0OSIsICJTdXBlckFkbWluIjogZmFsc2UsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogdHJ1ZSwgIlN1YnNjcmliZUZlZWRzIjogdHJ1ZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IHRydWUsICJNaW51dGVzTGltaXQiOiAiNjAiLCAiTGltaXREYWlseUNvbm5zIjogdHJ1ZSwgIk1heERhaWx5Q29ubnMiOiAiMyIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFsiMTUiXX0K\"}" \
+                 "]}"
+
+ROLES_RESPONSE_2 = "{\"Properties\": [{\"Id\": 9, \"Name\": \"SuperAdminRole\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                   "\"Value\": \"eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ==\"}, " \
+                   "{\"Id\": 28, \"Name\": \"Guest\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                   "\"Value\": \"eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ==\"}, " \
+                   "{\"Id\": 29, \"Name\": \"Registered User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                   "\"Value\": \"eyJJZCI6ICIzMCIsICJOYW1lIjogIkJhbm5lZCBVc2VyIiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IGZhbHNlLCAiUG9zdE1lc3NhZ2VzIjogZmFsc2UsICJVc2VyTG9va3VwIjogZmFsc2UsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}, " \
+                   "{\"Id\": 30, \"Name\": \"Banned User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
+                   "\"Value\": \"eyJJZCI6ICIzMCIsICJOYW1lIjogIkJhbm5lZCBVc2VyIiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IGZhbHNlLCAiUG9zdE1lc3NhZ2VzIjogZmFsc2UsICJVc2VyTG9va3VwIjogZmFsc2UsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}" \
+                   "]}"
+
+USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6IiIsIkZpcnN0TmFtZSI6IkFkbWluR1VJIiwiTGFzdE5hbWUiOiJVc2VyIiwiUGFzc3dvcmRIYXNoIjoiSEl2K2o0QWRlWFJjUmpIUW4vODJ5Q3FqZjhUTTVQeVVab1BYc3phMk1EST0iLCJJcEFkZHJlc3MiOiIxMjcuMC4wLjE6NTM2NjEiLCJGaXJzdExvZ0luIjoiMTY3MDY4NzIwOSIsIkxhc3RMb2dJbiI6IjE2NzE4MzQyNzIiLCJFeGNsdWRlRnJvbUxvb2t1cCI6dHJ1ZSwiQmFubmVkIjpmYWxzZSwiQmxhY2tMaXN0ZWQiOmZhbHNlLCJBc3NpZ25lZFJvbGVJZHMiOlsiOSJdfQ==\"}, " \
+                 "{\"Id\": 23, \"Name\": \"Test.User 3\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciAzIiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
+                 "{\"Id\": 24, \"Name\": \"Test.User 4\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA0IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
+                 "{\"Id\": 25, \"Name\": \"Test.User 5\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA1IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
+                 "{\"Id\": 26, \"Name\": \"Test.User 6\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA2IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IGZhbHNlLCAiQmxhY2tMaXN0ZWQiOiBmYWxzZSwgIkFzc2lnbmVkUm9sZUlkcyI6IFtdfQ==\"}, " \
+                 "{\"Id\": 27, \"Name\": \"Test.User 7\", \"GroupId\": 4, \"GroupName\": \"users\", " \
+                 "\"Value\": \"eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119\"}" \
+                 "]}"
+

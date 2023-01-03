@@ -1,49 +1,16 @@
 import base64
 import json
 
-import pytest
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.BaseServerTestWithUi import BaseServerTestWithUi
+from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE, \
+    ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 
 
 class TestAdminWindow(BaseServerTestWithUi):
-    SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,"GroupName":"system",' \
-                            '"Value":"Electric Gypsy"},{"Id":2,"Name":"SystemDescription","GroupId":2,' \
-                            '"GroupName":"system","Value":"De-Centralize!"},{"Id":3,"Name":"SystemInfo",' \
-                            '"GroupId":2,"GroupName":"system","Value":"mac pro"},{"Id":4,"Name":"SubspaceVersion",' \
-                            '"GroupId":2,"GroupName":"system","Value":"0.1.0 alpha, April 2022"},{"Id":5,' \
-                            '"Name":"SystemBanner","GroupId":2,"GroupName":"system","Value":""},{"Id":6,' \
-                            '"Name":"OwnerName","GroupId":2,"GroupName":"system","Value":"jane owner"},{"Id":15,' \
-                            '"Name":"OwnerAvatar","GroupId":2,"GroupName":"system","Value":" "}]}'
-
-    PLUGINS_RESPONSE = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
-                       "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
-
-    ROLES_RESPONSE = "{\"Properties\": [{\"Id\": 9, \"Name\": \"SuperAdminRole\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                     "\"Value\": \"eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ==\"}, " \
-                     "{\"Id\": 28, \"Name\": \"Guest\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                     "\"Value\": \"eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ==\"}, " \
-                     "{\"Id\": 29, \"Name\": \"Registered User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                     "\"Value\": \"ICAgIHsiSWQiOiAiMjkiLCAiTmFtZSI6ICJSZWdpc3RlcmVkIFVzZXIiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIxMi8yMi8yMDIyLCAxOTo1Mzo0OSIsICJTdXBlckFkbWluIjogZmFsc2UsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogdHJ1ZSwgIlN1YnNjcmliZUZlZWRzIjogdHJ1ZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IHRydWUsICJNaW51dGVzTGltaXQiOiAiNjAiLCAiTGltaXREYWlseUNvbm5zIjogdHJ1ZSwgIk1heERhaWx5Q29ubnMiOiAiMyIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFsiMTUiXX0K\"}" \
-                     "]}"
-
-    USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6IiIsIkZpcnN0TmFtZSI6IkFkbWluR1VJIiwiTGFzdE5hbWUiOiJVc2VyIiwiUGFzc3dvcmRIYXNoIjoiSEl2K2o0QWRlWFJjUmpIUW4vODJ5Q3FqZjhUTTVQeVVab1BYc3phMk1EST0iLCJJcEFkZHJlc3MiOiIxMjcuMC4wLjE6NTM2NjEiLCJGaXJzdExvZ0luIjoiMTY3MDY4NzIwOSIsIkxhc3RMb2dJbiI6IjE2NzE4MzQyNzIiLCJFeGNsdWRlRnJvbUxvb2t1cCI6dHJ1ZSwiQmFubmVkIjpmYWxzZSwiQmxhY2tMaXN0ZWQiOmZhbHNlLCJBc3NpZ25lZFJvbGVJZHMiOlsiOSJdfQ==\"}, " \
-                     "{\"Id\": 23, \"Name\": \"Test.User 3\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciAzIiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                     "{\"Id\": 24, \"Name\": \"Test.User 4\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA0IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                     "{\"Id\": 25, \"Name\": \"Test.User 5\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA1IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                     "{\"Id\": 26, \"Name\": \"Test.User 6\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA2IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IGZhbHNlLCAiQmxhY2tMaXN0ZWQiOiBmYWxzZSwgIkFzc2lnbmVkUm9sZUlkcyI6IFtdfQ==\"}, " \
-                     "{\"Id\": 27, \"Name\": \"Test.User 7\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                     "\"Value\": \"eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119\"}" \
-                     "]}"
-
     @staticmethod
     def connect_and_login(qtbot, main_window, widget, context):
         qtbot.addWidget(main_window)
@@ -97,23 +64,23 @@ class TestAdminWindow(BaseServerTestWithUi):
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("request_id", "system").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="system", target_action="GET_GROUP_PROPERTIES", payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, response_code=0)),
+                 request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
 
             (MessageMatcherBuilder(False).having("request_id", "properties").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, response_code=0)),
+                 request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
 
             (MessageMatcherBuilder(False).having("request_id", "plugins").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=TestAdminWindow.PLUGINS_RESPONSE, response_code=0)),
+                 request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE, response_code=0)),
 
             (MessageMatcherBuilder(False).having("request_id", "roles").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=TestAdminWindow.ROLES_RESPONSE, response_code=0)),
+                 request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code=0)),
 
             (MessageMatcherBuilder(False).having("request_id", "users").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="users", target_action="GET_GROUP_PROPERTIES", payload=TestAdminWindow.USERS_RESPONSE, response_code=0)),
+                 request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code=0)),
         ]
         server.matcher_response = matcher_response_list
 
@@ -122,6 +89,32 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         if tab_index is not None:
             widget.admin_window.tab_widget.setCurrentIndex(tab_index)
+
+    @staticmethod
+    def verify_listbox(list_widget, expected_elements):
+        assert len(list_widget) == len(expected_elements)
+        for i in range(list_widget.count()):
+            assert list_widget.item(i).text() == expected_elements[i]
+
+    @staticmethod
+    def verify_system_props_ui(props_widget, sys_name, sys_desc, sys_info, version, owner):
+        assert props_widget.system_name_edit.toPlainText() == sys_name
+        assert props_widget.system_description_edit.toPlainText() == sys_desc
+        assert props_widget.system_info_edit.toPlainText() == sys_info
+        assert props_widget.version_text.text() == version
+        assert props_widget.owner_name_edit.toPlainText() == owner
+
+    @staticmethod
+    def select_grid_cell(qtbot, widget, row, col):
+        item = widget.item(row, col)
+        rect = widget.visualItemRect(item)
+        qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+
+    @staticmethod
+    def select_list_box_item(qtbot, widget, index):
+        item = widget.item(index)
+        rect = widget.visualItemRect(item)
+        qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
 
     def test_admin_show(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
@@ -134,19 +127,16 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_system_props_populates_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="system", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
 
         assert widget.admin_window is not None
-        assert widget.admin_window.tab_widget.currentWidget().system_name_edit.toPlainText() == "Electric Gypsy"
-        assert widget.admin_window.tab_widget.currentWidget().system_description_edit.toPlainText() == "De-Centralize!"
-        assert widget.admin_window.tab_widget.currentWidget().system_info_edit.toPlainText() == "mac pro"
-        assert widget.admin_window.tab_widget.currentWidget().version_text.text() == "0.1.0 alpha, April 2022"
-        assert widget.admin_window.tab_widget.currentWidget().owner_name_edit.toPlainText() == "jane owner"
+        TestAdminWindow.verify_system_props_ui(widget.admin_window.tab_widget.currentWidget(), "Electric Gypsy",
+                                               "De-Centralize!", "mac pro", "0.1.0 alpha, April 2022", "jane owner")
 
     def test_system_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="system", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
 
         widget.admin_window.tab_widget.currentWidget().system_name_edit.setPlainText("Blue Tile Lounge")
         widget.admin_window.tab_widget.currentWidget().system_description_edit.setPlainText("new description")
@@ -177,7 +167,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
 
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(0, 2).text() == "Electric Gypsy"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(1, 2).text() == "De-Centralize!"
@@ -188,19 +178,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
 
-        item = widget.admin_window.tab_widget.currentWidget().table_widget.item(5, 2)
-        rect = widget.admin_window.tab_widget.currentWidget().table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
-
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
-
-        item = widget.admin_window.tab_widget.currentWidget().table_widget.item(4, 2)
-        rect = widget.admin_window.tab_widget.currentWidget().table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 4, 2)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -219,13 +201,9 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
 
-        item = widget.admin_window.tab_widget.currentWidget().table_widget.item(5, 2)
-        rect = widget.admin_window.tab_widget.currentWidget().table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
-
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -246,7 +224,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -276,7 +254,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -298,7 +276,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
@@ -307,18 +285,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_name(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 1)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 1)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
-
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 3)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 3)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -341,18 +312,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_key(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 3)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 3)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
-
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 4)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -377,18 +341,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_version(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 2)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 2)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
-
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 4)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -413,18 +370,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_description(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 4)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
-
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 1)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 1)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -448,14 +398,11 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_delete_button.isEnabled() == False
 
-        item = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.item(0, 4)
-        rect = widget.admin_window.tab_widget.currentWidget().plugins_table_widget.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_delete_button.isEnabled() == True
@@ -481,7 +428,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled() == True
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
@@ -521,7 +468,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=TestAdminWindow.PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled()
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
@@ -598,10 +545,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().banned_checkbox,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        item = widget.admin_window.tab_widget.currentWidget().unassigned_roles_list.item(0)
-        rect = widget.admin_window.tab_widget.currentWidget().unassigned_roles_list.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().unassigned_roles_list, 0)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().assign_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -650,10 +594,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().assigned_roles_list) == 1
         assert widget.admin_window.tab_widget.currentWidget().assigned_roles_list.item(0).text() == "9: SuperAdminRole"
 
-        item = widget.admin_window.tab_widget.currentWidget().assigned_roles_list.item(0)
-        rect = widget.admin_window.tab_widget.currentWidget().assigned_roles_list.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().assigned_roles_list.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().assigned_roles_list, 0)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().unassign_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -849,10 +790,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().minutes_per_connection_text, "100")
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().daily_connections_text, "5")
 
-        item = widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.item(0)
-        rect = widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, 0)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().access_plugin_add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -900,10 +838,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        item = widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.item(0)
-        rect = widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.visualItemRect(item)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.viewport(),
-                         qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().accessible_plugins_list, 0)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().access_plugin_remove_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -946,37 +881,135 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["MaxDailyConns"] == "3"
         assert len(payload_value["AccessiblePlugins"]) == 0
 
-    @pytest.mark.skip(reason="work in progress")
     def test_roles_add(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        #qtbot.wait(10000)
+        assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "Registered User"
+        assert widget.admin_window.tab_widget.currentWidget().role_enabled_checkbox.isChecked()
+        assert len(widget.admin_window.tab_widget.currentWidget().date_created_value_label.text()) > 0
 
-    @pytest.mark.skip(reason="work in progress")
+        assert not widget.admin_window.tab_widget.currentWidget().super_admin_checkbox.isChecked()
+        assert not widget.admin_window.tab_widget.currentWidget().view_properties_checkbox.isChecked()
+        assert not widget.admin_window.tab_widget.currentWidget().edit_properties_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().view_feeds_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().subscribe_feeds_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().view_messages_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().post_messages_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().user_lookup_checkbox.isChecked()
+        assert not widget.admin_window.tab_widget.currentWidget().access_all_plugins_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().connect_remotely_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().limit_connection_time_checkbox.isChecked()
+        assert widget.admin_window.tab_widget.currentWidget().limit_daily_connections_checkbox.isChecked()
+
+        assert widget.admin_window.tab_widget.currentWidget().minutes_per_connection_text.toPlainText() == "60"
+        assert widget.admin_window.tab_widget.currentWidget().daily_connections_text.toPlainText() == "3"
+
+        assert len(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list) == 1
+        assert widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.item(0).text() == "15: Super Chat"
+
+        widget.admin_window.tab_widget.currentWidget().role_name_text.clear()
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_name_text, "Backup Registered User")
+
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().new_role_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+        modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                               .having("targetAction", "CREATE_NAMED_PROPERTIES")
+                                                               .build())
+
+        assert len(modify_messages) == 1
+        modify_message = modify_messages[0].decode("utf-8")
+        modify_message = json.loads(modify_message)
+        assert modify_message["payload"] is not None
+        payload = base64.b64decode(modify_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        assert payload["Properties"][0]["Name"] == "Backup Registered User"
+        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = json.loads(payload_value)
+        assert len(payload_value["Id"]) == 0
+
+        assert payload_value["Id"] == ""
+        assert payload_value["Name"] == "Backup Registered User"
+        assert payload_value["Enabled"]
+        assert len(payload_value["DateCreated"]) > 0
+        assert not payload_value["SuperAdmin"]
+        assert not payload_value["ViewProps"]
+        assert not payload_value["EditProps"]
+        assert payload_value["ViewFeeds"]
+        assert payload_value["SubscribeFeeds"]
+        assert payload_value["ViewMessages"]
+        assert payload_value["PostMessages"]
+        assert payload_value["UserLookup"]
+        assert not payload_value["AllPlugins"]
+        assert payload_value["ConnectRemotely"]
+        assert payload_value["LimitConnTime"]
+        assert payload_value["MinutesLimit"] == "60"
+        assert payload_value["LimitDailyConns"]
+        assert payload_value["MaxDailyConns"] == "3"
+        assert len(payload_value["AccessiblePlugins"]) == 1
+        assert payload_value["AccessiblePlugins"][0] == "15"
+
     def test_roles_plugins_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        #qtbot.wait(10000)
+        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
 
-    @pytest.mark.skip(reason="work in progress")
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE_2, response_code=0))
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 1
+        assert widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.item(0).text() == "16: Operation Overkill ]["
+
     def test_roles_plugins_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "9: Super Admin")
 
-        #qtbot.wait(10000)
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, ["15: Super Chat"])
 
-    @pytest.mark.skip(reason="work in progress")
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload="{\"Properties\":[]}", response_code=0))
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
+
     def test_users_roles_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
-        #qtbot.wait(10000)
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
+                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
 
-    @pytest.mark.skip(reason="work in progress")
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE_2, response_code=0))
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
+                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User", "30: Banned User"])
+
     def test_users_roles_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
-        #qtbot.wait(10000)
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
+                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload="{\"Properties\":[]}", response_code=0))
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        assert len(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list) == 0
+

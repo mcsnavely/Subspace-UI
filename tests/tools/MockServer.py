@@ -35,6 +35,7 @@ class MockServer:
     def __run(self):
         self.__socket.listen(1)
         con, address = self.__socket.accept()
+        self.__con = con
         print("\nConnection from: " + str(address))
 
         try:
@@ -80,3 +81,9 @@ class MockServer:
                 print("Match sent!")
             else:
                 print("Match NOT found!")
+
+    def send_to_client(self, message):
+        print("Sending Message ---> ", message)
+        self.__protocol.send_all(self.__con, message.encode("utf-8"))
+
+
