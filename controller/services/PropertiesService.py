@@ -9,9 +9,6 @@ from controller.services.messaging.MessageCreator import MessageCreator
 
 class PropertiesService(BaseService):
 
-    roles_changed = pyqtSignal(dict)
-    plugins_changed = pyqtSignal(dict)
-
     def __init__(self, network):
         super().__init__(network)
 

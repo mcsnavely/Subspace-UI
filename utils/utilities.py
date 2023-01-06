@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 def decode_and_parse(value):
-    if value == None or len(value) == 0:
+    if value is None or len(value) == 0:
         return {}
     decoded_value = base64.b64decode(value)
     if len(decoded_value) == 0:

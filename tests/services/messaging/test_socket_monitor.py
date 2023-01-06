@@ -27,13 +27,13 @@ class TestSocketMonitor(unittest.TestCase):
 
     @mock.patch('socket.socket', autospec=True)
     def test_finds_single_match(self, mock_socket):
-        test_message = "{ \"request_id\": \"123\" }"
+        test_message = "{ \"requestId\": \"123\" }"
         self.setup_socket(mock_socket, test_message)
         self.message = None
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
 
         sm.listen()
         sm.stop_listening()
@@ -45,14 +45,14 @@ class TestSocketMonitor(unittest.TestCase):
 
     @mock.patch('socket.socket', autospec=True)
     def test_finds_single_match_multiple_listeners(self, mock_socket):
-        test_message = "{ \"request_id\": \"123\" }"
+        test_message = "{ \"requestId\": \"123\" }"
         self.setup_socket(mock_socket, test_message)
         self.message = None
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
 
         sm.listen()
         sm.stop_listening()
@@ -64,13 +64,13 @@ class TestSocketMonitor(unittest.TestCase):
 
     @mock.patch('socket.socket', autospec=True)
     def test_no_match(self, mock_socket):
-        test_message = "{ \"request_id\": \"456\" }"
+        test_message = "{ \"requestId\": \"456\" }"
         self.setup_socket(mock_socket, test_message)
         self.message = None
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
 
         sm.listen()
         sm.stop_listening()
@@ -81,13 +81,13 @@ class TestSocketMonitor(unittest.TestCase):
 
     @mock.patch('socket.socket', autospec=True)
     def test_raise_when_listen_called_more_than_once(self, mock_socket):
-        test_message = "{ \"request_id\": \"456\" }"
+        test_message = "{ \"requestId\": \"456\" }"
         self.setup_socket(mock_socket, test_message)
         self.message = None
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
 
         sm.listen()
         with self.assertRaises(Exception):
@@ -100,7 +100,7 @@ class TestSocketMonitor(unittest.TestCase):
 
     @mock.patch('socket.socket', autospec=True)
     def test_late_comer_finds_match(self, mock_socket):
-        test_message = "{ \"request_id\": \"123\" }"
+        test_message = "{ \"requestId\": \"123\" }"
         self.setup_socket(mock_socket, test_message)
         self.message = None
         self.message_count = 0
@@ -110,7 +110,7 @@ class TestSocketMonitor(unittest.TestCase):
         sleep(0.001)
         self.assertTrue(len(sm.get_undelivered_messages()) >= 1)
 
-        sm.add_listener(MessageMatcherBuilder(False).having("request_id", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
         sm.stop_listening()
 
         self.assertIsNotNone(self.message)

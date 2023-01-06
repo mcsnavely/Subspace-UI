@@ -36,7 +36,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     @staticmethod
     def setup_matcher_response(server, action="", request_id="", response_code=0, payload=""):
         matcher_response_list = [
-            (MessageMatcherBuilder(False).having("request_id", request_id).having("targetAction", action).build(),
+            (MessageMatcherBuilder(False).having("requestId", request_id).having("targetAction", action).build(),
              BaseServerTestWithUi.create_response_message(
                  request_id=request_id, target_action="GET_GROUP_PROPERTIES", payload=payload, response_code=response_code))]
         server.matcher_response = matcher_response_list
@@ -62,23 +62,23 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert widget.statusbar.currentMessage() == "Phase: connected"
 
         matcher_response_list = [
-            (MessageMatcherBuilder(False).having("request_id", "system").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "system").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
 
-            (MessageMatcherBuilder(False).having("request_id", "properties").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "properties").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
 
-            (MessageMatcherBuilder(False).having("request_id", "plugins").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "plugins").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE, response_code=0)),
 
-            (MessageMatcherBuilder(False).having("request_id", "roles").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "roles").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code=0)),
 
-            (MessageMatcherBuilder(False).having("request_id", "users").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "users").having("targetAction", "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code=0)),
         ]
@@ -687,6 +687,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
+        qtbot.waitForWindowShown(widget.admin_window)
         assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "Registered User"
         assert widget.admin_window.tab_widget.currentWidget().role_enabled_checkbox.isChecked()
         assert len(widget.admin_window.tab_widget.currentWidget().date_created_value_label.text()) > 0

@@ -1,16 +1,24 @@
 from time import sleep
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt5 import QtCore, QtWidgets, QtGui
 
 from admin_main_ui import UiAdminWindow
+from view.custom_ui_components.notification_widget import NotificationsDash
 
 
 class UiMainWindow(object):
 
     def __init__(self, main_window, context):
         self.__context = context
+
         self.__controller = context.get_controller("main_controller")
+        self.__notif_controller = self.__context.get_controller("notification_controller")
+        self.__event_controller = self.__context.get_controller("event_controller")
+
+        self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
+
         self.admin_window = None
+        self.notif_window = None
 
         main_window.setObjectName("MainWindow")
         main_window.setFixedSize(451, 74)
@@ -38,6 +46,13 @@ class UiMainWindow(object):
         self.admin_button.clicked.connect(self.admin_on_click)
         self.admin_button.setText("Admin")
 
+        self.notification_button = QtWidgets.QPushButton(self.centralwidget)
+        self.notification_button.setGeometry(QtCore.QRect(280, 10, 110, 26))
+        self.notification_button.setObjectName("notification_button")
+        self.notification_button.clicked.connect(self.notif_on_click)
+        self.notification_button.setText("Notifications")
+        self.__notification_default_color = None
+
         main_window.setCentralWidget(self.centralwidget)
 
         self.statusbar = QtWidgets.QStatusBar(main_window)
@@ -48,6 +63,7 @@ class UiMainWindow(object):
         self.connect_button.setEnabled(True)
         self.shutdown_button.setEnabled(False)
         self.admin_button.setEnabled(False)
+        self.notification_button.setEnabled(False)
 
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
@@ -58,11 +74,25 @@ class UiMainWindow(object):
             self.connect_button.setEnabled(False)
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
+            self.notification_button.setEnabled(True)
         else:
             self.statusbar.showMessage("Phase: not connected")
             self.connect_button.setEnabled(True)
             self.shutdown_button.setEnabled(False)
             self.admin_button.setEnabled(False)
+            self.notification_button.setEnabled(False)
+
+    def received_notification_event(self, payload_dict):
+        if payload_dict is not None:
+            print("NOTIFICATION EVENT PROCESSED!  ", payload_dict)
+            palette = QtGui.QPalette(self.notification_button.palette())
+            if self.__notification_default_color is None:
+                self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
+            palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
+            self.notification_button.setPalette(palette)
+
+            # todo: implement vv
+            # self.__notif_controller.receive_events(payload_dict)
 
     def connect_on_click(self):
         self.__controller.connect_to_subspace("127.0.0.1", 700)
@@ -71,6 +101,14 @@ class UiMainWindow(object):
         if self.admin_window is None:
             self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"))
         self.admin_window.show()
+
+    def notif_on_click(self):
+        if self.notif_window is None:
+            self.notif_window = NotificationsDash(self.__notif_controller)
+        palette = QtGui.QPalette(self.notification_button.palette())
+        palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
+        self.notification_button.setPalette(palette)
+        self.notif_window.show()
 
     def shutdown_on_click(self):
         self.__controller.shutdown()

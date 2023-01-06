@@ -48,8 +48,8 @@ class BaseServerTestWithUi:
 
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",
-                                payload="", response_code=0, error_message="") -> string:
-        template = '{{"originalRequestId":"","request_id":"{rid}","processingKey":"","originator":"AdminComponent",' \
+                                payload="", processing_key="", originator="AdminComponent", response_code=0, error_message="") -> string:
+        template = '{{"originalRequestId":"","requestId":"{rid}","processingKey":"{pk}","originator":"{orig}",' \
                    '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payLoadType":0,' \
                    '"payload":"{pl}","responseCode":{rc},"errorMessage":"{em}"}}'
         base64_payload = "".encode("utf-8")
@@ -58,7 +58,7 @@ class BaseServerTestWithUi:
             base64_payload = BaseServerTestWithUi.to_base64_string(payload)
 
         response_string = template.format(rid=request_id, tk=target_key, ta=target_action, pl=base64_payload,
-                                          rc=response_code, em=error_message)
+                                          pk=processing_key, orig=originator, rc=response_code, em=error_message)
         return response_string
 
     @staticmethod

@@ -1,6 +1,7 @@
 # editors
 .vs
 .idea
+venv
 
 # code coverage
 .nyc_output

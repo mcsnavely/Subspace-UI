@@ -150,7 +150,6 @@ class Protocol:
                 data_chunk = socket.recv(buffer_size)
                 message += data_chunk
                 leng -= len(data_chunk)
-                # leng -= buffer_size
                 if leng < buffer_size:
                     buffer_size = leng
 

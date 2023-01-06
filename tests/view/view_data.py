@@ -47,3 +47,16 @@ USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"G
                  "\"Value\": \"eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119\"}" \
                  "]}"
 
+NOTIFICATION_EVENT = '{"EventType":"NOTIFICATIONS","Data":[{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}]}'
+
+"""
+message contents
+---
+RequestId: EventDispatchComponentxx
+ProcessingKey: no_reply
+Originator: EventDispatchComponent
+TargetAction: send
+Payload Decoded:
+{"EventType":"NOTIFICATIONS","Data":"[{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}]"}
+"""
+
