@@ -17,7 +17,7 @@ pipeline {
         sh 'pip3 install pytest_qt'
         sh 'pip3 install buffer'
         sh 'pip3 install pipreqs'
-        sh 'python3 -m pytest ./tests'
+        sh 'sudo python3 -m pytest ./tests'
       }
     }
   }
