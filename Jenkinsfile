@@ -5,7 +5,7 @@ pipeline {
     stage('Test') {
       steps {
         echo "Testing..."
-        sh 'python -m ensurepip --upgrade'
+        sh 'python3 -m ensurepip --upgrade'
         sh 'pip install pyqt5'
         sh 'pip install cryptography'
         sh 'pip install pycryptodome'
