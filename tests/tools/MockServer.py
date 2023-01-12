@@ -1,4 +1,5 @@
 import select
+from _socket import SOL_SOCKET, SO_REUSEADDR
 from socket import socket, AF_INET, SOCK_STREAM
 from threading import Thread
 
@@ -23,6 +24,7 @@ class MockServer:
 
     def startup(self, port, matcher_response=None):
         self.__socket = socket(AF_INET, SOCK_STREAM)
+        self.__socket.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         self.__socket.bind(("", port))
         self.__matcher_response = matcher_response
 
