@@ -9,15 +9,15 @@ pipeline {
     stage('Test') {
       steps {
         echo "Testing..."
-        sh 'sudo pip3 install pyqt5'
-        sh 'sudo pip3 install cryptography'
-        sh 'sudo pip3 install pycryptodome'
-        sh 'sudo pip3 install pytest'
-        sh 'sudo pip3 install pytest-mock'
-        sh 'sudo pip3 install pytest_qt'
-        sh 'sudo pip3 install buffer'
-        sh 'sudo pip3 install pipreqs'
-        sh 'sudo python3 -m pytest ./tests'
+        sh 'sudo -E pip3 install pyqt5'
+        sh 'sudo -E pip3 install cryptography'
+        sh 'sudo -E pip3 install pycryptodome'
+        sh 'sudo -E pip3 install pytest'
+        sh 'sudo -E pip3 install pytest-mock'
+        sh 'sudo -E pip3 install pytest_qt'
+        sh 'sudo -E pip3 install buffer'
+        sh 'sudo -E pip3 install pipreqs'
+        sh 'sudo -E python3 -m pytest ./tests'
       }
     }
   }
