@@ -9,7 +9,6 @@ pipeline {
     stage('Test') {
       steps {
         echo "Testing..."
-        sh 'sudo QT_QPA_PLATFORM="offscreen"'
         sh 'sudo pip3 install pyqt5'
         sh 'sudo pip3 install cryptography'
         sh 'sudo pip3 install pycryptodome'
