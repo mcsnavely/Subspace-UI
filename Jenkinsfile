@@ -17,7 +17,7 @@ pipeline {
         sh 'sudo -E pip3 install pytest_qt'
         sh 'sudo -E pip3 install buffer'
         sh 'sudo -E pip3 install pipreqs'
-        sh 'sudo -E Xvfb-run python3 -m pytest ./tests'
+        sh 'sudo -E xvfb-run python3 -m pytest ./tests'
       }
     }
   }
