@@ -1,5 +1,6 @@
 import signal
 import unittest
+from _socket import SOL_SOCKET, SO_REUSEADDR
 from socket import socket, AF_INET, SOCK_STREAM
 from time import sleep
 
@@ -15,6 +16,7 @@ class TestServerTestCase(unittest.TestCase):
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
+        client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         client.connect(("127.0.0.1", 700))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
@@ -32,6 +34,7 @@ class TestServerTestCase(unittest.TestCase):
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
+        client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         client.connect(("127.0.0.1", 700))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
@@ -56,6 +59,7 @@ class TestServerTestCase(unittest.TestCase):
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
+        client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         client.connect(("127.0.0.1", 700))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:

@@ -1,6 +1,5 @@
 import base64
 import json
-from time import sleep
 
 from PyQt5 import QtGui
 from pytestqt.qt_compat import qt_api
