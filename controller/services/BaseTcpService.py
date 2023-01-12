@@ -32,8 +32,10 @@ class BaseTcpService(QObject):
 
     def close(self) -> None:
         self._ready = False
-        self._socket_monitor.stop_listening()
-        self._socket.close()
+        if self._socket_monitor is not None:
+            self._socket_monitor.stop_listening()
+        if self._socket is not None:
+            self._socket.close()
 
     def set_protocol(self, protocol):
         self._protocol = protocol
