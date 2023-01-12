@@ -3,12 +3,15 @@ import string
 
 import pytest
 from PyQt5 import QtWidgets
+from PyQt5.QtWidgets import qApp
+from pytestqt.qt_compat import qt_api
 
 from ApplicationContext import ApplicationContext
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from main_control_bar import UiMainWindow
 from tests.tools.MockServer import MockServer
+from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE
 
 
 class BaseServerTestWithUi:
@@ -66,4 +69,87 @@ class BaseServerTestWithUi:
         text_bytes = text.encode("utf-8")
         base64_bytes = base64.b64encode(text_bytes)
         return base64_bytes.decode("utf-8")
+
+    @staticmethod
+    def connect_and_login(qtbot, main_window, widget, context):
+        qtbot.addWidget(main_window)
+        main_window.show()
+        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
+        qtbot.waitForWindowShown(main_window)
+        qApp.processEvents()
+        assert widget.statusbar.currentMessage() == "Phase: connected"
+
+    @staticmethod
+    def setup_matcher_response(server, action="", request_id="", response_code=0, payload=""):
+        matcher_response_list = [
+            (MessageMatcherBuilder(False).having("requestId", request_id).having("targetAction", action).build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id=request_id, target_action="GET_GROUP_PROPERTIES", payload=payload, response_code=response_code))]
+        server.matcher_response = matcher_response_list
+
+    @staticmethod
+    def setup_server_and_login(server, qtbot, main_window, widget, context, action="", request_id="", response_code=0,
+                               payload="", navigate_to_tab=None):
+        BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
+
+        BaseServerTestWithUi.setup_matcher_response(server, request_id=request_id, action=action, payload=payload,
+                                               response_code=response_code)
+
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitForWindowShown(widget.admin_window)
+
+        if navigate_to_tab is not None:
+            widget.admin_window.tab_widget.setCurrentIndex(navigate_to_tab)
+
+    @staticmethod
+    def setup_server_and_all_listeners(server, qtbot, main_window, widget, context, tab_index=None):
+        BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
+
+        matcher_response_list = [
+            (MessageMatcherBuilder(False).having("requestId", "system").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
+
+            (MessageMatcherBuilder(False).having("requestId", "properties").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
+
+            (MessageMatcherBuilder(False).having("requestId", "plugins").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE, response_code=0)),
+
+            (MessageMatcherBuilder(False).having("requestId", "roles").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code=0)),
+
+            (MessageMatcherBuilder(False).having("requestId", "users").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+             BaseServerTestWithUi.create_response_message(
+                 request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code=0)),
+        ]
+        server.matcher_response = matcher_response_list
+
+        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitForWindowShown(widget.admin_window)
+
+        if tab_index is not None:
+            widget.admin_window.tab_widget.setCurrentIndex(tab_index)
+
+    @staticmethod
+    def select_grid_cell(qtbot, widget, row, col):
+        item = widget.item(row, col)
+        rect = widget.visualItemRect(item)
+        qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+
+    @staticmethod
+    def select_list_box_item(qtbot, widget, index):
+        item = widget.item(index)
+        rect = widget.visualItemRect(item)
+        qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+
+    @staticmethod
+    def verify_listbox(list_widget, expected_elements):
+        assert len(list_widget) == len(expected_elements)
+        for i in range(list_widget.count()):
+            assert list_widget.item(i).text() == expected_elements[i]
 

@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets
+from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QPlainTextEdit, QPushButton
 
@@ -9,19 +10,32 @@ from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
 
 
 class NotificationSmall(QListWidgetItem):
-    def __init__(self, text=None, unread=True):
+    def __init__(self, notification):
         super().__init__()
+        self.__notification = notification
 
-        if text is None:
-            if unread:
-                self.setText("{0} {1}".format("*", "Sample notification text here"))
+        if notification.subject is None:
+            if notification.unread:
+                self.setText("{0} {1}".format("*", "<No Subject>"))
             else:
-                self.setText("Sample notification text here")
+                self.setText("<No Subject")
         else:
-            if unread:
-                self.setText("{0} {1}".format("*", text))
+            if notification.unread:
+                self.setText("{0} {1}".format("*", notification.subject))
             else:
-                self.setText(text)
+                self.setText(notification.subject)
+
+    @property
+    def id(self) -> str:
+        return self.__notification.id
+
+    @property
+    def unread(self) -> str:
+        return self.__notification.unread
+
+    @property
+    def message(self) -> str:
+        return self.__notification.message
 
 
 class NotificationsDash(QtWidgets.QWidget):
@@ -58,6 +72,7 @@ class NotificationsDash(QtWidgets.QWidget):
         dash_layout.addLayout(notif_side_layout)
 
         notif_list = QListWidget()
+        self.notif_list = notif_list
         notif_list.setMinimumSize(150, 50)
         notif_list.setMaximumSize(600, 800)
         dash_sidebar_layout.addWidget(notif_list)
@@ -86,6 +101,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.mark_unread_button = QPushButton(self)
         self.mark_unread_button.setText("Mark Un-read")
         button_bar_layout.addWidget(self.mark_unread_button)
+        self.mark_unread_button.clicked.connect(self.mark_notification_unread)
 
         unread_count = 0
         total_count = 0
@@ -94,18 +110,30 @@ class NotificationsDash(QtWidgets.QWidget):
         total_notif_count_label = QLabel("Total: {0}".format(total_count), self)
         footer_layout_layout.addWidget(total_notif_count_label)
 
-        # ----- TEST DATA -----
-        notif_list.addItem(NotificationSmall(text="User requesting access", unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(text="User requesting access"))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
-        notif_list.addItem(NotificationSmall(unread=False))
+        notif_list.currentItemChanged.connect(self.notification_selection_changed)
+        self.__controller.notification_model.notification_model_changed.connect(self.notification_change)
+        self.notification_selection_changed()
+
+    @pyqtSlot()
+    def mark_notification_unread(self):
+        if not self.notif_list.currentItem().unread:
+            self.__controller.mark_notification(self.notif_list.currentItem().id, "8", True)
+
+    @pyqtSlot()
+    def notification_change(self):
+        print("\nNOTIFICATION MODEL CHANGED!\n")
+        received_notifications = self.__controller.notification_model.contents
+        self.notif_list.clear()
+        if received_notifications is not None:
+            for n in received_notifications:
+                self.notif_list.addItem(NotificationSmall(n))
+
+    def notification_selection_changed(self):
+        if self.notif_list is None or len(self.notif_list) == 0:
+            return
+
+        if self.notif_list.currentItem().unread:
+            self.__controller.mark_notification(self.notif_list.currentItem().id, "8", False)
+
+        self.text_area.setPlainText(self.notif_list.currentItem().message)
+

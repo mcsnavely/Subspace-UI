@@ -49,14 +49,12 @@ USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"G
 
 NOTIFICATION_EVENT = '{"EventType":"NOTIFICATIONS","Data":[{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}]}'
 
-"""
-message contents
----
-RequestId: EventDispatchComponentxx
-ProcessingKey: no_reply
-Originator: EventDispatchComponent
-TargetAction: send
-Payload Decoded:
-{"EventType":"NOTIFICATIONS","Data":"[{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}]"}
-"""
+NOTIFICATION_EVENT_2 = '{"EventType":"NOTIFICATIONS","Data":[' \
+                       '{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"},' \
+                       '{\"Id\":2,\"Subject\":\"Access Request\",\"Message\":\"Hi! Would you please grant access to your system?\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}' \
+                       ']}'
 
+NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":[' \
+                       '{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":false,\"FromName\":\"Joe.Schmoe\"},' \
+                       '{\"Id\":2,\"Subject\":\"Access Request\",\"Message\":\"Hi! Would you please grant access to your system?\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}' \
+                       ']}'

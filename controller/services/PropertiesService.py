@@ -1,8 +1,6 @@
 import base64
 import json
 
-from PyQt5.QtCore import pyqtSignal
-
 from controller.services.BaseService import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 

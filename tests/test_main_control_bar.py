@@ -1,3 +1,5 @@
+from time import sleep
+
 from PyQt5 import QtGui
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
@@ -37,6 +39,7 @@ class TestMainControlBar(BaseServerTestWithUi):
 
         qtbot.waitForWindowShown(main_window)
         qApp.processEvents()
+        sleep(1)
 
         assert widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == "#ffff00"    # yellow
 

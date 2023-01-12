@@ -1,0 +1,50 @@
+class NotificationBuilder:
+    def __init__(self):
+        self.__id = ""
+        self.__subject = ""
+        self.__unread = ""
+        self.__from_name = ""
+        self.__message = ""
+
+    def with_id(self, plugin_id):
+        if plugin_id is not None:
+            self.__id = plugin_id
+        return self
+
+    def with_subject(self, subject):
+        if subject is not None:
+            self.__subject = subject
+        return self
+
+    def with_unread(self, unread):
+        if unread is not None:
+            self.__unread = unread
+        return self
+
+    def with_from_name(self, from_name):
+        if from_name is not None:
+            self.__from_name = from_name
+        return self
+
+    def with_message(self, message):
+        if message is not None:
+            self.__message = message
+        return self
+
+    def build(self):
+        n = Notification()
+        n.id = self.__id
+        n.subject = self.__subject
+        n.unread = self.__unread
+        n.from_name = self.__from_name
+        n.message = self.__message
+        return n
+
+
+class Notification:
+    def __init__(self):
+        self.id = ""
+        self.subject = ""
+        self.unread = ""
+        self.from_name = ""
+        self.message = ""

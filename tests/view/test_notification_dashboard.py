@@ -1,12 +1,104 @@
+import base64
+import json
+from time import sleep
+
+from PyQt5 import QtGui
+from pytestqt.qt_compat import qt_api
+
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.BaseServerTestWithUi import BaseServerTestWithUi
-from view.custom_ui_components.notification_widget import NotificationsDash
+from tests.view.view_data import NOTIFICATION_EVENT_2, NOTIFICATION_EVENT_3
 
 
 class TestNotificationWidget(BaseServerTestWithUi):
 
-    def test_show_dashboard(self, qtbot):
-        widget = NotificationsDash(None)
-        qtbot.addWidget(widget)
-        widget.show()
+    def test_notification_browse(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
-        qtbot.wait(5000)
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_2, response_code=0))
+
+        sleep(0.5)
+        assert widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == "#ffff00"    # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        assert len(widget.notif_window.notif_list) == 2
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["* Test Subject", "* Access Request"])
+
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
+        assert widget.notif_window.text_area.toPlainText() == "Hi! Would you please grant access to your system?"
+
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
+        assert widget.notif_window.text_area.toPlainText() == "Hello World!"
+
+    def test_mark_read_on_browse_select(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_2, response_code=0))
+
+        sleep(0.5)
+        assert widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == "#ffff00"    # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        assert len(widget.notif_window.notif_list) == 2
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["* Test Subject", "* Access Request"])
+
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
+        sleep(0.5)
+        mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                  .having("targetAction", "MARK_NOTIFICATIONS")
+                                                                  .build())
+        assert widget.notif_window.text_area.toPlainText() == "Hi! Would you please grant access to your system?"
+
+        assert len(mark_messages) == 2
+        mark_message = json.loads(mark_messages[0])
+        mark_payload = base64.b64decode(mark_message["payload"])
+        mark_payload = mark_payload.decode("utf-8")
+        mark_payload = json.loads(mark_payload)
+
+        assert mark_payload["Id"] == "1"
+        assert mark_payload["ToUserId"] == "8"
+        assert not mark_payload["Unread"]
+
+        mark_message = json.loads(mark_messages[1])
+        mark_payload = base64.b64decode(mark_message["payload"])
+        mark_payload = mark_payload.decode("utf-8")
+        mark_payload = json.loads(mark_payload)
+
+        assert mark_payload["Id"] == "2"
+        assert mark_payload["ToUserId"] == "8"
+        assert not mark_payload["Unread"]
+
+    def test_mark_unread_button(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+
+        sleep(0.5)
+        assert widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == "#ffff00"    # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        assert len(widget.notif_window.notif_list) == 2
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Access Request"])
+
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
+        qtbot.mouseClick(widget.notif_window.mark_unread_button,  qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        sleep(0.5)
+        mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                  .having("targetAction", "MARK_NOTIFICATIONS")
+                                                                  .build())
+        assert widget.notif_window.text_area.toPlainText() == "Hello World!"
+        assert len(mark_messages) == 1
+        mark_message = json.loads(mark_messages[0])
+        mark_payload = base64.b64decode(mark_message["payload"])
+        mark_payload = mark_payload.decode("utf-8")
+        mark_payload = json.loads(mark_payload)
+
+        assert mark_payload["Id"] == "1"
+        assert mark_payload["ToUserId"] == "8"
+        assert mark_payload["Unread"]

@@ -18,7 +18,6 @@ class UiMainWindow(object):
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
 
         self.admin_window = None
-        self.notif_window = None
 
         main_window.setObjectName("MainWindow")
         main_window.setFixedSize(451, 74)
@@ -52,6 +51,8 @@ class UiMainWindow(object):
         self.notification_button.clicked.connect(self.notif_on_click)
         self.notification_button.setText("Notifications")
         self.__notification_default_color = None
+
+        self.notif_window = NotificationsDash(self.__notif_controller)
 
         main_window.setCentralWidget(self.centralwidget)
 
@@ -90,9 +91,7 @@ class UiMainWindow(object):
                 self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
             palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
             self.notification_button.setPalette(palette)
-
-            # todo: implement vv
-            # self.__notif_controller.receive_events(payload_dict)
+            self.__notif_controller.receive_events(payload_dict)
 
     def connect_on_click(self):
         self.__controller.connect_to_subspace("127.0.0.1", 700)

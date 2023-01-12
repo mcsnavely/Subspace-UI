@@ -1,6 +1,7 @@
 from PyQt5.QtCore import pyqtSignal
 
 from controller.services.BaseService import BaseService
+from controller.services.messaging.MessageCreator import MessageCreator
 
 
 class NotificationService(BaseService):
@@ -9,4 +10,22 @@ class NotificationService(BaseService):
 
     def __init__(self, network):
         super().__init__(network)
+
+    def send_mark_notification(self, notif_id, to_user_id, unread):
+        if unread:
+            unread = "true"
+        else:
+            unread = "false"
+        payload = '{ "Id": "'+str(notif_id)+'", "ToUserId": "'+to_user_id+'", "Unread": '+unread+' }'
+
+        mark_notif_message = \
+            MessageCreator.create_socket_message("mark_notif", "NotificationComponent", "MARK_NOTIFICATIONS", payload)
+        self._network.send_bytes(mark_notif_message)
+
+    def send_request_notifications(self, user_id):
+        payload = '{ "ToUserId": "'+user_id+'" }'
+
+        get_notif_message = \
+            MessageCreator.create_socket_message("get_notif", "NotificationComponent", "GET_NOTIFICATIONS_FOR_USER", payload)
+        self._network.send_bytes(get_notif_message)
 
