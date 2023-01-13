@@ -18,7 +18,6 @@ class TestPropertyAddWindow:
         dialog.show()
         dialog.add_property_ok.connect(self.ok)
         dialog.add_property_cancel.connect(self.cancel)
-        # qtbot.wait(10000)
         yield dialog
         # ===== AFTER =====
 
@@ -33,7 +32,7 @@ class TestPropertyAddWindow:
         dialog.value_input.setText("test value 1")
         qtbot.mouseClick(dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        assert TestPropertyAddWindow.ok_pressed
+        qtbot.waitUntil(lambda: TestPropertyAddWindow.ok_pressed)
         assert TestPropertyAddWindow.cancel_pressed == False
         assert dialog.name_input.text() == "test_name"
         assert dialog.value_input.text() == "test value 1"

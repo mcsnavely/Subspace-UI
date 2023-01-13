@@ -35,7 +35,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitForWindowShown(widget.admin_window)
+        qtbot.waitExposed(widget.admin_window)
         assert widget.admin_window is not None
 
     def test_system_props_populates_from_response(self, qtbot, server_good_logon, widget, main_window, context):
@@ -601,7 +601,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        qtbot.waitForWindowShown(widget.admin_window)
+        qApp.processEvents()
         assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "Registered User"
         assert widget.admin_window.tab_widget.currentWidget().role_enabled_checkbox.isChecked()
         assert len(widget.admin_window.tab_widget.currentWidget().date_created_value_label.text()) > 0

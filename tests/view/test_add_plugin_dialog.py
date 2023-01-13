@@ -34,7 +34,7 @@ class TestPluginAddWindow:
         dialog.description_input.setText("Text-based adventure RPG")
         qtbot.mouseClick(dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        assert TestPluginAddWindow.ok_pressed
+        qtbot.waitUntil(lambda: TestPluginAddWindow.ok_pressed)
         assert TestPluginAddWindow.cancel_pressed == False
 
         assert dialog.name_input.text() == "Operation Overkill ]["

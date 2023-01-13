@@ -76,7 +76,7 @@ class BaseServerTestWithUi:
         main_window.show()
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
-        qtbot.waitForWindowShown(main_window)
+        qApp.processEvents()
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod
@@ -96,7 +96,7 @@ class BaseServerTestWithUi:
                                                response_code=response_code)
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitForWindowShown(widget.admin_window)
+        qApp.processEvents()
 
         if navigate_to_tab is not None:
             widget.admin_window.tab_widget.setCurrentIndex(navigate_to_tab)
@@ -129,7 +129,7 @@ class BaseServerTestWithUi:
         server.matcher_response = matcher_response_list
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
-        qtbot.waitForWindowShown(widget.admin_window)
+        qApp.processEvents()
 
         if tab_index is not None:
             widget.admin_window.tab_widget.setCurrentIndex(tab_index)
