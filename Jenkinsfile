@@ -1,9 +1,9 @@
 pipeline {
   agent any
 
-  environment {
-    QT_QPA_PLATFORM="offscreen"
-  }
+//   environment {
+//     QT_QPA_PLATFORM="offscreen"
+//   }
 
   stages {
     stage('Test') {
