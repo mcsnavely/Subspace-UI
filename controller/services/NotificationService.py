@@ -29,3 +29,10 @@ class NotificationService(BaseService):
             MessageCreator.create_socket_message("get_notif", "NotificationComponent", "GET_NOTIFICATIONS_FOR_USER", payload)
         self._network.send_bytes(get_notif_message)
 
+    def send_delete_notifications(self, notif_id, user_id):
+        payload = '{ "Id": "'+str(notif_id)+'", "ToUserId": "'+user_id+'" }'
+
+        delete_notif_message = \
+            MessageCreator.create_socket_message("delete_notif", "NotificationComponent", "DELETE_USER_NOTIFICATION", payload)
+        self._network.send_bytes(delete_notif_message)
+

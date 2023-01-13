@@ -43,6 +43,9 @@ class NotificationController:
     def request_notifications(self, user_id):
         self.__notif_service.send_request_notifications(user_id)
 
+    def delete_notifications(self, notif_id, user_id):
+        self.__notif_service.send_delete_notifications(notif_id, user_id)
+
     def mark_notification(self, notif_id, to_user_id, unread):
         self.__notif_service.send_mark_notification(notif_id, to_user_id, unread)
         self.request_notifications(to_user_id)

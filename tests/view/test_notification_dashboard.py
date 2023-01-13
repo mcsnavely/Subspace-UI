@@ -43,9 +43,9 @@ class TestNotificationWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["* Test Subject", "* Access Request"])
 
-        sizeBefore = len(server_good_logon.get_received_messages())
+        size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > sizeBefore+2)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before+2)
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "MARK_NOTIFICATIONS")
                                                                   .build())
@@ -82,10 +82,10 @@ class TestNotificationWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Access Request"])
 
-        sizeBefore = len(server_good_logon.get_received_messages())
+        size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
         qtbot.mouseClick(widget.notif_window.mark_unread_button,  qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > sizeBefore+1)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before+1)
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "MARK_NOTIFICATIONS")
                                                                   .build())
@@ -99,3 +99,32 @@ class TestNotificationWidget(BaseServerTestWithUi):
         assert mark_payload["Id"] == "1"
         assert mark_payload["ToUserId"] == "8"
         assert mark_payload["Unread"]
+
+    def test_delete_notification_button(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+        qtbot.waitUntil(lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW) # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 2)
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Access Request"])
+
+        size_before = len(server_good_logon.get_received_messages())
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
+        qtbot.mouseClick(widget.notif_window.delete_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                  .having("targetAction", "DELETE_USER_NOTIFICATION")
+                                                                  .build())
+        assert widget.notif_window.text_area.toPlainText() == "Hello World!"
+        assert len(delete_messages) == 1
+        delete_message = json.loads(delete_messages[0])
+        delete_payload = base64.b64decode(delete_message["payload"])
+        delete_payload = delete_payload.decode("utf-8")
+        delete_payload = json.loads(delete_payload)
+
+        assert delete_payload["Id"] == "1"
+        assert delete_payload["ToUserId"] == "8"

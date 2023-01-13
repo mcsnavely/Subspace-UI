@@ -93,6 +93,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.delete_button = QPushButton(self)
         self.delete_button.setText("Delete")
         button_bar_layout.addWidget(self.delete_button)
+        self.delete_button.clicked.connect(self.delete_notification)
 
         self.create_button = QPushButton(self)
         self.create_button.setText("Create")
@@ -118,6 +119,11 @@ class NotificationsDash(QtWidgets.QWidget):
     def mark_notification_unread(self):
         if not self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", True)
+
+    @pyqtSlot()
+    def delete_notification(self):
+        if self.notif_list.currentItem() is not None:
+            self.__controller.delete_notifications(self.notif_list.currentItem().id, "8")
 
     @pyqtSlot()
     def notification_change(self):
