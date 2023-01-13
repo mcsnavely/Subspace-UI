@@ -37,6 +37,7 @@ class MockServer:
     def __run(self):
         self.__socket.listen(1)
         con, address = self.__socket.accept()
+        con.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         self.__con = con
         print("\nConnection from: " + str(address))
 

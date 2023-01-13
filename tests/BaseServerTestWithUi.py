@@ -77,8 +77,7 @@ class BaseServerTestWithUi:
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qtbot.waitForWindowShown(main_window)
-        qApp.processEvents()
-        assert widget.statusbar.currentMessage() == "Phase: connected"
+        qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod
     def setup_matcher_response(server, action="", request_id="", response_code=0, payload=""):
