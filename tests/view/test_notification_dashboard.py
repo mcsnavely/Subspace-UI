@@ -45,7 +45,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
 
         sizeBefore = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > sizeBefore+1)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > sizeBefore+2)
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "MARK_NOTIFICATIONS")
                                                                   .build())

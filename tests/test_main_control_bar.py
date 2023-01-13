@@ -27,10 +27,8 @@ class TestMainControlBar(BaseServerTestWithUi):
 
     def test_events_notification_indicator(self, qtbot, server_good_logon, widget, main_window, context):
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
-
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
             target_action="send", payload=NOTIFICATION_EVENT, response_code=0))
-
         qtbot.waitUntil(lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == "#ffff00")
 
