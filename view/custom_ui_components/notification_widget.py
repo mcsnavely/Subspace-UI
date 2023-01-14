@@ -142,4 +142,3 @@ class NotificationsDash(QtWidgets.QWidget):
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", False)
 
         self.text_area.setPlainText(self.notif_list.currentItem().message)
-

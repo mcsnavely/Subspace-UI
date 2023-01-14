@@ -5,7 +5,7 @@ from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from tests.BaseServerTestWithUi import BaseServerTestWithUi
+from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 
 

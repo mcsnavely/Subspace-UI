@@ -2,7 +2,7 @@ import json
 
 from controller.data_transfer_objects.notification_model import NotificationBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from model.NotificationModel import NotificationModel
+from model.notification_model import NotificationModel
 from utils.utilities import decode_and_parse
 
 

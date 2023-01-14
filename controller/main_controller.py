@@ -2,7 +2,7 @@ import json
 
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from model.NetworkStatusModel import NetworkStatusModel
+from model.network_status_model import NetworkStatusModel
 
 
 class MainController:

@@ -1,7 +1,7 @@
 import json
 
-from controller.services.BaseTcpService import BaseTcpService
-from controller.services.ListeningService import ListeningService
+from controller.services.base_tcp_service import BaseTcpService
+from controller.services.listening_service import ListeningService
 from controller.services.messaging.SocketMonitor import SocketMonitor
 
 

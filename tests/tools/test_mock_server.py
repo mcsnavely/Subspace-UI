@@ -6,7 +6,7 @@ from time import sleep
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
-from tests.tools.MockServer import MockServer
+from tests.tools.mock_server import MockServer
 
 
 class TestServerTestCase(unittest.TestCase):

@@ -1,8 +1,10 @@
 from time import sleep
 
 from PyQt5 import QtCore, QtWidgets, QtGui
+from PyQt5.QtWidgets import QHBoxLayout
 
 from admin_main_ui import UiAdminWindow
+from view.custom_ui_components.access_request_widget import AccessRequestWindow
 from view.custom_ui_components.notification_widget import NotificationsDash
 
 
@@ -10,49 +12,57 @@ class UiMainWindow(object):
 
     def __init__(self, main_window, context):
         self.__context = context
-
         self.__controller = context.get_controller("main_controller")
         self.__notif_controller = self.__context.get_controller("notification_controller")
         self.__event_controller = self.__context.get_controller("event_controller")
+        self.__access_request_controller = self.__context.get_controller("access_request_controller")
 
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
 
         self.admin_window = None
+        self.access_request_form = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(451, 74)
+        main_window.setFixedSize(551, 74)
         main_window.setWindowOpacity(0.9)
         main_window.setWindowTitle("Sub-Space")
 
         self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
+        main_layout = QHBoxLayout(main_window)
+        self.centralwidget.setLayout(main_layout)
 
         self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
-        self.shutdown_button.setGeometry(QtCore.QRect(90, 10, 91, 26))
+        main_layout.addWidget(self.shutdown_button)
         self.shutdown_button.setObjectName("shutdown_button")
         self.shutdown_button.clicked.connect(self.shutdown_on_click)
         self.shutdown_button.setText("Shutdown")
 
         self.connect_button = QtWidgets.QPushButton(self.centralwidget)
-        self.connect_button.setGeometry(QtCore.QRect(10, 10, 81, 26))
+        main_layout.addWidget(self.connect_button)
         self.connect_button.setObjectName("connect_button")
         self.connect_button.clicked.connect(self.connect_on_click)
         self.connect_button.setText("Connect")
 
         self.admin_button = QtWidgets.QPushButton(self.centralwidget)
-        self.admin_button.setGeometry(QtCore.QRect(200, 10, 81, 26))
+        main_layout.addWidget(self.admin_button)
         self.admin_button.setObjectName("admin_button")
         self.admin_button.clicked.connect(self.admin_on_click)
         self.admin_button.setText("Admin")
 
         self.notification_button = QtWidgets.QPushButton(self.centralwidget)
-        self.notification_button.setGeometry(QtCore.QRect(280, 10, 110, 26))
+        main_layout.addWidget(self.notification_button)
         self.notification_button.setObjectName("notification_button")
         self.notification_button.clicked.connect(self.notif_on_click)
         self.notification_button.setText("Notifications")
         self.__notification_default_color = None
 
         self.notif_window = NotificationsDash(self.__notif_controller)
+
+        self.request_access_button = QtWidgets.QPushButton(self.centralwidget)
+        main_layout.addWidget(self.request_access_button)
+        self.request_access_button.setText("Request Access")
+        self.request_access_button.clicked.connect(self.request_access_on_click)
 
         main_window.setCentralWidget(self.centralwidget)
 
@@ -65,9 +75,12 @@ class UiMainWindow(object):
         self.shutdown_button.setEnabled(False)
         self.admin_button.setEnabled(False)
         self.notification_button.setEnabled(False)
+        self.request_access_button.setEnabled(False)
 
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
+        self.__access_request_controller.registration_form_model.registration_form_received.connect(
+            self.registration_form_received)
 
     def connected_status_change(self):
         if self.__controller.network_status_model.connected:
@@ -76,12 +89,14 @@ class UiMainWindow(object):
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
             self.notification_button.setEnabled(True)
+            self.request_access_button.setEnabled(True)
         else:
             self.statusbar.showMessage("Phase: not connected")
             self.connect_button.setEnabled(True)
             self.shutdown_button.setEnabled(False)
             self.admin_button.setEnabled(False)
             self.notification_button.setEnabled(False)
+            self.request_access_button.setEnabled(False)
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
@@ -108,6 +123,14 @@ class UiMainWindow(object):
         palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
         self.notification_button.setPalette(palette)
         self.notif_window.show()
+
+    def request_access_on_click(self):
+        self.__access_request_controller.request_access()
+
+    def registration_form_received(self):
+        form_dict = self.__access_request_controller.registration_form_model.contents()
+        self.access_request_form = AccessRequestWindow(self.__access_request_controller, form_dict)
+        self.access_request_form.show()
 
     def shutdown_on_click(self):
         self.__controller.shutdown()

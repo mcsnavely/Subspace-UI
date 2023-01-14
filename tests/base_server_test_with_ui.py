@@ -1,16 +1,17 @@
 import base64
 import string
+from time import sleep
 
 import pytest
 from PyQt5 import QtWidgets
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
-from ApplicationContext import ApplicationContext
+from application_context import ApplicationContext
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from main_control_bar import UiMainWindow
-from tests.tools.MockServer import MockServer
+from tests.tools.mock_server import MockServer
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE
 
 
@@ -77,6 +78,7 @@ class BaseServerTestWithUi:
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qApp.processEvents()
+        sleep(0.1)
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod

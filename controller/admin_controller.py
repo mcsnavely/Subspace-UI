@@ -6,11 +6,11 @@ from controller.data_transfer_objects.system_properties import SystemPropertiesB
 from controller.data_transfer_objects.user_model import UserBuilder
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from model.PluginsModel import PluginsModel
-from model.PropertiesModel import PropertiesModel
-from model.RolesModel import RolesModel
-from model.SystemPropertiesModel import SystemPropertiesModel
-from model.UsersModel import UsersModel
+from model.plugins_model import PluginsModel
+from model.properties_model import PropertiesModel
+from model.roles_model import RolesModel
+from model.system_properties_model import SystemPropertiesModel
+from model.users_model import UsersModel
 from utils.utilities import decode_and_parse
 
 

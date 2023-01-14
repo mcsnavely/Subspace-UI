@@ -5,7 +5,7 @@ from PyQt5 import QtGui
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from tests.BaseServerTestWithUi import BaseServerTestWithUi
+from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT_2, NOTIFICATION_EVENT_3
 
 

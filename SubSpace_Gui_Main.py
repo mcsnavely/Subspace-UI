@@ -1,6 +1,6 @@
 from PyQt5 import QtWidgets
 
-from ApplicationContext import ApplicationContext
+from application_context import ApplicationContext
 from main_control_bar import UiMainWindow
 
 

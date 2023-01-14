@@ -1,12 +1,8 @@
-from PyQt5.QtCore import pyqtSignal
-
-from controller.services.BaseService import BaseService
+from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 
 
 class NotificationService(BaseService):
-
-    notifications_changed = pyqtSignal(dict)
 
     def __init__(self, network):
         super().__init__(network)
@@ -36,3 +32,7 @@ class NotificationService(BaseService):
             MessageCreator.create_socket_message("delete_notif", "NotificationComponent", "DELETE_USER_NOTIFICATION", payload)
         self._network.send_bytes(delete_notif_message)
 
+    def send_request_access(self):
+        access_request_message = \
+            MessageCreator.create_socket_message("delete_notif", "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
+        self._network.send_bytes(access_request_message)

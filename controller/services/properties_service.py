@@ -1,7 +1,7 @@
 import base64
 import json
 
-from controller.services.BaseService import BaseService
+from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 
 
