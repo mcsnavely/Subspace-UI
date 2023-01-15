@@ -58,3 +58,20 @@ NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":[' \
                        '{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":false,\"FromName\":\"Joe.Schmoe\"},' \
                        '{\"Id\":2,\"Subject\":\"Access Request\",\"Message\":\"Hi! Would you please grant access to your system?\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}' \
                        ']}'
+
+ACCESS_FORM_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
+                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"REQUEST_REGISTRATION_FORM","payLoadType":0,' \
+                       '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
+                       '"responseCode":0,"errorMessage":""}'
+
+# Decoded payload:
+# {
+#   "Fields":[
+#       {"Name":"First Name","Value":"","Type":1,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ ]*$"},
+#       {"Name":"Last Name","Value":"","Type":1,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ ]*$"},
+#       {"Name":"eMail Address","Value":"","Type":5,"Pattern":"^[a-zA-Z\\d\\.\\-\\_]*[a-zA-Z\\d\\-]@[a-zA-Z\\d]+\\.com|edu|app|net$"},
+#       {"Name":"Note to SysOp","Value":"","Type":2,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ \\!\\(\\)\\^\\$\\'@\\%\\\u0026\\*]*$"}
+#   ]
+# }
+
+

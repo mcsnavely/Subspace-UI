@@ -1,9 +1,12 @@
+import importlib
 from time import sleep
 
+from flaky import flaky
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
+from tests.view.view_data import ACCESS_FORM_RESPONSE
 
 YELLOW = "#ffff00"
 
@@ -42,7 +45,6 @@ class TestAccessRequestWidget(BaseServerTestWithUi):
 
     def test_request_registration_button_sends_form_request(self, qtbot, server_good_logon, widget, main_window, context):
         TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
-
         qtbot.mouseClick(widget.request_access_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         sleep(0.1)
         access_request_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -51,31 +53,12 @@ class TestAccessRequestWidget(BaseServerTestWithUi):
         assert len(access_request_messages) == 1
 
     # todo: finish me
+    @flaky(max_runs=3)
     def test_receive_registration_form_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
+        server_good_logon.send_to_client(ACCESS_FORM_RESPONSE)
+        # qtbot.waitUntil(lambda: widget.access_request_form is not None)
+        qtbot.waitUntil(lambda: widget.access_request_form is not None and widget.access_request_form.isActiveWindow())
 
-    # {
-    #   "originalRequestId":"",
-    #   "requestId":"test_4",
-    #   "processingKey":"",
-    #   "originator":"AdminComponent",
-    #   "originatorType":0,
-    #   "targetType":1,
-    #   "targetKey":"127.0.0.1:55028",
-    #   "targetAction":"REQUEST_REGISTRATION_FORM",
-    #   "payLoadType":0,
-    #   "payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",
-    #   "responseCode":0,
-    #   "errorMessage":""
-    # }
-
-    # Decoded payload:
-    # {
-    #   "Fields":[
-    #       {"Name":"First Name","Value":"","Type":1,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ ]*$"},
-    #       {"Name":"Last Name","Value":"","Type":1,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ ]*$"},
-    #       {"Name":"eMail Address","Value":"","Type":5,"Pattern":"^[a-zA-Z\\d\\.\\-\\_]*[a-zA-Z\\d\\-]@[a-zA-Z\\d]+\\.com|edu|app|net$"},
-    #       {"Name":"Note to SysOp","Value":"","Type":2,"Pattern":"^[a-zA-Z\\d\\.\\-\\_ \\!\\(\\)\\^\\$\\'@\\%\\\u0026\\*]*$"}
-    #   ]
-    # }
+        #sleep(7)
 

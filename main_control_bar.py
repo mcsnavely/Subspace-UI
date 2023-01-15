@@ -128,7 +128,7 @@ class UiMainWindow(object):
         self.__access_request_controller.request_access()
 
     def registration_form_received(self):
-        form_dict = self.__access_request_controller.registration_form_model.contents()
+        form_dict = self.__access_request_controller.registration_form_model.contents
         self.access_request_form = AccessRequestWindow(self.__access_request_controller, form_dict)
         self.access_request_form.show()
 

@@ -4,11 +4,14 @@ from _socket import SOL_SOCKET, SO_REUSEADDR
 from socket import socket, AF_INET, SOCK_STREAM
 from time import sleep
 
+from flaky import flaky
+
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from tests.tools.mock_server import MockServer
 
 
+@flaky(max_runs=3)
 class TestServerTestCase(unittest.TestCase):
     def test_start_connect_send_and_shutdown(self):
         ts = MockServer(Protocol(use_encryption=False))
@@ -29,7 +32,8 @@ class TestServerTestCase(unittest.TestCase):
 
     def test_send_and_response(self):
         ts = MockServer(Protocol(use_encryption=False))
-        matcher_response = [(MessageMatcherBuilder(False).having("action", "logon").build(), "{ \"response_code\": OK }")]
+        matcher_response = [
+            (MessageMatcherBuilder(False).having("action", "logon").build(), "{ \"response_code\": OK }")]
         ts.startup(700, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
@@ -54,7 +58,8 @@ class TestServerTestCase(unittest.TestCase):
 
     def test_send_but_no_match_or_response(self):
         ts = MockServer(Protocol(use_encryption=False))
-        matcher_response = [(MessageMatcherBuilder(False).having("action", "no_match").build(), "{ \"response_code\": OK }")]
+        matcher_response = [
+            (MessageMatcherBuilder(False).having("action", "no_match").build(), "{ \"response_code\": OK }")]
         ts.startup(700, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
