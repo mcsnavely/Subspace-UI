@@ -78,7 +78,7 @@ class BaseServerTestWithUi:
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qApp.processEvents()
-        sleep(0.1)
+        # sleep(0.1)
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod

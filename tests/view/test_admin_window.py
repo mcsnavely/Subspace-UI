@@ -1,5 +1,6 @@
 import base64
 import json
+from time import sleep
 
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
@@ -408,7 +409,6 @@ class TestAdminWindow(BaseServerTestWithUi):
 
     def test_users_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
-
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
         assert widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI"
