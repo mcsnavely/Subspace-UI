@@ -18,6 +18,7 @@ pipeline {
         sh 'sudo -E pip3 install buffer'
         sh 'sudo -E pip3 install pipreqs'
         sh 'sudo -E pip3 install pytest-xvfb'
+        sh 'sudo -E pip3 install flaky'
         sh 'sudo -E python3 -m pytest ./tests'
       }
     }
