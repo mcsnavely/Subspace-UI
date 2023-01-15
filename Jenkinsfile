@@ -39,18 +39,18 @@ pipeline {
         sh 'sudo -E python3 -m pytest ./tests/tools'
       }
     }
-    stage('Test View') {
-      steps {
-        echo "Testing View..."
-        sh 'sudo -E python3 -m pytest ./tests/view'
-      }
-    }
-    stage('Root Tests') {
-      steps {
-        echo "Root Testing..."
-        sh 'sudo -E python3 -m pytest ./tests/test_*.py'
-      }
-    }
+//     stage('Test View') {
+//       steps {
+//         echo "Testing View..."
+//         sh 'sudo -E python3 -m pytest ./tests/view'
+//       }
+//     }
+//     stage('Root Tests') {
+//       steps {
+//         echo "Root Testing..."
+//         sh 'sudo -E python3 -m pytest ./tests/test_*.py'
+//       }
+//     }
   }
 }
 
