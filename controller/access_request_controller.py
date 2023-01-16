@@ -5,7 +5,11 @@ from model.registration_form_model import RegistrationFormModel
 from utils.utilities import decode_and_parse
 
 
-# todo -- implement the registration form window
+# todo:
+#  -need to keep request form window open until either cancel is hit or a good response on submit
+#  -add model to track submission status and error message(s)
+#  -model to emit signal on error (display error(s) on form)
+#  -model to emit signal on success (hides window)
 
 class AccessRequestController:
     def __init__(self, access_request_service):
@@ -30,6 +34,9 @@ class AccessRequestController:
 
     def request_access(self):
         self.__access_request_service.send_request_access()
+
+    def submit_access_request(self, name_value_tuples_list):
+        self.__access_request_service.send_access_request_form(name_value_tuples_list)
 
     @property
     def registration_form_model(self) -> RegistrationFormModel:
