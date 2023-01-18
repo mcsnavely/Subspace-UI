@@ -36,6 +36,7 @@ pipreqs --force ./
 * pip install pytest-qt
 * pip install buffer
 * pip install pipreqs
+* pip install flaky
 
 DO NOT INSTALL buffer-alpaca
 

@@ -1,5 +1,5 @@
 from PyQt5 import QtWidgets
-from PyQt5.QtCore import QRegExp
+from PyQt5.QtCore import QRegExp, pyqtSlot
 from PyQt5.QtGui import QRegExpValidator
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QPushButton, QFormLayout, QLineEdit, QPlainTextEdit
 
@@ -42,6 +42,8 @@ class AccessRequestWindow(QtWidgets.QWidget):
         button_layout.addWidget(self.cancel_button)
         self.cancel_button.clicked.connect(self.cancel_submit)
 
+        self.__access_request_controller.registration_form_model.registration_status_changed.connect(self.received_response)
+
     def populate_form(self):
         print("form dictionary\n---\n", self.__form_data)
         self.form_fields = []
@@ -77,3 +79,17 @@ class AccessRequestWindow(QtWidgets.QWidget):
             i += 1
         self.__access_request_controller.submit_access_request(form_name_values)
 
+    @pyqtSlot()
+    def received_response(self):
+        if self.__access_request_controller.registration_form_model.is_accepted:
+            self.setVisible(False)
+        else:
+            print(self.__access_request_controller.registration_form_model.error_message)
+            error_message = self.__access_request_controller.registration_form_model.error_message
+            i = 0
+
+            for field_data in self.__form_data["Fields"]:
+                if error_message.find(field_data["Name"]) > -1:
+                    self.form_fields[i].setFocus()
+                    break
+                i += 1

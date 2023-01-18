@@ -1,13 +1,12 @@
 import json
 from time import sleep
 
-import pytest
 from PyQt5.QtWidgets import QLineEdit, QPlainTextEdit
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import ACCESS_FORM_RESPONSE
+from tests.view.view_data import ACCESS_FORM_RESPONSE, ACCESS_FORM_ACCEPTED, ACCESS_FORM_REJECTED
 
 YELLOW = "#ffff00"
 
@@ -64,11 +63,34 @@ class TestAccessRequestWidget(BaseServerTestWithUi):
         submit_message = json.loads(submit_message[0])
         assert 'eyJGb3JtIjp7IkZpZWxkcyI6W3siTmFtZSI6IkZpcnN0IE5hbWUiLCJWYWx1ZSI6ImpvZSIsIlR5cGUiOjEsIlBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIF0qJCJ9LHsiTmFtZSI6Ikxhc3QgTmFtZSIsIlZhbHVlIjoic2NobW9lIiwiVHlwZSI6MSwiUGF0dGVybiI6Il5bYS16QS1aXGRcLlwtXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoianNjaG1vZUBnbWFpbC5jb20iLCJUeXBlIjo1LCJQYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cX10qW2EtekEtWlxkXC1dQFthLXpBLVpcZF0rXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiU3lzT3AsIHBsZWFzZSBhcHByb3ZlIG15IGFjY2VzcyByZXF1ZXN0ISIsIlR5cGUiOjIsIlBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIFwhXChcKVxeXCRcJ0BcJVwmXCpdKiQifV19fQ==' == submit_message["payload"]
 
-    @pytest.mark.skip(reason="test is a work in-progress")
     def test_registration_error_response(self, qtbot, server_good_logon, widget, main_window, context):
-        print("not implemented yet")
+        TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
+        server_good_logon.send_to_client(ACCESS_FORM_RESPONSE)
+        qtbot.waitUntil(lambda: widget.access_request_form is not None and widget.access_request_form.isActiveWindow())
 
-    @pytest.mark.skip(reason="test is a work in-progress")
+        assert len(widget.access_request_form.form_fields) == 4
+
+        qtbot.keyClicks(widget.access_request_form.form_fields[0], "joe")
+        qtbot.keyClicks(widget.access_request_form.form_fields[1], "schmoe")
+        qtbot.keyClicks(widget.access_request_form.form_fields[2], "jschmoe@gmail.com")
+        qtbot.keyClicks(widget.access_request_form.form_fields[3], "SysOp, please approve my access request!")
+
+        server_good_logon.send_to_client(ACCESS_FORM_REJECTED)
+        qtbot.waitUntil(lambda: widget.access_request_form.form_fields[2].hasFocus())
+        assert widget.access_request_form.isVisible()
+
     def test_registration_successful_response(self, qtbot, server_good_logon, widget, main_window, context):
-        print("not implemented yet")
+        TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
+        server_good_logon.send_to_client(ACCESS_FORM_RESPONSE)
+        qtbot.waitUntil(lambda: widget.access_request_form is not None and widget.access_request_form.isActiveWindow())
+
+        assert len(widget.access_request_form.form_fields) == 4
+
+        qtbot.keyClicks(widget.access_request_form.form_fields[0], "joe")
+        qtbot.keyClicks(widget.access_request_form.form_fields[1], "schmoe")
+        qtbot.keyClicks(widget.access_request_form.form_fields[2], "jschmoe@gmail.com")
+        qtbot.keyClicks(widget.access_request_form.form_fields[3], "SysOp, please approve my access request!")
+
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        qtbot.waitUntil(lambda: not widget.access_request_form.isVisible())
 
