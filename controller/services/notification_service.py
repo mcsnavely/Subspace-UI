@@ -36,3 +36,16 @@ class NotificationService(BaseService):
         access_request_message = \
             MessageCreator.create_socket_message("delete_notif", "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
         self._network.send_bytes(access_request_message)
+
+    def send_access_notification_reviewed(self, notif_id, first_name, last_name, email, is_approved):
+        payload = '{"NotificationId":'+str(notif_id)+', "Form":{"Fields":['
+        payload += '{[{"Value":"'+first_name+'"},{"Value":"'+last_name+'"},"Value":"'+email+'"]}'
+        payload += ']}}'
+
+        action = "REGISTRATION_ACCEPTED"
+        if not is_approved:
+            action = "REGISTRATION_REJECTED"
+        form_message = MessageCreator.create_socket_message("submit_access_request", "AdminComponent", action, payload)
+        self._network.send_bytes(form_message)
+
+

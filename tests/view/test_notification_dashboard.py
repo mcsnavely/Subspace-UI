@@ -128,3 +128,46 @@ class TestNotificationWidget(BaseServerTestWithUi):
 
         assert delete_payload["Id"] == "1"
         assert delete_payload["ToUserId"] == "8"
+
+    def test_sysop_reject_access_request(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+        qtbot.waitUntil(lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW) # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 2)
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Access Request"])
+
+        size_before = len(server_good_logon.get_received_messages())
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
+        qtbot.mouseClick(widget.notif_window.reject_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                  .having("targetAction", "REGISTRATION_REJECTED")
+                                                                  .build())
+        assert len(messages) == 1
+
+    def test_sysop_approve_access_request(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+        qtbot.waitUntil(lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW) # yellow
+
+        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 2)
+        TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Access Request"])
+
+        size_before = len(server_good_logon.get_received_messages())
+        TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
+        qtbot.mouseClick(widget.notif_window.approve_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                  .having("targetAction", "REGISTRATION_ACCEPTED")
+                                                                  .build())
+        assert len(messages) == 1
+

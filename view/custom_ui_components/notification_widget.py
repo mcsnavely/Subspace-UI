@@ -95,14 +95,22 @@ class NotificationsDash(QtWidgets.QWidget):
         button_bar_layout.addWidget(self.delete_button)
         self.delete_button.clicked.connect(self.delete_notification)
 
-        self.create_button = QPushButton(self)
-        self.create_button.setText("Create")
-        button_bar_layout.addWidget(self.create_button)
-
         self.mark_unread_button = QPushButton(self)
         self.mark_unread_button.setText("Mark Un-read")
         button_bar_layout.addWidget(self.mark_unread_button)
         self.mark_unread_button.clicked.connect(self.mark_notification_unread)
+
+        self.approve_button = QPushButton(self)
+        self.approve_button.setText("Approve")
+        button_bar_layout.addWidget(self.approve_button)
+        self.approve_button.setVisible(False)
+        self.approve_button.clicked.connect(self.approve_access_request)
+
+        self.reject_button = QPushButton(self)
+        self.reject_button.setText("Reject")
+        button_bar_layout.addWidget(self.reject_button)
+        self.reject_button.setVisible(False)
+        self.reject_button.clicked.connect(self.reject_access_request)
 
         unread_count = 0
         total_count = 0
@@ -116,6 +124,22 @@ class NotificationsDash(QtWidgets.QWidget):
         self.notification_selection_changed()
 
     @pyqtSlot()
+    def approve_access_request(self):
+        self.access_request_reviewed(True)
+
+    @pyqtSlot()
+    def reject_access_request(self):
+        self.access_request_reviewed(False)
+
+    def access_request_reviewed(self, is_approved):
+        self.approve_button.setVisible(False)
+        self.reject_button.setVisible(False)
+        self.__controller.access_notification_reviewed(self.notif_list.currentItem().id, "first_name", "last_name",
+                                                       "email", is_approved)
+        self.notif_list.currentItem().setText(self.notif_list.currentItem().text()+" (responded)")
+
+
+    @pyqtSlot()
     def mark_notification_unread(self):
         if not self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", True)
@@ -125,14 +149,16 @@ class NotificationsDash(QtWidgets.QWidget):
         if self.notif_list.currentItem() is not None:
             self.__controller.delete_notifications(self.notif_list.currentItem().id, "8")
 
+    # todo -- convert this into a mapper where source and target fields are mapped and reflected to populate
+    #  will map the response field to the UI widget.
     @pyqtSlot()
     def notification_change(self):
         print("\nNOTIFICATION MODEL CHANGED!\n")
         received_notifications = self.__controller.notification_model.contents
         self.notif_list.clear()
         if received_notifications is not None:
-            for n in received_notifications:
-                self.notif_list.addItem(NotificationSmall(n))
+            for notification in received_notifications:
+                self.notif_list.addItem(NotificationSmall(notification))
 
     def notification_selection_changed(self):
         if self.notif_list is None or len(self.notif_list) == 0:
@@ -140,5 +166,13 @@ class NotificationsDash(QtWidgets.QWidget):
 
         if self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", False)
+
+        if self.notif_list.currentItem().text().find("Access Request") > -1 and \
+            self.notif_list.currentItem().text().find(" (responded)") == -1:
+            self.approve_button.setVisible(True)
+            self.reject_button.setVisible(True)
+        else:
+            self.approve_button.setVisible(False)
+            self.reject_button.setVisible(False)
 
         self.text_area.setPlainText(self.notif_list.currentItem().message)

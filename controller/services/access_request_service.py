@@ -26,4 +26,3 @@ class AccessRequestService(BaseService):
         form_message = MessageCreator.create_socket_message("submit_access_request", "AdminComponent",
                                                             "PROCESS_REGISTRATION_FORM", payload)
         self._network.send_bytes(form_message)
-

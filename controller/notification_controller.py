@@ -45,10 +45,14 @@ class NotificationController:
 
     def delete_notifications(self, notif_id, user_id):
         self.__notif_service.send_delete_notifications(notif_id, user_id)
+        self.request_notifications(user_id)
 
     def mark_notification(self, notif_id, to_user_id, unread):
         self.__notif_service.send_mark_notification(notif_id, to_user_id, unread)
         self.request_notifications(to_user_id)
+
+    def access_notification_reviewed(self, notif_id, first_name, last_name, email, is_approved):
+        self.__notif_service.send_access_notification_reviewed(notif_id, first_name, last_name, email, is_approved)
 
     @property
     def notification_model(self) -> NotificationModel:
