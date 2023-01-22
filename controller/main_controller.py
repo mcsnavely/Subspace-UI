@@ -22,7 +22,7 @@ class MainController:
         if resp["responseCode"] == 0:
             self.__network_status_model.connected = True
         else:
-            print("Unable to connect to SubSpace -- response code is " + resp["responseCode"])
+            print("Unable to connect to SubSpace -- response code is " + str(resp["responseCode"]))
 
     def shutdown(self):
         try:

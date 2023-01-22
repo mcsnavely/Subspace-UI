@@ -64,11 +64,11 @@ class NotificationsDash(QtWidgets.QWidget):
         self.setStyleSheet(NotificationsDash.style)
         self.setWindowTitle("Notifications")
 
-        dash_layout = QHBoxLayout(self)
+        dash_layout = QHBoxLayout()
         self.setLayout(dash_layout)
-        dash_sidebar_layout = QVBoxLayout(self)
+        dash_sidebar_layout = QVBoxLayout()
         dash_layout.addLayout(dash_sidebar_layout)
-        notif_side_layout = QVBoxLayout(self)
+        notif_side_layout = QVBoxLayout()
         dash_layout.addLayout(notif_side_layout)
 
         notif_list = QListWidget()
@@ -80,14 +80,14 @@ class NotificationsDash(QtWidgets.QWidget):
         footer_widget = QWidget(self)
         footer_widget.setMinimumSize(190, 40)
         dash_sidebar_layout.addWidget(footer_widget)
-        footer_layout_layout = QHBoxLayout(self)
+        footer_layout_layout = QHBoxLayout()
         footer_widget.setLayout(footer_layout_layout)
 
         self.text_area = QPlainTextEdit(self)
         self.text_area.setMinimumSize(600, 50)
         notif_side_layout.addWidget(self.text_area)
 
-        button_bar_layout = QHBoxLayout(self)
+        button_bar_layout = QHBoxLayout()
         notif_side_layout.addLayout(button_bar_layout)
 
         self.delete_button = QPushButton(self)
@@ -141,7 +141,7 @@ class NotificationsDash(QtWidgets.QWidget):
 
     @pyqtSlot()
     def mark_notification_unread(self):
-        if not self.notif_list.currentItem().unread:
+        if self.notif_list.currentItem() is not None and not self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", True)
 
     @pyqtSlot()

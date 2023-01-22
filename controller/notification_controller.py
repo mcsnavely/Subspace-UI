@@ -30,6 +30,7 @@ class NotificationController:
         data = events_dictionary["Data"]
         notifications = []
         for notif in data:
+            print("NOTIFICATION RECEIVED:", notif)
             n = NotificationBuilder()\
                 .with_id(notif["Id"])\
                 .with_unread(notif["Unread"])\

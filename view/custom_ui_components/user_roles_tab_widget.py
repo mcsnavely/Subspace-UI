@@ -391,6 +391,8 @@ class UserRolesTab(QtWidgets.QWidget):
             self.role_selection_box.setCurrentIndex(self.role_selection_box.count() - 1)
 
     def update_role(self):
+        print("updating role")
+
         accessible_plugins = []
         for i in range(self.accessible_plugins_list.count()):
             accessible_plugins.append(extract_id_from_label(self.accessible_plugins_list.item(i).text()))

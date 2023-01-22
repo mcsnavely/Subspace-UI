@@ -1,5 +1,6 @@
 import os
 import struct
+import time
 from enum import Enum
 from socket import MSG_PEEK
 from threading import Lock
@@ -51,14 +52,14 @@ class Protocol:
             self._opts = Options()
 
     @staticmethod
-    def encrypt_aes_gcm(msg, password):
+    def __encrypt_aes_gcm(msg, password):
         nonce = os.urandom(12)
         aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
         ciphertext, auth_tag = aes_cipher.encrypt_and_digest(msg)
         return ciphertext, aes_cipher.nonce, auth_tag
 
     @staticmethod
-    def decrypt_aes_gcm(encrypted_msg, password):
+    def __decrypt_aes_gcm(encrypted_msg, password):
         nonce = encrypted_msg[:12]
         ciphertext = encrypted_msg[12:-16]
         auth_tag = encrypted_msg[-16:]
@@ -116,9 +117,11 @@ class Protocol:
     # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
     def send_all(self, socket, message):
         self.__lock.acquire()
+        # print("SENDING -->", message)
+
         try:
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-                data = self.encrypt_aes_gcm(message, self._opts.shared_secret)
+                data = self.__encrypt_aes_gcm(message, self._opts.shared_secret)
                 message = data[1] + data[0] + data[2]
 
             socket.sendall(struct.pack("<1I", len(message)) + message)
@@ -142,7 +145,7 @@ class Protocol:
             if leng < buffer_size:
                 message = socket.recv(leng)
                 if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-                    message = self.decrypt_aes_gcm(message, self._opts.shared_secret)
+                    message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
                 return message
 
             message = b''
@@ -154,7 +157,9 @@ class Protocol:
                     buffer_size = leng
 
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-                message = self.decrypt_aes_gcm(message, self._opts.shared_secret)
+                message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
+
+            # print("RECEiVED <--", message)
             return message
 
         except (BrokenPipeError, ConnectionResetError) as e:

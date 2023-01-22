@@ -29,7 +29,7 @@ class UiMainWindow(object):
 
         self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
-        main_layout = QHBoxLayout(main_window)
+        main_layout = QHBoxLayout()
         self.centralwidget.setLayout(main_layout)
 
         self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
@@ -119,9 +119,10 @@ class UiMainWindow(object):
     def notif_on_click(self):
         if self.notif_window is None:
             self.notif_window = NotificationsDash(self.__notif_controller)
-        palette = QtGui.QPalette(self.notification_button.palette())
-        palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
-        self.notification_button.setPalette(palette)
+        if self.__notification_default_color is not None:
+            palette = QtGui.QPalette(self.notification_button.palette())
+            palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
+            self.notification_button.setPalette(palette)
         self.notif_window.show()
 
     def request_access_on_click(self):

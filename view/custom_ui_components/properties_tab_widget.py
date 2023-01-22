@@ -89,23 +89,23 @@ class PropertiesTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def add_property_ok(self):
+        self.is_accepting_user_input = False
         name = self.add_property_dialog.name_input.text()
         value = self.add_property_dialog.value_input.text()
         self.__controller.add_property(name, value)
-        self.get_properties()
 
     @pyqtSlot()
     def delete_property(self):
+        self.is_accepting_user_input = False
         self.__controller.delete_property(self.table_widget.item(self.table_widget.selectedItems()[0].row(), 1).text())
-        self.get_properties()
 
     def property_cell_modified(self, item):
         if self.is_accepting_user_input and item.column() == 2:
+            self.is_accepting_user_input = False
             self.__controller.update_property(
                 self.table_widget.item(item.row(), 0).text(),
                 self.table_widget.item(item.row(), 1).text(),
                 item.text())
-            self.get_properties()
 
     @pyqtSlot()
     def property_item_selection_change(self):

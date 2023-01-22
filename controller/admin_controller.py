@@ -58,6 +58,123 @@ class AdminController:
             .build(),
             self.received_roles_response)
 
+        # SYSTEM PROPERTIES: when we get a good update response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "upd_sys_prop_1")
+            .having("responseCode", 0)
+            .having("targetAction", "SET_PROPERTIES_BY_ID")
+            .build(),
+            self.get_system_properties_when_updated)
+
+        # PROPERTIES: when we get a good update response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "chg_prop")
+            .having("responseCode", 0)
+            .having("targetAction", "SET_PROPERTIES_BY_ID")
+            .build(),
+            self.get_properties_when_updated)
+
+        # PROPERTIES: when we get a good delete response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "del_prop_1")
+            .having("responseCode", 0)
+            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .build(),
+            self.get_properties_when_updated)
+
+        # PROPERTIES: when we get a good add response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "add_prop")
+            .having("responseCode", 0)
+            .having("targetAction", "CREATE_NAMED_PROPERTIES")
+            .build(),
+            self.get_properties_when_updated)
+
+        # PLUG-INS: when we get a good update response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "chg_plugin_1")
+            .having("responseCode", 0)
+            .having("targetAction", "SET_PROPERTIES_BY_ID")
+            .build(),
+            self.get_plugins_when_updated)
+
+        # PLUG-INS: when we get a good delete response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "del_plugin_1")
+            .having("responseCode", 0)
+            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .build(),
+            self.get_plugins_when_updated)
+
+        # PLUG-INS: when we get a good add response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "add_plugin_1")
+            .having("responseCode", 0)
+            .having("targetAction", "CREATE_NAMED_PROPERTIES")
+            .build(),
+            self.get_plugins_when_updated)
+
+        # USERS: when we get a good update response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "update_user_1")
+            .having("responseCode", 0)
+            .having("targetAction", "SET_PROPERTIES_BY_ID")
+            .build(),
+            self.get_users_when_updated)
+
+        # USERS: when we get a good delete response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "del_user_1")
+            .having("responseCode", 0)
+            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .build(),
+            self.get_users_when_updated)
+
+        # USERS: when we get a good add response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "add_user_1")
+            .having("responseCode", 0)
+            .having("targetAction", "CREATE_NAMED_PROPERTIES")
+            .build(),
+            self.get_users_when_updated)
+
+        # ROLES: when we get a good update response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "update_role_1")
+            .having("responseCode", 0)
+            .having("targetAction", "SET_PROPERTIES_BY_ID")
+            .build(),
+            self.get_roles_when_updated)
+
+        # ROLES: when we get a good delete response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "del_role_1")
+            .having("responseCode", 0)
+            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .build(),
+            self.get_roles_when_updated)
+
+        # ROLES: when we get a good add response, send a get request
+        self.__prop_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "add_role_1")
+            .having("responseCode", 0)
+            .having("targetAction", "CREATE_NAMED_PROPERTIES")
+            .build(),
+            self.get_roles_when_updated)
+
     @staticmethod
     def find_value_in_properties(properties_list, property_name):
         for i in range(len(properties_list)):
@@ -78,6 +195,9 @@ class AdminController:
             .with_subspace_version(*AdminController.find_value_in_properties(payload["Properties"], "SubspaceVersion"))\
             .build()
 
+    def get_system_properties_when_updated(self, resp):
+        self.get_system_properties()
+
     def get_system_properties(self):
         self.__prop_service.request_properties_by_group("system")
 
@@ -90,7 +210,12 @@ class AdminController:
     def update_system_properties(self, current_system_properties, new_system_properties) -> bool:
         return self.__prop_service.send_update_system_info(current_system_properties, new_system_properties)
 
+    def get_properties_when_updated(self, resp):
+        print("GET props WHEN UPDATED controller")
+        self.get_properties()
+
     def get_properties(self):
+        print("GET props controller")
         self.__prop_service.request_properties_by_group("properties")
 
     def received_properties_response(self, resp):
@@ -110,6 +235,10 @@ class AdminController:
 
     def delete_property(self, name):
         self.__prop_service.send_delete_property(name)
+
+    def get_plugins_when_updated(self, resp):
+        print("GET plugins WHEN UPDATED controller")
+        self.get_plugins()
 
     def get_plugins(self):
         self.__prop_service.request_properties_by_group("plugins")
@@ -140,10 +269,15 @@ class AdminController:
         self.__prop_service.send_add_plugin(name, version, key, description)
 
     def update_plugin(self, plugin_id, name, version, key, description):
+        print("updating plugins controller")
         self.__prop_service.send_update_plugin(plugin_id, name, version, key, description)
 
     def delete_plugin(self, name):
         self.__prop_service.send_delete_plugin(name)
+
+    def get_users_when_updated(self, resp):
+        print("GET users WHEN UPDATED controller")
+        self.get_users()
 
     def get_users(self):
         self.__prop_service.request_properties_by_group("users")
@@ -182,6 +316,10 @@ class AdminController:
 
     def delete_user(self, name):
         self.__prop_service.send_delete_user(name)
+
+    def get_roles_when_updated(self, resp):
+        print("GET roles WHEN UPDATED controller")
+        self.get_roles()
 
     def get_roles(self):
         self.__prop_service.request_properties_by_group("roles")

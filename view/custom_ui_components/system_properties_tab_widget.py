@@ -1,3 +1,5 @@
+from time import sleep
+
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 
@@ -13,6 +15,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.system_properties = None
         self.setObjectName("system_tab")
         self.setAcceptDrops(True)
+        self.is_accepting_user_input = False
 
         system_info_submit_button = QtWidgets.QPushButton(self)
         self.system_info_submit_button = system_info_submit_button
@@ -106,6 +109,10 @@ class SystemPropertiesTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def system_properties_change(self):
+        print("system props change ui")
+
+        self.is_accepting_user_input = False
+
         self.system_properties = self.__controller.system_props_model.contents
 
         self.system_name_edit.setPlainText(self.system_properties.get_system_name()[1])
@@ -120,21 +127,29 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         if self.system_properties.get_owner_avatar()[1] is not None:
             self.owner_avatar_view.base64_to_image(self.system_properties.get_owner_avatar()[1])
 
+        self.is_accepting_user_input = True
+
     def update_system_properties(self):
-        new_system_properties = SystemProperties()
+        print("update system props ui")
+        if self.is_accepting_user_input:
 
-        new_system_properties.set_system_name(
-            self.system_properties.get_system_name()[0], self.system_name_edit.toPlainText())
-        new_system_properties.set_description(
-            self.system_properties.get_description()[0], self.system_description_edit.toPlainText())
-        new_system_properties.set_system_information(
-            self.system_properties.get_system_information()[0], self.system_info_edit.toPlainText())
-        new_system_properties.set_owner_name(
-            self.system_properties.get_owner_name()[0], self.owner_name_edit.toPlainText())
-        new_system_properties.set_system_banner(
-            self.system_properties.get_system_banner()[0], self.system_banner_view.image_to_base64())
-        new_system_properties.set_owner_avatar(
-            self.system_properties.get_owner_avatar()[0], self.owner_avatar_view.image_to_base64())
+            print("updating system properties")
 
-        if self.__controller.update_system_properties(self.system_properties, new_system_properties):
-            self.__controller.get_system_properties()
+            self.is_accepting_user_input = False
+            new_system_properties = SystemProperties()
+
+            new_system_properties.set_system_name(
+                self.system_properties.get_system_name()[0], self.system_name_edit.toPlainText())
+            new_system_properties.set_description(
+                self.system_properties.get_description()[0], self.system_description_edit.toPlainText())
+            new_system_properties.set_system_information(
+                self.system_properties.get_system_information()[0], self.system_info_edit.toPlainText())
+            new_system_properties.set_owner_name(
+                self.system_properties.get_owner_name()[0], self.owner_name_edit.toPlainText())
+            new_system_properties.set_system_banner(
+                self.system_properties.get_system_banner()[0], self.system_banner_view.image_to_base64())
+            new_system_properties.set_owner_avatar(
+                self.system_properties.get_owner_avatar()[0], self.owner_avatar_view.image_to_base64())
+
+            if self.__controller.update_system_properties(self.system_properties, new_system_properties):
+                self.__controller.get_system_properties()

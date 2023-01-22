@@ -346,6 +346,8 @@ class UsersTab(QtWidgets.QWidget):
             self.user_selection_box.setCurrentIndex(self.user_selection_box.count()-1)
 
     def update_user(self):
+        print("updating user")
+
         assigned_roles = []
         for i in range(self.assigned_roles_list.count()):
             pieces = self.assigned_roles_list.item(i).text().split(":")
@@ -377,5 +379,4 @@ class UsersTab(QtWidgets.QWidget):
 
     def delete_user(self):
         self.__controller.delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
-        self.get_users()
 

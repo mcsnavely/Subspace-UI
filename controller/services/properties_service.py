@@ -19,7 +19,6 @@ class PropertiesService(BaseService):
         add_role_message = \
             MessageCreator.create_socket_message("add_role_1", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
         self._network.send_bytes(add_role_message)
-        self.request_properties_by_group("roles")
 
     def send_update_role(self, updated_role):
         payload = '{"PropertyName":"","GroupId":0,"GroupName":"Testing","Properties":[{' \
@@ -30,14 +29,12 @@ class PropertiesService(BaseService):
 
         update_role_message = MessageCreator.create_socket_message("update_role_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
         self._network.send_bytes(update_role_message)
-        self.request_properties_by_group("roles")
 
     def send_delete_role(self, name):
         payload = '{"PropertyName":"","GroupId":5,"GroupName":"","Properties":[{' \
                   '"Id":0,"Name":"' + name + '","GroupId":0,"GroupName":"","Value":""}]}'
         del_role_message = MessageCreator.create_socket_message("del_role_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
         self._network.send_bytes(del_role_message)
-        self.request_properties_by_group("roles")
 
     def send_add_property(self, name, value):
         payload = '{"PropertyName":"","GroupId":0,"GroupName":"Testing","Properties":[{' \
@@ -65,24 +62,22 @@ class PropertiesService(BaseService):
         add_property_message = \
             MessageCreator.create_socket_message("add_plugin_1", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
         self._network.send_bytes(add_property_message)
-        self.request_properties_by_group("plugins")
 
     def send_delete_plugin(self, name):
         payload = '{"PropertyName":"","GroupId":3,"GroupName":"","Properties":[{' \
                   '"Id":0,"Name":"' + name + '","GroupId":0,"GroupName":"","Value":""}]}'
-        del_property_message = MessageCreator.create_socket_message("del_prop_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
+        del_property_message = MessageCreator.create_socket_message("del_plugin_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
         self._network.send_bytes(del_property_message)
-        self.request_properties_by_group("plugins")
 
     def send_update_plugin(self, plugin_id, name, version, key, description):
+        print("updating plugins service")
         plugin_data = {"Version": version, "Key": key, "Description": description}
         payload = '{"PropertyName":"","GroupId":0,"GroupName":"Properties","Properties":[{' \
                   '"Id":' + plugin_id + ',"Name":"' + name + '","GroupId":3,"GroupName":"","Value":"' + \
                   base64.b64encode(json.dumps(plugin_data).encode("utf-8")).decode("utf-8") + '"}]}'
 
-        chg_property_message = MessageCreator.create_socket_message("chg_prop_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
+        chg_property_message = MessageCreator.create_socket_message("chg_plugin_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
         self._network.send_bytes(chg_property_message)
-        self.request_properties_by_group("plugins")
 
     def send_add_user(self, new_user):
         payload = '{"PropertyName":"","GroupId":0,"GroupName":"Testing","Properties":[{' \

@@ -1,3 +1,5 @@
+from time import sleep
+
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
@@ -49,8 +51,8 @@ class PluginsTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def plugins_change(self):
-        new_plugins = self.__controller.plugins_model.contents
         self.is_accepting_user_input = False
+        new_plugins = self.__controller.plugins_model.contents
         if new_plugins is not None:
             self.plugins_table_widget.setRowCount(len(new_plugins))
             i = 0
@@ -73,6 +75,7 @@ class PluginsTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def add_plugin_ok(self):
+        self.is_accepting_user_input = False
         name = self.add_plugin_dialog.name_input.text()
         version = self.add_plugin_dialog.version_input.text()
         key = self.add_plugin_dialog.key_input.text()
@@ -81,6 +84,9 @@ class PluginsTab(QtWidgets.QWidget):
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
+            print("updating plugins ui")
+
+            self.is_accepting_user_input = False
             self.__controller.update_plugin(
                 self.plugins_table_widget.item(item.row(), 0).text(),
                 self.plugins_table_widget.item(item.row(), 1).text(),
@@ -94,5 +100,6 @@ class PluginsTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def delete_plugin(self):
+        self.is_accepting_user_input = False
         self.__controller.delete_plugin(
             self.plugins_table_widget.item(self.plugins_table_widget.selectedItems()[0].row(), 1).text())
