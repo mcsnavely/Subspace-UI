@@ -39,20 +39,19 @@ class NotificationSmall(QListWidgetItem):
 
 
 class NotificationsDash(QtWidgets.QWidget):
-    style = """
-    QListWidget::item {
-        background-color: black;
-        display: inline-block;
-        color: white;
-    }
-    QListWidget::item::hover {
-        background-color: #84c743;
-        color: black;
-    }
-    QLabel {
-        color: white;
-    }        
-    """
+    # style = """
+    # QListWidget::item {
+    #     background-color: black;
+    #     color: white;
+    # }
+    # QListWidget::item::hover {
+    #     background-color: #84c743;
+    #     color: black;
+    # }
+    # QLabel {
+    #     color: white;
+    # }
+    # """
 
     def __init__(self, notification_controller):
         super().__init__()
@@ -61,8 +60,9 @@ class NotificationsDash(QtWidgets.QWidget):
         self.setObjectName("notifications_dash")
         self.setMinimumSize(800, 200)
         self.setMaximumSize(1024, 800)
-        self.setStyleSheet(NotificationsDash.style)
+        # self.setStyleSheet(NotificationsDash.style)
         self.setWindowTitle("Notifications")
+        self.last_selected_id = None
 
         dash_layout = QHBoxLayout()
         self.setLayout(dash_layout)
@@ -136,8 +136,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.reject_button.setVisible(False)
         self.__controller.access_notification_reviewed(self.notif_list.currentItem().id, "first_name", "last_name",
                                                        "email", is_approved)
-        self.notif_list.currentItem().setText(self.notif_list.currentItem().text()+" (responded)")
-
+        self.notif_list.currentItem().setText(self.notif_list.currentItem().text() + " (responded)")
 
     @pyqtSlot()
     def mark_notification_unread(self):
@@ -153,22 +152,35 @@ class NotificationsDash(QtWidgets.QWidget):
     #  will map the response field to the UI widget.
     @pyqtSlot()
     def notification_change(self):
-        print("\nNOTIFICATION MODEL CHANGED!\n")
         received_notifications = self.__controller.notification_model.contents
         self.notif_list.clear()
         if received_notifications is not None:
             for notification in received_notifications:
                 self.notif_list.addItem(NotificationSmall(notification))
+        if self.last_selected_id is not None:
+            id_found = False
+            for i in range(0, self.notif_list.count()):
+                if self.notif_list.item(i).id == self.last_selected_id:
+                    self.notif_list.setCurrentRow(i)
+                    id_found = True
+            if not id_found:
+                self.notif_list.setCurrentRow(0)
 
     def notification_selection_changed(self):
-        if self.notif_list is None or len(self.notif_list) == 0:
+        skip_mark = False
+        if self.notif_list.currentItem() is not None:
+            if self.last_selected_id == self.notif_list.currentItem().id:
+                skip_mark = True
+            self.last_selected_id = self.notif_list.currentItem().id
+
+        if self.notif_list is None or len(self.notif_list) == 0 or self.notif_list.currentItem() is None:
             return
 
-        if self.notif_list.currentItem().unread:
+        if not skip_mark and self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.notif_list.currentItem().id, "8", False)
 
-        if self.notif_list.currentItem().text().find("Access Request") > -1 and \
-            self.notif_list.currentItem().text().find(" (responded)") == -1:
+        if self.notif_list.currentItem().text().find("Request for Access") > -1 and \
+                self.notif_list.currentItem().text().find(" (responded)") == -1:
             self.approve_button.setVisible(True)
             self.reject_button.setVisible(True)
         else:

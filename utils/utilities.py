@@ -7,7 +7,7 @@ def decode_and_parse(value):
     if value is None or len(value) == 0:
         return {}
     decoded_value = base64.b64decode(value)
-    if len(decoded_value) == 0:
+    if decoded_value is None or len(decoded_value) == 0:
         return {}
     return json.loads(decoded_value)
 

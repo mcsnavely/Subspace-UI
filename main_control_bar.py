@@ -101,11 +101,12 @@ class UiMainWindow(object):
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
             print("NOTIFICATION EVENT PROCESSED!  ", payload_dict)
-            palette = QtGui.QPalette(self.notification_button.palette())
-            if self.__notification_default_color is None:
-                self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
-            palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
-            self.notification_button.setPalette(palette)
+            if not self.notif_window.isVisible():
+                palette = QtGui.QPalette(self.notification_button.palette())
+                if self.__notification_default_color is None:
+                    self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
+                palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
+                self.notification_button.setPalette(palette)
             self.__notif_controller.receive_events(payload_dict)
 
     def connect_on_click(self):
@@ -123,6 +124,7 @@ class UiMainWindow(object):
             palette = QtGui.QPalette(self.notification_button.palette())
             palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
             self.notification_button.setPalette(palette)
+        self.__notif_controller.request_notifications("8")
         self.notif_window.show()
 
     def request_access_on_click(self):

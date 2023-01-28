@@ -1,3 +1,7 @@
+import base64
+import json
+
+
 class NotificationBuilder:
     def __init__(self):
         self.__id = ""
@@ -37,7 +41,14 @@ class NotificationBuilder:
         n.subject = self.__subject
         n.unread = self.__unread
         n.from_name = self.__from_name
-        n.message = self.__message
+        if self.__message.startswith("EncodedObject:"):
+            decoded_msg = base64.b64decode(self.__message[len("EncodedObject:"):]).decode("utf-8")
+            decoded_msg = json.loads(decoded_msg)
+            for kv_dict in decoded_msg["Fields"]:
+                n.message += kv_dict["Name"] + ": " + str(kv_dict["Value"]) + "\n\n"
+        else:
+            n.message = self.__message
+
         return n
 
 

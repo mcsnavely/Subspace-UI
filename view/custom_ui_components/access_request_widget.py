@@ -45,7 +45,6 @@ class AccessRequestWindow(QtWidgets.QWidget):
         self.__access_request_controller.registration_form_model.registration_status_changed.connect(self.received_response)
 
     def populate_form(self):
-        print("form dictionary\n---\n", self.__form_data)
         self.form_fields = []
         for row in self.__form_data["Fields"]:
             if row["Type"] == 1 or row["Type"] == 3 or row["Type"] == 4 or row["Type"] == 5:    # string input

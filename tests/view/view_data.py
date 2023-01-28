@@ -47,17 +47,18 @@ USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"G
                  "\"Value\": \"eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119\"}" \
                  "]}"
 
-NOTIFICATION_EVENT = '{"EventType":"NOTIFICATIONS","Data":[{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}]}'
+NOTIFICATION_EVENT = '{"EventType":"NOTIFICATIONS","Data":"[{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}]"}'
 
-NOTIFICATION_EVENT_2 = '{"EventType":"NOTIFICATIONS","Data":[' \
-                       '{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"},' \
-                       '{\"Id\":2,\"Subject\":\"Access Request\",\"Message\":\"Hi! Would you please grant access to your system?\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}' \
-                       ']}'
+NOTIFICATION_EVENT_2 = '{"EventType":"NOTIFICATIONS","Data":"[' \
+                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"},' \
+                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"Hi! Would you please grant access to your system?\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"},' \
+                       '{\\"Id\\":3,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"EncodedObject:eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiJhYmMiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiJkZWYiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiZ2hpQGdtYWlsLmNvbSIsIlR5cGUiOjUsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsiTmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJWYWx1ZSI6ImprbCIsIlR5cGUiOjIsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBcXCFcXChcXClcXF5cXCRcXCdAXFwlXFxcdTAwMjZcXCpdKiQifV19\\",\\"Unread\\":true,\\"FromName\\":\\"AdminGUI.User\\"}' \
+                       ']"}'
 
-NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":[' \
-                       '{\"Id\":1,\"Subject\":\"Test Subject\",\"Message\":\"Hello World!\",\"Unread\":false,\"FromName\":\"Joe.Schmoe\"},' \
-                       '{\"Id\":2,\"Subject\":\"Access Request\",\"Message\":\"Hi! Would you please grant access to your system?\",\"Unread\":true,\"FromName\":\"Joe.Schmoe\"}' \
-                       ']}'
+NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":"[' \
+                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":false,\\"FromName\\":\\"Joe.Schmoe\\"},' \
+                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"Hi! Would you please grant access to your system?\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}' \
+                       ']"}'
 
 ACCESS_FORM_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
                        '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"REQUEST_REGISTRATION_FORM","payLoadType":0,' \

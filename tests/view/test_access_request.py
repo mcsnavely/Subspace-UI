@@ -61,7 +61,7 @@ class TestAccessRequestWidget(BaseServerTestWithUi):
                                                                   .build())
         assert len(submit_message) == 1
         submit_message = json.loads(submit_message[0])
-        assert 'eyJGb3JtIjp7IkZpZWxkcyI6W3siTmFtZSI6IkZpcnN0IE5hbWUiLCJWYWx1ZSI6ImpvZSIsIlR5cGUiOjEsIlBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIF0qJCJ9LHsiTmFtZSI6Ikxhc3QgTmFtZSIsIlZhbHVlIjoic2NobW9lIiwiVHlwZSI6MSwiUGF0dGVybiI6Il5bYS16QS1aXGRcLlwtXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoianNjaG1vZUBnbWFpbC5jb20iLCJUeXBlIjo1LCJQYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cX10qW2EtekEtWlxkXC1dQFthLXpBLVpcZF0rXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiU3lzT3AsIHBsZWFzZSBhcHByb3ZlIG15IGFjY2VzcyByZXF1ZXN0ISIsIlR5cGUiOjIsIlBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIFwhXChcKVxeXCRcJ0BcJVwmXCpdKiQifV19fQ==' == submit_message["payload"]
+        assert 'eyJGb3JtIjp7IkZpZWxkcyI6W3siTmFtZSI6IkZpcnN0IE5hbWUiLCJWYWx1ZSI6ImpvZSIsIlR5cGUiOjEsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBdKiQifSx7Ik5hbWUiOiJMYXN0IE5hbWUiLCJWYWx1ZSI6InNjaG1vZSIsIlR5cGUiOjEsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBdKiQifSx7Ik5hbWUiOiJlTWFpbCBBZGRyZXNzIiwiVmFsdWUiOiJqc2NobW9lQGdtYWlsLmNvbSIsIlR5cGUiOjUsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsiTmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJWYWx1ZSI6IlN5c09wLCBwbGVhc2UgYXBwcm92ZSBteSBhY2Nlc3MgcmVxdWVzdCEiLCJUeXBlIjoyLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXFwhXFwoXFwpXFxeXFwkXFwnQFxcJVxcJlxcKl0qJCJ9XX19' == submit_message["payload"]
 
     def test_registration_error_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
