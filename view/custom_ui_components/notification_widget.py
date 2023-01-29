@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
 class NotificationSmall(QListWidgetItem):
     def __init__(self, notification):
         super().__init__()
-        self.__notification = notification
+        self._notification = notification
 
         if notification.subject is None:
             if notification.unread:
@@ -27,15 +27,15 @@ class NotificationSmall(QListWidgetItem):
 
     @property
     def id(self) -> str:
-        return self.__notification.id
+        return self._notification.id
 
     @property
     def unread(self) -> str:
-        return self.__notification.unread
+        return self._notification.unread
 
     @property
     def message(self) -> str:
-        return self.__notification.message
+        return self._notification.message
 
 
 class NotificationsDash(QtWidgets.QWidget):
@@ -134,9 +134,16 @@ class NotificationsDash(QtWidgets.QWidget):
     def access_request_reviewed(self, is_approved):
         self.approve_button.setVisible(False)
         self.reject_button.setVisible(False)
-        self.__controller.access_notification_reviewed(self.notif_list.currentItem().id, "first_name", "last_name",
-                                                       "email", is_approved)
+
+        message = self.notif_list.currentItem().message
+        tokens = message.split("\n\n")
+        first_name = tokens[0][len("First Name: "):]
+        last_name = tokens[1][len("Last Name: "):]
+        email = tokens[2][len("eMail Address: "):]
+
         self.notif_list.currentItem().setText(self.notif_list.currentItem().text() + " (responded)")
+        self.__controller.access_notification_reviewed(self.notif_list.currentItem().id, first_name, last_name,
+                                                       email, is_approved)
 
     @pyqtSlot()
     def mark_notification_unread(self):
@@ -154,6 +161,7 @@ class NotificationsDash(QtWidgets.QWidget):
     def notification_change(self):
         received_notifications = self.__controller.notification_model.contents
         self.notif_list.clear()
+        self.text_area.clear()
         if received_notifications is not None:
             for notification in received_notifications:
                 self.notif_list.addItem(NotificationSmall(notification))

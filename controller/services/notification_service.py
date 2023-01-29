@@ -39,7 +39,9 @@ class NotificationService(BaseService):
 
     def send_access_notification_reviewed(self, notif_id, first_name, last_name, email, is_approved):
         payload = '{"NotificationId":'+str(notif_id)+', "Form":{"Fields":['
-        payload += '{[{"Value":"'+first_name+'"},{"Value":"'+last_name+'"},"Value":"'+email+'"]}'
+        payload += '{"Name": "First Name", "Value": "'+first_name+'"},'
+        payload += '{"Name": "Last Name", "Value": "'+last_name+'"},'
+        payload += '{"Name": "eMail Address", "Value": "'+email+'"}'
         payload += ']}}'
 
         action = "REGISTRATION_ACCEPTED"

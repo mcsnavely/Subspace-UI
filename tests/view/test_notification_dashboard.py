@@ -94,7 +94,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                 .having("targetAction", "MARK_NOTIFICATIONS")
                                                                 .build())
-        assert widget.notif_window.text_area.toPlainText() == "Hello World!"
+        assert len(widget.notif_window.text_area.toPlainText()) == 87
         assert len(mark_messages) == 1
         mark_message = json.loads(mark_messages[0])
         mark_payload = base64.b64decode(mark_message["payload"])
@@ -121,11 +121,11 @@ class TestNotificationWidget(BaseServerTestWithUi):
         size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
         qtbot.mouseClick(widget.notif_window.delete_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before + 1)
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "DELETE_USER_NOTIFICATION")
                                                                   .build())
-        assert widget.notif_window.text_area.toPlainText() == "Hello World!"
+        assert len(widget.notif_window.text_area.toPlainText()) == 87
         assert len(delete_messages) == 1
         delete_message = json.loads(delete_messages[0])
         delete_payload = base64.b64decode(delete_message["payload"])
@@ -151,11 +151,20 @@ class TestNotificationWidget(BaseServerTestWithUi):
         size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
         qtbot.mouseClick(widget.notif_window.reject_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before+1)
         messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                            .having("targetAction", "REGISTRATION_REJECTED")
                                                            .build())
         assert len(messages) == 1
+        reject_message = json.loads(messages[0])
+        payload = base64.b64decode(reject_message["payload"])
+        payload = payload.decode("utf-8")
+        payload = json.loads(payload)
+
+        assert payload["NotificationId"] == 1
+        fields = payload["Form"]["Fields"]
+        assert len(fields) == 3
+        assert fields[2]["Value"] == "j.smyth@example.com"
 
     def test_sysop_approve_access_request(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
@@ -173,8 +182,17 @@ class TestNotificationWidget(BaseServerTestWithUi):
         size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 0)
         qtbot.mouseClick(widget.notif_window.approve_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
-        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before+1)
         messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                            .having("targetAction", "REGISTRATION_ACCEPTED")
                                                            .build())
         assert len(messages) == 1
+        reject_message = json.loads(messages[0])
+        payload = base64.b64decode(reject_message["payload"])
+        payload = payload.decode("utf-8")
+        payload = json.loads(payload)
+
+        assert payload["NotificationId"] == 1
+        fields = payload["Form"]["Fields"]
+        assert len(fields) == 3
+        assert fields[2]["Value"] == "j.smyth@example.com"

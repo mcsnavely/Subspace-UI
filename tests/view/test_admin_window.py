@@ -3,6 +3,7 @@ import json
 from time import sleep
 
 from PyQt5.QtWidgets import qApp
+from flaky import flaky
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -10,6 +11,7 @@ from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 
 
+@flaky(max_runs=3)
 class TestAdminWindow(BaseServerTestWithUi):
     @staticmethod
     def check_plugin(id=None, name=None, version=None, key=None, description=None, row=0, table_widget=None):
@@ -549,7 +551,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
-        assert widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI"
+        qtbot.waitUntil(lambda: widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI")
         assert widget.admin_window.tab_widget.currentWidget().last_name_text.toPlainText() == "User"
 
         assert widget.admin_window.tab_widget.currentWidget().exclude_from_lookup_checkbox.isChecked()

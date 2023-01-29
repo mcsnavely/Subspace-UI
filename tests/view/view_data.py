@@ -56,8 +56,8 @@ NOTIFICATION_EVENT_2 = '{"EventType":"NOTIFICATIONS","Data":"[' \
                        ']"}'
 
 NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":"[' \
-                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":false,\\"FromName\\":\\"Joe.Schmoe\\"},' \
-                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"Hi! Would you please grant access to your system?\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}' \
+                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"First Name: Jim\\\\n\\\\nLast Name: Smyth\\\\n\\\\neMail Address: j.smyth@example.com\\\\n\\\\nMessage; Testing\\",\\"Unread\\":false,\\"FromName\\":\\"Joe.Schmoe\\"},' \
+                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"First Name: Jim\\\\n\\\\nLast Name: Smyth\\\\n\\\\neMail Address: j.smyth@example.com\\\\n\\\\nMessage; Testing\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}' \
                        ']"}'
 
 ACCESS_FORM_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
