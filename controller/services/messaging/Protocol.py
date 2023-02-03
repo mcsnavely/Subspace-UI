@@ -1,6 +1,5 @@
 import os
 import struct
-import time
 from enum import Enum
 from socket import MSG_PEEK
 from threading import Lock

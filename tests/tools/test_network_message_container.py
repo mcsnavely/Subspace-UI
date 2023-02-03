@@ -1,0 +1,181 @@
+from tools.filter.message_filter import Filter
+from tools.network_message_container import MessageContainer
+
+
+class TestMessageContainer:
+
+    def test_instantiation(self):
+        container = MessageContainer()
+        assert container is not None
+
+    def test_retrieve_all_messages(self):
+        container = MessageContainer()
+        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World! 1", "localhost")
+        container.add_message("Hello World! 2", "localhost")
+        container.add_message("Hello World! 3", "localhost")
+        container.add_message("Hello World! 4", "localhost")
+
+        msgs = container.get_messages()
+        assert len(msgs) == 5
+        assert msgs[0].raw_message == "Hello World!"
+        assert msgs[1].raw_message == "Hello World! 1"
+        assert msgs[2].raw_message == "Hello World! 2"
+        assert msgs[3].raw_message == "Hello World! 3"
+        assert msgs[4].raw_message == "Hello World! 4"
+
+    def test_check_message_fields(self):
+        container = MessageContainer()
+        container.add_message("Hello World!", "localhost")
+
+        msgs = container.get_messages()
+        assert len(msgs) == 1
+        assert msgs[0].id > 0
+        assert msgs[0].raw_message == "Hello World!"
+        assert msgs[0].timestamp is not None
+        assert msgs[0].connected_system_name == "localhost"
+
+    def test_check_message_max(self):
+        container = MessageContainer(max_messages=2)
+        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World! 1", "localhost")
+        container.add_message("Hello World! 2", "localhost")
+        container.add_message("Hello World! 3", "localhost")
+        container.add_message("Hello World! 4", "localhost")
+
+        msgs = container.get_messages()
+        assert len(msgs) == 2
+        assert msgs[0].raw_message == "Hello World! 3"
+        assert msgs[1].raw_message == "Hello World! 4"
+
+    def test_get_messages_limited(self):
+        container = MessageContainer()
+        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World! 1", "localhost")
+        container.add_message("Hello World! 2", "localhost")
+        container.add_message("Hello World! 3", "localhost")
+        container.add_message("Hello World! 4", "localhost")
+
+        msgs = container.get_messages(limit=2)
+        assert len(msgs) == 2
+        assert msgs[0].raw_message == "Hello World! 3"
+        assert msgs[1].raw_message == "Hello World! 4"
+
+        msgs = container.get_messages(limit=5)
+        assert len(msgs) == 5
+        assert msgs[0].raw_message == "Hello World!"
+        assert msgs[1].raw_message == "Hello World! 1"
+        assert msgs[2].raw_message == "Hello World! 2"
+        assert msgs[3].raw_message == "Hello World! 3"
+        assert msgs[4].raw_message == "Hello World! 4"
+
+        msgs = container.get_messages(limit=1)
+        assert len(msgs) == 1
+        assert msgs[0].raw_message == "Hello World! 4"
+
+    def test_delete_message(self):
+        container = MessageContainer()
+        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World! 1", "localhost")
+        container.add_message("Hello World! 2", "localhost")
+        container.add_message("Hello World! 3", "localhost")
+        container.add_message("Hello World! 4", "localhost")
+
+        msgs = container.get_messages()
+        assert len(msgs) == 5
+        assert msgs[0].raw_message == "Hello World!"
+        assert msgs[1].raw_message == "Hello World! 1"
+        assert msgs[2].raw_message == "Hello World! 2"
+        assert msgs[3].raw_message == "Hello World! 3"
+        assert msgs[4].raw_message == "Hello World! 4"
+
+        container.remove_message(msgs[0].id)
+        msgs = container.get_messages()
+        assert len(msgs) == 4
+        assert msgs[0].raw_message == "Hello World! 1"
+        assert msgs[1].raw_message == "Hello World! 2"
+        assert msgs[2].raw_message == "Hello World! 3"
+        assert msgs[3].raw_message == "Hello World! 4"
+
+    def test_delete_message_not_found(self):
+        container = MessageContainer()
+        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World! 1", "localhost")
+        container.add_message("Hello World! 2", "localhost")
+        container.add_message("Hello World! 3", "localhost")
+        container.add_message("Hello World! 4", "localhost")
+
+        container.remove_message(199)
+        msgs = container.get_messages()
+        assert len(msgs) == 5
+
+    def test_search_json_message_multiple_matches(self):
+        container = MessageContainer()
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+
+        message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello \d")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 3
+        assert msgs[0].raw_message == '{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}'
+        assert msgs[1].raw_message == '{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}'
+        assert msgs[2].raw_message == '{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}'
+
+    def test_search_json_message_limit_matches(self):
+        container = MessageContainer()
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+
+        message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello \d")
+        msgs = container.search(message_filter, limit=1)
+
+        assert len(msgs) == 1
+        assert msgs[0].raw_message == '{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}'
+
+    def test_search_json_message_not_found(self):
+        container = MessageContainer()
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+
+        message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello World")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 0
+
+    def test_search_invalid_json_messages(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost")
+        container.add_message('testing two', "localhost")
+        container.add_message('}testing three{', "localhost")
+        container.add_message('{testing four', "localhost")
+        container.add_message('testing five', "localhost")
+
+        message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello World")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 0
+
+    def test_search_skipping_invalid_json_messages(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost")
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
+        container.add_message('{testing four', "localhost")
+        container.add_message('testing five', "localhost")
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
+
+        message_filter = Filter().add_field_matcher("responseCode", r"\d")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 2
+        assert msgs[0].raw_message == '{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}'
+        assert msgs[1].raw_message == '{"requestId": "202", "responseCode": 2}'
