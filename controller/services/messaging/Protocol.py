@@ -35,9 +35,10 @@ class Options:
 # encrypted message: nnnn... encrypted content ...
 class Protocol:
 
-    def __init__(self, use_encryption=False):
+    def __init__(self, use_encryption=False, message_container=None):
         super().__init__()
         self.__lock = Lock()
+        self._message_container = message_container
         if use_encryption:
             # generate private/public key pair
             key_pair = rsa.generate_private_key(backend=default_backend(), public_exponent=65537, key_size=2048)
@@ -116,7 +117,9 @@ class Protocol:
     # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
     def send_all(self, socket, message):
         self.__lock.acquire()
-        # print("SENDING -->", message)
+
+        if self._message_container is not None:
+            self._message_container.add_message(message, socket.getpeername(), False)
 
         try:
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
@@ -129,7 +132,7 @@ class Protocol:
         finally:
             self.__lock.release()
 
-    def recv_all(self, socket):
+    def recv_all(self, socket) -> bytes | None:
         self.__lock.acquire()
         try:
             pkt = socket.recv(4, MSG_PEEK)
@@ -145,6 +148,8 @@ class Protocol:
                 message = socket.recv(leng)
                 if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                     message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
+                if self._message_container is not None:
+                    self._message_container.add_message(message, socket.getpeername(), True)
                 return message
 
             message = b''
@@ -158,7 +163,8 @@ class Protocol:
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
 
-            # print("RECEiVED <--", message)
+            if self._message_container is not None:
+                self._message_container.add_message(message, socket.getpeername(), True)
             return message
 
         except (BrokenPipeError, ConnectionResetError) as e:

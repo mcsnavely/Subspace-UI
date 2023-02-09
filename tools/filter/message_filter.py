@@ -26,8 +26,3 @@ class Filter(QObject):
                 if re.fullmatch(expression, str(field_value)) is None:
                     return False
         return True
-
-
-
-
-

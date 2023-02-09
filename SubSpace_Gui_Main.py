@@ -12,6 +12,6 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
     MainWindow = QtWidgets.QMainWindow()
 
-    ui = UiMainWindow(MainWindow, context)
+    ui = UiMainWindow(MainWindow, context, context.message_container)
     MainWindow.show()
     sys.exit(app.exec_())

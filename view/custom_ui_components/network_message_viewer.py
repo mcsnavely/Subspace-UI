@@ -1,16 +1,55 @@
-from PyQt5 import QtWidgets
+from threading import Timer
+
+from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
-    QListWidget, QPlainTextEdit, QPushButton, QCheckBox
+    QListWidget, QPlainTextEdit, QPushButton, QCheckBox, QLineEdit
+
+from tools.network_message_container import MessageWrapper
+from view.custom_ui_components.message_viewer_field_tab import FieldViewTab
+from view.custom_ui_components.message_viewer_raw_tab import RawViewTab
+
+
+class MessageListItem(QListWidgetItem):
+    def __init__(self, wrapped_message):
+        super().__init__()
+        self._wrapped_message = wrapped_message
+        direction = " -> "
+        if not wrapped_message.is_incoming:
+            direction = " <- "
+        self.setText("{0}{1}: remote: {2} ".format(direction, wrapped_message.timestamp, wrapped_message.connected_system_name))
+
+    @property
+    def id(self) -> str:
+        return self._wrapped_message.id
+
+    @property
+    def timestamp(self) -> str:
+        return self._wrapped_message.timestamp
+
+    @property
+    def message(self) -> str:
+        return self._wrapped_message.raw_message
+
+    @property
+    def wrapped_message(self) -> MessageWrapper:
+        return self._wrapped_message
 
 
 class NetworkMessageViewer(QtWidgets.QWidget):
+    RAW_TAB = 0
+    FIELDS_TAB = 1
 
-    def __init__(self):
+    def __init__(self, message_container, skip_timer=False):
+
         super().__init__()
+        self.__controller = None
+        self.__container = message_container
+        self._timer = None
+        self.skip_timer = skip_timer
 
-        self.setMinimumSize(1024, 800)
-        self.setMaximumSize(1024, 800)
+        self.setMinimumSize(1390, 800)
+        self.setMaximumSize(1390, 800)
         self.setWindowTitle("Network Messages")
         self.last_selected_id = None
 
@@ -21,19 +60,53 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         notif_side_layout = QVBoxLayout()
         dash_layout.addLayout(notif_side_layout)
 
+        search_text = QLineEdit()
+        self.search_text = search_text
+        search_text.setText("Search")
+        search_text.setMinimumSize(200, 40)
+        search_text.setMaximumSize(400, 40)
+        dash_sidebar_layout.addWidget(search_text)
+
         message_list = QListWidget()
         self.message_list = message_list
-        message_list.setMinimumSize(150, 50)
-        message_list.setMaximumSize(600, 800)
+        message_list.setMinimumSize(200, 50)
+        message_list.setMaximumSize(400, 800)
         dash_sidebar_layout.addWidget(message_list)
 
         incoming_checkbox = QCheckBox()
+        self.incoming_checkbox = incoming_checkbox
         incoming_checkbox.setText("Incoming Messages")
         dash_sidebar_layout.addWidget(incoming_checkbox)
 
         outgoing_checkbox = QCheckBox()
+        self.outgoing_checkbox = outgoing_checkbox
         outgoing_checkbox.setText("Outgoing Messages")
         dash_sidebar_layout.addWidget(outgoing_checkbox)
+
+        match_req_resp_checkbox = QCheckBox()
+        self.match_req_resp_checkbox = match_req_resp_checkbox
+        match_req_resp_checkbox.setText("Match Req/Resp")
+        dash_sidebar_layout.addWidget(match_req_resp_checkbox)
+
+        decode_checkbox = QCheckBox()
+        self.decode_checkbox = decode_checkbox
+        decode_checkbox.setText("Decode Fields")
+        decode_checkbox.clicked.connect(self.decode_clicked)
+        dash_sidebar_layout.addWidget(decode_checkbox)
+
+        export_button = QtWidgets.QPushButton(self)
+        self.export_button = export_button
+        export_button.setMinimumSize(150, 40)
+        export_button.setText("Export")
+        dash_sidebar_layout.addWidget(export_button)
+        # export_button.clicked.connect(self.export_message)
+
+        refresh_button = QtWidgets.QPushButton(self)
+        self.refresh_button = refresh_button
+        refresh_button.setMinimumSize(150, 40)
+        refresh_button.setText("Refresh")
+        refresh_button.clicked.connect(self.refresh_clicked)
+        dash_sidebar_layout.addWidget(refresh_button)
 
         footer_widget = QWidget(self)
         footer_widget.setMinimumSize(190, 40)
@@ -41,72 +114,42 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         footer_layout_layout = QHBoxLayout()
         footer_widget.setLayout(footer_layout_layout)
 
-        self.text_area = QPlainTextEdit(self)
-        self.text_area.setMinimumSize(600, 50)
-        notif_side_layout.addWidget(self.text_area)
+        self.tab_widget = QtWidgets.QTabWidget()
+        self.tab_widget.setGeometry(QtCore.QRect(10, 20, 971, 1071))
+        self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
+        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.South)
+        self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
+        self.tab_widget.setObjectName("tab_widget")
+
+        # instantiate tab widgets here
+        RawViewTab(self.tab_widget)
+        FieldViewTab(self.tab_widget)
+
+        self.tab_widget.setCurrentIndex(0)
+        notif_side_layout.addWidget(self.tab_widget)
 
         button_bar_layout = QHBoxLayout()
         notif_side_layout.addLayout(button_bar_layout)
 
-        self.delete_button = QPushButton(self)
-        self.delete_button.setText("Delete")
-        button_bar_layout.addWidget(self.delete_button)
-        self.delete_button.clicked.connect(self.delete_notification)
-
-        self.mark_unread_button = QPushButton(self)
-        self.mark_unread_button.setText("Mark Un-read")
-        button_bar_layout.addWidget(self.mark_unread_button)
-        self.mark_unread_button.clicked.connect(self.mark_notification_unread)
-
-        self.approve_button = QPushButton(self)
-        self.approve_button.setText("Approve")
-        button_bar_layout.addWidget(self.approve_button)
-        self.approve_button.setVisible(False)
-        self.approve_button.clicked.connect(self.approve_access_request)
-
-        self.reject_button = QPushButton(self)
-        self.reject_button.setText("Reject")
-        button_bar_layout.addWidget(self.reject_button)
-        self.reject_button.setVisible(False)
-        self.reject_button.clicked.connect(self.reject_access_request)
-
-        unread_count = 0
-        total_count = 0
-        unread_notif_count_label = QLabel("Unread: {0}".format(unread_count), self)
+        unread_notif_count_label = QLabel("Unread: {0}".format(0), self)
         footer_layout_layout.addWidget(unread_notif_count_label)
-        total_notif_count_label = QLabel("Total: {0}".format(total_count), self)
-        footer_layout_layout.addWidget(total_notif_count_label)
+        self.total_notif_count_label = QLabel("Total: {0}".format(0), self)
+        footer_layout_layout.addWidget(self.total_notif_count_label)
 
+        self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).empty_fields_signal.connect(self.switch_to_raw_view)
+
+        decode_checkbox.setChecked(self.tab_widget.widget(1).decode_fields)
         message_list.currentItemChanged.connect(self.message_selection_changed)
-        # self.__controller.messages_model.network_messages_model_changed.connect(self.messages_changed)
-        # self.message_selection_changed()
+        self.__container.network_messages_changed.connect(self.messages_changed)
+        self.messages_changed()
 
     @pyqtSlot()
-    def approve_access_request(self):
-        self.access_request_reviewed(True)
+    def switch_to_raw_view(self):
+        self.tab_widget.setCurrentIndex(NetworkMessageViewer.RAW_TAB)
 
     @pyqtSlot()
-    def reject_access_request(self):
-        self.access_request_reviewed(False)
-
-    def access_request_reviewed(self, is_approved):
-        self.approve_button.setVisible(False)
-        self.reject_button.setVisible(False)
-
-        message = self.message_list.currentItem().message
-        tokens = message.split("\n\n")
-        first_name = tokens[0][len("First Name: "):]
-        last_name = tokens[1][len("Last Name: "):]
-        email = tokens[2][len("eMail Address: "):]
-
-        self.message_list.currentItem().setText(self.message_list.currentItem().text() + " (responded)")
-        self.__controller.access_notification_reviewed(self.message_list.currentItem().id, first_name, last_name,
-                                                       email, is_approved)
-
-    @pyqtSlot()
-    def mark_notification_unread(self):
-        if self.message_list.currentItem() is not None and not self.message_list.currentItem().unread:
-            self.__controller.mark_notification(self.message_list.currentItem().id, "8", True)
+    def decode_clicked(self):
+        self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).decode_fields = self.decode_checkbox.isChecked()
 
     @pyqtSlot()
     def delete_notification(self):
@@ -117,12 +160,23 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     #  will map the response field to the UI widget.
     @pyqtSlot()
     def messages_changed(self):
-        received_notifications = self.__controller.messages_model.contents
+        if not self.skip_timer:
+            self._timer = Timer(15, self.__container.network_messages_changed.emit).start()
+        self.refresh_messages()
+
+    @pyqtSlot()
+    def refresh_clicked(self):
+        self.refresh_messages()
+
+    def refresh_messages(self):
+        wrapped_messages = self.__container.get_messages()
+        if wrapped_messages is None or len(wrapped_messages) == 0:
+            return
         self.message_list.clear()
-        self.text_area.clear()
-        if received_notifications is not None:
-            for notification in received_notifications:
-                self.message_list.addItem(None) # fixme: message
+        self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
+        if wrapped_messages is not None:
+            for wrapped_message in wrapped_messages:
+                self.message_list.addItem(MessageListItem(wrapped_message))
         if self.last_selected_id is not None:
             id_found = False
             for i in range(0, self.message_list.count()):
@@ -131,26 +185,16 @@ class NetworkMessageViewer(QtWidgets.QWidget):
                     id_found = True
             if not id_found:
                 self.message_list.setCurrentRow(0)
+        self.total_notif_count_label.setText("Total: {0}".format(len(self.message_list), self))
 
     def message_selection_changed(self):
-        skip_mark = False
         if self.message_list.currentItem() is not None:
-            if self.last_selected_id == self.message_list.currentItem().id:
-                skip_mark = True
             self.last_selected_id = self.message_list.currentItem().id
 
         if self.message_list is None or len(self.message_list) == 0 or self.message_list.currentItem() is None:
             return
 
-        if not skip_mark and self.message_list.currentItem().unread:
-            self.__controller.mark_notification(self.message_list.currentItem().id, "8", False)
+        self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.setPlainText(self.message_list.currentItem().message)
+        self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).try_parse_message(self.message_list.currentItem().wrapped_message)
 
-        if self.message_list.currentItem().text().find("Request for Access") > -1 and \
-                self.message_list.currentItem().text().find(" (responded)") == -1:
-            self.approve_button.setVisible(True)
-            self.reject_button.setVisible(True)
-        else:
-            self.approve_button.setVisible(False)
-            self.reject_button.setVisible(False)
 
-        self.text_area.setPlainText(self.message_list.currentItem().message)

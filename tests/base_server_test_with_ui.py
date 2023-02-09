@@ -1,6 +1,5 @@
 import base64
 import string
-from time import sleep
 
 import pytest
 from PyQt5 import QtWidgets
@@ -32,7 +31,7 @@ class BaseServerTestWithUi:
     @pytest.fixture()
     def widget(self, context, main_window):
         # ===== BEFORE =====
-        widget = UiMainWindow(main_window, context)
+        widget = UiMainWindow(main_window, context, context.message_container)
         yield widget
         # ===== AFTER =====
 
@@ -52,7 +51,8 @@ class BaseServerTestWithUi:
 
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",
-                                payload="", processing_key="", originator="AdminComponent", response_code=0, error_message="") -> string:
+                                payload="", processing_key="", originator="AdminComponent", response_code=0,
+                                error_message="") -> string:
         template = '{{"originalRequestId":"","requestId":"{rid}","processingKey":"{pk}","originator":"{orig}",' \
                    '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payLoadType":0,' \
                    '"payload":"{pl}","responseCode":{rc},"errorMessage":"{em}"}}'
@@ -86,7 +86,8 @@ class BaseServerTestWithUi:
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("requestId", request_id).having("targetAction", action).build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id=request_id, target_action="GET_GROUP_PROPERTIES", payload=payload, response_code=response_code))]
+                 request_id=request_id, target_action="GET_GROUP_PROPERTIES", payload=payload,
+                 response_code=response_code))]
         server.matcher_response = matcher_response_list
 
     @staticmethod
@@ -95,7 +96,7 @@ class BaseServerTestWithUi:
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
         BaseServerTestWithUi.setup_matcher_response(server, request_id=request_id, action=action, payload=payload,
-                                               response_code=response_code)
+                                                    response_code=response_code)
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qApp.processEvents()
@@ -108,23 +109,31 @@ class BaseServerTestWithUi:
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
         matcher_response_list = [
-            (MessageMatcherBuilder(False).having("requestId", "system").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "system").having("targetAction",
+                                                                               "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
+                 request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE,
+                 response_code=0)),
 
-            (MessageMatcherBuilder(False).having("requestId", "properties").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "properties").having("targetAction",
+                                                                                   "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, response_code=0)),
+                 request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE,
+                 response_code=0)),
 
-            (MessageMatcherBuilder(False).having("requestId", "plugins").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "plugins").having("targetAction",
+                                                                                "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE, response_code=0)),
+                 request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE,
+                 response_code=0)),
 
-            (MessageMatcherBuilder(False).having("requestId", "roles").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "roles").having("targetAction",
+                                                                              "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code=0)),
 
-            (MessageMatcherBuilder(False).having("requestId", "users").having("targetAction", "GET_GROUP_PROPERTIES").build(),
+            (MessageMatcherBuilder(False).having("requestId", "users").having("targetAction",
+                                                                              "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code=0)),
         ]
@@ -153,4 +162,3 @@ class BaseServerTestWithUi:
         assert len(list_widget) == len(expected_elements)
         for i in range(list_widget.count()):
             assert list_widget.item(i).text() == expected_elements[i]
-

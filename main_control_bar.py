@@ -5,13 +5,15 @@ from PyQt5.QtWidgets import QHBoxLayout
 
 from admin_main_ui import UiAdminWindow
 from view.custom_ui_components.access_request_widget import AccessRequestWindow
+from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notification_widget import NotificationsDash
 
 
 class UiMainWindow(object):
 
-    def __init__(self, main_window, context):
+    def __init__(self, main_window, context, message_container):
         self.__context = context
+        self.__message_container = message_container
         self.__controller = context.get_controller("main_controller")
         self.__notif_controller = self.__context.get_controller("notification_controller")
         self.__event_controller = self.__context.get_controller("event_controller")
@@ -19,11 +21,13 @@ class UiMainWindow(object):
 
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
 
+        self.skip_network_timer = False
         self.admin_window = None
         self.access_request_form = None
+        self.message_viewer = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(551, 74)
+        main_window.setFixedSize(700, 74)
         main_window.setWindowOpacity(0.9)
         main_window.setWindowTitle("Sub-Space")
 
@@ -63,6 +67,11 @@ class UiMainWindow(object):
         main_layout.addWidget(self.request_access_button)
         self.request_access_button.setText("Request Access")
         self.request_access_button.clicked.connect(self.request_access_on_click)
+
+        self.messages_button = QtWidgets.QPushButton(self.centralwidget)
+        main_layout.addWidget(self.messages_button)
+        self.messages_button.setText("Network Messages")
+        self.messages_button.clicked.connect(self.messages_on_click)
 
         main_window.setCentralWidget(self.centralwidget)
 
@@ -134,6 +143,11 @@ class UiMainWindow(object):
         form_dict = self.__access_request_controller.registration_form_model.contents
         self.access_request_form = AccessRequestWindow(self.__access_request_controller, form_dict)
         self.access_request_form.show()
+
+    def messages_on_click(self):
+        if self.message_viewer is None:
+            self.message_viewer = NetworkMessageViewer(self.__message_container, skip_timer=self.skip_network_timer)
+        self.message_viewer.show()
 
     def shutdown_on_click(self):
         self.__controller.shutdown()

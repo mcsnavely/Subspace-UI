@@ -10,11 +10,11 @@ class TestMessageContainer:
 
     def test_retrieve_all_messages(self):
         container = MessageContainer()
-        container.add_message("Hello World!", "localhost")
-        container.add_message("Hello World! 1", "localhost")
-        container.add_message("Hello World! 2", "localhost")
-        container.add_message("Hello World! 3", "localhost")
-        container.add_message("Hello World! 4", "localhost")
+        container.add_message("Hello World!", "localhost", True)
+        container.add_message("Hello World! 1", "localhost", True)
+        container.add_message("Hello World! 2", "localhost", True)
+        container.add_message("Hello World! 3", "localhost", True)
+        container.add_message("Hello World! 4", "localhost", True)
 
         msgs = container.get_messages()
         assert len(msgs) == 5
@@ -26,7 +26,7 @@ class TestMessageContainer:
 
     def test_check_message_fields(self):
         container = MessageContainer()
-        container.add_message("Hello World!", "localhost")
+        container.add_message("Hello World!", "localhost", True)
 
         msgs = container.get_messages()
         assert len(msgs) == 1
@@ -37,11 +37,11 @@ class TestMessageContainer:
 
     def test_check_message_max(self):
         container = MessageContainer(max_messages=2)
-        container.add_message("Hello World!", "localhost")
-        container.add_message("Hello World! 1", "localhost")
-        container.add_message("Hello World! 2", "localhost")
-        container.add_message("Hello World! 3", "localhost")
-        container.add_message("Hello World! 4", "localhost")
+        container.add_message("Hello World!", "localhost", True)
+        container.add_message("Hello World! 1", "localhost", True)
+        container.add_message("Hello World! 2", "localhost", True)
+        container.add_message("Hello World! 3", "localhost", True)
+        container.add_message("Hello World! 4", "localhost", True)
 
         msgs = container.get_messages()
         assert len(msgs) == 2
@@ -50,11 +50,11 @@ class TestMessageContainer:
 
     def test_get_messages_limited(self):
         container = MessageContainer()
-        container.add_message("Hello World!", "localhost")
-        container.add_message("Hello World! 1", "localhost")
-        container.add_message("Hello World! 2", "localhost")
-        container.add_message("Hello World! 3", "localhost")
-        container.add_message("Hello World! 4", "localhost")
+        container.add_message("Hello World!", "localhost", True)
+        container.add_message("Hello World! 1", "localhost", True)
+        container.add_message("Hello World! 2", "localhost", True)
+        container.add_message("Hello World! 3", "localhost", True)
+        container.add_message("Hello World! 4", "localhost", True)
 
         msgs = container.get_messages(limit=2)
         assert len(msgs) == 2
@@ -75,11 +75,11 @@ class TestMessageContainer:
 
     def test_delete_message(self):
         container = MessageContainer()
-        container.add_message("Hello World!", "localhost")
-        container.add_message("Hello World! 1", "localhost")
-        container.add_message("Hello World! 2", "localhost")
-        container.add_message("Hello World! 3", "localhost")
-        container.add_message("Hello World! 4", "localhost")
+        container.add_message("Hello World!", "localhost", True)
+        container.add_message("Hello World! 1", "localhost", True)
+        container.add_message("Hello World! 2", "localhost", True)
+        container.add_message("Hello World! 3", "localhost", True)
+        container.add_message("Hello World! 4", "localhost", True)
 
         msgs = container.get_messages()
         assert len(msgs) == 5
@@ -99,11 +99,11 @@ class TestMessageContainer:
 
     def test_delete_message_not_found(self):
         container = MessageContainer()
-        container.add_message("Hello World!", "localhost")
-        container.add_message("Hello World! 1", "localhost")
-        container.add_message("Hello World! 2", "localhost")
-        container.add_message("Hello World! 3", "localhost")
-        container.add_message("Hello World! 4", "localhost")
+        container.add_message("Hello World!", "localhost", True)
+        container.add_message("Hello World! 1", "localhost", True)
+        container.add_message("Hello World! 2", "localhost", True)
+        container.add_message("Hello World! 3", "localhost", True)
+        container.add_message("Hello World! 4", "localhost", True)
 
         container.remove_message(199)
         msgs = container.get_messages()
@@ -111,11 +111,11 @@ class TestMessageContainer:
 
     def test_search_json_message_multiple_matches(self):
         container = MessageContainer()
-        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
-        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
-        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
-        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
-        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost", True)
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost", True)
 
         message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello \d")
         msgs = container.search(message_filter)
@@ -127,11 +127,11 @@ class TestMessageContainer:
 
     def test_search_json_message_limit_matches(self):
         container = MessageContainer()
-        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
-        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
-        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
-        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
-        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost", True)
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost", True)
 
         message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello \d")
         msgs = container.search(message_filter, limit=1)
@@ -141,11 +141,11 @@ class TestMessageContainer:
 
     def test_search_json_message_not_found(self):
         container = MessageContainer()
-        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost")
-        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost")
-        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
-        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
-        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost")
+        container.add_message('{"requestId": "199", "responseCode": 0, "payload": "Hello 1"}', "localhost", True)
+        container.add_message('{"requestId": "200", "responseCode": 1, "errorMessage": "invalid request"}', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+        container.add_message('{"requestId": "203", "responseCode": 0, "payload": "Hello 3"}', "localhost", True)
 
         message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello World")
         msgs = container.search(message_filter)
@@ -154,11 +154,11 @@ class TestMessageContainer:
 
     def test_search_invalid_json_messages(self):
         container = MessageContainer()
-        container.add_message('testing one', "localhost")
-        container.add_message('testing two', "localhost")
-        container.add_message('}testing three{', "localhost")
-        container.add_message('{testing four', "localhost")
-        container.add_message('testing five', "localhost")
+        container.add_message('testing one', "localhost", True)
+        container.add_message('testing two', "localhost", True)
+        container.add_message('}testing three{', "localhost", True)
+        container.add_message('{testing four', "localhost", True)
+        container.add_message('testing five', "localhost", True)
 
         message_filter = Filter().add_field_matcher("responseCode", r"0").add_field_matcher("payload", r"Hello World")
         msgs = container.search(message_filter)
@@ -167,11 +167,11 @@ class TestMessageContainer:
 
     def test_search_skipping_invalid_json_messages(self):
         container = MessageContainer()
-        container.add_message('testing one', "localhost")
-        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost")
-        container.add_message('{testing four', "localhost")
-        container.add_message('testing five', "localhost")
-        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost")
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{testing four', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
 
         message_filter = Filter().add_field_matcher("responseCode", r"\d")
         msgs = container.search(message_filter)

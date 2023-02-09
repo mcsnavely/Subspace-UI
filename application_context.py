@@ -8,12 +8,14 @@ from controller.services.notification_service import NotificationService
 from controller.services.messaging.Protocol import Protocol
 from controller.services.network_service import NetworkService
 from controller.services.properties_service import PropertiesService
+from tools.network_message_container import MessageContainer
 
 
 class ApplicationContext:
 
     def __init__(self, use_encryption=False):
-        self.__protocol = Protocol(use_encryption=use_encryption)
+        self.__message_container = MessageContainer()
+        self.__protocol = Protocol(use_encryption=use_encryption, message_container=self.__message_container)
         self.__services = dict()
         self.__controllers = dict()
 
@@ -41,3 +43,8 @@ class ApplicationContext:
 
     def close(self):
         self.__services["network_service"].close()
+
+    @property
+    def message_container(self):
+        return self.__message_container
+
