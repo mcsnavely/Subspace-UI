@@ -52,3 +52,62 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 1)
         qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
+
+    def test_message_browse_fields_view_valid_parse(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
+
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 0)
+        qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
+
+        widget.message_viewer.tab_widget.setCurrentIndex(NetworkMessageViewer.FIELDS_TAB)
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.rowCount() > 0)
+
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 1)
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.rowCount() > 0)
+
+    def test_message_browse_fields_view_invalid_parse_switches_to_raw(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client("Hello World!")
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 0)
+        qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
+
+        widget.message_viewer.tab_widget.setCurrentIndex(NetworkMessageViewer.FIELDS_TAB)
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.rowCount() > 0)
+
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 2)
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentIndex() == NetworkMessageViewer.RAW_TAB)
+
+    def test_message_browse_fields_view_decode_payload(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 2)
+        qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
+
+        widget.message_viewer.tab_widget.setCurrentIndex(NetworkMessageViewer.FIELDS_TAB)
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentIndex() == NetworkMessageViewer.FIELDS_TAB)
+
+        assert widget.message_viewer.decode_checkbox.isChecked()
+        assert widget.message_viewer.tab_widget.currentWidget().fields_table.item(0, 0).text() == "name"
+        assert widget.message_viewer.tab_widget.currentWidget().fields_table.item(0, 1).text() == "jim smith"
+
+        widget.message_viewer.decode_checkbox.setChecked(False)
+        widget.message_viewer.decode_clicked()
+        qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.item(0, 1).text() == "amltIHNtaXRo")
+

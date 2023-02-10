@@ -138,7 +138,7 @@ class NetworkMessageViewer(QtWidgets.QWidget):
 
         self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).empty_fields_signal.connect(self.switch_to_raw_view)
 
-        decode_checkbox.setChecked(self.tab_widget.widget(1).decode_fields)
+        decode_checkbox.setChecked(self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).decode_fields)
         message_list.currentItemChanged.connect(self.message_selection_changed)
         self.__container.network_messages_changed.connect(self.messages_changed)
         self.messages_changed()
