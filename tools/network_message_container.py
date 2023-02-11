@@ -59,7 +59,6 @@ class MessageContainer(QObject):
 
     def add_message(self, raw_message, connected_system_name, is_incoming):
         self.__lock.acquire()
-        # print("ACQUIRE lock (add message)")
 
         try:
             message = MessageWrapper(connected_system_name, raw_message, is_incoming)
@@ -78,16 +77,13 @@ class MessageContainer(QObject):
                 if lowest_id is not None:
                     del self._id_to_message_map[lowest_id]
 
-            # self.network_messages_changed.emit()
         except Exception as e:
             print("add_message FAILED:", e, raw_message)
         finally:
             self.__lock.release()
-            # print("RELEASE lock")
 
     def remove_message(self, id):
         self.__lock.acquire()
-        # print("ACQUIRE lock (remove message)")
 
         try:
             for key, value in self._id_to_message_map.items():
@@ -96,11 +92,9 @@ class MessageContainer(QObject):
                     break
         finally:
             self.__lock.release()
-            # print("RELEASE lock")
 
     def get_messages(self, limit=-1) -> []:
         self.__lock.acquire()
-        # print("ACQUIRE lock (get messages)")
 
         try:
             result = []
@@ -110,11 +104,9 @@ class MessageContainer(QObject):
             return MessageContainer._apply_limit(limit, result)
         finally:
             self.__lock.release()
-            # print("RELEASE lock")
 
     def search(self, message_filter, limit=-1):
         self.__lock.acquire()
-        # print("ACQUIRE lock (search)")
 
         try:
             if message_filter is None:
@@ -133,7 +125,6 @@ class MessageContainer(QObject):
             return MessageContainer._apply_limit(limit, result)
         finally:
             self.__lock.release()
-            # print("RELEASE lock")
 
     @staticmethod
     def _apply_limit(limit, array):

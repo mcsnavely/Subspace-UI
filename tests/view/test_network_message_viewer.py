@@ -1,11 +1,8 @@
 from PyQt5 import QtGui
-from pytestqt import qtbot
 from pytestqt.qt_compat import qt_api
 
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import ACCESS_FORM_RESPONSE, NOTIFICATION_EVENT, USERS_RESPONSE, NOTIFICATION_EVENT_3, \
-    NOTIFICATION_EVENT_2
-from tools.network_message_container import MessageContainer
+from tests.view.view_data import NOTIFICATION_EVENT_2
 from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
 
 YELLOW = "#ffff00"
@@ -110,4 +107,82 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         widget.message_viewer.decode_checkbox.setChecked(False)
         widget.message_viewer.decode_clicked()
         qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.item(0, 1).text() == "amltIHNtaXRo")
+
+    def test_message_browse_show_incoming_only(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+        widget.message_viewer.incoming_checkbox.setChecked(True)
+        widget.message_viewer.incoming_checkbox_clicked()
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
+
+        assert widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+    def test_message_browse_show_outgoing_only(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+        widget.message_viewer.outgoing_checkbox.setChecked(True)
+        widget.message_viewer.outgoing_checkbox_clicked()
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
+
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+    def test_message_browse_exclusive_checkboxes(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+        widget.message_viewer.incoming_checkbox.setChecked(True)
+        widget.message_viewer.incoming_checkbox_clicked()
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
+
+        assert widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+
+        widget.message_viewer.outgoing_checkbox.setChecked(True)
+        widget.message_viewer.outgoing_checkbox_clicked()
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
+
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
 

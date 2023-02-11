@@ -73,8 +73,6 @@ class MessageMatcher:
 
             return True
         except (KeyError, JSONDecodeError) as e:
-            print(e)
-            print("Message Matcher encountered an unexpected error!")
             return False
 
     def __decode_and_unmarshal_all(self, message):

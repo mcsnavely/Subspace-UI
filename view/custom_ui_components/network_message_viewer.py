@@ -3,8 +3,9 @@ from threading import Timer
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
-    QListWidget, QPlainTextEdit, QPushButton, QCheckBox, QLineEdit
+    QListWidget, QCheckBox, QLineEdit, QFileDialog
 
+from tools.filter.message_filter import Filter
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.message_viewer_field_tab import FieldViewTab
 from view.custom_ui_components.message_viewer_raw_tab import RawViewTab
@@ -34,6 +35,14 @@ class MessageListItem(QListWidgetItem):
     @property
     def wrapped_message(self) -> MessageWrapper:
         return self._wrapped_message
+
+    @property
+    def is_incoming(self) -> bool:
+        return self._wrapped_message.is_incoming
+
+    @property
+    def is_outgoing(self) -> bool:
+        return not self._wrapped_message.is_incoming
 
 
 class NetworkMessageViewer(QtWidgets.QWidget):
@@ -77,16 +86,19 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.incoming_checkbox = incoming_checkbox
         incoming_checkbox.setText("Incoming Messages")
         dash_sidebar_layout.addWidget(incoming_checkbox)
+        incoming_checkbox.clicked.connect(self.incoming_checkbox_clicked)
 
         outgoing_checkbox = QCheckBox()
         self.outgoing_checkbox = outgoing_checkbox
         outgoing_checkbox.setText("Outgoing Messages")
         dash_sidebar_layout.addWidget(outgoing_checkbox)
+        outgoing_checkbox.clicked.connect(self.outgoing_checkbox_clicked)
 
         match_req_resp_checkbox = QCheckBox()
         self.match_req_resp_checkbox = match_req_resp_checkbox
         match_req_resp_checkbox.setText("Match Req/Resp")
         dash_sidebar_layout.addWidget(match_req_resp_checkbox)
+        match_req_resp_checkbox.clicked.connect(self.match_checkbox_clicked)
 
         decode_checkbox = QCheckBox()
         self.decode_checkbox = decode_checkbox
@@ -99,7 +111,8 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         export_button.setMinimumSize(150, 40)
         export_button.setText("Export")
         dash_sidebar_layout.addWidget(export_button)
-        # export_button.clicked.connect(self.export_message)
+        export_button.clicked.connect(self.export_message)
+        export_button.setEnabled(False)
 
         refresh_button = QtWidgets.QPushButton(self)
         self.refresh_button = refresh_button
@@ -144,6 +157,27 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.messages_changed()
 
     @pyqtSlot()
+    def incoming_checkbox_clicked(self):
+        if self.incoming_checkbox.isChecked():
+            self.outgoing_checkbox.setChecked(False)
+            self.match_req_resp_checkbox.setChecked(False)
+        self.refresh_clicked()
+
+    @pyqtSlot()
+    def outgoing_checkbox_clicked(self):
+        if self.outgoing_checkbox.isChecked():
+            self.incoming_checkbox.setChecked(False)
+            self.match_req_resp_checkbox.setChecked(False)
+        self.refresh_clicked()
+
+    @pyqtSlot()
+    def match_checkbox_clicked(self):
+        if self.match_req_resp_checkbox.isChecked():
+            self.incoming_checkbox.setChecked(False)
+            self.outgoing_checkbox.setChecked(False)
+        self.refresh_clicked()
+
+    @pyqtSlot()
     def switch_to_raw_view(self):
         self.tab_widget.setCurrentIndex(NetworkMessageViewer.RAW_TAB)
 
@@ -168,6 +202,14 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     def refresh_clicked(self):
         self.refresh_messages()
 
+    @pyqtSlot()
+    def export_message(self):
+        filename = QFileDialog.getSaveFileName()
+        print(filename[0])
+        with open(filename[0], 'w') as f:
+            f.write(self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.toPlainText())
+
+
     def refresh_messages(self):
         wrapped_messages = self.__container.get_messages()
         if wrapped_messages is None or len(wrapped_messages) == 0:
@@ -176,7 +218,12 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
         if wrapped_messages is not None:
             for wrapped_message in wrapped_messages:
+                if self.incoming_checkbox.isChecked() and not wrapped_message.is_incoming:
+                    continue
+                elif self.outgoing_checkbox.isChecked() and wrapped_message.is_incoming:
+                    continue
                 self.message_list.addItem(MessageListItem(wrapped_message))
+
         if self.last_selected_id is not None:
             id_found = False
             for i in range(0, self.message_list.count()):
@@ -190,6 +237,9 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     def message_selection_changed(self):
         if self.message_list.currentItem() is not None:
             self.last_selected_id = self.message_list.currentItem().id
+            self.export_button.setEnabled(True)
+        else:
+            self.export_button.setEnabled(False)
 
         if self.message_list is None or len(self.message_list) == 0 or self.message_list.currentItem() is None:
             return
