@@ -186,3 +186,57 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
         assert widget.message_viewer.decode_checkbox.isChecked()
 
+    # TODO: finish me vv
+    def test_message_browse_req_resp_matching(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client('{"requestId": "1234", "name": "Jose"}')
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        server_good_logon.send_to_client('{"requestId": "567", "name": "Jose"}')
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 7)
+        assert not widget.message_viewer.incoming_checkbox.isChecked()
+        assert not widget.message_viewer.outgoing_checkbox.isChecked()
+        assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
+        assert widget.message_viewer.decode_checkbox.isChecked()
+        TestNetworkMessageViewer.verify_listbox(widget.message_viewer.message_list,
+                                              [" <-  LOGON",
+                                               " ->  LOGON",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]"],
+                                              starts_with=True)
+
+        widget.message_viewer.match_req_resp_checkbox.setChecked(True)
+        widget.message_viewer.match_checkbox_clicked()
+
+        qtbot.waitUntil(lambda: widget.message_viewer.match_req_resp_checkbox.isChecked())
+        TestNetworkMessageViewer.verify_listbox(widget.message_viewer.message_list,
+                                              [" ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  LOGON",
+                                               " <-  LOGON",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]"],
+                                              starts_with=True)
+
+        widget.message_viewer.match_req_resp_checkbox.setChecked(False)
+        widget.message_viewer.match_checkbox_clicked()
+        qtbot.waitUntil(lambda: not widget.message_viewer.match_req_resp_checkbox.isChecked())
+
+        TestNetworkMessageViewer.verify_listbox(widget.message_viewer.message_list,
+                                              [" <-  LOGON",
+                                               " ->  LOGON",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]",
+                                               " ->  [Action Missing]"],
+                                              starts_with=True)

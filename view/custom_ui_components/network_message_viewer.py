@@ -5,7 +5,6 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QCheckBox, QLineEdit, QFileDialog
 
-from tools.filter.message_filter import Filter
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.message_viewer_field_tab import FieldViewTab
 from view.custom_ui_components.message_viewer_raw_tab import RawViewTab
@@ -16,9 +15,15 @@ class MessageListItem(QListWidgetItem):
         super().__init__()
         self._wrapped_message = wrapped_message
         direction = " -> "
+        self.setForeground(QtCore.Qt.yellow)
         if not wrapped_message.is_incoming:
             direction = " <- "
-        self.setText("{0}{1}: remote: {2} ".format(direction, wrapped_message.timestamp, wrapped_message.connected_system_name))
+            self.setForeground(QtCore.Qt.green)
+
+        action = "[Action Missing]"
+        if wrapped_message.parsed_message is not None and "targetAction" in wrapped_message.parsed_message:
+            action = wrapped_message.parsed_message["targetAction"]
+        self.setText("{0} {1} {2}: remote: {3} ".format(direction, action, wrapped_message.timestamp, wrapped_message.connected_system_name))
 
     @property
     def id(self) -> str:
@@ -178,6 +183,13 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.refresh_clicked()
 
     @pyqtSlot()
+    def export_message(self):
+        filename = QFileDialog.getSaveFileName()
+        print(filename[0])
+        with open(filename[0], 'w') as f:
+            f.write(self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.toPlainText())
+
+    @pyqtSlot()
     def switch_to_raw_view(self):
         self.tab_widget.setCurrentIndex(NetworkMessageViewer.RAW_TAB)
 
@@ -202,20 +214,18 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     def refresh_clicked(self):
         self.refresh_messages()
 
-    @pyqtSlot()
-    def export_message(self):
-        filename = QFileDialog.getSaveFileName()
-        print(filename[0])
-        with open(filename[0], 'w') as f:
-            f.write(self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.toPlainText())
-
-
     def refresh_messages(self):
-        wrapped_messages = self.__container.get_messages()
+        wrapped_messages = None
+        if self.match_req_resp_checkbox.isChecked():
+            wrapped_messages = self.__container.group("requestId")
+        else:
+            wrapped_messages = self.__container.get_messages()
+
         if wrapped_messages is None or len(wrapped_messages) == 0:
             return
         self.message_list.clear()
         self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
+
         if wrapped_messages is not None:
             for wrapped_message in wrapped_messages:
                 if self.incoming_checkbox.isChecked() and not wrapped_message.is_incoming:

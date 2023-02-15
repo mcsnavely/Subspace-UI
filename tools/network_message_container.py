@@ -27,6 +27,11 @@ class MessageWrapper(QObject):
         self.__raw_message = raw_message
         self.__is_incoming = is_incoming
 
+        try:
+            self.__parsed_message = json.loads(raw_message)
+        except Exception as e:
+            self.__parsed_message = None
+
     @property
     def raw_message(self):
         return self.__raw_message
@@ -47,6 +52,10 @@ class MessageWrapper(QObject):
     def is_incoming(self):
         return self.__is_incoming
 
+    @property
+    def parsed_message(self):
+        return self.__parsed_message
+
 
 class MessageContainer(QObject):
     network_messages_changed = pyqtSignal()
@@ -56,6 +65,13 @@ class MessageContainer(QObject):
         self.__lock = Lock()
         self._max_message_count = max_messages
         self._id_to_message_map = {}
+
+    @staticmethod
+    def _apply_limit(limit, array):
+        if limit > 0:
+            while len(array) > limit:
+                del array[0]
+        return array
 
     def add_message(self, raw_message, connected_system_name, is_incoming):
         self.__lock.acquire()
@@ -95,9 +111,9 @@ class MessageContainer(QObject):
 
     def get_messages(self, limit=-1) -> []:
         self.__lock.acquire()
+        result = []
 
         try:
-            result = []
             for key, value in self._id_to_message_map.items():
                 result.append(value)
             sorted(result, key=lambda msg: msg.timestamp)
@@ -105,14 +121,14 @@ class MessageContainer(QObject):
         finally:
             self.__lock.release()
 
-    def search(self, message_filter, limit=-1):
+    def search(self, message_filter, limit=-1) -> []:
         self.__lock.acquire()
+        result = []
 
         try:
             if message_filter is None:
-                return None
+                return result
 
-            result = []
             for key, msg_wrapper in self._id_to_message_map.items():
                 try:
                     msg_dict = json.loads(msg_wrapper.raw_message)
@@ -126,9 +142,57 @@ class MessageContainer(QObject):
         finally:
             self.__lock.release()
 
-    @staticmethod
-    def _apply_limit(limit, array):
-        if limit > 0:
-            while len(array) > limit:
-                del array[0]
-        return array
+    def group(self, field_name_to_match, limit=-1) -> []:
+        """
+            Group requests and responses returning a list of tuples (req/resp)
+            There will be, at most 1 response to 1 request.  Unmatched items will appear in the correct position with
+            their corresponding tuple position set to None.
+        """
+        messages = self.get_messages(limit=limit)
+        self.__lock.acquire()
+        resulting_tuples = []
+
+        try:
+            unmatched_messages = []
+            # match request id's (outgoing / incoming).  The list is already sorted by timestamp.
+            for wrapped_message in messages:
+                if wrapped_message.parsed_message is None or field_name_to_match not in wrapped_message.parsed_message:
+                    resulting_tuples.append((None, wrapped_message) if wrapped_message.is_incoming else (wrapped_message, None))
+                    continue
+
+                i = 0
+                found_match = False
+                for unmatched_message in unmatched_messages:
+                    if unmatched_message.parsed_message[field_name_to_match] == wrapped_message.parsed_message[field_name_to_match]:
+                        if unmatched_message.is_incoming == wrapped_message.is_incoming:
+                            i += 1
+                            continue
+                        found_match = True
+                        break
+                    i += 1
+
+                if found_match:
+                    if wrapped_message.is_incoming:
+                        resulting_tuples.append((unmatched_messages[i], wrapped_message))
+                    else:
+                        resulting_tuples.append((wrapped_message, unmatched_messages[i]))
+                    unmatched_messages.pop(i)
+                else:
+                    unmatched_messages.append(wrapped_message)
+
+            if len(unmatched_messages) > 0:
+                for unmatched_message in unmatched_messages:
+                    resulting_tuples.append((None, unmatched_message) if unmatched_message.is_incoming else (unmatched_message, None))
+
+            result = []
+            for _tuple in resulting_tuples:
+                if _tuple[0] is not None:
+                    result.insert(0, _tuple[0])
+                if _tuple[1] is not None:
+                    result.insert(0, _tuple[1])
+
+            return result
+        except Exception as e:
+            print("exception grouping:", e)
+        finally:
+            self.__lock.release()

@@ -1,5 +1,4 @@
 import base64
-import json
 import re
 
 from PyQt5 import QtWidgets, QtCore
@@ -43,8 +42,12 @@ class FieldViewTab(QtWidgets.QWidget):
         if wrapped_message.raw_message is None:
             return
 
-        try:
-            msg_dict = json.loads(wrapped_message.raw_message)
+        if wrapped_message.parsed_message is None:
+            self._wrapped_message = None
+            self.fields_table.setRowCount(0)
+            self.empty_fields_signal.emit()
+        else:
+            msg_dict = wrapped_message.parsed_message
             self.fields_table.setRowCount(len(msg_dict))
             row = 0
             for key, value in msg_dict.items():
@@ -62,11 +65,6 @@ class FieldViewTab(QtWidgets.QWidget):
                 row += 1
 
             self._wrapped_message = wrapped_message
-        except Exception as e:
-            self._wrapped_message = None
-            print("JSON parse error:", e)
-            self.fields_table.setRowCount(0)
-            self.empty_fields_signal.emit()
 
         self.fields_table.resizeColumnsToContents()
 

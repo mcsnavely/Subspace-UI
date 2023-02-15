@@ -158,7 +158,10 @@ class BaseServerTestWithUi:
         qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
 
     @staticmethod
-    def verify_listbox(list_widget, expected_elements):
+    def verify_listbox(list_widget, expected_elements, starts_with=False):
         assert len(list_widget) == len(expected_elements)
         for i in range(list_widget.count()):
-            assert list_widget.item(i).text() == expected_elements[i]
+            if starts_with:
+                assert list_widget.item(i).text().startswith(expected_elements[i])
+            else:
+                assert list_widget.item(i).text() == expected_elements[i]
