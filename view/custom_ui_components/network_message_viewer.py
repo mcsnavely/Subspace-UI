@@ -73,8 +73,8 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.setLayout(dash_layout)
         dash_sidebar_layout = QVBoxLayout()
         dash_layout.addLayout(dash_sidebar_layout)
-        notif_side_layout = QVBoxLayout()
-        dash_layout.addLayout(notif_side_layout)
+        side_layout = QVBoxLayout()
+        dash_layout.addLayout(side_layout)
 
         search_text = QLineEdit()
         self.search_text = search_text
@@ -147,15 +147,13 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         FieldViewTab(self.tab_widget)
 
         self.tab_widget.setCurrentIndex(0)
-        notif_side_layout.addWidget(self.tab_widget)
+        side_layout.addWidget(self.tab_widget)
 
         button_bar_layout = QHBoxLayout()
-        notif_side_layout.addLayout(button_bar_layout)
+        side_layout.addLayout(button_bar_layout)
 
-        unread_notif_count_label = QLabel("Unread: {0}".format(0), self)
-        footer_layout_layout.addWidget(unread_notif_count_label)
-        self.total_notif_count_label = QLabel("Total: {0}".format(0), self)
-        footer_layout_layout.addWidget(self.total_notif_count_label)
+        self.total_count_label = QLabel("Total: {0}".format(0), self)
+        footer_layout_layout.addWidget(self.total_count_label)
 
         self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).empty_fields_signal.connect(self.switch_to_raw_view)
 
@@ -208,11 +206,6 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     def decode_clicked(self):
         self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).decode_fields = self.decode_checkbox.isChecked()
 
-    @pyqtSlot()
-    def delete_notification(self):
-        if self.message_list.currentItem() is not None:
-            self.__controller.delete_notifications(self.message_list.currentItem().id, "8")
-
     # todo -- convert this into a mapper where source and target fields are mapped and reflected to populate
     #  will map the response field to the UI widget.
     @pyqtSlot()
@@ -255,7 +248,7 @@ class NetworkMessageViewer(QtWidgets.QWidget):
                     id_found = True
             if not id_found:
                 self.message_list.setCurrentRow(0)
-        self.total_notif_count_label.setText("Total: {0}".format(len(self.message_list), self))
+        self.total_count_label.setText("Total: {0}".format(len(self.message_list), self))
 
     def message_selection_changed(self):
         if self.message_list.currentItem() is not None:
