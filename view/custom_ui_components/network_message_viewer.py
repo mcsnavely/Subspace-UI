@@ -5,6 +5,7 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QCheckBox, QLineEdit, QFileDialog
 
+from tools.filter.message_filter import SearchFilter
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.message_viewer_field_tab import FieldViewTab
 from view.custom_ui_components.message_viewer_raw_tab import RawViewTab
@@ -61,6 +62,7 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.__container = message_container
         self._timer = None
         self.skip_timer = skip_timer
+        self.search_filter = None
 
         self.setMinimumSize(1390, 800)
         self.setMaximumSize(1390, 800)
@@ -76,10 +78,11 @@ class NetworkMessageViewer(QtWidgets.QWidget):
 
         search_text = QLineEdit()
         self.search_text = search_text
-        search_text.setText("Search")
+        search_text.setPlaceholderText(" Search Message Field Contents")
         search_text.setMinimumSize(200, 40)
         search_text.setMaximumSize(400, 40)
         dash_sidebar_layout.addWidget(search_text)
+        search_text.editingFinished.connect(self.search_text_changed)
 
         message_list = QListWidget()
         self.message_list = message_list
@@ -162,6 +165,14 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.messages_changed()
 
     @pyqtSlot()
+    def search_text_changed(self):
+        if self.search_text.text() is None or len(self.search_text.text()) == 0:
+            self.search_filter = None
+        else:
+            self.search_filter = SearchFilter().search_pattern(self.search_text.text())
+        self.refresh_clicked()
+
+    @pyqtSlot()
     def incoming_checkbox_clicked(self):
         if self.incoming_checkbox.isChecked():
             self.outgoing_checkbox.setChecked(False)
@@ -215,16 +226,18 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         self.refresh_messages()
 
     def refresh_messages(self):
-        wrapped_messages = None
-        if self.match_req_resp_checkbox.isChecked():
+        if self.search_filter is not None:
+            wrapped_messages = self.__container.search(self.search_filter)
+        elif self.match_req_resp_checkbox.isChecked():
             wrapped_messages = self.__container.group("requestId")
         else:
             wrapped_messages = self.__container.get_messages()
 
-        if wrapped_messages is None or len(wrapped_messages) == 0:
-            return
         self.message_list.clear()
         self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
+        self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).fields_table.setRowCount(0)
+        if wrapped_messages is None or len(wrapped_messages) == 0:
+            return
 
         if wrapped_messages is not None:
             for wrapped_message in wrapped_messages:

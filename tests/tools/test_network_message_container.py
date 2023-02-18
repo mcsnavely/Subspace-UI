@@ -1,4 +1,4 @@
-from tools.filter.message_filter import Filter
+from tools.filter.message_filter import Filter, SearchFilter
 from tools.network_message_container import MessageContainer
 
 
@@ -169,7 +169,7 @@ class TestMessageContainer:
         container = MessageContainer()
         container.add_message('testing one', "localhost", True)
         container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
-        container.add_message('{testing four', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
         container.add_message('testing five', "localhost", True)
         container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
 
@@ -179,3 +179,86 @@ class TestMessageContainer:
         assert len(msgs) == 2
         assert msgs[0].raw_message == '{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}'
         assert msgs[1].raw_message == '{"requestId": "202", "responseCode": 2}'
+
+    def test_search_with_multiple_matches_on_same_field(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = Filter().add_field_matcher("payload", r"[a-zA-Z2 ]*").add_field_matcher("payload", "Hello 2")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 1
+        assert msgs[0].raw_message == '{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}'
+
+    def test_search_with_multiple_matches_on_same_field_one_doesnt_match(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = Filter().add_field_matcher("payload", r"[a-zA-Z2 ]*").add_field_matcher("payload", "boy")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 0
+
+    def test_full_message_search_finds_field_name_match(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = SearchFilter().search_pattern(r"responseCode")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 3
+        assert msgs[0].raw_message == '{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}'
+        assert msgs[1].raw_message == '{"name": "testing four", "responseCode": "abc"}'
+        assert msgs[2].raw_message == '{"requestId": "202", "responseCode": 2}'
+
+    def test_full_message_search_finds_field_value_match(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = SearchFilter().search_pattern(r"abc")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 1
+        assert msgs[0].raw_message == '{"name": "testing four", "responseCode": "abc"}'
+
+    def test_full_message_search_finds_no_field_name_match(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = SearchFilter().search_pattern(r"Jonez")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 0
+
+    def test_full_message_search_finds_no_field_value_match(self):
+        container = MessageContainer()
+        container.add_message('testing one', "localhost", True)
+        container.add_message('{"requestId": "201", "responseCode": 0, "payload": "Hello 2"}', "localhost", True)
+        container.add_message('{"name": "testing four", "responseCode": "abc"}', "localhost", True)
+        container.add_message('testing five', "localhost", True)
+        container.add_message('{"requestId": "202", "responseCode": 2}', "localhost", True)
+
+        message_filter = SearchFilter().search_pattern(r"xyz")
+        msgs = container.search(message_filter)
+
+        assert len(msgs) == 0

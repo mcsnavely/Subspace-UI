@@ -1,8 +1,9 @@
-from PyQt5 import QtGui
+from PyQt5 import QtGui, Qt
 from pytestqt.qt_compat import qt_api
 
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import NOTIFICATION_EVENT_2
+from tests.view.view_data import NOTIFICATION_EVENT_2, PLUGINS_RESPONSE, ACCESS_FORM_ACCEPTED, ACCESS_FORM_RESPONSE, \
+    ENCODED_PAYLOAD_RESPONSE
 from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
 
 YELLOW = "#ffff00"
@@ -186,7 +187,6 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
         assert widget.message_viewer.decode_checkbox.isChecked()
 
-    # TODO: finish me vv
     def test_message_browse_req_resp_matching(self, qtbot, server_good_logon, widget, main_window, context):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
@@ -240,3 +240,120 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
                                                " ->  [Action Missing]",
                                                " ->  [Action Missing]"],
                                               starts_with=True)
+
+    def test_message_browse_search_find_in_base64_encoded_field(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "SysOp")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
+
+    def test_message_browse_search_nothing_found(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "FoShiZZle")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
+
+    def test_message_browse_search_finds_in_key(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "responseCode")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+
+    def test_message_browse_search_finds_in_value(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "Super Chat")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
+
+    def test_message_browse_search_finds_using_regex(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "[Ss]uper [cC]h")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
+
+    def test_message_browse_search_finds_using_invalid_regex(self, qtbot, server_good_logon, widget, main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "[Ssuper [cCh")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
+
+    def test_message_browse_search_finds_using_invalid_regex_then_clear_search(self, qtbot, server_good_logon, widget,
+                                                                               main_window, context):
+        TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        widget.skip_network_timer = True
+        server_good_logon.send_to_client(PLUGINS_RESPONSE)
+        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
+        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+
+        qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
+
+        qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.keyClicks(widget.message_viewer.search_text, "[Ssuper [cCh")
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
+
+        widget.message_viewer.search_text.clear()
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 5)
