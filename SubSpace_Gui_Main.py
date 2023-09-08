@@ -3,6 +3,7 @@ from PyQt5 import QtWidgets
 from application_context import ApplicationContext
 from main_control_bar import UiMainWindow
 
+# FIXME: request access button only sends the request to the local server
 
 # make this an executable stand-alone
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from admin_main_ui import UiAdminWindow
 from view.custom_ui_components.access_request_widget import AccessRequestWindow
 from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notification_widget import NotificationsDash
+from view.custom_ui_components.remote_client_widget import RemoteClientWindow
 
 
 class UiMainWindow(object):
@@ -18,16 +19,17 @@ class UiMainWindow(object):
         self.__notif_controller = self.__context.get_controller("notification_controller")
         self.__event_controller = self.__context.get_controller("event_controller")
         self.__access_request_controller = self.__context.get_controller("access_request_controller")
-
+        self.__client_controller = self.__context.get_controller("client_controller")
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
 
         self.skip_network_timer = False
         self.admin_window = None
+        self.client_window = None
         self.access_request_form = None
         self.message_viewer = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(700, 74)
+        main_window.setFixedSize(900, 74)
         main_window.setWindowOpacity(0.9)
         main_window.setWindowTitle("Sub-Space")
 
@@ -47,6 +49,12 @@ class UiMainWindow(object):
         self.connect_button.setObjectName("connect_button")
         self.connect_button.clicked.connect(self.connect_on_click)
         self.connect_button.setText("Connect")
+
+        self.client_button = QtWidgets.QPushButton(self.centralwidget)
+        main_layout.addWidget(self.client_button)
+        self.client_button.setObjectName("client_button")
+        self.client_button.clicked.connect(self.client_on_click)
+        self.client_button.setText("Client")
 
         self.admin_button = QtWidgets.QPushButton(self.centralwidget)
         main_layout.addWidget(self.admin_button)
@@ -82,6 +90,7 @@ class UiMainWindow(object):
 
         self.connect_button.setEnabled(True)
         self.shutdown_button.setEnabled(False)
+        self.client_button.setEnabled(False)
         self.admin_button.setEnabled(False)
         self.notification_button.setEnabled(False)
         self.request_access_button.setEnabled(False)
@@ -95,6 +104,7 @@ class UiMainWindow(object):
         if self.__controller.network_status_model.connected:
             self.statusbar.showMessage("Phase: connected")
             self.connect_button.setEnabled(False)
+            self.client_button.setEnabled(True)
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
             self.notification_button.setEnabled(True)
@@ -102,6 +112,7 @@ class UiMainWindow(object):
         else:
             self.statusbar.showMessage("Phase: not connected")
             self.connect_button.setEnabled(True)
+            self.client_button.setEnabled(False)
             self.shutdown_button.setEnabled(False)
             self.admin_button.setEnabled(False)
             self.notification_button.setEnabled(False)
@@ -120,6 +131,12 @@ class UiMainWindow(object):
 
     def connect_on_click(self):
         self.__controller.connect_to_subspace("127.0.0.1", 700)
+
+    def client_on_click(self):
+        if self.client_window is None:
+            self.client_window = RemoteClientWindow(self.__client_controller)
+        self.__client_controller.get_all_remote_systems()
+        self.client_window.show()
 
     def admin_on_click(self):
         if self.admin_window is None:

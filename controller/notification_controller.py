@@ -32,20 +32,6 @@ class NotificationController:
             .build(),
             self.refresh_notifications)
 
-        # self.__notif_service.add_message_listener(
-        #     MessageMatcherBuilder(False)
-        #     .having("targetAction", "REGISTRATION_REJECTED")
-        #     .having("responseCode", 0)
-        #     .build(),
-        #     self.refresh_notifications)
-        #
-        # self.__notif_service.add_message_listener(
-        #     MessageMatcherBuilder(False)
-        #     .having("targetAction", "REGISTRATION_ACCEPTED")
-        #     .having("responseCode", 0)
-        #     .build(),
-        #     self.refresh_notifications)
-
     def refresh_notifications(self, resp):
         self.request_notifications("8")
 

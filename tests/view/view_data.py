@@ -7,6 +7,19 @@ SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,
                         '"Name":"OwnerName","GroupId":2,"GroupName":"system","Value":"jane owner"},{"Id":15,' \
                         '"Name":"OwnerAvatar","GroupId":2,"GroupName":"system","Value":" "}]}'
 
+ALL_REMOTE_SYSTEMS_RESPONSE = ('[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", '
+                               '"RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", '
+                               '"RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", '
+                               '"RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 4, "SystemName": "werwewe", "IpAddress": "wer", "RemoteLoginId": 4, '
+                               '"UserId": "wer", "UserName": "wer", "Password": "wer"}, {"AddressBookId": 5, '
+                               '"SystemName": "Spitfire", "IpAddress": "10.10.10.10", "RemoteLoginId": 5, "UserId": "abc", '
+                               '"UserName": "def", "Password": "ghi"}, {"AddressBookId": 6, "SystemName": "Castle Rock", '
+                               '"IpAddress": "10.01.10.01:123", "RemoteLoginId": 6, "UserId": "someyoungguy", '
+                               '"UserName": "youngguy", "Password": "creamofsomeyoungguy"}]')
+
 PLUGINS_RESPONSE = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
                    "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
 
@@ -77,3 +90,7 @@ ENCODED_PAYLOAD_RESPONSE = '{"originalRequestId":"","requestId":"test_4","proces
                        '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"TEST_RESPONSE","payLoadType":0,' \
                        '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
                        '"responseCode":0,"errorMessage":""}'
+
+REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", "RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, ' \
+                             '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", "RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, ' \
+                             '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", "RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}]'
