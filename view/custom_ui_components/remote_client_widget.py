@@ -64,7 +64,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.delete_system_button = self._create_button("Delete System", True)
         dash_sidebar_layout.addWidget(self.delete_system_button)
-        # export_button.clicked.connect(self.delete_system_button_clicked)
+        self.delete_system_button.clicked.connect(self.delete_system_button_clicked)
 
         self.update_system_button = self._create_button("Edit System", True)
         dash_sidebar_layout.addWidget(self.update_system_button)
@@ -132,6 +132,15 @@ class RemoteClientWindow(QtWidgets.QWidget):
             self.enable_system_related_buttons(True)
         else:
             self.enable_system_related_buttons(False)
+
+    @pyqtSlot()
+    def delete_system_button_clicked(self):
+        if self.systems_list.currentItem() is None:
+            return
+        parsed_components = self.systems_list.currentItem().text().split(": ")
+        string_id = parsed_components[0]
+        _id = int(string_id)
+        self.__controller.delete_remote_system(_id)
 
     def enable_system_related_buttons(self, value):
         self.connect_button.setEnabled(value)

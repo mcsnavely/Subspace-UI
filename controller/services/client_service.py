@@ -21,3 +21,10 @@ class ClientService(BaseService):
             "add_system", "AddressBookComponent", "ADD_ENTRY", payload)
         self._network.send_bytes(add_system_message)
 
+    def delete_remote_system(self, _id) -> None:
+        payload = '{"AddressBookId":'+str(_id)+'}'
+
+        delete_system_message = MessageCreator.create_socket_message(
+            "delete_system", "AddressBookComponent", "REMOVE_ENTRY", payload)
+        self._network.send_bytes(delete_system_message)
+

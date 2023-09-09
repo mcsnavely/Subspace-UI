@@ -85,3 +85,34 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert payload["Password"] == "pencil"
         assert not widget.client_window.add_system_dialog.isVisible()
 
+    def test_delete_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
+        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        widget.skip_network_timer = True
+
+        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
+
+        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+        TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 1)
+
+        qtbot.waitUntil(lambda: widget.client_window.delete_system_button.isEnabled())
+        qtbot.mouseClick(widget.client_window.delete_system_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qApp.processEvents()
+
+        delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                               .having("targetAction", "REMOVE_ENTRY")
+                                                               .build())
+        assert len(delete_messages) > 0
+        delete_message = delete_messages[0].decode("utf-8")
+        delete_message = json.loads(delete_message)
+        assert delete_message["payload"] is not None
+        payload = base64.b64decode(delete_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        assert payload["AddressBookId"] == 2
+

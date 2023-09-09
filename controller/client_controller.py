@@ -26,6 +26,14 @@ class ClientController:
             .build(),
             self.refresh_all_remote_systems)
 
+        self.__client_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "delete_system")
+            .having("targetAction", "REMOVE_ENTRY")
+            .having("responseCode", 0)
+            .build(),
+            self.refresh_all_remote_systems)
+
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()
 
@@ -56,6 +64,9 @@ class ClientController:
 
     def add_remote_system(self, new_system):
         self.__client_service.add_new_remote_system(new_system)
+
+    def delete_remote_system(self, _id):
+        self.__client_service.delete_remote_system(_id)
 
     @property
     def remote_systems_model(self) -> RemoteSystemsModel:
