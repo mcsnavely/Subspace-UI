@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QPlainTextEdit, QListWidge
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from model.remote_systems_model import RemoteSystemsModel
 from view.dialog.add_system_dialog import AddSystemDialog
+from view.dialog.update_system_dialog import UpdateSystemDialog
 
 
 class SystemBrowserTab(QtWidgets.QWidget):
@@ -38,6 +39,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.add_system_dialog = AddSystemDialog()
         self.add_system_dialog.add_system_ok.connect(self.add_system_ok)
 
+        self.update_system_dialog = None
+
         dash_layout = QHBoxLayout()
         self.setLayout(dash_layout)
         dash_sidebar_layout = QVBoxLayout()
@@ -68,7 +71,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.update_system_button = self._create_button("Edit System", True)
         dash_sidebar_layout.addWidget(self.update_system_button)
-        # export_button.clicked.connect(self.update_system_button_clicked)
+        self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
         self.enable_system_related_buttons(False)
 
@@ -97,6 +100,10 @@ class RemoteClientWindow(QtWidgets.QWidget):
         button.setEnabled(enabled)
         return button
 
+    def _create_update_dialog(self, system_to_update):
+        self.update_system_dialog = UpdateSystemDialog(system_to_update)
+        self.update_system_dialog.update_system_ok.connect(self.update_system_ok)
+
     def get_remote_systems(self):
         self.__controller.get_all_remote_systems()
 
@@ -114,6 +121,31 @@ class RemoteClientWindow(QtWidgets.QWidget):
         password = self.add_system_dialog.password_input.text()
         new_system = SystemBuilder().with_name(name).with_ip_address(ip).with_user_id(userId).with_user_name(userName).with_password(password).build()
         self.__controller.add_remote_system(new_system)
+
+    @pyqtSlot()
+    def update_system_button_clicked(self):
+        parsed_components = self.systems_list.currentItem().text().split(": ")
+        string_id = parsed_components[0]
+        updated_system = self.__systems_model[string_id]
+
+        if updated_system is not None:
+            self._create_update_dialog(updated_system)
+            self.update_system_dialog.show()
+
+    @pyqtSlot()
+    def update_system_ok(self):
+        # self.is_accepting_user_input = False
+        parsed_components = self.systems_list.currentItem().text().split(": ")
+        string_id = parsed_components[0]
+        updated_system = self.__systems_model[string_id]
+
+        if updated_system is not None:
+            updated_system.SystemName = self.update_system_dialog.name_input.text()
+            updated_system.IpAddress = self.update_system_dialog.ip_input.text()
+            updated_system.UserId = self.update_system_dialog.user_id_input.text()
+            updated_system.UserName = self.update_system_dialog.user_name_input.text()
+            updated_system.Password = self.update_system_dialog.password_input.text()
+            self.__controller.update_remote_system(updated_system)
 
     @pyqtSlot()
     def remote_systems_change(self):

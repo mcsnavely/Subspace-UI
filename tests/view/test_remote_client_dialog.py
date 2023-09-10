@@ -116,3 +116,46 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert payload is not None
         assert payload["AddressBookId"] == 2
 
+    def test_update_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
+        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        widget.skip_network_timer = True
+
+        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
+
+        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+        TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 1)
+
+        qtbot.waitUntil(lambda: widget.client_window.update_system_button.isEnabled())
+        qtbot.mouseClick(widget.client_window.update_system_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        widget.client_window.update_system_dialog.password_input.setText("pencil")
+        widget.client_window.update_system_dialog.user_name_input.setText("wargames")
+
+        qtbot.mouseClick(widget.client_window.update_system_dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                               .having("targetAction", "UPDATE_ENTRY")
+                                                               .build())
+        assert len(update_messages) > 0
+        update_message = update_messages[0].decode("utf-8")
+        update_message = json.loads(update_message)
+        assert update_message["payload"] is not None
+        payload = base64.b64decode(update_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        assert payload["RemoteLoginId"] is not None
+        assert payload["AddressBookId"] is not None
+        assert payload["UserName"] == "wargames"
+        assert payload["Password"] == "pencil"
+        assert not widget.client_window.add_system_dialog.isVisible()
+

@@ -28,3 +28,16 @@ class ClientService(BaseService):
             "delete_system", "AddressBookComponent", "REMOVE_ENTRY", payload)
         self._network.send_bytes(delete_system_message)
 
+    def update_remote_system(self, updated_remote_system) -> None:
+        payload = ('{"RemoteLoginId":' + str(updated_remote_system.RemoteLoginId) +
+                   ',"AddressBookId":' + str(updated_remote_system.AddressBookId) +
+                   ',"SystemName":"' + updated_remote_system.SystemName +
+                   '","IpAddress":"' + updated_remote_system.IpAddress + ('",' 
+                   '"UserId":"') + updated_remote_system.UserId +
+                   '", "UserName":"' + updated_remote_system.UserName + ('", '
+                   '"Password":"' + updated_remote_system.Password + '"}'))
+
+        update_system_message = MessageCreator.create_socket_message(
+            "update_system", "AddressBookComponent", "UPDATE_ENTRY", payload)
+        self._network.send_bytes(update_system_message)
+
