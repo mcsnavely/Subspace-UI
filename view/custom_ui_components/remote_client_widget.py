@@ -1,11 +1,73 @@
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QPlainTextEdit, QListWidget
+from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QListWidget, QListWidgetItem
 
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from model.remote_systems_model import RemoteSystemsModel
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
+
+# FIXME: - intermediate search results returned should not re-enable the search button
+
+
+# TODO:
+# Connect button is not ready to be function yet.  When connected, consider a dashboard view approach to the UI.
+# What IS ready is the Search.  When clicked, brings up search query.  Results displayed in tab.  Add button to update
+# results.  Add indicator when all received or time is up.
+
+class SearchResultListItem(QListWidgetItem):
+    def __init__(self, responding_system_ip, responding_system_name, matching_ip):
+        super().__init__()
+
+        self.__responding_system_ip = "Responding System UNKNOWN"
+        if len(responding_system_ip) > 0:
+            self.__responding_system_ip = responding_system_ip
+
+        self.__responding_system_name = "Responding System Name UNKNOWN"
+        if len(responding_system_name) > 0:
+            self.__responding_system_name = responding_system_name
+
+        self.__matching_ip = "UNKNOWN MATCH"
+        if len(matching_ip) > 0:
+            self.__matching_ip = matching_ip
+
+        self.setForeground(QtCore.Qt.yellow)
+        self.setText("[ {0} ]  [ {1} ]  [ {2} ]".format(self.__responding_system_ip, self.responding_system_name, self.__matching_ip))
+
+    def __eq__(self, other):
+        if not isinstance(other, SearchResultListItem):
+            return NotImplemented
+
+        return self.__matching_ip == other.matching_ip
+
+    @property
+    def responding_system_ip(self) -> str:
+        return self.__responding_system_ip
+
+    @property
+    def responding_system_name(self) -> str:
+        return self.__responding_system_name
+
+    @property
+    def matching_ip(self) -> str:
+        return self.__matching_ip
+
+
+class AutoClearingLineInput(QtWidgets.QLineEdit):
+    def __init__(self, parent=None, initial_text=None):
+        super().__init__(parent)
+        self.__initial_text = initial_text
+        self.setText(self.__initial_text)
+
+    def focusInEvent(self, event) -> None:
+        if self.text() == self.__initial_text:
+            self.clear()
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event) -> None:
+        if len(self.text()) < 1:
+            self.setText(self.__initial_text)
+        super().focusOutEvent(event)
 
 
 class SystemBrowserTab(QtWidgets.QWidget):
@@ -19,11 +81,78 @@ class SystemBrowserTab(QtWidgets.QWidget):
 
 class SearchTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget):
+    def __init__(self, tab_widget, client_controller):
         super().__init__()
         self.setObjectName("search_tab")
+        self.__client_controller = client_controller
 
         tab_widget.addTab(self, "User System Search")
+
+        layout = QVBoxLayout()
+        self.setLayout(layout)
+
+        search_input_layout = QHBoxLayout()
+        layout.addLayout(search_input_layout)
+
+        results_layout = QHBoxLayout()
+        layout.addLayout(results_layout)
+
+        button_layout = QHBoxLayout()
+        layout.addLayout(button_layout)
+
+        search_input = AutoClearingLineInput(initial_text="Search For")
+        self.search_input = search_input
+        search_input.setMaxLength(128)
+        search_input.setMinimumSize(500, 40)
+        search_input_layout.addWidget(search_input)
+        search_input.textChanged.connect(self.search_text_changed)
+
+        results_list = QListWidget()
+        self.results_list = results_list
+        results_list.setMinimumSize(500, 300)
+        results_layout.addWidget(results_list)
+
+        self.search_button = RemoteClientWindow.create_button(self, "Search", False)
+        button_layout.addWidget(self.search_button)
+        self.search_button.clicked.connect(self.search_button_clicked)
+
+        self.update_search_button = RemoteClientWindow.create_button(self, "Update Search Results", False)
+        button_layout.addWidget(self.update_search_button)
+        self.update_search_button.clicked.connect(self.update_search_button_clicked)
+
+        self.__client_controller.search_model.search_model_changed.connect(self.search_results_change)
+
+    def search_text_changed(self):
+        if len(self.search_input.text()) > 0 and self.search_input.text() != "Enter Search String":
+            self.search_button.setEnabled(True)
+            self.update_search_button.setEnabled(True)
+        else:
+            self.search_button.setEnabled(False)
+            self.update_search_button.setEnabled(False)
+
+    @pyqtSlot()
+    def search_button_clicked(self):
+        if len(self.search_input.text()) > 0:
+            self.results_list.clear()
+            self.search_button.setEnabled(False)
+            self.__client_controller.send_search_request(self.search_input.text())
+
+    @pyqtSlot()
+    def update_search_button_clicked(self):
+        self.__client_controller.update_search_results()
+
+    @pyqtSlot()
+    def search_results_change(self):
+        # FIXME: finish this once i create the results container in the tab.
+        self.search_button.setEnabled(True)
+        model = self.__client_controller.search_model.contents
+        for i in range(0, len(model)):
+            for j in range(0, len(model[i]["MatchingIps"])):
+                new_item = SearchResultListItem(model[i]["RespondingIpAddress"], model[i]["RespondingSystemName"], model[i]["MatchingIps"][j])
+                items = [self.results_list.item(x) for x in range(self.results_list.count())]
+                if new_item not in items:
+                    self.results_list.addItem(new_item)
+
 
 
 class RemoteClientWindow(QtWidgets.QWidget):
@@ -53,23 +182,19 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.systems_list.setMaximumSize(200, 800)
         dash_sidebar_layout.addWidget(self.systems_list)
 
-        self.connect_button = self._create_button("Connect", True)
+        self.connect_button = self.create_button(self, "Connect", True)
         dash_sidebar_layout.addWidget(self.connect_button)
         # export_button.clicked.connect(self.connect_button_clicked)
 
-        self.search_button = self._create_button("Search", True)
-        dash_sidebar_layout.addWidget(self.search_button)
-        # export_button.clicked.connect(self.search_button_clicked)
-
-        self.add_system_button = self._create_button("Add System", True)
+        self.add_system_button = self.create_button(self, "Add System", True)
         dash_sidebar_layout.addWidget(self.add_system_button)
         self.add_system_button.clicked.connect(self.add_system_button_clicked)
 
-        self.delete_system_button = self._create_button("Delete System", True)
+        self.delete_system_button = self.create_button(self, "Delete System", True)
         dash_sidebar_layout.addWidget(self.delete_system_button)
         self.delete_system_button.clicked.connect(self.delete_system_button_clicked)
 
-        self.update_system_button = self._create_button("Edit System", True)
+        self.update_system_button = self.create_button(self, "Edit System", True)
         dash_sidebar_layout.addWidget(self.update_system_button)
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
@@ -83,7 +208,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.tab_widget.setObjectName("tab_widget")
 
         SystemBrowserTab(self.tab_widget)
-        SearchTab(self.tab_widget)
+        SearchTab(self.tab_widget, self.__controller)
 
         self.tab_widget.setCurrentIndex(0)
         side_layout.addWidget(self.tab_widget)
@@ -93,8 +218,9 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.systems_list.currentItemChanged.connect(self.systems_selection_changed)
 
-    def _create_button(self, text, enabled) -> QtWidgets.QPushButton:
-        button = QtWidgets.QPushButton(self)
+    @staticmethod
+    def create_button(parent, text, enabled) -> QtWidgets.QPushButton:
+        button = QtWidgets.QPushButton(parent)
         button.setMinimumSize(150, 40)
         button.setText(text)
         button.setEnabled(enabled)

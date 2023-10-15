@@ -3,13 +3,15 @@ import json
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from model.remote_systems_model import RemoteSystemsModel
-from utils.utilities import decode_and_parse
+from model.system_search_model import SystemSearchModel
+from utils.utilities import decode_and_parse, decode
 
 
 class ClientController:
     def __init__(self, client_service):
         self.__client_service = client_service
         self.__remote_systems_model = RemoteSystemsModel()
+        self.__search_model = SystemSearchModel()
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -41,6 +43,22 @@ class ClientController:
             .having("responseCode", 0)
             .build(),
             self.refresh_all_remote_systems)
+
+        self.__client_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "system_search")
+            .having("targetAction", "FIND_USER")
+            .having("responseCode", 0)
+            .build(),
+            self.process_search_results)
+
+        self.__client_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("requestId", "system_search")   # needs to have a unique req id when sent, but will come back with original request id
+            .having("targetAction", "FIND_USER_RESPONSE")
+            .having("responseCode", 0)
+            .build(),
+            self.process_search_results)
 
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()
@@ -79,8 +97,35 @@ class ClientController:
     def update_remote_system(self, updated_system):
         self.__client_service.update_remote_system(updated_system)
 
+    def send_search_request(self, search_string):
+        self.__client_service.send_search_request(search_string)
+
+    def process_search_results(self, resp):
+        print("\n--== RECEIVED SEARCH RESULTS ==--\n")
+        print("Response: "+resp.decode("utf-8"))
+        resp_json = json.loads(resp)
+
+        payload_element = decode(resp_json["payload"])
+        print("Payload Element: "+payload_element)
+
+        payload = json.loads(payload_element)
+        results = []
+        print(payload)
+
+        if payload is not None:
+            if payload is not None:
+                # for i in range(len(payload["MatchingIps"])):
+                results.append(payload)
+            self.__search_model.contents = results
+
+    def update_search_results(self):
+        self.__client_service.get_updated_search_results()
+
     @property
     def remote_systems_model(self) -> RemoteSystemsModel:
         return self.__remote_systems_model
 
+    @property
+    def search_model(self) -> SystemSearchModel:
+        return self.__search_model
 

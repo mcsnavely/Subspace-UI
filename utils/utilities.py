@@ -3,6 +3,12 @@ import json
 from datetime import datetime
 
 
+def decode(value) -> str:
+    if value is None or len(value) == 0:
+        return {}
+    decoded_value = base64.b64decode(value)
+    return decoded_value.decode("utf-8")
+
 def decode_and_parse(value):
     if value is None or len(value) == 0:
         return {}
@@ -10,7 +16,6 @@ def decode_and_parse(value):
     if decoded_value is None or len(decoded_value) == 0:
         return {}
     return json.loads(decoded_value)
-
 
 def extract_id_from_label(label_text):
     return label_text.split(":")[0].strip(" ")

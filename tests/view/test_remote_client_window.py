@@ -30,7 +30,6 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.connect_button.isEnabled() is False
         assert widget.client_window.delete_system_button.isEnabled() is False
         assert widget.client_window.update_system_button.isEnabled() is False
-        assert widget.client_window.search_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
 
         TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 2)
@@ -38,7 +37,6 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.connect_button.isEnabled() is True
         assert widget.client_window.delete_system_button.isEnabled() is True
         assert widget.client_window.update_system_button.isEnabled() is True
-        assert widget.client_window.search_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
 
     def test_add_new_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
