@@ -143,8 +143,9 @@ class SearchTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def search_results_change(self):
-        # FIXME: finish this once i create the results container in the tab.
-        self.search_button.setEnabled(True)
+        if self.__client_controller.search_model.is_final_result_set:
+            self.search_button.setEnabled(True)
+
         model = self.__client_controller.search_model.contents
         for i in range(0, len(model)):
             for j in range(0, len(model[i]["MatchingIps"])):

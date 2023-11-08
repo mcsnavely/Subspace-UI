@@ -94,3 +94,7 @@ ENCODED_PAYLOAD_RESPONSE = '{"originalRequestId":"","requestId":"test_4","proces
 REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", "RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, ' \
                              '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", "RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, ' \
                              '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", "RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}]'
+
+USER_SEARCH_SINGLE_RESPONSE = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1"]}'
+
+USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'

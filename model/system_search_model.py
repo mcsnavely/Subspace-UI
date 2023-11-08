@@ -8,7 +8,16 @@ class SystemSearchModel(QObject):
 
     def __init__(self):
         super().__init__()
+        self.is_final = True
         self.__contents = []
+
+    @property
+    def is_final_result_set(self) -> bool:
+        return self.is_final
+
+    @is_final_result_set.setter
+    def is_final_result_set(self, value):
+        self.is_final = value
 
     @property
     def contents(self) -> []:

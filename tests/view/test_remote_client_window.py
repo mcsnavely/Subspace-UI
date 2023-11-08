@@ -1,18 +1,19 @@
 import base64
 import json
-from time import sleep
 
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, ALL_REMOTE_SYSTEMS_RESPONSE
+from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, USER_SEARCH_SINGLE_RESPONSE, \
+    USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES
 
 
 class TestRemoteClientWidget(BaseServerTestWithUi):
 
-    def test_get_all_remote_systems(self, qtbot, server_good_logon, widget, main_window, context):
+    # initialize the ui to where we have selected Client, and have received known systems...
+    def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: widget.client_button.isEnabled())
         widget.skip_network_timer = True
@@ -25,6 +26,10 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
 
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() > 0)
+        assert widget.client_window.systems_list.count() > 0
+
+    def test_get_all_remote_systems(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
         assert widget.client_window.systems_list.count() == 3
 
         assert widget.client_window.connect_button.isEnabled() is False
@@ -40,18 +45,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.add_system_button.isEnabled() is True
 
     def test_add_new_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
-        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
-        widget.skip_network_timer = True
-
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
-
-        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
-
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
         qtbot.mouseClick(widget.client_window.add_system_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         widget.client_window.add_system_dialog.password_input.setText("pencil")
@@ -84,27 +78,18 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert not widget.client_window.add_system_dialog.isVisible()
 
     def test_delete_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
-        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
-        widget.skip_network_timer = True
-
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
-
-        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
-
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
         TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 1)
 
         qtbot.waitUntil(lambda: widget.client_window.delete_system_button.isEnabled())
         qtbot.mouseClick(widget.client_window.delete_system_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qApp.processEvents()
+        qtbot.wait(100)
 
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "REMOVE_ENTRY")
                                                                .build())
+
         assert len(delete_messages) > 0
         delete_message = delete_messages[0].decode("utf-8")
         delete_message = json.loads(delete_message)
@@ -115,18 +100,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert payload["AddressBookId"] == 2
 
     def test_update_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
-        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
-        widget.skip_network_timer = True
-
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
-
-        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
-
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
         TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 1)
 
         qtbot.waitUntil(lambda: widget.client_window.update_system_button.isEnabled())
@@ -156,4 +130,121 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert payload["UserName"] == "wargames"
         assert payload["Password"] == "pencil"
         assert not widget.client_window.add_system_dialog.isVisible()
+
+    def test_search(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        search_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                               .having("targetAction", "FIND_USER")
+                                                               .build())
+
+        assert len(search_messages) > 0
+        search_message = search_messages[0].decode("utf-8")
+        search_message = json.loads(search_message)
+        assert search_message["requestId"] == "system_search"
+        assert search_message["targetKey"] == "SixDegreesComponent"
+        assert search_message["payload"] is not None
+        payload = base64.b64decode(search_message["payload"])
+        payload = json.loads(payload)
+        assert payload is not None
+        assert payload["OriginIpAddress"] == "192.168.0.0.1"
+        assert payload["OriginSystemName"] == "Electric Gypsy"
+        assert payload["CurrentDepth"] == 0
+        assert payload["MaxDepth"] == 6
+        assert payload["SearchTerms"] == ["abc"]
+
+    def test_search_update_results(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        search_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                               .having("targetAction", "FIND_USER_RESPONSE")
+                                                               .build())
+
+        assert len(search_messages) > 0
+        search_message = search_messages[0].decode("utf-8")
+        search_message = json.loads(search_message)
+        assert search_message["requestId"] == "system_search"
+        assert search_message["targetKey"] == "SixDegreesComponent"
+        assert search_message["payload"] == ""
+
+        assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
+
+    def test_search_received_update_results_doesnt_enable_search_button(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
+            target_action="FIND_USER_RESPONSE", payload=USER_SEARCH_SINGLE_RESPONSE, response_code=0))
+
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
+        assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
+
+    def test_search_received_final_results_does_enable_search_button(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
+            target_action="FIND_USER", payload=USER_SEARCH_SINGLE_RESPONSE, response_code=0))
+
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
+        assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
+
+    def test_search_received_results_are_not_duplicated_in_view(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
+            target_action="FIND_USER", payload=USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, response_code=0))
+
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == 2)
+        assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
 

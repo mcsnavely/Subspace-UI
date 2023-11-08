@@ -58,7 +58,7 @@ class ClientController:
             .having("targetAction", "FIND_USER_RESPONSE")
             .having("responseCode", 0)
             .build(),
-            self.process_search_results)
+            self.process_updated_search_results)
 
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()
@@ -100,9 +100,17 @@ class ClientController:
     def send_search_request(self, search_string):
         self.__client_service.send_search_request(search_string)
 
+    def process_updated_search_results(self, resp):
+        print("\n--== RECEIVED UPDATED SEARCH RESULTS ==--\n")
+        print("Response: "+resp.decode("utf-8"))
+        self.process_search_results_common(resp, False)
+
     def process_search_results(self, resp):
         print("\n--== RECEIVED SEARCH RESULTS ==--\n")
         print("Response: "+resp.decode("utf-8"))
+        self.process_search_results_common(resp, True)
+
+    def process_search_results_common(self, resp, is_final):
         resp_json = json.loads(resp)
 
         payload_element = decode(resp_json["payload"])
@@ -112,9 +120,9 @@ class ClientController:
         results = []
         print(payload)
 
+        self.__search_model.is_final_result_set = is_final
         if payload is not None:
             if payload is not None:
-                # for i in range(len(payload["MatchingIps"])):
                 results.append(payload)
             self.__search_model.contents = results
 
