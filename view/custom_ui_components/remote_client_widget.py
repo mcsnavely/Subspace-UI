@@ -233,12 +233,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
     def get_remote_systems(self):
         self.__controller.get_all_remote_systems()
 
-
-
-
-
-    # TODO:  finish connect method vv
-
     def get_current_session_id(self) -> str:
         if self.systems_list.currentItem() is None:
             return ""
@@ -250,8 +244,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         if self.systems_list.currentItem() is None:
             return
 
-        parsed_components = self.systems_list.currentItem().text().split(": ")
-        string_id = parsed_components[0]
+        string_id = self.get_current_session_id()
         system = self.__systems_model[string_id]
 
         user_id = system.UserId
@@ -266,10 +259,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         # retrieve the services provided to the user by the remote system...
         self.__controller.get_available_services(session_id, user_id)
-
-
-
-
 
     @pyqtSlot()
     def add_system_button_clicked(self):
