@@ -70,11 +70,10 @@ class Protocol:
         except Exception as e:
             print(e)
 
-    def login_to_subspace(self, socket):
-        login_message = MessageCreator.create_socket_message("ui_login_1", "ConnectionHandler", "LOGON",
-                                                                "{ \"UserName\": \"AdminGUI User\", \"UserId\": "
-                                                                "\"8\", \"Password\": "
-                                                                "\"letmein\" }")
+    def login_to_subspace(self, socket, user_id="8", user_name="AdminGUI User", password="letmein", req_id="UI_LOGIN_1"):
+        login_message = MessageCreator.create_socket_message(req_id, "ConnectionHandler", "LOGON",
+                                                             "{ \"UserName\": \"" + user_name + "\", \"UserId\": "
+                                                             "\"" + user_id + "\", \"Password\": \"" + password + "\" }")
         self.send_all(socket, login_message)
 
     def connect_as_client(self, socket):

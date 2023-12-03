@@ -7,13 +7,12 @@ from model.remote_systems_model import RemoteSystemsModel
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
 
-# FIXME: - intermediate search results returned should not re-enable the search button
-
 
 # TODO:
 # Connect button is not ready to be function yet.  When connected, consider a dashboard view approach to the UI.
 # What IS ready is the Search.  When clicked, brings up search query.  Results displayed in tab.  Add button to update
-# results.  Add indicator when all received or time is up.
+# results.  Add indicator when all received or time is up.  I now have the get available services request, response, and
+# model ready.
 
 class SearchResultListItem(QListWidgetItem):
     def __init__(self, responding_system_ip, responding_system_name, matching_ip):
@@ -155,12 +154,12 @@ class SearchTab(QtWidgets.QWidget):
                     self.results_list.addItem(new_item)
 
 
-
 class RemoteClientWindow(QtWidgets.QWidget):
     def __init__(self, client_controller):
         super().__init__()
         self.__systems_model = RemoteSystemsModel()
         self.__controller = client_controller
+        self.__remote_sysstem_to_session_id_map = dict()
 
         self.setMinimumSize(1390, 800)
         self.setMaximumSize(1390, 800)
@@ -185,7 +184,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.connect_button = self.create_button(self, "Connect", True)
         dash_sidebar_layout.addWidget(self.connect_button)
-        # export_button.clicked.connect(self.connect_button_clicked)
+        self.connect_button.clicked.connect(self.connect_button_clicked)
 
         self.add_system_button = self.create_button(self, "Add System", True)
         dash_sidebar_layout.addWidget(self.add_system_button)
@@ -233,6 +232,44 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     def get_remote_systems(self):
         self.__controller.get_all_remote_systems()
+
+
+
+
+
+    # TODO:  finish connect method vv
+
+    def get_current_session_id(self) -> str:
+        if self.systems_list.currentItem() is None:
+            return ""
+        parsed_components = self.systems_list.currentItem().text().split(": ")
+        return parsed_components[0]
+
+    @pyqtSlot()
+    def connect_button_clicked(self):
+        if self.systems_list.currentItem() is None:
+            return
+
+        parsed_components = self.systems_list.currentItem().text().split(": ")
+        string_id = parsed_components[0]
+        system = self.__systems_model[string_id]
+
+        user_id = system.UserId
+        user_name = system.UserName
+        password = system.Password
+        ip_and_port = system.IpAddress.split(":")
+
+        # create an active remote session...
+        session_id = self.__controller.connect_to_remote(ip_and_port[0], ip_and_port[1], user_id, user_name, password)
+        self.__remote_sysstem_to_session_id_map[string_id] = session_id
+        print(f"New Session with id {session_id} added to the remote system to session map")
+
+        # retrieve the services provided to the user by the remote system...
+        self.__controller.get_available_services(session_id, user_id)
+
+
+
+
 
     @pyqtSlot()
     def add_system_button_clicked(self):

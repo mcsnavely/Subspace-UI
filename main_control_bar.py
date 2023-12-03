@@ -130,7 +130,7 @@ class UiMainWindow(object):
             self.__notif_controller.receive_events(payload_dict)
 
     def connect_on_click(self):
-        self.__controller.connect_to_subspace("127.0.0.1", 700)
+        self.__controller.connect_to_subspace()
 
     def client_on_click(self):
         if self.client_window is None:

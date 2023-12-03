@@ -6,6 +6,10 @@ class ClientService(BaseService):
     def __init__(self, network):
         super().__init__(network)
 
+    def request_available_services(self, session_id, user_id) -> None:
+        get_available_services_message = MessageCreator.create_get_available_services_message(session_id, user_id)
+        self._network.send_bytes(get_available_services_message)
+
     def request_all_remote_systems(self) -> None:
         get_systems_message = \
             MessageCreator.create_socket_message("get_all_systems", "AddressBookComponent",

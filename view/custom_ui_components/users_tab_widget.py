@@ -307,7 +307,6 @@ class UsersTab(QtWidgets.QWidget):
                 new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
                 self.unassigned_roles_list.addItem(new_item)
 
-
     def validate_user(self, user, is_new=False):
         errors = []
         if len(user.FirstName) == 0:

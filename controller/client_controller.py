@@ -2,16 +2,28 @@ import json
 
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.session.remote_session import RemoteSession
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
 from utils.utilities import decode_and_parse, decode
 
 
 class ClientController:
-    def __init__(self, client_service):
+    def __init__(self, client_service, use_encryption, message_container):
         self.__client_service = client_service
+        self.__use_encryption = use_encryption
+        self.__message_container = message_container
+        self.__sessions = dict()
+
         self.__remote_systems_model = RemoteSystemsModel()
         self.__search_model = SystemSearchModel()
+
+        self.__client_service.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_AVAILABLE_SERVICES")
+            .having("responseCode", 0)
+            .build(),
+            self.process_get_available_services_results)
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -60,6 +72,16 @@ class ClientController:
             .build(),
             self.process_updated_search_results)
 
+    def connect_to_remote(self, address, port, user_id, user_name, password) -> str:
+        # new connection creates a new remote session
+        session = RemoteSession(address, port, user_id, user_name, password, self.__use_encryption, self.__message_container)
+        self.__sessions[session.id] = session
+        session.connect()
+        return session.id
+
+    def get_available_services(self, session_id, user_id):
+        self.__client_service.request_available_services(session_id, user_id)
+
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()
 
@@ -99,6 +121,19 @@ class ClientController:
 
     def send_search_request(self, search_string):
         self.__client_service.send_search_request(search_string)
+
+    def process_get_available_services_results(self, resp):
+        print("\n--== RECEIVED AVAILABLE SERVICES RESULTS ==--\n")
+        print("Response: "+resp.decode("utf-8"))
+        resp_json = json.loads(resp)
+        session_id = resp_json["requestId"]
+
+        payload_element = decode(resp_json["payload"])
+        print("Payload Element: "+payload_element)
+        payload = json.loads(payload_element)
+        print(payload)
+
+        self.__sessions[session_id].available_services_model.contents = payload
 
     def process_updated_search_results(self, resp):
         print("\n--== RECEIVED UPDATED SEARCH RESULTS ==--\n")

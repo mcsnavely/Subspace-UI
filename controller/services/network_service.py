@@ -18,8 +18,8 @@ class NetworkService(BaseTcpService, ListeningService):
 
         self._socket_monitor.listen()
 
-    def login(self):
-        self._protocol.login_to_subspace(self._socket)
+    def login(self, req_id, user_id="8", user_name="AdminGUI User", password="letmein"):
+        self._protocol.login_to_subspace(self._socket, user_id=user_id, user_name=user_name, password=password, req_id=req_id)
 
     def send_object(self, message_object):
         message = json.dumps(message_object)
@@ -34,3 +34,4 @@ class NetworkService(BaseTcpService, ListeningService):
         except Exception as e:
             self.close()
             raise e
+

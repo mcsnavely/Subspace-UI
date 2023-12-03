@@ -7,9 +7,8 @@ from controller.notification_controller import NotificationController
 from controller.services.access_request_service import AccessRequestService
 from controller.services.client_service import ClientService
 from controller.services.notification_service import NotificationService
-from controller.services.messaging.Protocol import Protocol
-from controller.services.network_service import NetworkService
 from controller.services.properties_service import PropertiesService
+from controller.services.session.remote_session import RemoteSession
 from tools.network_message_container import MessageContainer
 
 
@@ -17,24 +16,25 @@ class ApplicationContext:
 
     def __init__(self, use_encryption=False):
         self.__message_container = MessageContainer()
-        self.__protocol = Protocol(use_encryption=use_encryption, message_container=self.__message_container)
+
         self.__services = dict()
         self.__controllers = dict()
 
-        network_service = NetworkService(self.__protocol)
-        properties_service = PropertiesService(network_service)
-        notif_service = NotificationService(network_service)
-        access_request_service = AccessRequestService(network_service)
-        client_service = ClientService(network_service)
+        local_session = RemoteSession("127.0.0.1", 700, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
+        local_network = local_session.network
+        properties_service = PropertiesService(local_network)
+        notif_service = NotificationService(local_network)
+        access_request_service = AccessRequestService(local_network)
+        client_service = ClientService(local_network)
 
-        self.__controllers["main_controller"] = MainController(network_service)
-        self.__controllers["event_controller"] = EventController(network_service)
+        self.__controllers["main_controller"] = MainController(local_session)
+        self.__controllers["event_controller"] = EventController(local_network)
         self.__controllers["admin_controller"] = AdminController(properties_service)
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
-        self.__controllers["client_controller"] = ClientController(client_service)
+        self.__controllers["client_controller"] = ClientController(client_service, use_encryption, self.__message_container)
 
-        self.__services["network_service"] = network_service
+        self.__services["network_service"] = local_network
         self.__services["properties_service"] = properties_service
         self.__services["notification_service"] = notif_service
         self.__services["access_request_service"] = access_request_service
@@ -52,4 +52,3 @@ class ApplicationContext:
     @property
     def message_container(self):
         return self.__message_container
-
