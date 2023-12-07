@@ -7,7 +7,7 @@ from pytestqt.qt_compat import qt_api
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, USER_SEARCH_SINGLE_RESPONSE, \
-    USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES
+    USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, AVAILABLE_SERVICES_PAYLOAD
 
 
 class TestRemoteClientWidget(BaseServerTestWithUi):
@@ -247,4 +247,28 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == 2)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
+
+    def test_get_available_services(self, qtbot, server_good_logon, widget, main_window, context):
+        TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
+        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        widget.skip_network_timer = True
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
+            target_action="GET_AVAILABLE_SERVICES", payload=AVAILABLE_SERVICES_PAYLOAD, response_code=0))
+
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        assert widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session is not None
+        session = widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session
+        assert session.available_services_model is not None
+        assert session.available_services_model.contents is not None
+        svcs = session.available_services_model.contents["AvailableServices"]
+        print(svcs)
+        assert len(svcs) == 1
+        assert svcs[0]["Id"] == 1
+        assert svcs[0]["ComponentName"] == "SixDegreesComponent"
+        assert svcs[0]["TargetAction"] == "FIND_USER"
+        assert svcs[0]["Description"] == "Search for users across known systems."
 

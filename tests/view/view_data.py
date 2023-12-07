@@ -98,3 +98,6 @@ REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lou
 USER_SEARCH_SINGLE_RESPONSE = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1"]}'
 
 USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'
+
+AVAILABLE_SERVICES_PAYLOAD = '{"AvailableServices":[{"Id":1,"ComponentName":"SixDegreesComponent","TargetAction":"FIND_USER","Description":"Search for users across known systems."}]}'
+

@@ -20,13 +20,6 @@ class ClientController:
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("targetAction", "GET_AVAILABLE_SERVICES")
-            .having("responseCode", 0)
-            .build(),
-            self.process_get_available_services_results)
-
-        self.__client_service.add_message_listener(
-            MessageMatcherBuilder(False)
             .having("requestId", "get_all_systems")
             .having("targetAction", "GET_ALL_ENTRIES")
             .build(),
@@ -79,9 +72,6 @@ class ClientController:
         session.connect()
         return session.id
 
-    def get_available_services(self, session_id, user_id):
-        self.__client_service.request_available_services(session_id, user_id)
-
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()
 
@@ -121,19 +111,6 @@ class ClientController:
 
     def send_search_request(self, search_string):
         self.__client_service.send_search_request(search_string)
-
-    def process_get_available_services_results(self, resp):
-        print("\n--== RECEIVED AVAILABLE SERVICES RESULTS ==--\n")
-        print("Response: "+resp.decode("utf-8"))
-        resp_json = json.loads(resp)
-        session_id = resp_json["requestId"]
-
-        payload_element = decode(resp_json["payload"])
-        print("Payload Element: "+payload_element)
-        payload = json.loads(payload_element)
-        print(payload)
-
-        self.__sessions[session_id].available_services_model.contents = payload
 
     def process_updated_search_results(self, resp):
         print("\n--== RECEIVED UPDATED SEARCH RESULTS ==--\n")

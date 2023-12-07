@@ -1,11 +1,13 @@
 import json
 from uuid import uuid1
 
+from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from controller.services.network_service import NetworkService
 from model.available_services_model import AvailableServicesModel
 from model.network_status_model import NetworkStatusModel
+from utils.utilities import decode
 
 
 class RemoteSession:
@@ -28,6 +30,13 @@ class RemoteSession:
             .having("targetAction", "LOGON")
             .build(), self.received_logon_response)
 
+        self.__network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_AVAILABLE_SERVICES")
+            .having("responseCode", 0)
+            .build(),
+            self.process_get_available_services_results)
+
     def connect(self):
         self.__network.connect(self.__address, self.__port)
         self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
@@ -36,8 +45,28 @@ class RemoteSession:
         resp = json.loads(resp)
         if resp["responseCode"] == 0:
             self.__network_status_model.connected = True
+
+            # retrieve the services provided to the user by the remote system...
+            self.get_available_services()
         else:
             print("Unable to connect to " + self.__address + ":" + str(self.__port) + " -- response code is " + str(resp["responseCode"]))
+
+    def get_available_services(self):
+        get_available_services_message = MessageCreator.create_get_available_services_message(self.id, self.__user_id)
+        self.__network.send_bytes(get_available_services_message)
+
+    def process_get_available_services_results(self, resp):
+        print("\n--== RECEIVED AVAILABLE SERVICES RESULTS ==--\n")
+        print("Response: "+resp.decode("utf-8"))
+        resp_json = json.loads(resp)
+#        session_id = resp_json["requestId"]
+
+        payload_element = decode(resp_json["payload"])
+        print("Payload Element: "+payload_element)
+        payload = json.loads(payload_element)
+        print(payload)
+
+        self.available_services_model.contents = payload
 
     def disconnect(self):
         self.__network_status_model.connected = False

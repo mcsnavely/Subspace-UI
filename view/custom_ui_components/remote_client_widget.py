@@ -257,9 +257,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.__remote_sysstem_to_session_id_map[string_id] = session_id
         print(f"New Session with id {session_id} added to the remote system to session map")
 
-        # retrieve the services provided to the user by the remote system...
-        self.__controller.get_available_services(session_id, user_id)
-
     @pyqtSlot()
     def add_system_button_clicked(self):
         self.add_system_dialog.show()
