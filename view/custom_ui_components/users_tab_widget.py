@@ -256,7 +256,8 @@ class UsersTab(QtWidgets.QWidget):
             self.assigned_roles_list.clear()
             for role_id in selected_user.AssignedRoleIds:
                 new_item = QListWidgetItem()
-                new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
+                if role_id in self.roles:
+                    new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
                 self.assigned_roles_list.addItem(new_item)
 
             self.unassigned_roles_list.clear()
