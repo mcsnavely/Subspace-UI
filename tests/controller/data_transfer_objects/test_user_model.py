@@ -45,7 +45,7 @@ class TestUserModel(unittest.TestCase):
         self.assertEqual(user.LastName, "Schmoe")
         self.assertEqual(user.FirstLogIn, "123")
         self.assertEqual(user.LastLogIn, "456")
-        self.assertEqual(user.PasswordHash, "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=")
+        self.assertEqual(user.PasswordHash, "abc")
         self.assertEqual(user.AssignedRoleIds, ["1", "2", "3"])
         self.assertEqual(user.BlackListed, True)
         self.assertEqual(user.Banned, True)

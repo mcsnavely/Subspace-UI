@@ -536,7 +536,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["Id"] == "8"
         assert payload_value["FirstName"] == "AdminGUI"
         assert payload_value["LastName"] == "User"
-        assert payload_value["PasswordHash"] == ""
+        assert payload_value["PasswordHash"] != ""
         assert len(payload_value["IpAddress"]) > 0
         assert len(payload_value["FirstLogIn"]) > 0
         assert len(payload_value["LastLogIn"]) > 0

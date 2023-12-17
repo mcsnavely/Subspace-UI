@@ -303,6 +303,7 @@ class AdminController:
                     .banned(user_data.get("Banned")) \
                     .black_listed(user_data.get("BlackListed")) \
                     .with_role_ids(user_data.get("AssignedRoleIds")) \
+                    .with_password(user_data.get("PasswordHash")) \
                     .build()
 
                 users.append(user)

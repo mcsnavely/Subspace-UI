@@ -101,6 +101,17 @@ class UsersTab(QtWidgets.QWidget):
         last_log_in_label.setObjectName("last_log_in_label")
         last_log_in_label.setText("Last Log In: ")
 
+        password_label = QtWidgets.QLabel(user_info_group)
+        password_label.setGeometry(QtCore.QRect(20, 130, 231, 16))
+        password_label.setObjectName("password_label")
+        password_label.setText("Password Hash: ")
+
+        password_hash_label = QtWidgets.QLabel(user_info_group)
+        self.password_hash_label = password_hash_label
+        password_hash_label.setGeometry(QtCore.QRect(150, 130, 420, 16))
+        password_hash_label.setObjectName("password_hash_label")
+        password_hash_label.setText("")
+
         first_log_in_value_label = QtWidgets.QLabel(user_info_group)
         self.first_log_in_value_label = first_log_in_value_label
         first_log_in_value_label.setGeometry(QtCore.QRect(110, 200, 250, 16))
@@ -237,6 +248,7 @@ class UsersTab(QtWidgets.QWidget):
         self.first_name_text.setPlainText(selected_user.FirstName)
         self.last_name_text.setPlainText(selected_user.LastName)
         self.ip_address_value_label.setText(selected_user.IpAddress)
+        self.password_hash_label.setText(selected_user.PasswordHash)
 
         try:
             self.first_log_in_value_label.clear()
@@ -296,6 +308,7 @@ class UsersTab(QtWidgets.QWidget):
         self.first_log_in_value_label.clear()
         self.last_log_in_value_label.clear()
         self.exclude_from_lookup_checkbox.setChecked(False)
+        self.password_hash_label.clear()
         self.banned_checkbox.setChecked(False)
         self.black_listed_checkbox.setChecked(False)
         self.assigned_roles_list.clear()
@@ -361,6 +374,7 @@ class UsersTab(QtWidgets.QWidget):
             .with_first_log_in(self.first_log_in_value_label.text()) \
             .with_last_log_in(self.last_log_in_value_label.text()) \
             .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \
+            .with_password(self.password_hash_label.text()) \
             .banned(self.banned_checkbox.isChecked()) \
             .black_listed(self.black_listed_checkbox.isChecked()) \
             .with_role_ids(assigned_roles) \
