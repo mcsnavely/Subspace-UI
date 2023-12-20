@@ -392,5 +392,5 @@ class UsersTab(QtWidgets.QWidget):
             self.user_selection_box.setCurrentIndex(index)
 
     def delete_user(self):
-        self.__controller.delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
+        self.__controller.delete_user(self.user_id_value_label.text())
 

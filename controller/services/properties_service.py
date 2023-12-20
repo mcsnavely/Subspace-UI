@@ -99,10 +99,10 @@ class PropertiesService(BaseService):
         update_user_message = MessageCreator.create_socket_message("update_user_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
         self._network.send_bytes(update_user_message)
 
-    def send_delete_user(self, name):
-        payload = '{"PropertyName":"","GroupId":4,"GroupName":"","Properties":[{' \
-                  '"Id":0,"Name":"' + name + '","GroupId":0,"GroupName":"","Value":""}]}'
-        del_user_message = MessageCreator.create_socket_message("del_user_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
+    def send_delete_user(self, id):
+        payload = '{"PropertyName":"","GroupId":0,"GroupName":"","Properties":[{' \
+                  '"Id":' + id + ',"Name":"","GroupId":0,"GroupName":"","Value":""}]}'
+        del_user_message = MessageCreator.create_socket_message("del_user_1", "AdminComponent", "DELETE_PROPERTIES_BY_ID", payload)
         self._network.send_bytes(del_user_message)
 
     def send_update_system_info(self, old_system_properties, new_system_properties) -> bool:

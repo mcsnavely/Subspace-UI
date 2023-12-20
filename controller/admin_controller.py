@@ -135,7 +135,7 @@ class AdminController:
             MessageMatcherBuilder(False)
             .having("requestId", "del_user_1")
             .having("responseCode", 0)
-            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .having("targetAction", "DELETE_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
 
@@ -315,8 +315,8 @@ class AdminController:
     def update_user(self, updated_user):
         self.__prop_service.send_update_user(updated_user)
 
-    def delete_user(self, name):
-        self.__prop_service.send_delete_user(name)
+    def delete_user(self, id):
+        self.__prop_service.send_delete_user(id)
 
     def get_roles_when_updated(self, resp):
         print("GET roles WHEN UPDATED controller")
