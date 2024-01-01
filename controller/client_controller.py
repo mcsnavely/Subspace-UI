@@ -9,6 +9,7 @@ from utils.utilities import decode_and_parse, decode
 
 
 class ClientController:
+
     def __init__(self, client_service, use_encryption, message_container):
         self.__client_service = client_service
         self.__use_encryption = use_encryption
@@ -71,6 +72,12 @@ class ClientController:
         self.__sessions[session.id] = session
         session.connect()
         return session.id
+
+    def disconnect(self, session_id: str) -> None:
+        self.__sessions[session_id].disconnect()
+
+    def get_session(self, session_id) -> RemoteSession:
+        return self.__sessions[session_id]
 
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()

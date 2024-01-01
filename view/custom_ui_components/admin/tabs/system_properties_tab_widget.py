@@ -1,10 +1,8 @@
-from time import sleep
-
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 
-from view.custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
 from controller.data_transfer_objects.system_properties import SystemProperties
+from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
 
 class SystemPropertiesTab(QtWidgets.QWidget):

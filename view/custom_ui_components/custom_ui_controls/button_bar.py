@@ -1,0 +1,47 @@
+import typing
+from typing import Callable
+
+from PyQt5 import QtWidgets
+from PyQt5.QtWidgets import QHBoxLayout, QWidget
+
+
+class ButtonBar(QtWidgets.QWidget):
+
+    def __init__(self, enabled: bool, *button_labels: str) -> None:
+        super().__init__()
+        self.buttons: typing.Dict[str, QtWidgets.QPushButton] = {}
+
+        for label in button_labels:
+            self.buttons[label] = ButtonBar.__create_button(self, label, enabled)
+
+        self.setLayout(QHBoxLayout())
+        for label, button in self.buttons.items():
+            self.layout().addWidget(button)
+
+    @staticmethod
+    def __create_button(parent: QWidget | None, text: str, enabled: bool) -> QtWidgets.QPushButton:
+        button = QtWidgets.QPushButton(parent)
+        button.setText(text)
+        button.setEnabled(enabled)
+        button.setStyleSheet("QPushButton{background-color : gray;}")
+        return button
+
+    def set_state(self, enabled: bool, *button_labels: str) -> QtWidgets.QWidget:
+        for label in button_labels:
+            self.buttons[label].setEnabled(enabled)
+        return self
+
+    def highlight_button(self, button_label: str | None) -> None:
+        for label, button in self.buttons.items():
+            if button.text() == button_label:
+                button.setStyleSheet("QPushButton{background-color : darkblue;}")
+            else:
+                button.setStyleSheet("QPushButton{background-color : gray;}")
+
+    # The listener method passed MUST accept a button parameter.  This will be the button pressed.
+    def add_listener(self, button_label: str, listener: Callable[[QtWidgets.QPushButton], None]) -> QtWidgets.QWidget:
+        self.buttons[button_label].clicked.connect(lambda: listener(self.buttons[button_label]))
+        return self
+
+    def get_button(self, button_label: str) -> QtWidgets.QPushButton:
+        return self.buttons[button_label]

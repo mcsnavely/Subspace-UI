@@ -1,11 +1,11 @@
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtWidgets import QWidget
 
-from view.custom_ui_components.plugins_tab_widget import PluginsTab
-from view.custom_ui_components.properties_tab_widget import PropertiesTab
-from view.custom_ui_components.system_properties_tab_widget import SystemPropertiesTab
-from view.custom_ui_components.user_roles_tab_widget import UserRolesTab
-from view.custom_ui_components.users_tab_widget import UsersTab
+from view.custom_ui_components.admin.tabs.plugins_tab_widget import PluginsTab
+from view.custom_ui_components.admin.tabs.properties_tab_widget import PropertiesTab
+from view.custom_ui_components.admin.tabs.system_properties_tab_widget import SystemPropertiesTab
+from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
+from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 
 
 class UiAdminWindow(QWidget):

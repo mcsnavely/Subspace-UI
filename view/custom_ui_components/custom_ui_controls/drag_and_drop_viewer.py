@@ -1,7 +1,5 @@
 import base64
-from io import BytesIO
 
-import buffer as buffer
 from PyQt5 import QtGui, QtCore
 from PyQt5.QtCore import Qt, QByteArray, QBuffer, QIODevice
 from PyQt5.QtGui import QPixmap

@@ -12,8 +12,8 @@ from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QPushButton, QFormLayout, 
 # 	EMAIL
 
 class AccessRequestWindow(QtWidgets.QWidget):
-    def __init__(self, access_request_controller, form_dict):
-        super().__init__()
+    def __init__(self, access_request_controller, form_dict, parent=None):
+        super().__init__(parent)
         self.__access_request_controller = access_request_controller
         self.__form_data = form_dict
         self.form_fields = None

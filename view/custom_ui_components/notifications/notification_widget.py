@@ -39,29 +39,13 @@ class NotificationSmall(QListWidgetItem):
 
 
 class NotificationsDash(QtWidgets.QWidget):
-    # style = """
-    # QListWidget::item {
-    #     background-color: black;
-    #     color: white;
-    # }
-    # QListWidget::item::hover {
-    #     background-color: #84c743;
-    #     color: black;
-    # }
-    # QLabel {
-    #     color: white;
-    # }
-    # """
 
-    def __init__(self, notification_controller):
-        super().__init__()
+    def __init__(self, notification_controller, parent=None):
+        super().__init__(parent)
 
         self.__controller = notification_controller
         self.setObjectName("notifications_dash")
-        self.setMinimumSize(800, 200)
-        self.setMaximumSize(1024, 800)
-        # self.setStyleSheet(NotificationsDash.style)
-        self.setWindowTitle("Notifications")
+
         self.last_selected_id = None
 
         dash_layout = QHBoxLayout()
@@ -73,18 +57,14 @@ class NotificationsDash(QtWidgets.QWidget):
 
         notif_list = QListWidget()
         self.notif_list = notif_list
-        notif_list.setMinimumSize(150, 50)
-        notif_list.setMaximumSize(600, 800)
         dash_sidebar_layout.addWidget(notif_list)
 
         footer_widget = QWidget(self)
-        footer_widget.setMinimumSize(190, 40)
         dash_sidebar_layout.addWidget(footer_widget)
         footer_layout_layout = QHBoxLayout()
         footer_widget.setLayout(footer_layout_layout)
 
         self.text_area = QPlainTextEdit(self)
-        self.text_area.setMinimumSize(600, 50)
         notif_side_layout.addWidget(self.text_area)
 
         button_bar_layout = QHBoxLayout()
@@ -122,6 +102,22 @@ class NotificationsDash(QtWidgets.QWidget):
         notif_list.currentItemChanged.connect(self.notification_selection_changed)
         self.__controller.notification_model.notification_model_changed.connect(self.notification_change)
         self.notification_selection_changed()
+
+        if parent is None:
+            self.setMinimumSize(800, 200)
+            self.setMaximumSize(1024, 800)
+            self.setWindowTitle("Notifications")
+            notif_list.setMinimumSize(150, 50)
+            notif_list.setMaximumSize(600, 800)
+            footer_widget.setMinimumSize(190, 40)
+            self.text_area.setMinimumSize(600, 50)
+        else:
+            self.setMinimumSize(1024, 600)
+            self.setMaximumSize(2048, 1600)
+            notif_list.setMinimumSize(150, 50)
+            notif_list.setMaximumSize(600, 800)
+            footer_widget.setMinimumSize(190, 40)
+            self.text_area.setMinimumSize(600, 50)
 
     @pyqtSlot()
     def approve_access_request(self):

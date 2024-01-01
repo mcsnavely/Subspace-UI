@@ -1,6 +1,8 @@
 import json
 from uuid import uuid1
 
+from PyQt5.QtCore import pyqtSignal, QObject
+
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
@@ -10,9 +12,12 @@ from model.network_status_model import NetworkStatusModel
 from utils.utilities import decode
 
 
-class RemoteSession:
+class RemoteSession(QObject):
+
+    remote_system_connected = pyqtSignal()  # notifies listeners of a new remote system connection initiated by this UI.
 
     def __init__(self, address, port, user_id, user_name, password, use_encryption, message_container):
+        super().__init__()
         self.__id = uuid1()
         self.__address = address
         self.__port = int(port)
@@ -48,6 +53,7 @@ class RemoteSession:
 
             # retrieve the services provided to the user by the remote system...
             self.get_available_services()
+            self.remote_system_connected.emit()
         else:
             print("Unable to connect to " + self.__address + ":" + str(self.__port) + " -- response code is " + str(resp["responseCode"]))
 
@@ -59,7 +65,7 @@ class RemoteSession:
         print("\n--== RECEIVED AVAILABLE SERVICES RESULTS ==--\n")
         print("Response: "+resp.decode("utf-8"))
         resp_json = json.loads(resp)
-#        session_id = resp_json["requestId"]
+#        __session_id = resp_json["requestId"]
 
         payload_element = decode(resp_json["payload"])
         print("Payload Element: "+payload_element)

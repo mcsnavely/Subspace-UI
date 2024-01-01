@@ -3,11 +3,11 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets, QtGui
 from PyQt5.QtWidgets import QHBoxLayout
 
-from admin_main_ui import UiAdminWindow
-from view.custom_ui_components.access_request_widget import AccessRequestWindow
-from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
-from view.custom_ui_components.notification_widget import NotificationsDash
-from view.custom_ui_components.remote_client_widget import RemoteClientWindow
+from view.custom_ui_components.access_request.access_request_widget import AccessRequestWindow
+from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
+from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
+from view.custom_ui_components.notifications.notification_widget import NotificationsDash
+from view.custom_ui_components.remote_client.remote_client_widget import RemoteClientWindow
 
 
 class UiMainWindow(object):
@@ -134,7 +134,8 @@ class UiMainWindow(object):
 
     def client_on_click(self):
         if self.client_window is None:
-            self.client_window = RemoteClientWindow(self.__client_controller)
+            self.client_window = RemoteClientWindow(self.__client_controller, self.__notif_controller,
+                                                    self.__access_request_controller)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
 
