@@ -1,6 +1,7 @@
 from PyQt5 import QtWidgets
 
 from controller.client_controller import ClientController
+from controller.services.session.session_factory import SessionFactory
 
 
 class BaseView(QtWidgets.QWidget):
@@ -8,5 +9,5 @@ class BaseView(QtWidgets.QWidget):
         super().__init__()
         self._session_id = session_id
         self._client_controller = client_controller
-        self.session = self._client_controller.get_session(self._session_id)
+        self.session = SessionFactory.instance().get_session(session_id)
 

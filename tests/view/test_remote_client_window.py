@@ -134,7 +134,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_search(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
-        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.setCurrentIndex(0)
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
 
@@ -165,7 +165,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_search_update_results(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
-        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.setCurrentIndex(0)
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
 
@@ -191,7 +191,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_search_received_update_results_doesnt_enable_search_button(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
-        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.setCurrentIndex(0)
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
 
@@ -211,7 +211,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_search_received_final_results_does_enable_search_button(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
-        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.setCurrentIndex(0)
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
 
@@ -231,7 +231,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_search_received_results_are_not_duplicated_in_view(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
-        widget.client_window.tab_widget.setCurrentIndex(1)
+        widget.client_window.tab_widget.setCurrentIndex(0)
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
 

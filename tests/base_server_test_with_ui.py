@@ -9,9 +9,9 @@ from pytestqt.qt_compat import qt_api
 from application_context import ApplicationContext
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
-from main_control_bar import UiMainWindow
 from tests.tools.mock_server import MockServer
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE
+from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
 class BaseServerTestWithUi:

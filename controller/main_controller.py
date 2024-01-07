@@ -1,6 +1,7 @@
 import json
 
 from controller.services.messaging.MessageCreator import MessageCreator
+from controller.services.session.session_factory import SessionFactory
 
 
 class MainController:
@@ -15,7 +16,7 @@ class MainController:
         try:
             self.__local_session.network.send_bytes(MessageCreator.get_shutdown_message())
         finally:
-            self.__local_session.disconnect()
+            SessionFactory.instance().destroy()
 
     @property
     def network_status_model(self):

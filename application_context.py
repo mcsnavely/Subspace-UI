@@ -8,7 +8,7 @@ from controller.services.access_request_service import AccessRequestService
 from controller.services.client_service import ClientService
 from controller.services.notification_service import NotificationService
 from controller.services.properties_service import PropertiesService
-from controller.services.session.remote_session import RemoteSession
+from controller.services.session.session_factory import SessionFactory
 from tools.network_message_container import MessageContainer
 
 
@@ -20,7 +20,10 @@ class ApplicationContext:
         self.__services = dict()
         self.__controllers = dict()
 
-        local_session = RemoteSession("127.0.0.1", 700, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
+        session_id = SessionFactory.instance().create_session("127.0.0.1", 700, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
+        local_session = SessionFactory.instance().get_session(session_id)
+        self.__local_session = local_session
+
         local_network = local_session.network
         properties_service = PropertiesService(local_network)
         notif_service = NotificationService(local_network)
@@ -45,6 +48,9 @@ class ApplicationContext:
 
     def get_controller(self, name):
         return self.__controllers[name]
+
+    def get_local_session(self):
+        return self.__local_session
 
     def close(self):
         self.__services["network_service"].close()

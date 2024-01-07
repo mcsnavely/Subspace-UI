@@ -6,6 +6,7 @@ from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.notification_controller import NotificationController
+from controller.services.session.session_factory import SessionFactory
 from model.remote_systems_model import RemoteSystemsModel
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
@@ -111,7 +112,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         session_id = self.__controller.connect_to_remote(ip_and_port[0], ip_and_port[1], user_id, user_name, password)
         self.__remote_system_to_session_id_map[system_id] = session_id
         print(f"New Session with id {session_id} added to the remote system to session map")
-        session = self.__controller.get_session(session_id)
+        session = SessionFactory.instance().get_session(session_id)
         session.remote_system_connected.connect(lambda: self.new_remote_connected(system.SystemName, session_id))
 
     @pyqtSlot()

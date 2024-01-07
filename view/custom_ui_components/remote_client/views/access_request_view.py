@@ -1,27 +1,123 @@
+from PyQt5.QtCore import QRegExp, pyqtSlot, Qt
+from PyQt5.QtGui import QRegExpValidator
+from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QHBoxLayout, QPushButton, QLineEdit, QPlainTextEdit
+
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
-from view.custom_ui_components.access_request.access_request_widget import AccessRequestWindow
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
 class AccessRequestView(BaseView):
-    def __init__(self, session_id: str, access_request_controller: AccessRequestController, client_controller: ClientController):
+    def __init__(self, session_id: str, access_request_controller: AccessRequestController,
+                 client_controller: ClientController):
         super().__init__(session_id, client_controller)
+
+        self.__form_data = None
+        self.form_fields = None
+
         self.access_request_form = None
         self._access_request_controller = access_request_controller
-
         self._access_request_controller.registration_form_model.registration_form_received.connect(
             self.registration_form_received)
-        self._access_request_controller.request_access()
+        self._access_request_controller.request_access(session_id)
+
+        window_layout = QVBoxLayout()
+        self.form_layout = QFormLayout()
+        self.form_layout.setFormAlignment(Qt.AlignCenter)
+        window_layout.addLayout(self.form_layout)
+        self.setLayout(window_layout)
+
+        button_layout = QHBoxLayout()
+        window_layout.addLayout(button_layout)
+
+        self.submit_button = QPushButton(self)
+        self.submit_button.setText("Submit")
+        button_layout.addWidget(self.submit_button)
+        self.submit_button.clicked.connect(self.submit_form)
+
+        self.reset_button = QPushButton(self)
+        self.reset_button.setText("Reset")
+        button_layout.addWidget(self.reset_button)
+        self.reset_button.clicked.connect(self.reset)
+
+        self._access_request_controller.registration_form_model.registration_status_changed.connect(
+            self.received_response)
+        self.setMinimumSize(1024, 200)
 
     def registration_form_received(self):
         form_dict = self._access_request_controller.registration_form_model.contents
-        # todo: as-is, the access request window will only pull from current (local) system... is that true?  it should take it from the session.
-        AccessRequestWindow(self._access_request_controller, form_dict, parent=self)
+        self.__form_data = form_dict
+        self.form_fields = None
+
+        self.populate_form()
+
+    def populate_form(self):
+        self.form_fields = []
+        for row in self.__form_data["Fields"]:
+            if row["Type"] == 1 or row["Type"] == 3 or row["Type"] == 4 or row["Type"] == 5:  # string input
+                form_input = QLineEdit(self)
+                form_input.setText(row["Value"])
+                self.form_layout.addRow(row["Name"], form_input)
+                self.form_fields.append(form_input)
+                if row["Pattern"] is not None and len(row["Pattern"]) > 0:
+                    validator = QRegExpValidator(QRegExp(row["Pattern"]), form_input)
+                    form_input.setValidator(validator)
+            elif row["Type"] == 2:  # test area
+                form_input = QPlainTextEdit(self)
+                form_input.setPlainText(row["Value"])
+                self.form_layout.addRow(row["Name"], form_input)
+                self.form_fields.append(form_input)
+
+    def reset(self):
+        for qle in self.form_fields:
+            if isinstance(qle, QLineEdit):
+                qle.setText("")
+            elif isinstance(qle, QPlainTextEdit):
+                qle.setPlainText("")
+
+    def submit_form(self):
+        form_name_values = []
+        i = 0
+
+        for field in self.form_fields:
+            if isinstance(field, QLineEdit):
+                form_name_values.append(
+                    (self.__form_data["Fields"][i]["Name"], field.text(), self.__form_data["Fields"][i]["Type"],
+                     self.__form_data["Fields"][i]["Pattern"]))
+            elif isinstance(field, QPlainTextEdit):
+                form_name_values.append(
+                    (self.__form_data["Fields"][i]["Name"], field.toPlainText(), self.__form_data["Fields"][i]["Type"],
+                     self.__form_data["Fields"][i]["Pattern"]))
+            i += 1
+        self._access_request_controller.submit_access_request(self._session_id, form_name_values)
+
+    @pyqtSlot()
+    def received_response(self):
+        if self._access_request_controller.registration_form_model.is_accepted:
+            self.setVisible(False)
+        else:
+            print(self._access_request_controller.registration_form_model.error_message)
+            error_message = self._access_request_controller.registration_form_model.error_message
+            i = 0
+
+            for field_data in self.__form_data["Fields"]:
+                if error_message.find(field_data["Name"]) > -1:
+                    self.form_fields[i].setFocus()
+                    break
+                i += 1
 
 # well this is interesting.  This is the 2nd call to connect.  It seems only the first is honored, as the callback only
 # goes to main control bar, which creates the form as a popup window and displays it.  I somehow need to untangle and
 # get the separate listeners to work.  Also, the controller will need to keep the forms separate for each remote system.
 
+# Hmmm... maybe the RemoteSession object should be the response listener?  this would keep everything separate naturally.
+# ALL NETWORK COMMS AND LISTENERS MUST GO THROUGH THE REMOTE SESSION.  THIS WILL KEEP THINGS SEPARATE NICELY.
+# I WILL NEED TO FIGURE OUT A GOOD WAY TO PASS THE SESSION TO THE CONTROLLERS AND SERVICES, ETC.
 
+# ideas for session serving:
+# - use a static factory to create and store sessions.  Lookup could be done via session id.
+#   The session_id would need to be passed for all requests.  Still need a way to pass that.
 
+# [X] create factory
+# [X] replace session constructor calls with factory create session calls
+# [X] force all network calls to go through the network attached to the session object (search for network_service.send_bytes()

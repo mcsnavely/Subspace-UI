@@ -11,14 +11,12 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert not widget.shutdown_button.isEnabled()
         assert not widget.admin_button.isEnabled()
         assert not widget.notification_button.isEnabled()
-        assert not widget.request_access_button.isEnabled()
         assert widget.connect_button.isEnabled()
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
 
         assert widget.shutdown_button.isEnabled()
         assert widget.admin_button.isEnabled()
         assert widget.notification_button.isEnabled()
-        assert widget.request_access_button.isEnabled()
         assert not widget.connect_button.isEnabled()
 
     def test_logon_and_shutdown(self, qtbot, server_good_logon, widget, main_window, context):

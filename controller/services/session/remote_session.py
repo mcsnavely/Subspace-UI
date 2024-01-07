@@ -1,5 +1,5 @@
 import json
-from uuid import uuid1
+from uuid import uuid4
 
 from PyQt5.QtCore import pyqtSignal, QObject
 
@@ -18,7 +18,7 @@ class RemoteSession(QObject):
 
     def __init__(self, address, port, user_id, user_name, password, use_encryption, message_container):
         super().__init__()
-        self.__id = uuid1()
+        self.__id = uuid4()
         self.__address = address
         self.__port = int(port)
         self.__user_id = user_id
@@ -29,6 +29,10 @@ class RemoteSession(QObject):
 
         self.__network_status_model = NetworkStatusModel()
         self.__available_services_model = AvailableServicesModel()
+
+    def connect(self):
+        self.__network.connect(self.__address, self.__port)
+        self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
 
         self.__network.add_message_listener(
             MessageMatcherBuilder(False)
@@ -41,10 +45,6 @@ class RemoteSession(QObject):
             .having("responseCode", 0)
             .build(),
             self.process_get_available_services_results)
-
-    def connect(self):
-        self.__network.connect(self.__address, self.__port)
-        self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
 
     def received_logon_response(self, resp):
         resp = json.loads(resp)

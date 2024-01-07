@@ -68,7 +68,7 @@ class UpdateSystemDialog(QWidget):
 
         cancel_button = QtWidgets.QPushButton()
         self.cancel_button = cancel_button
-        cancel_button.setObjectName("cancel_button")
+        cancel_button.setObjectName("reset_button")
         cancel_button.setText("Cancel")
         cancel_button.clicked.connect(self.cancel_pressed)
         button_layout.addWidget(cancel_button)

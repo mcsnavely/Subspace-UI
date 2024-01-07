@@ -4,7 +4,7 @@ from pytestqt.qt_compat import qt_api
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT_2, PLUGINS_RESPONSE, ACCESS_FORM_ACCEPTED, ACCESS_FORM_RESPONSE, \
     ENCODED_PAYLOAD_RESPONSE
-from view.custom_ui_components.network_message_viewer import NetworkMessageViewer
+from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
 
 YELLOW = "#ffff00"
 

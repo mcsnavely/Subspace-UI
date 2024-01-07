@@ -33,7 +33,7 @@ class TestSocketMonitor(unittest.TestCase):
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
         sm.stop_listening()
@@ -51,8 +51,8 @@ class TestSocketMonitor(unittest.TestCase):
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
         sm.stop_listening()
@@ -70,7 +70,7 @@ class TestSocketMonitor(unittest.TestCase):
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
         sm.stop_listening()
@@ -87,7 +87,7 @@ class TestSocketMonitor(unittest.TestCase):
         self.message_count = 0
 
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
         with self.assertRaises(Exception):
@@ -110,7 +110,7 @@ class TestSocketMonitor(unittest.TestCase):
         sleep(0.001)
         self.assertTrue(len(sm.get_undelivered_messages()) >= 1)
 
-        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received)
+        sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
         sm.stop_listening()
 
         self.assertIsNotNone(self.message)

@@ -3,7 +3,6 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets, QtGui
 from PyQt5.QtWidgets import QHBoxLayout
 
-from view.custom_ui_components.access_request.access_request_widget import AccessRequestWindow
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notifications.notification_widget import NotificationsDash
@@ -15,6 +14,7 @@ class UiMainWindow(object):
     def __init__(self, main_window, context, message_container):
         self.__context = context
         self.__message_container = message_container
+        self.__session = context.get_local_session()
         self.__controller = context.get_controller("main_controller")
         self.__notif_controller = self.__context.get_controller("notification_controller")
         self.__event_controller = self.__context.get_controller("event_controller")
@@ -69,12 +69,7 @@ class UiMainWindow(object):
         self.notification_button.setText("Notifications")
         self.__notification_default_color = None
 
-        self.notif_window = NotificationsDash(self.__notif_controller)
-
-        self.request_access_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.request_access_button)
-        self.request_access_button.setText("Request Access")
-        self.request_access_button.clicked.connect(self.request_access_on_click)
+        self.notif_window = NotificationsDash(self.__session.id, self.__notif_controller)
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
         main_layout.addWidget(self.messages_button)
@@ -93,12 +88,9 @@ class UiMainWindow(object):
         self.client_button.setEnabled(False)
         self.admin_button.setEnabled(False)
         self.notification_button.setEnabled(False)
-        self.request_access_button.setEnabled(False)
 
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
-        self.__access_request_controller.registration_form_model.registration_form_received.connect(
-            self.registration_form_received)
 
     def connected_status_change(self):
         if self.__controller.network_status_model.connected:
@@ -108,7 +100,7 @@ class UiMainWindow(object):
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
             self.notification_button.setEnabled(True)
-            self.request_access_button.setEnabled(True)
+            # self.request_access_button.setEnabled(True)
         else:
             self.statusbar.showMessage("Phase: not connected")
             self.connect_button.setEnabled(True)
@@ -116,7 +108,7 @@ class UiMainWindow(object):
             self.shutdown_button.setEnabled(False)
             self.admin_button.setEnabled(False)
             self.notification_button.setEnabled(False)
-            self.request_access_button.setEnabled(False)
+            # self.request_access_button.setEnabled(False)
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
@@ -146,21 +138,13 @@ class UiMainWindow(object):
 
     def notif_on_click(self):
         if self.notif_window is None:
-            self.notif_window = NotificationsDash(self.__notif_controller)
+            self.notif_window = NotificationsDash(self.__session.id, self.__notif_controller)
         if self.__notification_default_color is not None:
             palette = QtGui.QPalette(self.notification_button.palette())
             palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
             self.notification_button.setPalette(palette)
-        self.__notif_controller.request_notifications("8")
+        self.__notif_controller.request_notifications(self.__session.id, "8")
         self.notif_window.show()
-
-    def request_access_on_click(self):
-        self.__access_request_controller.request_access()
-
-    def registration_form_received(self):
-        form_dict = self.__access_request_controller.registration_form_model.contents
-        self.access_request_form = AccessRequestWindow(self.__access_request_controller, form_dict)
-        self.access_request_form.show()
 
     def messages_on_click(self):
         if self.message_viewer is None:

@@ -2,7 +2,7 @@ import json
 
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from controller.services.session.remote_session import RemoteSession
+from controller.services.session.session_factory import SessionFactory
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
 from utils.utilities import decode_and_parse, decode
@@ -14,7 +14,6 @@ class ClientController:
         self.__client_service = client_service
         self.__use_encryption = use_encryption
         self.__message_container = message_container
-        self.__sessions = dict()
 
         self.__remote_systems_model = RemoteSystemsModel()
         self.__search_model = SystemSearchModel()
@@ -66,18 +65,14 @@ class ClientController:
             .build(),
             self.process_updated_search_results)
 
+    def clone(self):
+        return ClientController(self.__client_service, self.__use_encryption, self.__message_container)
+
     def connect_to_remote(self, address, port, user_id, user_name, password) -> str:
         # new connection creates a new remote session
-        session = RemoteSession(address, port, user_id, user_name, password, self.__use_encryption, self.__message_container)
-        self.__sessions[session.id] = session
-        session.connect()
-        return session.id
-
-    def disconnect(self, session_id: str) -> None:
-        self.__sessions[session_id].disconnect()
-
-    def get_session(self, session_id) -> RemoteSession:
-        return self.__sessions[session_id]
+        session_id = SessionFactory.instance().create_session(address, port, user_id, user_name, password, self.__use_encryption, self.__message_container)
+        SessionFactory.instance().get_session(session_id).connect()
+        return session_id
 
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()

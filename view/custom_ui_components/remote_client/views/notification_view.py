@@ -9,6 +9,5 @@ class NotificationView(BaseView):
         super().__init__(session_id, client_controller)
         self._notif_controller = notif_controller
 
-        # todo: as-is, the notification dash will only pull from current (local) system... is that true?  it should take it from the session.
-        NotificationsDash(notif_controller, self)
+        NotificationsDash(session_id, notif_controller, self)
 

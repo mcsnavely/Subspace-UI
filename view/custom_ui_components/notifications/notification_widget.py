@@ -40,11 +40,12 @@ class NotificationSmall(QListWidgetItem):
 
 class NotificationsDash(QtWidgets.QWidget):
 
-    def __init__(self, notification_controller, parent=None):
+    def __init__(self, session_id: str, notification_controller, parent=None):
         super().__init__(parent)
 
         self.__controller = notification_controller
         self.setObjectName("notifications_dash")
+        self.__session_id = session_id
 
         self.last_selected_id = None
 
@@ -138,18 +139,18 @@ class NotificationsDash(QtWidgets.QWidget):
         email = tokens[2][len("eMail Address: "):]
 
         self.notif_list.currentItem().setText(self.notif_list.currentItem().text() + " (responded)")
-        self.__controller.access_notification_reviewed(self.notif_list.currentItem().id, first_name, last_name,
+        self.__controller.access_notification_reviewed(self.__session_id, self.notif_list.currentItem().id, first_name, last_name,
                                                        email, is_approved)
 
     @pyqtSlot()
     def mark_notification_unread(self):
         if self.notif_list.currentItem() is not None and not self.notif_list.currentItem().unread:
-            self.__controller.mark_notification(self.notif_list.currentItem().id, "8", True)
+            self.__controller.mark_notification(self.__session_id, self.notif_list.currentItem().id, "8", True)
 
     @pyqtSlot()
     def delete_notification(self):
         if self.notif_list.currentItem() is not None:
-            self.__controller.delete_notifications(self.notif_list.currentItem().id, "8")
+            self.__controller.delete_notifications(self.__session_id, self.notif_list.currentItem().id, "8")
 
     # todo -- convert this into a mapper where source and target fields are mapped and reflected to populate
     #  will map the response field to the UI widget.
@@ -181,7 +182,7 @@ class NotificationsDash(QtWidgets.QWidget):
             return
 
         if not skip_mark and self.notif_list.currentItem().unread:
-            self.__controller.mark_notification(self.notif_list.currentItem().id, "8", False)
+            self.__controller.mark_notification(self.__session_id, self.notif_list.currentItem().id, "8", False)
 
         if self.notif_list.currentItem().text().find("Request for Access") > -1 and \
                 self.notif_list.currentItem().text().find(" (responded)") == -1:

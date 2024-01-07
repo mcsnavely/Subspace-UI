@@ -179,7 +179,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.name_input, "acme", delay=1)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_property_dialog.value_input,
                         "various explosives", delay=1)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.cancel_button,
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.reset_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
         qApp.processEvents()
@@ -397,7 +397,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.description_input,
                         "Text-based food fight game", delay=1)
 
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.cancel_button,
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.reset_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
         qApp.processEvents()

@@ -32,8 +32,13 @@ class NotificationController:
             .build(),
             self.refresh_notifications)
 
+    def clone(self):
+        return NotificationController(self.__notif_service)
+
     def refresh_notifications(self, resp):
-        self.request_notifications("8")
+        resp = resp.decode("utf-8")
+        resp = json.loads(resp)
+        self.request_notifications(resp["requestId"], "8")
 
     def received_notif_response(self, resp):
         resp = resp.decode("utf-8")
@@ -61,17 +66,17 @@ class NotificationController:
             notifications.append(n)
         self.__notification_model.contents = notifications
 
-    def request_notifications(self, user_id):
-        self.__notif_service.send_request_notifications(user_id)
+    def request_notifications(self, session_id: str, user_id: str) -> None:
+        self.__notif_service.send_request_notifications(session_id, user_id)
 
-    def delete_notifications(self, notif_id, user_id):
-        self.__notif_service.send_delete_notifications(notif_id, user_id)
+    def delete_notifications(self, session_id: str, notif_id, user_id: str):
+        self.__notif_service.send_delete_notifications(session_id, notif_id, user_id)
 
-    def mark_notification(self, notif_id, to_user_id, unread):
-        self.__notif_service.send_mark_notification(notif_id, to_user_id, unread)
+    def mark_notification(self, session_id: str, notif_id, to_user_id, unread):
+        self.__notif_service.send_mark_notification(session_id, notif_id, to_user_id, unread)
 
-    def access_notification_reviewed(self, notif_id, first_name, last_name, email, is_approved):
-        self.__notif_service.send_access_notification_reviewed(notif_id, first_name, last_name, email, is_approved)
+    def access_notification_reviewed(self, session_id, notif_id, first_name, last_name, email, is_approved):
+        self.__notif_service.send_access_notification_reviewed(session_id, notif_id, first_name, last_name, email, is_approved)
 
     @property
     def notification_model(self) -> NotificationModel:

@@ -5,10 +5,13 @@ from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetIt
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
 from controller.notification_controller import NotificationController
+from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.custom_ui_controls.custom_text_input import AutoClearingLineInput
 from view.custom_ui_components.remote_client.views.access_request_view import AccessRequestView
+from view.custom_ui_components.remote_client.views.chat_view import ChatView
+from view.custom_ui_components.remote_client.views.messaging_view import MessagingView
 from view.custom_ui_components.remote_client.views.notification_view import NotificationView
 from view.custom_ui_components.remote_client.views.welcome_view import WelcomeView
 
@@ -177,7 +180,10 @@ class SystemBrowserTab(QtWidgets.QWidget):
     @pyqtSlot()
     def tab_changed(self):
         print("TAB CHANGED")
-        self.button_bar.highlight_button(self.remote_systems_tab_group.currentWidget().button_bar_selected_name)
+        if self.remote_systems_tab_group.currentWidget() is None:
+            self.button_bar.highlight_button(None)
+        else:
+            self.button_bar.highlight_button(self.remote_systems_tab_group.currentWidget().button_bar_selected_name)
 
     def add_new_connection(self, remote_name, session_id):
         self.remotes[remote_name] = session_id
@@ -220,9 +226,11 @@ class RemoteTab(QtWidgets.QWidget):
         self.setLayout(QVBoxLayout())
 
         # create and store all views...
-        self.welcome = WelcomeView(session_id, client_controller)
-        self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
-        self.access_request = AccessRequestView(session_id, access_request_controller, client_controller)
+        self.welcome = WelcomeView(session_id, client_controller.clone())
+        self.notifications = NotificationView(session_id, self.__notif_controller.clone(), client_controller.clone())
+        self.access_request = AccessRequestView(session_id, access_request_controller.clone(), client_controller.clone())
+        self.messaging = MessagingView(session_id, client_controller)
+        self.chat = ChatView(session_id, client_controller)
 
     def select_content(self, label: str) -> None:
         self.welcome.setVisible(False)
@@ -231,16 +239,28 @@ class RemoteTab(QtWidgets.QWidget):
         self.notifications.setVisible(False)
         self.layout().removeWidget(self.notifications)
 
+        self.access_request.setVisible(False)
+        self.layout().removeWidget(self.access_request)
+
+        self.messaging.setVisible(False)
+        self.layout().removeWidget(self.messaging)
+
+        self.chat.setVisible(False)
+        self.layout().removeWidget(self.chat)
+
         match label:
             case "Request Access":
-                pass
+                self.layout().addWidget(self.access_request)
+                self.access_request.setVisible(True)
             case "Messaging":
-                pass
+                self.layout().addWidget(self.messaging)
+                self.messaging.setVisible(True)
             case "Notifications":
                 self.layout().addWidget(self.notifications)
                 self.notifications.setVisible(True)
             case "Chat":
-                pass
+                self.layout().addWidget(self.chat)
+                self.chat.setVisible(True)
             case "Welcome":
                 self.layout().addWidget(self.welcome)
                 self.welcome.setVisible(True)
@@ -248,7 +268,7 @@ class RemoteTab(QtWidgets.QWidget):
                 pass
 
     def destroy_tab(self):
-        self.__controller.disconnect(self.__session_id)
+        SessionFactory.instance().destroy_session(self.session_id)
 
     @property
     def button_bar_selected_name(self) -> str:
