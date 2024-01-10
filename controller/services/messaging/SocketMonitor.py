@@ -53,7 +53,7 @@ class SocketMonitor:
 
         try:
             timeout = 0
-            self.__sock.setblocking(1)
+            self.__sock.setblocking(True)
             while self.__listening:
                 # wait for input from socket...
                 input_ready, output_ready, exception_ready = select.select([self.__sock], [], [], timeout)

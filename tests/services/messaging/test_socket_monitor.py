@@ -36,6 +36,7 @@ class TestSocketMonitor(unittest.TestCase):
         sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
+        sleep(0.5)
         sm.stop_listening()
 
         self.assertIsNotNone(self.message)
@@ -55,6 +56,7 @@ class TestSocketMonitor(unittest.TestCase):
         sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
         sm.listen()
+        sleep(0.5)
         sm.stop_listening()
 
         self.assertIsNotNone(self.message)
