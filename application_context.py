@@ -9,6 +9,8 @@ from controller.services.client_service import ClientService
 from controller.services.notification_service import NotificationService
 from controller.services.properties_service import PropertiesService
 from controller.services.session.session_factory import SessionFactory
+from controller.services.welcome_service import WelcomeService
+from controller.welcome_controller import WelcomeController
 from tools.network_message_container import MessageContainer
 
 
@@ -29,6 +31,7 @@ class ApplicationContext:
         notif_service = NotificationService(local_network)
         access_request_service = AccessRequestService(local_network)
         client_service = ClientService(local_network)
+        welcome_service = WelcomeService(local_network)
 
         self.__controllers["main_controller"] = MainController(local_session)
         self.__controllers["event_controller"] = EventController(local_network)
@@ -36,6 +39,7 @@ class ApplicationContext:
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
         self.__controllers["client_controller"] = ClientController(client_service, use_encryption, self.__message_container)
+        self.__controllers["welcome_controller"] = WelcomeController(welcome_service)
 
         self.__services["network_service"] = local_network
         self.__services["properties_service"] = properties_service

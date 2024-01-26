@@ -6,6 +6,7 @@ from controller.data_transfer_objects.system_properties import SystemPropertiesB
 from controller.data_transfer_objects.user_model import UserBuilder
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.properties_service import PropertiesService
 from model.plugins_model import PluginsModel
 from model.properties_model import PropertiesModel
 from model.roles_model import RolesModel
@@ -15,7 +16,7 @@ from utils.utilities import decode_and_parse
 
 
 class AdminController:
-    def __init__(self, prop_service):
+    def __init__(self, prop_service: PropertiesService):
         self.__prop_service = prop_service
         self.__system_props_model = SystemPropertiesModel()
         self.__properties_model = PropertiesModel()

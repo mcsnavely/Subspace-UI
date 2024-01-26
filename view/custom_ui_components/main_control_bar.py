@@ -3,7 +3,10 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets, QtGui
 from PyQt5.QtWidgets import QHBoxLayout
 
+from controller.services.welcome_service import WelcomeService
+from controller.welcome_controller import WelcomeController
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
+from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notifications.notification_widget import NotificationsDash
 from view.custom_ui_components.remote_client.remote_client_widget import RemoteClientWindow
@@ -21,6 +24,7 @@ class UiMainWindow(object):
         self.__access_request_controller = self.__context.get_controller("access_request_controller")
         self.__client_controller = self.__context.get_controller("client_controller")
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
+        self.__welcome_controller = self.__context.get_controller("welcome_controller")
 
         self.skip_network_timer = False
         self.admin_window = None
@@ -100,7 +104,6 @@ class UiMainWindow(object):
             self.shutdown_button.setEnabled(True)
             self.admin_button.setEnabled(True)
             self.notification_button.setEnabled(True)
-            # self.request_access_button.setEnabled(True)
         else:
             self.statusbar.showMessage("Phase: not connected")
             self.connect_button.setEnabled(True)
@@ -108,7 +111,6 @@ class UiMainWindow(object):
             self.shutdown_button.setEnabled(False)
             self.admin_button.setEnabled(False)
             self.notification_button.setEnabled(False)
-            # self.request_access_button.setEnabled(False)
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
@@ -133,7 +135,8 @@ class UiMainWindow(object):
 
     def admin_on_click(self):
         if self.admin_window is None:
-            self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"))
+            self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"),
+                                              WelcomeEditWindow(self.__welcome_controller))
         self.admin_window.show()
 
     def notif_on_click(self):
