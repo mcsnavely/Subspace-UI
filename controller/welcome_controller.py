@@ -1,10 +1,11 @@
+import base64
 import json
 
 from controller.data_transfer_objects.welcome_model import WelcomeAssetBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.welcome_service import WelcomeService
 from model.welcome_asset_model import WelcomeAssetModel
-from utils.utilities import decode_and_parse
+from utils.utilities import decode_and_parse, decode
 
 
 class WelcomeController:
@@ -14,14 +15,14 @@ class WelcomeController:
 
         self.welcome_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", 0)
+#            .having("responseCode", 0)
             .having("targetAction", "GET_ALL_WELCOME_ENTRIES")
             .build(),
             self.received_asset_response)
 
         self.welcome_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", 0)
+#            .having("responseCode", 0)
             .having("targetAction", "GET_WELCOME_ENTRY")
             .build(),
             self.received_asset_response)
@@ -78,11 +79,13 @@ class WelcomeController:
                           .with_id(str(payload[i]["Id"]))
                           .with_sequence(payload[i]["Sequence"])
                     .with_content_type(payload[i]["ContentType"])
-                    .with_content(payload[i]["Content"]))
+                    .with_content(decode(payload[i]["Content"])))
                     .build())
 
                 welcome_assets.append(asset)
             self.__welcome_model.contents = welcome_assets
+        else:
+            self.__welcome_model.contents = []
 
     @property
     def welcome_asset_model(self) -> WelcomeAssetModel:

@@ -13,16 +13,17 @@ class WelcomeEditWindow(QWidget):
         self.welcome_controller = welcome_controller
         self.assets: list[WelcomeAsset] = []
         self.selected_asset: WelcomeAsset | None = None
+        self.is_add = False
 
         window_layout = QVBoxLayout(self)
         button_layout = QHBoxLayout()
 
         window_layout.addWidget(QLabel("Record Id"))
         welcome_selection_box = QtWidgets.QComboBox()
-        welcome_selection_box.setMaximumWidth(600)
+        welcome_selection_box.setMaximumWidth(150)
         window_layout.addWidget(welcome_selection_box)
         self.welcome_selection_box = welcome_selection_box
-        welcome_selection_box.currentIndexChanged.connect(self.asset_selection_changed)
+        welcome_selection_box.addItem("< New >")
 
         window_layout.addWidget(QLabel("Content Type"))
         welcome_content_type_selection_box = QtWidgets.QComboBox()
@@ -55,37 +56,58 @@ class WelcomeEditWindow(QWidget):
         self.submit_button = QtWidgets.QPushButton()
         button_layout.addWidget(self.submit_button)
         self.submit_button.setText("Submit")
-        self.submit_button.clicked.connect(self.submit_clicked)
 
         self.clear_button = QtWidgets.QPushButton()
         button_layout.addWidget(self.clear_button)
         self.clear_button.setText("Clear")
-        self.clear_button.clicked.connect(self.clear_clicked)
 
         self.delete_button = QtWidgets.QPushButton()
         button_layout.addWidget(self.delete_button)
         self.delete_button.setText("Delete")
-        self.delete_button.clicked.connect(self.delete_clicked)
 
         window_layout.addLayout(button_layout)
 
+        welcome_content_type_selection_box.currentIndexChanged.connect(self.update_preview_window)
+        welcome_selection_box.currentIndexChanged.connect(self.asset_selection_changed)
+        self.welcome_content_edit.textChanged.connect(self.update_preview_window)
+        self.submit_button.clicked.connect(self.submit_clicked)
+        self.clear_button.clicked.connect(self.clear_clicked)
+        self.delete_button.clicked.connect(self.delete_clicked)
         self.welcome_controller.welcome_asset_model.welcome_asset_model_changed.connect(self.populate_asset_selection_box)
         self.welcome_controller.get_all_welcome_assets()
 
     @pyqtSlot()
+    def update_preview_window(self) -> None:
+        self.welcome_content_preview.clear()
+        if self.welcome_content_type_selection_box.currentText() == "HTMLContent":
+            self.welcome_content_preview.setText(self.welcome_content_edit.toPlainText())
+        else:
+            self.welcome_content_preview.setPlainText(self.welcome_content_edit.toPlainText())
+
+    @pyqtSlot()
     def populate_asset_selection_box(self) -> None:
+        current_selected_index = self.welcome_selection_box.currentIndex()
         self.welcome_selection_box.clear()
         self.assets = self.welcome_controller.welcome_asset_model.contents
         self.welcome_selection_box.addItem("< New >")
         for asset in self.assets:
             self.welcome_selection_box.addItem(asset.Id)
-        self.asset_selection_changed()
+        if self.is_add:
+            self.is_add = False
+            self.welcome_selection_box.setCurrentIndex(self.welcome_selection_box.count() - 1)
+        else:
+            if current_selected_index >= self.welcome_selection_box.count():
+                current_selected_index = self.welcome_selection_box.count() - 1
+            self.welcome_selection_box.setCurrentIndex(current_selected_index)
 
     def asset_selection_changed(self) -> None:
         selected_index = self.welcome_selection_box.currentIndex()
         if selected_index < 0:
+            self.welcome_selection_box.setCurrentIndex(self.welcome_selection_box.count() - 1)
             return
-        if "< New >" == self.welcome_selection_box.currentText():
+        if "< New >" == self.welcome_selection_box.currentText() and self.welcome_content_type_selection_box is not None:
+            self.welcome_content_type_selection_box.setCurrentIndex(0)
+            self.welcome_content_edit.clear()
             return
         asset_id = int(self.welcome_selection_box.itemText(selected_index))
         for asset in self.assets:
@@ -102,6 +124,7 @@ class WelcomeEditWindow(QWidget):
 
     def submit_clicked(self) -> None:
         if "< New >" == self.welcome_selection_box.currentText():
+            self.is_add = True
             self.welcome_controller.insert_welcome_asset(self.sequence_field.text(),
                 str(self.welcome_content_type_selection_box.currentIndex()+1),
                 self.welcome_content_edit.toPlainText())

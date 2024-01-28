@@ -1,5 +1,8 @@
+import base64
+
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
+from utils.utilities import encode
 
 
 class WelcomeService(BaseService):
@@ -20,14 +23,14 @@ class WelcomeService(BaseService):
         self._local_network.send_bytes(get_single_welcome_asset_message)
 
     def insert_welcome_asset(self, sequence: str, content_type: str, content: str) -> None:
-        payload = '{"Sequence": %s, "ContentType": %s, "Content": "%s" }' %(sequence, content_type, content)
+        payload = '{"Sequence": %s, "ContentType": %s, "Content": "%s" }' %(sequence, content_type, encode(content))
 
         insert_single_welcome_asset_message = \
             MessageCreator.create_socket_message("insert_single_welcome", "WelcomeComponent", "ADD_WELCOME_ENTRY", payload)
         self._local_network.send_bytes(insert_single_welcome_asset_message)
 
     def update_welcome_asset(self, id_: str, sequence: str, content_type: str, content: str) -> None:
-        payload = '{"Id": %s, "Sequence": %s, "ContentType": %s, "Content": "%s" }' %(id_, sequence, content_type, content)
+        payload = '{"Id": %s, "Sequence": %s, "ContentType": %s, "Content": "%s" }' %(id_, sequence, content_type, encode(content))
 
         update_single_welcome_asset_message = \
             MessageCreator.create_socket_message("update_single_welcome", "WelcomeComponent", "UPDATE_WELCOME_ENTRY", payload)
