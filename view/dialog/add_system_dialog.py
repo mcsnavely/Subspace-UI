@@ -84,11 +84,7 @@ class AddSystemDialog(QWidget):
 
     @pyqtSlot()
     def ok_pressed(self):
-        if len(self.password_input.text()) > 0 and \
-                len(self.user_name_input.text()) > 0 and \
-                len(self.user_id_input.text()) > 0 and \
-                len(self.ip_input.text()) > 0 and \
-                len(self.name_input.text()) > 0:
+        if len(self.ip_input.text()) > 0 and len(self.name_input.text()) > 0:
             self.add_system_ok.emit()
             self.hide()
 
