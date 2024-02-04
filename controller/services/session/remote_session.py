@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from uuid import uuid4
 
 from PyQt5.QtCore import pyqtSignal, QObject
@@ -32,19 +34,40 @@ class RemoteSession(QObject):
 
     def connect(self):
         self.__network.connect(self.__address, self.__port)
-        self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
 
-        self.__network.add_message_listener(
-            MessageMatcherBuilder(False)
-            .having("targetAction", "LOGON")
-            .build(), self.received_logon_response)
+        # todo: skip logon if no password, but still retrieve available services and set to connected.
+        if self.__password is None or len(self.__password) == 0:
+            print("skipping logon")
+            self.__network.add_message_listener(
+                MessageMatcherBuilder(False)
+                .having("targetAction", "GET_AVAILABLE_SERVICES")
+                .having("responseCode", 0)
+                .build(),
+                self.process_get_available_services_results)
 
-        self.__network.add_message_listener(
-            MessageMatcherBuilder(False)
-            .having("targetAction", "GET_AVAILABLE_SERVICES")
-            .having("responseCode", 0)
-            .build(),
-            self.process_get_available_services_results)
+            self.__network_status_model.connected = True
+            # retrieve the services provided to the user by the remote system...
+            self.get_available_services()
+            threading.Thread(target=self.delayed_connection_emit).start()
+
+        else:
+            self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
+
+            self.__network.add_message_listener(
+                MessageMatcherBuilder(False)
+                .having("targetAction", "LOGON")
+                .build(), self.received_logon_response)
+
+            self.__network.add_message_listener(
+                MessageMatcherBuilder(False)
+                .having("targetAction", "GET_AVAILABLE_SERVICES")
+                .having("responseCode", 0)
+                .build(),
+                self.process_get_available_services_results)
+
+    def delayed_connection_emit(self):
+        time.sleep(1)
+        self.remote_system_connected.emit()
 
     def received_logon_response(self, resp):
         resp = json.loads(resp)
@@ -65,7 +88,6 @@ class RemoteSession(QObject):
         print("\n--== RECEIVED AVAILABLE SERVICES RESULTS ==--\n")
         print("Response: "+resp.decode("utf-8"))
         resp_json = json.loads(resp)
-#        __session_id = resp_json["requestId"]
 
         payload_element = decode(resp_json["payload"])
         print("Payload Element: "+payload_element)
