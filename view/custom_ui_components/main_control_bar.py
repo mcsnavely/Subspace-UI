@@ -121,7 +121,7 @@ class UiMainWindow(object):
                     self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
                 palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
                 self.notification_button.setPalette(palette)
-            self.__notif_controller.receive_events(payload_dict)
+            self.__notif_controller.receive_events(self.__session.id, payload_dict)
 
     def connect_on_click(self):
         self.__controller.connect_to_subspace()
@@ -136,7 +136,7 @@ class UiMainWindow(object):
     def admin_on_click(self):
         if self.admin_window is None:
             self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"),
-                                              WelcomeEditWindow(self.__welcome_controller))
+                                              WelcomeEditWindow(self.__session.id, self.__welcome_controller))
         self.admin_window.show()
 
     def notif_on_click(self):

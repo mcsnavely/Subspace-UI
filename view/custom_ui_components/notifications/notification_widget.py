@@ -3,6 +3,8 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QPlainTextEdit, QPushButton
 
+from controller.services.session.session_factory import SessionFactory
+
 """
     Unread notification preview boxes' text should appear BOLD.
     Messages should be marked read when the preview is clicked and the full notification is shown.
@@ -101,7 +103,9 @@ class NotificationsDash(QtWidgets.QWidget):
         footer_layout_layout.addWidget(total_notif_count_label)
 
         notif_list.currentItemChanged.connect(self.notification_selection_changed)
-        self.__controller.notification_model.notification_model_changed.connect(self.notification_change)
+
+        (SessionFactory.instance().get_session(session_id).notification_model.
+         notification_model_changed.connect(self.notification_change))
         self.notification_selection_changed()
 
         if parent is None:
@@ -156,7 +160,7 @@ class NotificationsDash(QtWidgets.QWidget):
     #  will map the response field to the UI widget.
     @pyqtSlot()
     def notification_change(self):
-        received_notifications = self.__controller.notification_model.contents
+        received_notifications = SessionFactory.instance().get_session(self.__session_id).notification_model.contents
         self.notif_list.clear()
         self.text_area.clear()
         if received_notifications is not None:

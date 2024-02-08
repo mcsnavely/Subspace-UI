@@ -226,9 +226,9 @@ class RemoteTab(QtWidgets.QWidget):
         self.setLayout(QVBoxLayout())
 
         # create and store all views...
-        self.welcome = WelcomeView(session_id, client_controller.clone())
-        self.notifications = NotificationView(session_id, self.__notif_controller.clone(), client_controller.clone())
-        self.access_request = AccessRequestView(session_id, access_request_controller.clone(), client_controller.clone())
+        self.welcome = WelcomeView(session_id, client_controller)
+        self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
+        self.access_request = AccessRequestView(session_id, access_request_controller, client_controller)
         self.messaging = MessagingView(session_id, client_controller)
         self.chat = ChatView(session_id, client_controller)
 

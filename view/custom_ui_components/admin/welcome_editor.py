@@ -3,13 +3,15 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineEdit, QLabel
 
 from controller.data_transfer_objects.welcome_model import WelcomeAsset
+from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 
 
 class WelcomeEditWindow(QWidget):
 
-    def __init__(self, welcome_controller : WelcomeController):
+    def __init__(self, session_id: str, welcome_controller : WelcomeController):
         super().__init__()
+        self.__session_id = session_id
         self.welcome_controller = welcome_controller
         self.assets: list[WelcomeAsset] = []
         self.selected_asset: WelcomeAsset | None = None
@@ -73,8 +75,9 @@ class WelcomeEditWindow(QWidget):
         self.submit_button.clicked.connect(self.submit_clicked)
         self.clear_button.clicked.connect(self.clear_clicked)
         self.delete_button.clicked.connect(self.delete_clicked)
-        self.welcome_controller.welcome_asset_model.welcome_asset_model_changed.connect(self.populate_asset_selection_box)
-        self.welcome_controller.get_all_welcome_assets()
+        (SessionFactory.instance().get_session(session_id).welcome_asset_model.
+         welcome_asset_model_changed.connect(self.populate_asset_selection_box))
+        self.welcome_controller.get_all_welcome_assets(self.__session_id)
 
     @pyqtSlot()
     def update_preview_window(self) -> None:
@@ -88,7 +91,7 @@ class WelcomeEditWindow(QWidget):
     def populate_asset_selection_box(self) -> None:
         current_selected_index = self.welcome_selection_box.currentIndex()
         self.welcome_selection_box.clear()
-        self.assets = self.welcome_controller.welcome_asset_model.contents
+        self.assets = SessionFactory.instance().get_session(self.__session_id).welcome_asset_model.contents
         self.welcome_selection_box.addItem("< New >")
         for asset in self.assets:
             self.welcome_selection_box.addItem(asset.Id)
@@ -125,11 +128,11 @@ class WelcomeEditWindow(QWidget):
     def submit_clicked(self) -> None:
         if "< New >" == self.welcome_selection_box.currentText():
             self.is_add = True
-            self.welcome_controller.insert_welcome_asset(self.sequence_field.text(),
+            self.welcome_controller.insert_welcome_asset(self.__session_id, self.sequence_field.text(),
                 str(self.welcome_content_type_selection_box.currentIndex()+1),
                 self.welcome_content_edit.toPlainText())
         else:
-            self.welcome_controller.update_welcome_asset(self.selected_asset.Id,
+            self.welcome_controller.update_welcome_asset(self.__session_id, self.selected_asset.Id,
                 self.sequence_field.text(),
                 str(self.welcome_content_type_selection_box.currentIndex()+1),
                 self.welcome_content_edit.toPlainText())
@@ -140,5 +143,5 @@ class WelcomeEditWindow(QWidget):
 
     def delete_clicked(self) -> None:
         if self.selected_asset is not None:
-            self.welcome_controller.delete_welcome_asset(self.selected_asset.Id)
+            self.welcome_controller.delete_welcome_asset(self.__session_id, self.selected_asset.Id)
 
