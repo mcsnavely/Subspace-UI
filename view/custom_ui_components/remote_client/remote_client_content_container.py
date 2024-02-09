@@ -6,6 +6,7 @@ from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
 from controller.notification_controller import NotificationController
 from controller.services.session.session_factory import SessionFactory
+from controller.welcome_controller import WelcomeController
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.custom_ui_controls.custom_text_input import AutoClearingLineInput
@@ -148,11 +149,12 @@ System Browser Tab content
 class SystemBrowserTab(QtWidgets.QWidget):
 
     def __init__(self, tab_widget, client_controller: ClientController, notification_controller: NotificationController,
-                 access_request_controller: AccessRequestController):
+                 access_request_controller: AccessRequestController, welcome_controller: WelcomeController):
         super().__init__()
         self.__controller = client_controller
         self.__notif_controller = notification_controller
         self.__access_request_controller = access_request_controller
+        self.__welcome_controller = welcome_controller
         self.setObjectName("system_browser_tab")
         tab_widget.addTab(self, "System Browser")
 
@@ -189,7 +191,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.remotes[remote_name] = session_id
         self.remote_systems_tab_group.addTab(
             RemoteTab(remote_name, session_id, self.__controller, self.__notif_controller,
-                      self.__access_request_controller), remote_name)
+                      self.__access_request_controller, self.__welcome_controller), remote_name)
 
     def button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if button is None:
@@ -215,7 +217,8 @@ Each remote session established will have a corresponding instance of RemoteTab.
 class RemoteTab(QtWidgets.QWidget):
     def __init__(self, name, session_id, client_controller: ClientController,
                  notification_controller: NotificationController,
-                 access_request_controller: AccessRequestController):
+                 access_request_controller: AccessRequestController,
+                 welcome_controller: WelcomeController):
         super().__init__()
         self.__controller = client_controller
         self.__notif_controller = notification_controller
@@ -226,7 +229,7 @@ class RemoteTab(QtWidgets.QWidget):
         self.setLayout(QVBoxLayout())
 
         # create and store all views...
-        self.welcome = WelcomeView(session_id, client_controller)
+        self.welcome = WelcomeView(session_id, welcome_controller, client_controller)
         self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
         self.access_request = AccessRequestView(session_id, access_request_controller, client_controller)
         self.messaging = MessagingView(session_id, client_controller)

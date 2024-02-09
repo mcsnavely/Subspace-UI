@@ -129,7 +129,7 @@ class UiMainWindow(object):
     def client_on_click(self):
         if self.client_window is None:
             self.client_window = RemoteClientWindow(self.__client_controller, self.__notif_controller,
-                                                    self.__access_request_controller)
+                                                    self.__access_request_controller, self.__welcome_controller)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
 
