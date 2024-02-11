@@ -39,7 +39,7 @@ class RemoteSession(QObject):
     def connect(self):
         self.__network.connect(self.__address, self.__port)
 
-        # todo: skip logon if no password, but still retrieve available services and set to connected.
+        # skip logon if no password, but still retrieve available services and set to connected.
         if self.__password is None or len(self.__password) == 0:
             print("skipping logon")
             self.__network.add_message_listener(

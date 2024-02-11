@@ -2,47 +2,64 @@ import json
 
 from controller.data_transfer_objects.welcome_model import WelcomeAssetBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.network_service import NetworkService
+from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
 from controller.services.welcome_service import WelcomeService
 from utils.utilities import decode_and_parse, decode
 
 
 class WelcomeController:
+
+    """
+    Initializes the WelcomeController.  There is no need to also call register_session with the same network as the
+    passed service object(s).  These will get the listeners by default.
+    """
     def __init__(self, welcome_service: WelcomeService):
         self.welcome_service = welcome_service
+        self.__register_listeners(welcome_service.network)  # add listeners to the default network connection
 
-        self.welcome_service.add_message_listener(
+    def __register_listeners(self, network: NetworkService) -> None:
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_ALL_WELCOME_ENTRIES")
             .build(),
             self.received_asset_response)
 
-        self.welcome_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_WELCOME_ENTRY")
             .build(),
             self.received_asset_response)
 
-        self.welcome_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("responseCode", 0)
             .having("targetAction", "ADD_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)
 
-        self.welcome_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("responseCode", 0)
             .having("targetAction", "UPDATE_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)
 
-        self.welcome_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("responseCode", 0)
             .having("targetAction", "REMOVE_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)
+
+    """
+    Because multiple sessions use this controller, the controller cannot only listen to the session passed in its 
+    initialization.  Each new session will need to call this method to add listeners to its network connection.
+    """
+    def register_session(self, session: RemoteSession) -> None:
+        print("-=[ Adding welcome_controller listeners to session ", session.id, " ]=-")
+        self.__register_listeners(session.network)
 
     def get_all_welcome_assets(self, session_id: str) -> None:
         self.welcome_service.get_all_welcome_assets(session_id)
@@ -60,20 +77,17 @@ class WelcomeController:
         self.welcome_service.delete_single_welcome_asset(session_id, id_)
 
     def get_welcome_assets_when_updated(self, resp):
+        print("GET get welcome assets WHEN UPDATED controller")
         resp = resp.decode("utf-8")
         resp = json.loads(resp)
-        print("GET get welcome assets WHEN UPDATED controller")
         self.get_all_welcome_assets(resp["requestId"])
 
-# TODO: the model can only hold a single model.  but this can be called from multiple sessions.
-# TODO: move all models into the remote_session object.  When updated, retrieve the session by id, and set the model.
-#  I've removed the model from this object and placed it in the session object.  see below for an example of retrieving it.
-#  Now, i can have a separate model listener per session.
-
+    # This can be called from multiple sessions.  All models must be placed into each remote_session object.  When updated,
+    # retrieve the session by id, and set the model.
     # [{"Id":1,"Sequence":1,"ContentType":1,"Content":"Electric Gypsy"},{"Id":2,"Sequence":2,"ContentType":1,"Content":"System Info"}]
     def received_asset_response(self, resp) -> None:
+        print("received welcome response: " + str(resp))
         resp = json.loads(resp)
-
         session_id = resp["requestId"]
         session = SessionFactory.instance().get_session(session_id)
 
