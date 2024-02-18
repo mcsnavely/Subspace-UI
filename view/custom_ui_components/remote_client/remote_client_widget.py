@@ -73,8 +73,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.tab_widget.setObjectName("tab_widget")
 
         SearchTab(self.tab_widget, self.__controller)
-        self.__system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
-                                                 self.__access_request_controller, self.__welcome_controller)
+        self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
+                                               self.__access_request_controller, self.__welcome_controller)
 
         self.tab_widget.setCurrentIndex(0)
         side_layout.addWidget(self.tab_widget)
@@ -119,7 +119,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     @pyqtSlot()
     def new_remote_connected(self, name, session_id):
-        self.__system_browser.add_new_connection(name, session_id)
+        self.system_browser.add_new_connection(name, session_id)
 
     @pyqtSlot()
     def add_system_button_clicked(self):

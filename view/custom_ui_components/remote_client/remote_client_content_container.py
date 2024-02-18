@@ -177,6 +177,8 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.button_bar.add_listener("Notifications", self.button_clicked_listener)
         self.layout().addWidget(self.button_bar)
 
+        self.enable_all_buttons(False)
+
         self.remotes = {}
 
     @pyqtSlot()
@@ -184,8 +186,10 @@ class SystemBrowserTab(QtWidgets.QWidget):
         print("TAB CHANGED")
         if self.remote_systems_tab_group.currentWidget() is None:
             self.button_bar.highlight_button(None)
+            self.enable_all_buttons(False)
         else:
             self.button_bar.highlight_button(self.remote_systems_tab_group.currentWidget().button_bar_selected_name)
+            self.enable_all_buttons(True)
 
     def add_new_connection(self, remote_name, session_id):
         self.remotes[remote_name] = session_id
@@ -203,9 +207,13 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.remote_systems_tab_group.currentWidget().button_bar_selected_name = button.text()
 
     def disconnect_button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
-        self.remotes.pop(self.remote_systems_tab_group.currentWidget().name)
-        self.remote_systems_tab_group.currentWidget().destroy_tab()
-        self.remote_systems_tab_group.removeTab(self.remote_systems_tab_group.currentIndex())
+        if self.remote_systems_tab_group.currentWidget() is not None:
+            self.remotes.pop(self.remote_systems_tab_group.currentWidget().name)
+            self.remote_systems_tab_group.currentWidget().destroy_tab()
+            self.remote_systems_tab_group.removeTab(self.remote_systems_tab_group.currentIndex())
+
+    def enable_all_buttons(self, enabled: bool) -> None:
+        self.button_bar.setDisabled(not enabled)
 
 
 """

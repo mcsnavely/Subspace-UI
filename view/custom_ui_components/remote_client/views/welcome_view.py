@@ -10,4 +10,4 @@ class WelcomeView(BaseView):
     def __init__(self, session_id: str, welcome_controller: WelcomeController, client_controller: ClientController):
         super().__init__(session_id, client_controller)
 
-        WelcomeWidget(session_id, welcome_controller, self)
+        self.welcome_view = WelcomeWidget(session_id, welcome_controller, self)

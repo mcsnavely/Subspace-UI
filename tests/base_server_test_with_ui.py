@@ -49,6 +49,20 @@ class BaseServerTestWithUi:
         # ===== AFTER =====
         ts.shutdown()
 
+    @pytest.fixture()
+    def remote_server_good_logon(self):
+        # ===== BEFORE =====
+        matcher_response_list = [
+            (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
+             BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code=0))
+        ]
+
+        ts = MockServer(Protocol(use_encryption=False))
+        ts.startup(800, matcher_response_list)
+        yield ts
+        # ===== AFTER =====
+        ts.shutdown()
+
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",
                                 payload="", processing_key="", originator="AdminComponent", response_code=0,

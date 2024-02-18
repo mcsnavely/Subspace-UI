@@ -95,6 +95,8 @@ REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lou
                              '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", "RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, ' \
                              '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", "RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}]'
 
+WELCOME_ALL_ASSETS_PAYLOAD = '[{"Id":1,"Sequence":1,"ContentType":1,"Content":"Electric Gypsy"},{"Id":2,"Sequence":2,"ContentType":1,"Content":"System Info"}]'
+
 USER_SEARCH_SINGLE_RESPONSE = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1"]}'
 
 USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'

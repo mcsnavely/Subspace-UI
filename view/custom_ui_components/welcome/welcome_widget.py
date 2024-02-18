@@ -11,6 +11,7 @@ A handy tool to use is figlet.  brew install figlet, if you don't have already. 
 Fonts can be found here:  ls -al /usr/local/share/figlet/fonts/
 """
 
+
 class WelcomeWidget(QtWidgets.QWidget):
 
     def __init__(self, session_id: str, welcome_controller: WelcomeController, parent):
@@ -44,4 +45,3 @@ class WelcomeWidget(QtWidgets.QWidget):
         print("show event fired")
         self.__welcome_controller.get_all_welcome_assets(self.__session_id)
 
-# TODO:  Test the system property substitution
