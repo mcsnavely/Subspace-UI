@@ -1,9 +1,10 @@
 from PyQt5.QtCore import QRegExp, pyqtSlot, Qt
 from PyQt5.QtGui import QRegExpValidator
-from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QHBoxLayout, QPushButton, QLineEdit, QPlainTextEdit
+from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QHBoxLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
+from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
@@ -17,9 +18,10 @@ class AccessRequestView(BaseView):
 
         self.access_request_form = None
         self._access_request_controller = access_request_controller
-        self._access_request_controller.registration_form_model.registration_form_received.connect(
-            self.registration_form_received)
-        self._access_request_controller.request_access(session_id)
+
+        session = SessionFactory.instance().get_session(session_id)
+        access_request_controller.register_session(session)
+        session.registration_form_model.registration_form_received.connect(self.registration_form_received)
 
         window_layout = QVBoxLayout()
         self.form_layout = QFormLayout()
@@ -40,19 +42,20 @@ class AccessRequestView(BaseView):
         button_layout.addWidget(self.reset_button)
         self.reset_button.clicked.connect(self.reset)
 
-        self._access_request_controller.registration_form_model.registration_status_changed.connect(
-            self.received_response)
+        session.registration_form_model.registration_status_changed.connect(self.received_response)
         self.setMinimumSize(1024, 200)
 
     def registration_form_received(self):
-        form_dict = self._access_request_controller.registration_form_model.contents
+        session = SessionFactory.instance().get_session(self._session_id)
+        form_dict = session.registration_form_model.contents
         self.__form_data = form_dict
         self.form_fields = None
-
         self.populate_form()
 
     def populate_form(self):
         self.form_fields = []
+        self.clearLayout(self.form_layout)
+
         for row in self.__form_data["Fields"]:
             if row["Type"] == 1 or row["Type"] == 3 or row["Type"] == 4 or row["Type"] == 5:  # string input
                 form_input = QLineEdit(self)
@@ -67,6 +70,17 @@ class AccessRequestView(BaseView):
                 form_input.setPlainText(row["Value"])
                 self.form_layout.addRow(row["Name"], form_input)
                 self.form_fields.append(form_input)
+
+    def clearLayout(self, layout: QLayout):
+        """
+        Args:
+            layout (QLayout): The layout to clear
+        """
+        if layout is not None:
+            while layout.count():
+                item = layout.takeAt(0)
+                if item is not None:
+                    layout.removeItem(item)
 
     def reset(self):
         for qle in self.form_fields:
@@ -93,11 +107,12 @@ class AccessRequestView(BaseView):
 
     @pyqtSlot()
     def received_response(self):
-        if self._access_request_controller.registration_form_model.is_accepted:
+        session = SessionFactory.instance().get_session(self._session_id)
+        if session.registration_form_model.is_accepted:
             self.setVisible(False)
         else:
-            print(self._access_request_controller.registration_form_model.error_message)
-            error_message = self._access_request_controller.registration_form_model.error_message
+            print(session.registration_form_model.error_message)
+            error_message = session.registration_form_model.error_message
             i = 0
 
             for field_data in self.__form_data["Fields"]:
@@ -105,6 +120,10 @@ class AccessRequestView(BaseView):
                     self.form_fields[i].setFocus()
                     break
                 i += 1
+
+    def showEvent(self, event):
+        print("show event fired")
+        self._access_request_controller.request_access(self._session_id)
 
 # well this is interesting.  This is the 2nd call to connect.  It seems only the first is honored, as the callback only
 # goes to main control bar, which creates the form as a popup window and displays it.  I somehow need to untangle and

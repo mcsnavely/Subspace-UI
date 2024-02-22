@@ -10,7 +10,7 @@ class AccessRequestService(BaseService):
 
     def send_request_access(self, session_id: str) -> None:
         access_request_message = \
-            MessageCreator.create_socket_message("access_req", "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
+            MessageCreator.create_socket_message(session_id, "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
         SessionFactory.instance().get_session(session_id).network.send_bytes(access_request_message)
 
     # FIXME: I had to hard code the user id to 8 in the golang server.  NEED to MAKE THAT A PROPERTY IN GO SERVER!!!!!
@@ -29,7 +29,7 @@ class AccessRequestService(BaseService):
         payload = payload.replace("\\", "\\\\")
 
         print(payload)
-        form_message = MessageCreator.create_socket_message("submit_access_request", "AdminComponent",
+        form_message = MessageCreator.create_socket_message(session_id, "AdminComponent",
                                                             "PROCESS_REGISTRATION_FORM", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(form_message)
 
