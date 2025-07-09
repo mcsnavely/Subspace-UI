@@ -1,3 +1,4 @@
+import base64
 import os
 import struct
 from enum import Enum
@@ -5,9 +6,12 @@ from socket import MSG_PEEK
 from threading import Lock
 
 from Crypto.Cipher import AES
-from cryptography.hazmat.primitives import serialization, hashes
-from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from Crypto.Cipher import PKCS1_v1_5
+from Crypto.PublicKey import RSA
+from Crypto.Random import get_random_bytes
 from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from controller.services.messaging.MessageCreator import MessageCreator
@@ -53,17 +57,17 @@ class Protocol:
 
     @staticmethod
     def __encrypt_aes_gcm(msg, password):
-        nonce = os.urandom(12)
-        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
+        iv = os.urandom(12)
+        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, iv)
         ciphertext, auth_tag = aes_cipher.encrypt_and_digest(msg)
         return ciphertext, aes_cipher.nonce, auth_tag
 
     @staticmethod
     def __decrypt_aes_gcm(encrypted_msg, password):
-        nonce = encrypted_msg[:12]
+        iv = encrypted_msg[:12]
         ciphertext = encrypted_msg[12:-16]
         auth_tag = encrypted_msg[-16:]
-        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, nonce)
+        aes_cipher = AES.new(bytes(password, "utf8"), AES.MODE_GCM, iv)
         try:
             plaintext = aes_cipher.decrypt_and_verify(ciphertext, auth_tag)
             return plaintext
@@ -72,8 +76,8 @@ class Protocol:
 
     def login_to_subspace(self, socket, user_id="8", user_name="AdminGUI User", password="letmein", req_id="UI_LOGIN_1"):
         login_message = MessageCreator.create_socket_message(req_id, "ConnectionHandler", "LOGON",
-                                                             "{ \"UserName\": \"" + user_name + "\", \"UserId\": "
-                                                             "\"" + user_id + "\", \"Password\": \"" + password + "\" }")
+                                                             "{ \"username\": \"" + user_name + "\", \"userId\": "
+                                                             "\"" + user_id + "\", \"password\": \"" + password + "\" }")
         self.send_all(socket, login_message)
 
     def connect_as_client(self, socket):
@@ -100,11 +104,14 @@ class Protocol:
 
         elif self._opts.phase == Phase.SHARED_SECRET:
             encrypted_secret_bytes = self.recv_all(socket)
-            rsa_private_key = serialization.load_pem_private_key(self._opts.private_key, password=None)
-            self._opts.shared_secret = rsa_private_key.decrypt(encrypted_secret_bytes,
-                                                               padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA512()),
-                                                                            algorithm=hashes.SHA512(), label=None)
-                                                               ).decode("utf-8")
+            encrypted_secret_bytes = base64.b64decode(encrypted_secret_bytes)
+            sentinel = get_random_bytes(16)
+            key = RSA.import_key(self._opts.private_key)
+            cipher = PKCS1_v1_5.new(key)
+            secret = cipher.decrypt(encrypted_secret_bytes, sentinel)
+            if secret == sentinel:
+                raise Exception("secret decryption failed")
+            self._opts.shared_secret = secret.decode("utf-8")
             self._opts.phase = Phase.COMPLETE
             return True
 
@@ -124,8 +131,9 @@ class Protocol:
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 data = self.__encrypt_aes_gcm(message, self._opts.shared_secret)
                 message = data[1] + data[0] + data[2]
+                message = base64.b64encode(message)
 
-            socket.sendall(struct.pack("<1I", len(message)) + message)
+            socket.sendall(struct.pack(">1I", len(message)) + message)
         except OSError as e:
             print(e)
         finally:
@@ -140,12 +148,13 @@ class Protocol:
                 return None
 
             buffer_size = 4096
-            leng_tup = struct.unpack_from("<1I", socket.recv(4))
+            leng_tup = struct.unpack_from(">1I", socket.recv(4))
             leng = leng_tup[0]
 
             if leng < buffer_size:
                 message = socket.recv(leng)
                 if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                    message = base64.b64decode(message)
                     message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
                 if self._message_container is not None:
                     self._message_container.add_message(message, socket.getpeername(), True)
