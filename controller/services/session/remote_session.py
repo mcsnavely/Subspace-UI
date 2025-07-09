@@ -47,7 +47,7 @@ class RemoteSession(QObject):
             self.__network.add_message_listener(
                 MessageMatcherBuilder(False)
                 .having("targetAction", "GET_AVAILABLE_SERVICES")
-                .having("responseCode", 0)
+                .having("responseCode", "OK")
                 .build(),
                 self.process_get_available_services_results)
 
@@ -67,7 +67,7 @@ class RemoteSession(QObject):
             self.__network.add_message_listener(
                 MessageMatcherBuilder(False)
                 .having("targetAction", "GET_AVAILABLE_SERVICES")
-                .having("responseCode", 0)
+                .having("responseCode", "OK")
                 .build(),
                 self.process_get_available_services_results)
 
@@ -77,7 +77,7 @@ class RemoteSession(QObject):
 
     def received_logon_response(self, resp):
         resp = json.loads(resp)
-        if resp["responseCode"] == 0:
+        if resp["responseCode"] == "OK":
             self.__network_status_model.connected = True
 
             # retrieve the services provided to the user by the remote system...

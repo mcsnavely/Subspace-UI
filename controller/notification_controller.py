@@ -14,21 +14,21 @@ class NotificationController:
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.received_notif_response)
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "MARK_NOTIFICATIONS")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "DELETE_USER_NOTIFICATION")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 

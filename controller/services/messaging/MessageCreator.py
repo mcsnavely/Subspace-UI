@@ -4,7 +4,7 @@ import base64
 class MessageCreator:
     shutdown_message = b'{"originalRequestId":"","requestId":"test_1","originator":"TEST","originatorType":0,' \
                        b'"targetType":0,"targetKey":"AdminComponent","targetAction":"SHUTDOWN",' \
-                       b'"payLoadType":0,"payload":""}'
+                       b'"payloadType":0,"payload":""}'
 
     @staticmethod
     def get_shutdown_message() -> bytes:
@@ -12,7 +12,7 @@ class MessageCreator:
 
     @staticmethod
     def create_get_available_services_message(session_id, user_id) -> bytes:
-        payload = '{"UserId":"'+user_id+'"}'
+        payload = '{"userId":"'+user_id+'"}'
         payload_bytes = payload.encode("utf-8")
         base64_payload_bytes = base64.b64encode(payload_bytes)
 
@@ -25,7 +25,7 @@ class MessageCreator:
                    b'"targetType":0,'
                    b'"targetKey":"AvailableServicesComponent",'
                    b'"targetAction":"GET_AVAILABLE_SERVICES",'
-                   b'"payLoadType":0,'
+                   b'"payloadType":0,'
                    b'"payload":"' + base64_payload_bytes + b'"}')
         return message
 
@@ -37,7 +37,7 @@ class MessageCreator:
                b'"originatorType":1,"targetType":0,"targetKey":"' + \
                target_key.encode("utf-8") + \
                b'","targetAction":"' + target_action.encode("utf-8") + \
-               b'","payLoadType":0,"payload":"' + base64_bytes + b'"}'
+               b'","payloadType":0,"payload":"' + base64_bytes + b'"}'
 
     @staticmethod
     def create_socket_message_extended(original_request_id, request_id, target_key, target_action, payload) -> bytes:
@@ -47,6 +47,6 @@ class MessageCreator:
                b'"originatorType":1,"targetType":0,"targetKey":"' + \
                target_key.encode("utf-8") + \
                b'","targetAction":"' + target_action.encode("utf-8") + \
-               b'","payLoadType":0,"payload":"' + base64_bytes + b'"}'
+               b'","payloadType":0,"payload":"' + base64_bytes + b'"}'
 
 

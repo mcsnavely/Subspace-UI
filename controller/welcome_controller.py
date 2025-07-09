@@ -34,21 +34,21 @@ class WelcomeController:
 
         network.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "ADD_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)
 
         network.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "UPDATE_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)
 
         network.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "REMOVE_WELCOME_ENTRY")
             .build(),
             self.get_welcome_assets_when_updated)

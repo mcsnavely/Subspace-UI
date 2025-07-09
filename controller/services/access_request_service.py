@@ -18,9 +18,9 @@ class AccessRequestService(BaseService):
     def send_access_request_form(self, session_id: str, name_value_tuples_list):
         i = 0
         last_index = len(name_value_tuples_list) - 1
-        payload = r'{"Form":{"Fields":['
+        payload = r'{"form":{"fields":['
         for pair in name_value_tuples_list:
-            payload += r'{"Name":"'+pair[0]+'","Value":"'+pair[1]+'","Type":'+str(pair[2])+',"Pattern":"'+pair[3]+'"}'
+            payload += r'{"name":"'+pair[0]+'","value":"'+pair[1]+'","type":'+str(pair[2])+',"pattern":"'+pair[3]+'"}'
             if i < last_index:
                 payload += r","
             i += 1

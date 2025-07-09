@@ -22,7 +22,7 @@ class AccessRequestController:
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "REQUEST_REGISTRATION_FORM")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.received_access_request_form)
 
@@ -66,7 +66,7 @@ class AccessRequestController:
         session_id = resp["requestId"]
         session = SessionFactory.instance().get_session(session_id)
 
-        if resp["responseCode"] == 0:
+        if resp["responseCode"] == "OK":
             print("good response code")
             session.registration_form_model.is_accepted = True
         else:

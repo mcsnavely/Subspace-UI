@@ -29,7 +29,7 @@ class ClientController:
             MessageMatcherBuilder(False)
             .having("requestId", "add_system")
             .having("targetAction", "ADD_ENTRY")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_all_remote_systems)
 
@@ -37,7 +37,7 @@ class ClientController:
             MessageMatcherBuilder(False)
             .having("requestId", "delete_system")
             .having("targetAction", "REMOVE_ENTRY")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_all_remote_systems)
 
@@ -45,7 +45,7 @@ class ClientController:
             MessageMatcherBuilder(False)
             .having("requestId", "update_system")
             .having("targetAction", "UPDATE_ENTRY")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_all_remote_systems)
 
@@ -53,7 +53,7 @@ class ClientController:
             MessageMatcherBuilder(False)
             .having("requestId", "system_search")
             .having("targetAction", "FIND_USER")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.process_search_results)
 
@@ -61,7 +61,7 @@ class ClientController:
             MessageMatcherBuilder(False)
             .having("requestId", "system_search")   # needs to have a unique req id when sent, but will come back with original request id
             .having("targetAction", "FIND_USER_RESPONSE")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.process_updated_search_results)
 

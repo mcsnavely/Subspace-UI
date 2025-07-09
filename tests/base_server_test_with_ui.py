@@ -68,7 +68,7 @@ class BaseServerTestWithUi:
                                 payload="", processing_key="", originator="AdminComponent", response_code=0,
                                 error_message="") -> string:
         template = '{{"originalRequestId":"","requestId":"{rid}","processingKey":"{pk}","originator":"{orig}",' \
-                   '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payLoadType":0,' \
+                   '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payloadType":0,' \
                    '"payload":"{pl}","responseCode":{rc},"errorMessage":"{em}"}}'
         base64_payload = "".encode("utf-8")
 

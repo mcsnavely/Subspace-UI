@@ -22,7 +22,7 @@ class ApplicationContext:
         self.__services = dict()
         self.__controllers = dict()
 
-        session_id = SessionFactory.instance().create_session("127.0.0.1", 700, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
+        session_id = SessionFactory.instance().create_session("127.0.0.1", 7000, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
         local_session = SessionFactory.instance().get_session(session_id)
         self.__local_session = local_session
 

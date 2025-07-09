@@ -17,28 +17,28 @@ class WelcomeService(BaseService):
         SessionFactory.instance().get_session(session_id).network.send_bytes(get_all_welcome_assets_message)
 
     def get_single_welcome_asset(self, session_id: str, id_: str, sequence: str) -> None:
-        payload = '{"Id": %s, "Sequence": %s}' % (id_, sequence)
+        payload = '{"id": %s, "sequence": %s}' % (id_, sequence)
 
         get_single_welcome_asset_message = \
             MessageCreator.create_socket_message(session_id, "WelcomeComponent", "GET_WELCOME_ENTRY", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(get_single_welcome_asset_message)
 
     def insert_welcome_asset(self, session_id: str, sequence: str, content_type: str, content: str) -> None:
-        payload = '{"Sequence": %s, "ContentType": %s, "Content": "%s" }' %(sequence, content_type, encode(content))
+        payload = '{"sequence": %s, "contentType": %s, "content": "%s" }' %(sequence, content_type, encode(content))
 
         insert_single_welcome_asset_message = \
             MessageCreator.create_socket_message(session_id, "WelcomeComponent", "ADD_WELCOME_ENTRY", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(insert_single_welcome_asset_message)
 
     def update_welcome_asset(self, session_id: str, id_: str, sequence: str, content_type: str, content: str) -> None:
-        payload = '{"Id": %s, "Sequence": %s, "ContentType": %s, "Content": "%s" }' %(id_, sequence, content_type, encode(content))
+        payload = '{"id": %s, "sequence": %s, "contentType": %s, "content": "%s" }' %(id_, sequence, content_type, encode(content))
 
         update_single_welcome_asset_message = \
             MessageCreator.create_socket_message(session_id, "WelcomeComponent", "UPDATE_WELCOME_ENTRY", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(update_single_welcome_asset_message)
 
     def delete_single_welcome_asset(self, session_id: str, id_: str) -> None:
-        payload = '{"Id": %s}' % id_
+        payload = '{"id": %s}' % id_
 
         delete_single_welcome_asset_message = \
             MessageCreator.create_socket_message(session_id, "WelcomeComponent", "REMOVE_WELCOME_ENTRY", payload)

@@ -63,7 +63,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "upd_sys_prop_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_system_properties_when_updated)
@@ -72,7 +72,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "chg_prop")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_properties_when_updated)
@@ -81,7 +81,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_prop_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_properties_when_updated)
@@ -90,7 +90,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_prop")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_properties_when_updated)
@@ -99,7 +99,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "chg_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_plugins_when_updated)
@@ -108,7 +108,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_plugins_when_updated)
@@ -117,7 +117,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_plugins_when_updated)
@@ -126,7 +126,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "update_user_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
@@ -135,7 +135,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_user_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
@@ -144,7 +144,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_user_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_users_when_updated)
@@ -153,7 +153,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "update_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_roles_when_updated)
@@ -162,7 +162,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_roles_when_updated)
@@ -171,7 +171,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_roles_when_updated)
