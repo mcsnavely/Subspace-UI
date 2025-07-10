@@ -6,6 +6,7 @@ from controller.data_transfer_objects.system_properties import SystemPropertiesB
 from controller.data_transfer_objects.user_model import UserBuilder
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.properties_service import PropertiesService
 from model.plugins_model import PluginsModel
 from model.properties_model import PropertiesModel
 from model.roles_model import RolesModel
@@ -15,7 +16,7 @@ from utils.utilities import decode_and_parse
 
 
 class AdminController:
-    def __init__(self, prop_service):
+    def __init__(self, prop_service: PropertiesService):
         self.__prop_service = prop_service
         self.__system_props_model = SystemPropertiesModel()
         self.__properties_model = PropertiesModel()
@@ -62,7 +63,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "upd_sys_prop_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_system_properties_when_updated)
@@ -71,7 +72,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "chg_prop")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_properties_when_updated)
@@ -80,7 +81,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_prop_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_properties_when_updated)
@@ -89,7 +90,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_prop")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_properties_when_updated)
@@ -98,7 +99,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "chg_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_plugins_when_updated)
@@ -107,7 +108,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_plugins_when_updated)
@@ -116,7 +117,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_plugin_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_plugins_when_updated)
@@ -125,7 +126,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "update_user_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
@@ -134,8 +135,8 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_user_1")
-            .having("responseCode", 0)
-            .having("targetAction", "DELETE_NAMED_PROPERTIES")
+            .having("responseCode", "OK")
+            .having("targetAction", "DELETE_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
 
@@ -143,7 +144,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_user_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_users_when_updated)
@@ -152,7 +153,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "update_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_roles_when_updated)
@@ -161,7 +162,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "del_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "DELETE_NAMED_PROPERTIES")
             .build(),
             self.get_roles_when_updated)
@@ -170,7 +171,7 @@ class AdminController:
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_role_1")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_roles_when_updated)
@@ -178,21 +179,21 @@ class AdminController:
     @staticmethod
     def find_value_in_properties(properties_list, property_name):
         for i in range(len(properties_list)):
-            if properties_list[i]["Name"] == property_name:
-                return properties_list[i]["Id"], properties_list[i]["Value"]
+            if properties_list[i]["name"] == property_name:
+                return properties_list[i]["id"], properties_list[i]["value"]
         return None
 
     @staticmethod
     def extract_system_property_model(payload) -> SystemProperties:
         builder = SystemPropertiesBuilder()
         return builder \
-            .with_system_name(*AdminController.find_value_in_properties(payload["Properties"], "SystemName")) \
-            .with_system_banner(*AdminController.find_value_in_properties(payload["Properties"], "SystemBanner")) \
-            .with_system_information(*AdminController.find_value_in_properties(payload["Properties"], "SystemInfo")) \
-            .with_description(*AdminController.find_value_in_properties(payload["Properties"], "SystemDescription")) \
-            .with_owner_name(*AdminController.find_value_in_properties(payload["Properties"], "OwnerName")) \
-            .with_owner_avatar(*AdminController.find_value_in_properties(payload["Properties"], "OwnerAvatar")) \
-            .with_subspace_version(*AdminController.find_value_in_properties(payload["Properties"], "SubspaceVersion"))\
+            .with_system_name(*AdminController.find_value_in_properties(payload["properties"], "SystemName")) \
+            .with_system_banner(*AdminController.find_value_in_properties(payload["properties"], "SystemBanner")) \
+            .with_system_information(*AdminController.find_value_in_properties(payload["properties"], "SystemInfo")) \
+            .with_description(*AdminController.find_value_in_properties(payload["properties"], "SystemDescription")) \
+            .with_owner_name(*AdminController.find_value_in_properties(payload["properties"], "OwnerName")) \
+            .with_owner_avatar(*AdminController.find_value_in_properties(payload["properties"], "OwnerAvatar")) \
+            .with_subspace_version(*AdminController.find_value_in_properties(payload["properties"], "SubspaceVersion"))\
             .build()
 
     def get_system_properties_when_updated(self, resp):
@@ -223,7 +224,7 @@ class AdminController:
         payload = resp["payload"]
         payload = decode_and_parse(payload)
         if payload is not None:
-            self.__properties_model.contents = payload["Properties"]
+            self.__properties_model.contents = payload["properties"]
         else:
             self.__properties_model.contents = []
 
@@ -249,17 +250,17 @@ class AdminController:
 
         plugins = {}
         print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+        if payload["properties"] is not None:
+            for i in range(len(payload["properties"])):
+                decoded_value = base64.b64decode(payload["properties"][i]["value"])
                 plugin_data = json.loads(decoded_value)
 
                 plugin = PluginBuilder()\
-                    .with_id(str(payload["Properties"][i]["Id"]))\
-                    .with_name(payload["Properties"][i]["Name"])\
-                    .with_version(plugin_data["Version"])\
-                    .with_key(plugin_data["Key"])\
-                    .with_description(plugin_data["Description"])\
+                    .with_id(str(payload["properties"][i]["id"]))\
+                    .with_name(payload["properties"][i]["name"])\
+                    .with_version(plugin_data["version"])\
+                    .with_key(plugin_data["key"])\
+                    .with_description(plugin_data["description"])\
                     .build()
 
                 plugins[plugin.Id] = plugin
@@ -287,22 +288,23 @@ class AdminController:
         payload = decode_and_parse(resp["payload"])
         users = []
         print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+        if payload["properties"] is not None:
+            for i in range(len(payload["properties"])):
+                decoded_value = base64.b64decode(payload["properties"][i]["value"])
                 user_data = json.loads(decoded_value)
 
                 user = UserBuilder() \
-                    .with_id(str(payload["Properties"][i]["Id"])) \
-                    .with_first_name(user_data.get("FirstName")) \
-                    .with_last_name(user_data.get("LastName")) \
-                    .with_ip_address(user_data.get("IpAddress")) \
-                    .with_first_log_in(user_data.get("FirstLogIn")) \
-                    .with_last_log_in(user_data.get("LastLogIn")) \
-                    .exclude_from_lookup(user_data.get("ExcludeFromLookup")) \
-                    .banned(user_data.get("Banned")) \
-                    .black_listed(user_data.get("BlackListed")) \
-                    .with_role_ids(user_data.get("AssignedRoleIds")) \
+                    .with_id(str(payload["properties"][i]["id"])) \
+                    .with_first_name(user_data.get("firstName")) \
+                    .with_last_name(user_data.get("lastName")) \
+                    .with_ip_address(user_data.get("ipAddress")) \
+                    .with_first_log_in(user_data.get("firstLogIn")) \
+                    .with_last_log_in(user_data.get("lastLogIn")) \
+                    .exclude_from_lookup(user_data.get("excludeFromLookup")) \
+                    .banned(user_data.get("banned")) \
+                    .black_listed(user_data.get("blackListed")) \
+                    .with_role_ids(user_data.get("assignedRoleIds")) \
+                    .with_password(user_data.get("passwordHash")) \
                     .build()
 
                 users.append(user)
@@ -314,8 +316,8 @@ class AdminController:
     def update_user(self, updated_user):
         self.__prop_service.send_update_user(updated_user)
 
-    def delete_user(self, name):
-        self.__prop_service.send_delete_user(name)
+    def delete_user(self, id):
+        self.__prop_service.send_delete_user(id)
 
     def get_roles_when_updated(self, resp):
         print("GET roles WHEN UPDATED controller")
@@ -329,31 +331,31 @@ class AdminController:
         payload = decode_and_parse(resp_json["payload"])
         roles = {}
         print(payload)
-        if payload["Properties"] is not None:
-            for i in range(len(payload["Properties"])):
-                decoded_value = base64.b64decode(payload["Properties"][i]["Value"])
+        if payload["properties"] is not None:
+            for i in range(len(payload["properties"])):
+                decoded_value = base64.b64decode(payload["properties"][i]["value"])
                 role_data = json.loads(decoded_value)
 
                 role = RoleBuilder() \
-                    .with_id(str(payload["Properties"][i]["Id"])) \
-                    .with_name(payload["Properties"][i]["Name"]) \
-                    .enabled(role_data.get("Enabled")) \
-                    .with_date_created(role_data.get("DateCreated")) \
-                    .super_admin(role_data.get("SuperAdmin")) \
-                    .view_props(role_data.get("ViewProps")) \
-                    .edit_props(role_data.get("EditProps")) \
-                    .view_feeds(role_data.get("ViewFeeds")) \
-                    .subscribe_feeds(role_data.get("SubscribeFeeds")) \
-                    .view_messages(role_data.get("ViewMessages")) \
-                    .post_messages(role_data.get("PostMessages")) \
-                    .user_lookup(role_data.get("UserLookup")) \
-                    .all_plugins(role_data.get("AllPlugins")) \
-                    .connect_remotely(role_data.get("ConnectRemotely")) \
-                    .limit_conn_time(role_data.get("LimitConnTime")) \
-                    .minutes_limit(role_data.get("MinutesLimit")) \
-                    .limit_daily_conns(role_data.get("LimitDailyConns")) \
-                    .max_daily_conns(role_data.get("MaxDailyConns")) \
-                    .accessible_plugins(role_data.get("AccessiblePlugins")) \
+                    .with_id(str(payload["properties"][i]["id"])) \
+                    .with_name(payload["properties"][i]["name"]) \
+                    .enabled(role_data.get("enabled")) \
+                    .with_date_created(role_data.get("dateCreated")) \
+                    .super_admin(role_data.get("superAdmin")) \
+                    .view_props(role_data.get("viewProps")) \
+                    .edit_props(role_data.get("editProps")) \
+                    .view_feeds(role_data.get("viewFeeds")) \
+                    .subscribe_feeds(role_data.get("subscribeFeeds")) \
+                    .view_messages(role_data.get("viewMessages")) \
+                    .post_messages(role_data.get("postMessages")) \
+                    .user_lookup(role_data.get("userLookup")) \
+                    .all_plugins(role_data.get("allPlugins")) \
+                    .connect_remotely(role_data.get("connectRemotely")) \
+                    .limit_conn_time(role_data.get("limitConnTime")) \
+                    .minutes_limit(role_data.get("minutesLimit")) \
+                    .limit_daily_conns(role_data.get("limitDailyConns")) \
+                    .max_daily_conns(role_data.get("maxDailyConns")) \
+                    .accessible_plugins(role_data.get("accessiblePlugins")) \
                     .build()
 
                 roles[role.Id] = role

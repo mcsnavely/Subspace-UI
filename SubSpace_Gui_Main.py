@@ -1,8 +1,7 @@
 from PyQt5 import QtWidgets
 
 from application_context import ApplicationContext
-from main_control_bar import UiMainWindow
-
+from view.custom_ui_components.main_control_bar import UiMainWindow
 
 # make this an executable stand-alone
 if __name__ == "__main__":

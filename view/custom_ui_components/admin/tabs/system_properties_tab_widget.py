@@ -1,21 +1,24 @@
-from time import sleep
-
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
+from PyQt5.QtWidgets import QTabWidget
 
-from view.custom_ui_components.drag_and_drop_viewer import DragAndDropViewer
+from controller.admin_controller import AdminController
 from controller.data_transfer_objects.system_properties import SystemProperties
+from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
+from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
 
 class SystemPropertiesTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, admin_controller):
+    def __init__(self, tab_widget: QTabWidget, admin_controller: AdminController, welcome_editor: WelcomeEditWindow):
         super().__init__()
         self.__controller = admin_controller
         self.system_properties = None
         self.setObjectName("system_tab")
         self.setAcceptDrops(True)
         self.is_accepting_user_input = False
+        self.welcome_editor = welcome_editor
+        welcome_editor.setVisible(False)
 
         system_info_submit_button = QtWidgets.QPushButton(self)
         self.system_info_submit_button = system_info_submit_button
@@ -23,6 +26,13 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         system_info_submit_button.setObjectName("system_info_submit_button")
         system_info_submit_button.setText("Submit")
         system_info_submit_button.clicked.connect(self.update_system_properties)
+
+        welcome_button = QtWidgets.QPushButton(self)
+        self.welcome_button = welcome_button
+        welcome_button.setGeometry(QtCore.QRect(90, 800, 120, 26))
+        welcome_button.setObjectName("welcome_button")
+        welcome_button.setText("Edit Welcome")
+        welcome_button.clicked.connect(self.open_welcome_editor)
 
         group_box = QtWidgets.QGroupBox(self)
         group_box.setGeometry(QtCore.QRect(20, 30, 923, 749))
@@ -153,3 +163,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
 
             if self.__controller.update_system_properties(self.system_properties, new_system_properties):
                 self.__controller.get_system_properties()
+
+    def open_welcome_editor(self):
+        self.welcome_editor.setVisible(True)

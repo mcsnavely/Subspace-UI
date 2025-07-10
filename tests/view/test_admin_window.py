@@ -433,7 +433,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                               .having("targetAction", "DELETE_NAMED_PROPERTIES")
+                                                               .having("targetAction", "DELETE_PROPERTIES_BY_ID")
                                                                .build())
         assert len(delete_messages) == 1
         delete_message = delete_messages[0].decode("utf-8")
@@ -442,7 +442,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Test.User 3"
+        assert payload["Properties"][0]["Id"] == 23
 
     def test_users_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
@@ -536,7 +536,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["Id"] == "8"
         assert payload_value["FirstName"] == "AdminGUI"
         assert payload_value["LastName"] == "User"
-        assert payload_value["PasswordHash"] == ""
+        assert payload_value["PasswordHash"] != ""
         assert len(payload_value["IpAddress"]) > 0
         assert len(payload_value["FirstLogIn"]) > 0
         assert len(payload_value["LastLogIn"]) > 0

@@ -1,25 +1,24 @@
 import json
+import typing
 
 from controller.services.base_tcp_service import BaseTcpService
-from controller.services.listening_service import ListeningService
+from controller.services.messaging import MessageMatcher
 from controller.services.messaging.SocketMonitor import SocketMonitor
 
 
-class NetworkService(BaseTcpService, ListeningService):
+class NetworkService(BaseTcpService):
 
     def __init__(self, protocol):
         super().__init__(protocol)
+        self._socket_monitor = SocketMonitor(self._protocol, self._socket)
 
     def connect(self, address, port):
         super().connect(address, port)
-        self._socket_monitor = SocketMonitor(self._protocol, self._socket)
-        for listener_tuple in self._listeners:
-            self._socket_monitor.add_listener(listener_tuple[0], listener_tuple[1])
-
+        self._socket_monitor.set_socket(self._socket)
         self._socket_monitor.listen()
 
-    def login(self):
-        self._protocol.login_to_subspace(self._socket)
+    def login(self, req_id, user_id="8", user_name="AdminGUI User", password="letmein"):
+        self._protocol.login_to_subspace(self._socket, user_id=user_id, user_name=user_name, password=password, req_id=req_id)
 
     def send_object(self, message_object):
         message = json.dumps(message_object)
@@ -34,3 +33,8 @@ class NetworkService(BaseTcpService, ListeningService):
         except Exception as e:
             self.close()
             raise e
+
+    def add_message_listener(self, matcher: MessageMatcher, listener_callback: typing.Callable[[any], any], is_transient: bool = False):
+        self._socket_monitor.add_listener(matcher, listener_callback, is_transient)
+
+

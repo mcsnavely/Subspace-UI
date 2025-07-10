@@ -3,9 +3,9 @@ from PyQt5.QtCore import pyqtSlot
 
 from PyQt5.QtWidgets import QListWidgetItem
 
-from view.custom_ui_components.list_item_mover_button import ListItemMoverButton
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from utils.utilities import extract_id_from_label, build_id_name_label, get_now_timestamp
+from view.custom_ui_components.custom_ui_controls.list_item_mover_button import ListItemMoverButton
 
 
 class UserRolesTab(QtWidgets.QWidget):

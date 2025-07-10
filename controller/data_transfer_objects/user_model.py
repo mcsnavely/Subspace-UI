@@ -86,8 +86,12 @@ class UserBuilder:
         user.Id = self.__id
         user.FirstName = self.__first_name
         user.LastName = self.__last_name
-        if len(self.__password) > 0:
-            user.PasswordHash = self._hash(self.__password.encode("utf-8"))
+
+        # Do this only if a clear password was entered via ui --vv
+        # if len(self.__password) > 0:
+        #     user.PasswordHash = self._hash(self.__password.encode("utf-8"))
+        user.PasswordHash = self.__password
+
         user.IpAddress = self.__ip_address
         user.FirstLogIn = self.__first_log_in
         user.LastLogIn = self.__last_log_in

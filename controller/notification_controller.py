@@ -2,6 +2,7 @@ import json
 
 from controller.data_transfer_objects.notification_model import NotificationBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.session.session_factory import SessionFactory
 from model.notification_model import NotificationModel
 from utils.utilities import decode_and_parse
 
@@ -9,60 +10,48 @@ from utils.utilities import decode_and_parse
 class NotificationController:
     def __init__(self, notif_service):
         self.__notif_service = notif_service
-        self.__notification_model = NotificationModel()
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.received_notif_response)
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "MARK_NOTIFICATIONS")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "DELETE_USER_NOTIFICATION")
-            .having("responseCode", 0)
+            .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 
-        # self.__notif_service.add_message_listener(
-        #     MessageMatcherBuilder(False)
-        #     .having("targetAction", "REGISTRATION_REJECTED")
-        #     .having("responseCode", 0)
-        #     .build(),
-        #     self.refresh_notifications)
-        #
-        # self.__notif_service.add_message_listener(
-        #     MessageMatcherBuilder(False)
-        #     .having("targetAction", "REGISTRATION_ACCEPTED")
-        #     .having("responseCode", 0)
-        #     .build(),
-        #     self.refresh_notifications)
-
     def refresh_notifications(self, resp):
-        self.request_notifications("8")
+        resp = resp.decode("utf-8")
+        resp = json.loads(resp)
+        self.request_notifications(resp["requestId"], "8")
 
     def received_notif_response(self, resp):
         resp = resp.decode("utf-8")
         resp = json.loads(resp)
+        session_id = resp["requestId"]
         payload = resp["payload"]
         payload = decode_and_parse(payload)
-        self.populate_notification_model(payload)
+        self.populate_notification_model(session_id, payload)
 
-    def receive_events(self, events_dictionary):
+    def receive_events(self, session_id: str, events_dictionary):
         data = events_dictionary["Data"]
         data = json.loads(data)
-        self.populate_notification_model(data)
+        self.populate_notification_model(session_id, data)
 
     # TODO: convert into a mapper
-    def populate_notification_model(self, data):
+    def populate_notification_model(self, session_id: str, data):
         notifications = []
         for notif in data:
             n = NotificationBuilder()\
@@ -73,22 +62,25 @@ class NotificationController:
                 .with_from_name(notif["FromName"])\
                 .build()
             notifications.append(n)
-        self.__notification_model.contents = notifications
+        SessionFactory.instance().get_session(session_id).notification_model.contents = notifications
 
-    def request_notifications(self, user_id):
-        self.__notif_service.send_request_notifications(user_id)
+    def request_notifications(self, session_id: str, user_id: str) -> None:
+        self.__notif_service.send_request_notifications(session_id, user_id)
 
-    def delete_notifications(self, notif_id, user_id):
-        self.__notif_service.send_delete_notifications(notif_id, user_id)
+    def delete_notifications(self, session_id: str, notif_id, user_id: str):
+        self.__notif_service.send_delete_notifications(session_id, notif_id, user_id)
 
-    def mark_notification(self, notif_id, to_user_id, unread):
-        self.__notif_service.send_mark_notification(notif_id, to_user_id, unread)
+    def mark_notification(self, session_id: str, notif_id, to_user_id, unread):
+        self.__notif_service.send_mark_notification(session_id, notif_id, to_user_id, unread)
 
-    def access_notification_reviewed(self, notif_id, first_name, last_name, email, is_approved):
-        self.__notif_service.send_access_notification_reviewed(notif_id, first_name, last_name, email, is_approved)
+    def access_notification_reviewed(self, session_id, notif_id, first_name, last_name, email, is_approved):
+        self.__notif_service.send_access_notification_reviewed(session_id, notif_id, first_name, last_name, email, is_approved)
 
-    @property
-    def notification_model(self) -> NotificationModel:
-        return self.__notification_model
+    # TODO: the model can only hold a single model.  but this can be called from multiple sessions.
+    # TODO: move all models into the remote_session object.  When updated, retrieve the session by id, and set the model.
+
+    # @property
+    # def notification_model(self) -> NotificationModel:
+    #     return self.__notification_model
 
 

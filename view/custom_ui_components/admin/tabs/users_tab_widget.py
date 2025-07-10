@@ -5,8 +5,8 @@ from PyQt5.QtCore import pyqtSlot
 
 from PyQt5.QtWidgets import QListWidgetItem
 
-from view.custom_ui_components.list_item_mover_button import ListItemMoverButton
 from controller.data_transfer_objects.user_model import UserBuilder
+from view.custom_ui_components.custom_ui_controls.list_item_mover_button import ListItemMoverButton
 
 
 class UsersTab(QtWidgets.QWidget):
@@ -100,6 +100,17 @@ class UsersTab(QtWidgets.QWidget):
         last_log_in_label.setGeometry(QtCore.QRect(20, 230, 81, 16))
         last_log_in_label.setObjectName("last_log_in_label")
         last_log_in_label.setText("Last Log In: ")
+
+        password_label = QtWidgets.QLabel(user_info_group)
+        password_label.setGeometry(QtCore.QRect(20, 130, 231, 16))
+        password_label.setObjectName("password_label")
+        password_label.setText("Password Hash: ")
+
+        password_hash_label = QtWidgets.QLabel(user_info_group)
+        self.password_hash_label = password_hash_label
+        password_hash_label.setGeometry(QtCore.QRect(150, 130, 420, 16))
+        password_hash_label.setObjectName("password_hash_label")
+        password_hash_label.setText("")
 
         first_log_in_value_label = QtWidgets.QLabel(user_info_group)
         self.first_log_in_value_label = first_log_in_value_label
@@ -237,6 +248,7 @@ class UsersTab(QtWidgets.QWidget):
         self.first_name_text.setPlainText(selected_user.FirstName)
         self.last_name_text.setPlainText(selected_user.LastName)
         self.ip_address_value_label.setText(selected_user.IpAddress)
+        self.password_hash_label.setText(selected_user.PasswordHash)
 
         try:
             self.first_log_in_value_label.clear()
@@ -256,7 +268,8 @@ class UsersTab(QtWidgets.QWidget):
             self.assigned_roles_list.clear()
             for role_id in selected_user.AssignedRoleIds:
                 new_item = QListWidgetItem()
-                new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
+                if role_id in self.roles:
+                    new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
                 self.assigned_roles_list.addItem(new_item)
 
             self.unassigned_roles_list.clear()
@@ -295,6 +308,7 @@ class UsersTab(QtWidgets.QWidget):
         self.first_log_in_value_label.clear()
         self.last_log_in_value_label.clear()
         self.exclude_from_lookup_checkbox.setChecked(False)
+        self.password_hash_label.clear()
         self.banned_checkbox.setChecked(False)
         self.black_listed_checkbox.setChecked(False)
         self.assigned_roles_list.clear()
@@ -306,7 +320,6 @@ class UsersTab(QtWidgets.QWidget):
                 new_item = QListWidgetItem()
                 new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
                 self.unassigned_roles_list.addItem(new_item)
-
 
     def validate_user(self, user, is_new=False):
         errors = []
@@ -361,6 +374,7 @@ class UsersTab(QtWidgets.QWidget):
             .with_first_log_in(self.first_log_in_value_label.text()) \
             .with_last_log_in(self.last_log_in_value_label.text()) \
             .exclude_from_lookup(self.exclude_from_lookup_checkbox.isChecked()) \
+            .with_password(self.password_hash_label.text()) \
             .banned(self.banned_checkbox.isChecked()) \
             .black_listed(self.black_listed_checkbox.isChecked()) \
             .with_role_ids(assigned_roles) \
@@ -378,5 +392,5 @@ class UsersTab(QtWidgets.QWidget):
             self.user_selection_box.setCurrentIndex(index)
 
     def delete_user(self):
-        self.__controller.delete_user(self.first_name_text.toPlainText() + "." + self.last_name_text.toPlainText())
+        self.__controller.delete_user(self.user_id_value_label.text())
 

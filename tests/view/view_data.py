@@ -1,3 +1,5 @@
+import base64
+
 SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,"GroupName":"system",' \
                         '"Value":"Electric Gypsy"},{"Id":2,"Name":"SystemDescription","GroupId":2,' \
                         '"GroupName":"system","Value":"De-Centralize!"},{"Id":3,"Name":"SystemInfo",' \
@@ -6,6 +8,19 @@ SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,
                         '"Name":"SystemBanner","GroupId":2,"GroupName":"system","Value":""},{"Id":6,' \
                         '"Name":"OwnerName","GroupId":2,"GroupName":"system","Value":"jane owner"},{"Id":15,' \
                         '"Name":"OwnerAvatar","GroupId":2,"GroupName":"system","Value":" "}]}'
+
+ALL_REMOTE_SYSTEMS_RESPONSE = ('[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", '
+                               '"RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", '
+                               '"RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", '
+                               '"RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}, '
+                               '{"AddressBookId": 4, "SystemName": "werwewe", "IpAddress": "wer", "RemoteLoginId": 4, '
+                               '"UserId": "wer", "UserName": "wer", "Password": "wer"}, {"AddressBookId": 5, '
+                               '"SystemName": "Spitfire", "IpAddress": "10.10.10.10", "RemoteLoginId": 5, "UserId": "abc", '
+                               '"UserName": "def", "Password": "ghi"}, {"AddressBookId": 6, "SystemName": "Castle Rock", '
+                               '"IpAddress": "10.01.10.01:123", "RemoteLoginId": 6, "UserId": "someyoungguy", '
+                               '"UserName": "youngguy", "Password": "creamofsomeyoungguy"}]')
 
 PLUGINS_RESPONSE = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
                    "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
@@ -61,19 +76,32 @@ NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":"[' \
                        ']"}'
 
 ACCESS_FORM_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
-                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"REQUEST_REGISTRATION_FORM","payLoadType":0,' \
+                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"REQUEST_REGISTRATION_FORM","payloadType":0,' \
                        '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
-                       '"responseCode":0,"errorMessage":""}'
+                       '"responseCode":"OK","errorMessage":""}'
 
 ACCESS_FORM_ACCEPTED = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
-                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"PROCESS_REGISTRATION_FORM","payLoadType":0,' \
-                       '"payload":"","responseCode":0,"errorMessage":""}'
+                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"PROCESS_REGISTRATION_FORM","payloadType":0,' \
+                       '"payload":"","responseCode":"OK","errorMessage":""}'
 
 ACCESS_FORM_REJECTED = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
-                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"PROCESS_REGISTRATION_FORM","payLoadType":0,' \
-                       '"payload":"","responseCode":2,"errorMessage":"Invalid eMail Address"}'
+                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"PROCESS_REGISTRATION_FORM","payloadType":0,' \
+                       '"payload":"","responseCode":"BAD_REQUEST","errorMessage":"Invalid eMail Address"}'
 
 ENCODED_PAYLOAD_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
-                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"TEST_RESPONSE","payLoadType":0,' \
+                       '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"TEST_RESPONSE","payloadType":0,' \
                        '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
-                       '"responseCode":0,"errorMessage":""}'
+                       '"responseCode":"OK","errorMessage":""}'
+
+REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", "RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, ' \
+                             '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", "RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, ' \
+                             '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", "RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}]'
+
+WELCOME_ALL_ASSETS_PAYLOAD = '[{"Id":1,"Sequence":1,"ContentType":1,"Content":"RWxlY3RyaWMgR3lwc3kK"},{"Id":2,"Sequence":2,"ContentType":1,"Content":"U3lzdGVtIEluZm8K"}]'
+
+USER_SEARCH_SINGLE_RESPONSE = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1"]}'
+
+USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'
+
+AVAILABLE_SERVICES_PAYLOAD = '{"AvailableServices":[{"Id":1,"ComponentName":"SixDegreesComponent","TargetAction":"FIND_USER","Description":"Search for users across known systems."}]}'
+

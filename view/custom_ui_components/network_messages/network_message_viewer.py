@@ -7,8 +7,8 @@ from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
 
 from tools.filter.message_filter import SearchFilter
 from tools.network_message_container import MessageWrapper
-from view.custom_ui_components.message_viewer_field_tab import FieldViewTab
-from view.custom_ui_components.message_viewer_raw_tab import RawViewTab
+from view.custom_ui_components.network_messages.message_viewer_field_tab import FieldViewTab
+from view.custom_ui_components.network_messages.message_viewer_raw_tab import RawViewTab
 
 
 class MessageListItem(QListWidgetItem):
