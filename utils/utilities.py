@@ -1,7 +1,18 @@
 import base64
 import json
+import re
 from datetime import datetime
 
+_base64_pattern = re.compile("^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$")
+
+
+def is_base64_encoded(s) -> bool:
+    if not isinstance(s, str):
+        return False
+    if not s or len(s) < 1:
+        return False
+    else:
+        return _base64_pattern.fullmatch(s) is not None
 
 def encode(value: str) -> str:
     if value is None or value == '':
@@ -20,7 +31,12 @@ def decode(value) -> str:
 def decode_and_parse(value):
     if value is None or len(value) == 0:
         return {}
-    decoded_value = base64.b64decode(value)
+
+    decoded_value = value
+    while is_base64_encoded(decoded_value):
+        decoded_value = base64.b64decode(decoded_value)
+        decoded_value = decoded_value.decode("utf-8")
+
     if decoded_value is None or len(decoded_value) == 0:
         return {}
     return json.loads(decoded_value)
