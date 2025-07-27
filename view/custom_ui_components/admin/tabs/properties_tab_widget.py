@@ -61,9 +61,9 @@ class PropertiesTab(QtWidgets.QWidget):
 
     @staticmethod
     def populate_id_in_table_row(table_widget, received_properties, row):
-        table_widget.setItem(row, 0, QTableWidgetItem(str(received_properties[row]["Id"])))
+        table_widget.setItem(row, 0, QTableWidgetItem(str(received_properties[row]["id"])))
         table_widget.item(row, 0).setFlags(QtCore.Qt.ItemIsEnabled)
-        table_widget.setItem(row, 1, QTableWidgetItem(received_properties[row]["Name"]))
+        table_widget.setItem(row, 1, QTableWidgetItem(received_properties[row]["name"]))
 
     def get_properties(self):
         self.is_accepting_user_input = False
@@ -77,7 +77,7 @@ class PropertiesTab(QtWidgets.QWidget):
             for i in range(len(received_properties)):
                 PropertiesTab.populate_id_in_table_row(self.table_widget, received_properties, i)
                 self.table_widget.item(i, 1).setFlags(QtCore.Qt.ItemIsEnabled)
-                self.table_widget.setItem(i, 2, QTableWidgetItem(received_properties[i]["Value"]))
+                self.table_widget.setItem(i, 2, QTableWidgetItem(received_properties[i]["value"]))
                 self.table_widget.setRowHeight(i, 10)
 
         self.table_widget.resizeColumnsToContents()

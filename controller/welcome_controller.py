@@ -97,10 +97,10 @@ class WelcomeController:
         if payload is not None:
             for i in range(len(payload)):
                 asset = ((WelcomeAssetBuilder()
-                          .with_id(str(payload[i]["Id"]))
-                          .with_sequence(payload[i]["Sequence"])
-                    .with_content_type(payload[i]["ContentType"])
-                    .with_content(decode(payload[i]["Content"])))
+                          .with_id(str(payload[i]["id"]))
+                          .with_sequence(payload[i]["sequence"])
+                    .with_content_type(payload[i]["contentType"])
+                    .with_content(decode(payload[i]["content"])))
                     .build())
 
                 welcome_assets.append(asset)

@@ -169,6 +169,7 @@ class Protocol:
                     buffer_size = leng
 
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
+                message = base64.b64decode(message)
                 message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
 
             if self._message_container is not None:
