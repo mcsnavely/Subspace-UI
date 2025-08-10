@@ -245,7 +245,7 @@ class UserRolesTab(QtWidgets.QWidget):
 
         role_names = []
         for role_id, role in self.roles.items():
-            role_names.append(build_id_name_label(role_id, role.Name))
+            role_names.append(build_id_name_label(role_id, role.name))
 
         index = self.role_selection_box.currentIndex()
         self.role_selection_box.clear()
@@ -261,8 +261,8 @@ class UserRolesTab(QtWidgets.QWidget):
                 print("removing key " + key + " from all roles")
                 if self.roles is not None:
                     for role_id, role in self.roles.items():
-                        if key in role.AccessiblePlugins:
-                            role.AccessiblePlugins.remove(key)
+                        if key in role.accessiblePlugins:
+                            role.accessiblePlugins.remove(key)
                             self.__controller.update_role(role)
 
         self.plug_ins = new_plugins
@@ -295,7 +295,7 @@ class UserRolesTab(QtWidgets.QWidget):
             self.unaccessible_plugins_list.clear()
             for plugin_id, plugin in self.plug_ins.items():
                 new_item = QListWidgetItem()
-                new_item.setText(build_id_name_label(plugin.Id, plugin.Name))
+                new_item.setText(build_id_name_label(plugin.id, plugin.name))
                 self.unaccessible_plugins_list.addItem(new_item)
 
     def role_selection_changed(self):
@@ -310,48 +310,48 @@ class UserRolesTab(QtWidgets.QWidget):
         plugin_id = extract_id_from_label(self.role_selection_box.itemText(selected_index))
         selected_role = self.roles[plugin_id]
 
-        self.role_name_text.setPlainText(selected_role.Name)
-        self.role_enabled_checkbox.setChecked(bool(selected_role.Enabled))
-        self.date_created_value_label.setText(selected_role.DateCreated)
+        self.role_name_text.setPlainText(selected_role.name)
+        self.role_enabled_checkbox.setChecked(bool(selected_role.enabled))
+        self.date_created_value_label.setText(selected_role.dateCreated)
 
-        self.super_admin_checkbox.setChecked(bool(selected_role.SuperAdmin))
-        self.view_properties_checkbox.setChecked(bool(selected_role.ViewProps))
-        self.edit_properties_checkbox.setChecked(bool(selected_role.EditProps))
-        self.view_feeds_checkbox.setChecked(bool(selected_role.ViewFeeds))
-        self.subscribe_feeds_checkbox.setChecked(bool(selected_role.SubscribeFeeds))
-        self.view_messages_checkbox.setChecked(bool(selected_role.ViewMessages))
-        self.post_messages_checkbox.setChecked(bool(selected_role.PostMessages))
-        self.user_lookup_checkbox.setChecked(bool(selected_role.UserLookup))
-        self.access_all_plugins_checkbox.setChecked(bool(selected_role.AllPlugins))
-        self.connect_remotely_checkbox.setChecked(bool(selected_role.ConnectRemotely))
+        self.super_admin_checkbox.setChecked(bool(selected_role.superAdmin))
+        self.view_properties_checkbox.setChecked(bool(selected_role.viewProps))
+        self.edit_properties_checkbox.setChecked(bool(selected_role.editProps))
+        self.view_feeds_checkbox.setChecked(bool(selected_role.viewFeeds))
+        self.subscribe_feeds_checkbox.setChecked(bool(selected_role.subscribeFeeds))
+        self.view_messages_checkbox.setChecked(bool(selected_role.viewMessages))
+        self.post_messages_checkbox.setChecked(bool(selected_role.postMessages))
+        self.user_lookup_checkbox.setChecked(bool(selected_role.userLookup))
+        self.access_all_plugins_checkbox.setChecked(bool(selected_role.allPlugins))
+        self.connect_remotely_checkbox.setChecked(bool(selected_role.connectRemotely))
 
-        self.limit_connection_time_checkbox.setChecked(bool(selected_role.LimitConnTime))
-        self.minutes_per_connection_text.setPlainText(selected_role.MinutesLimit)
+        self.limit_connection_time_checkbox.setChecked(bool(selected_role.limitConnTime))
+        self.minutes_per_connection_text.setPlainText(selected_role.minutesLimit)
 
-        self.limit_daily_connections_checkbox.setChecked(bool(selected_role.LimitDailyConns))
-        self.daily_connections_text.setPlainText(selected_role.MaxDailyConns)
+        self.limit_daily_connections_checkbox.setChecked(bool(selected_role.limitDailyConns))
+        self.daily_connections_text.setPlainText(selected_role.maxDailyConns)
 
         if self.plug_ins is not None:
             self.accessible_plugins_list.clear()
-            for plugin_id in selected_role.AccessiblePlugins:
+            for plugin_id in selected_role.accessiblePlugins:
                 new_item = QListWidgetItem()
-                new_item.setText(build_id_name_label(self.plug_ins[plugin_id].Id, self.plug_ins[plugin_id].Name))
+                new_item.setText(build_id_name_label(self.plug_ins[plugin_id].id, self.plug_ins[plugin_id].name))
                 self.accessible_plugins_list.addItem(new_item)
 
             self.unaccessible_plugins_list.clear()
             for plugin_id, plugin in self.plug_ins.items():
-                if plugin_id not in selected_role.AccessiblePlugins:
+                if plugin_id not in selected_role.accessiblePlugins:
                     new_item = QListWidgetItem()
-                    new_item.setText(build_id_name_label(plugin.Id, plugin.Name))
+                    new_item.setText(build_id_name_label(plugin.id, plugin.name))
                     self.unaccessible_plugins_list.addItem(new_item)
 
     def validate_role(self, role, is_new=False):
         errors = []
-        if len(role.Name) == 0:
+        if len(role.name) == 0:
             errors.append("Name is required!")
         if is_new and self.roles is not None:
             for role_id, existing_role in self.roles.items():
-                if existing_role.Name == role.Name:
+                if existing_role.name == role.name:
                     errors.append("Role name already exists!")
         return errors
 

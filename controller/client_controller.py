@@ -99,7 +99,7 @@ class ClientController:
                     .with_password(payload[i]["Password"]) \
                     .build()
 
-                systems[system.AddressBookId] = system
+                systems[system.addressBookId] = system
             self.__remote_systems_model.contents = systems
 
     def add_remote_system(self, new_system):

@@ -105,17 +105,17 @@ class RemoteClientWindow(QtWidgets.QWidget):
         system_id = self.get_current_system_id()
         system = self.__systems_model[system_id]
 
-        user_id = system.UserId
-        user_name = system.UserName
-        password = system.Password
-        ip_and_port = system.IpAddress.split(":")
+        user_id = system.userId
+        user_name = system.userName
+        password = system.password
+        ip_and_port = system.ipAddress.split(":")
 
         # create an active remote session...
         session_id = self.__controller.connect_to_remote(ip_and_port[0], ip_and_port[1], user_id, user_name, password)
         self.__remote_system_to_session_id_map[system_id] = session_id
         print(f"New Session with id {session_id} added to the remote system to session map")
         session = SessionFactory.instance().get_session(session_id)
-        session.remote_system_connected.connect(lambda: self.new_remote_connected(system.SystemName, session_id))
+        session.remote_system_connected.connect(lambda: self.new_remote_connected(system.systemName, session_id))
 
     @pyqtSlot()
     def new_remote_connected(self, name, session_id):
@@ -155,11 +155,11 @@ class RemoteClientWindow(QtWidgets.QWidget):
         updated_system = self.__systems_model[string_id]
 
         if updated_system is not None:
-            updated_system.SystemName = self.update_system_dialog.name_input.text()
-            updated_system.IpAddress = self.update_system_dialog.ip_input.text()
-            updated_system.UserId = self.update_system_dialog.user_id_input.text()
-            updated_system.UserName = self.update_system_dialog.user_name_input.text()
-            updated_system.Password = self.update_system_dialog.password_input.text()
+            updated_system.systemName = self.update_system_dialog.name_input.text()
+            updated_system.ipAddress = self.update_system_dialog.ip_input.text()
+            updated_system.userId = self.update_system_dialog.user_id_input.text()
+            updated_system.userName = self.update_system_dialog.user_name_input.text()
+            updated_system.password = self.update_system_dialog.password_input.text()
             self.__controller.update_remote_system(updated_system)
 
     @pyqtSlot()
@@ -172,7 +172,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         for system_id in self.__systems_model:
             system = self.__systems_model[system_id]
-            self.systems_list.addItem(system_id + ": " + system.SystemName)
+            self.systems_list.addItem(system_id + ": " + system.systemName)
 
     def systems_selection_changed(self):
         if self.systems_list.currentItem() is not None:

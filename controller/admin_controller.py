@@ -263,7 +263,7 @@ class AdminController:
                     .with_description(plugin_data["description"])\
                     .build()
 
-                plugins[plugin.Id] = plugin
+                plugins[plugin.id] = plugin
             self.__plugins_model.contents = plugins
 
     def add_plugin(self, name, version, key, description):
@@ -358,7 +358,7 @@ class AdminController:
                     .accessible_plugins(role_data.get("accessiblePlugins")) \
                     .build()
 
-                roles[role.Id] = role
+                roles[role.id] = role
             self.__roles_model.contents = roles
 
     def add_role(self, new_role):

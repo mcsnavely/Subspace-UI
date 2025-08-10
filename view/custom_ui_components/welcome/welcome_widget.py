@@ -34,10 +34,10 @@ class WelcomeWidget(QtWidgets.QWidget):
         welcome_assets = SessionFactory.instance().get_session(self.__session_id).welcome_asset_model.contents
         self.remote_content_window.clear()
 
-        welcome_assets.sort(key=lambda _asset: _asset.Sequence)
+        welcome_assets.sort(key=lambda _asset: _asset.sequence)
         complete_welcome_message = ""
         for asset in welcome_assets:
-            complete_welcome_message += asset.Content
+            complete_welcome_message += asset.content
 
         self.remote_content_window.setText(complete_welcome_message)
 

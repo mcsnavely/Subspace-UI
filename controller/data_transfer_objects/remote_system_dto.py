@@ -45,23 +45,23 @@ class SystemBuilder:
 
     def build(self):
         system = RemoteSystemDto()
-        system.AddressBookId = self.__addressbook_id
-        system.SystemName = self.__system_name
-        system.IpAddress = self.__ip_address
-        system.RemoteLoginId = self.__remote_login_id
-        system.UserId = self.__user_id
-        system.UserName = self.__user_name
-        system.Password = self.__password
+        system.addressBookId = self.__addressbook_id
+        system.systemName = self.__system_name
+        system.ipAddress = self.__ip_address
+        system.remoteLoginId = self.__remote_login_id
+        system.userId = self.__user_id
+        system.userName = self.__user_name
+        system.password = self.__password
         return system
 
 
 class RemoteSystemDto:
 
     def __init__(self):
-        self.AddressBookId = None
-        self.SystemName = ""
-        self.IpAddress = ""
-        self.RemoteLoginId = ""
-        self.UserId = ""
-        self.UserName = ""
-        self.Password = ""
+        self.addressBookId = None
+        self.systemName = ""
+        self.ipAddress = ""
+        self.remoteLoginId = ""
+        self.userId = ""
+        self.userName = ""
+        self.password = ""

@@ -55,12 +55,12 @@ class PluginsTab(QtWidgets.QWidget):
             self.plugins_table_widget.setRowCount(len(new_plugins))
             i = 0
             for id, plugin in new_plugins.items():
-                self.plugins_table_widget.setItem(i, 0, QTableWidgetItem(str(plugin.Id)))
+                self.plugins_table_widget.setItem(i, 0, QTableWidgetItem(str(plugin.id)))
                 self.plugins_table_widget.item(i, 0).setFlags(QtCore.Qt.ItemIsEnabled)
-                self.plugins_table_widget.setItem(i, 1, QTableWidgetItem(plugin.Name))
-                self.plugins_table_widget.setItem(i, 2, QTableWidgetItem(plugin.Version))
-                self.plugins_table_widget.setItem(i, 3, QTableWidgetItem(plugin.Key))
-                self.plugins_table_widget.setItem(i, 4, QTableWidgetItem(plugin.Description))
+                self.plugins_table_widget.setItem(i, 1, QTableWidgetItem(plugin.name))
+                self.plugins_table_widget.setItem(i, 2, QTableWidgetItem(plugin.version))
+                self.plugins_table_widget.setItem(i, 3, QTableWidgetItem(plugin.key))
+                self.plugins_table_widget.setItem(i, 4, QTableWidgetItem(plugin.description))
                 self.plugins_table_widget.setRowHeight(i, 10)
                 i += 1
 

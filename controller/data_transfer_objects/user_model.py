@@ -83,35 +83,35 @@ class UserBuilder:
 
     def build(self):
         user = User()
-        user.Id = self.__id
-        user.FirstName = self.__first_name
-        user.LastName = self.__last_name
+        user.id = self.__id
+        user.firstName = self.__first_name
+        user.lastName = self.__last_name
 
         # Do this only if a clear password was entered via ui --vv
         # if len(self.__password) > 0:
         #     user.PasswordHash = self._hash(self.__password.encode("utf-8"))
-        user.PasswordHash = self.__password
+        user.passwordHash = self.__password
 
-        user.IpAddress = self.__ip_address
-        user.FirstLogIn = self.__first_log_in
-        user.LastLogIn = self.__last_log_in
-        user.ExcludeFromLookup = self.__exclude_from_lookup
-        user.Banned = self.__banned
-        user.BlackListed = self.__black_listed
-        user.AssignedRoleIds = self.__assigned_role_ids
+        user.ipAddress = self.__ip_address
+        user.firstLogIn = self.__first_log_in
+        user.lastLogIn = self.__last_log_in
+        user.excludeFromLookup = self.__exclude_from_lookup
+        user.banned = self.__banned
+        user.blackListed = self.__black_listed
+        user.assignedRoleIds = self.__assigned_role_ids
         return user
 
 
 class User:
     def __init__(self):
-        self.Id = ""
-        self.FirstName = ""
-        self.LastName = ""
-        self.PasswordHash = ""
-        self.IpAddress = ""
-        self.FirstLogIn = ""
-        self.LastLogIn = ""
-        self.ExcludeFromLookup = False
-        self.Banned = False
-        self.BlackListed = False
-        self.AssignedRoleIds = []
+        self.id = ""
+        self.firstName = ""
+        self.lastName = ""
+        self.passwordHash = ""
+        self.ipAddress = ""
+        self.firstLogIn = ""
+        self.lastLogIn = ""
+        self.excludeFromLookup = False
+        self.banned = False
+        self.blackListed = False
+        self.assignedRoleIds = []

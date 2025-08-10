@@ -12,7 +12,7 @@ class PropertiesService(BaseService):
 
     def send_add_role(self, new_role):
         payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + new_role.Name + '","groupId":5,"groupName":"","value":"' + \
+                  '"id":0,"name":"' + new_role.name + '","groupId":5,"groupName":"","value":"' + \
                   base64.b64encode(json.dumps(new_role, default=lambda obj: obj.__dict__).encode("utf-8")) \
                       .decode("utf-8") + '"}]}'
 
@@ -22,7 +22,7 @@ class PropertiesService(BaseService):
 
     def send_update_role(self, updated_role):
         payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":' + updated_role.Id + ',"name":"' + updated_role.Name + \
+                  '"id":' + updated_role.id + ',"name":"' + updated_role.name + \
                   '","groupId":5,"groupName":"","value":"' + \
                   base64.b64encode(json.dumps(updated_role, default=lambda obj: obj.__dict__).encode("utf-8")) \
                       .decode("utf-8") + '"}]}'
@@ -81,7 +81,7 @@ class PropertiesService(BaseService):
 
     def send_add_user(self, new_user):
         payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + new_user.FirstName + "." + new_user.LastName + '","groupId":4,"groupName":"","value":"' + \
+                  '"id":0,"name":"' + new_user.firstName + "." + new_user.lastName + '","groupId":4,"groupName":"","value":"' + \
                   base64.b64encode(json.dumps(new_user, default=lambda obj: obj.__dict__).encode("utf-8")) \
                       .decode("utf-8") + '"}]}'
 
@@ -91,7 +91,7 @@ class PropertiesService(BaseService):
 
     def send_update_user(self, updated_user):
         payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":' + updated_user.Id + ',"name":"' + updated_user.FirstName + "." + updated_user.LastName + \
+                  '"id":' + updated_user.id + ',"name":"' + updated_user.firstName + "." + updated_user.lastName + \
                   '","groupId":4,"groupName":"","value":"' + \
                   base64.b64encode(json.dumps(updated_user, default=lambda obj: obj.__dict__).encode("utf-8")) \
                       .decode("utf-8") + '"}]}'

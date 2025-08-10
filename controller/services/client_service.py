@@ -13,10 +13,10 @@ class ClientService(BaseService):
         self._local_network.send_bytes(get_systems_message)
 
     def add_new_remote_system(self, new_remote_system) -> None:
-        payload = '{"systemName":"' + new_remote_system.SystemName + '","ipAddress":"' + new_remote_system.IpAddress + (
+        payload = '{"systemName":"' + new_remote_system.systemName + '","ipAddress":"' + new_remote_system.ipAddress + (
             '",'
-            '"userId":"') + new_remote_system.UserId + '", "username":"' + new_remote_system.UserName + ('", '
-                                                                                                         '"password":"' + new_remote_system.Password + '"}')
+            '"userId":"') + new_remote_system.userId + '", "username":"' + new_remote_system.userName + ('", '
+                                                                                                         '"password":"' + new_remote_system.password + '"}')
 
         add_system_message = MessageCreator.create_socket_message(
             "add_system", "AddressBookComponent", "ADD_ENTRY", payload)
@@ -30,13 +30,13 @@ class ClientService(BaseService):
         self._local_network.send_bytes(delete_system_message)
 
     def update_remote_system(self, updated_remote_system) -> None:
-        payload = ('{"remoteLoginId":' + str(updated_remote_system.RemoteLoginId) +
-                   ',"addressBookId":' + str(updated_remote_system.AddressBookId) +
-                   ',"systemName":"' + updated_remote_system.SystemName +
-                   '","ipAddress":"' + updated_remote_system.IpAddress + ('",'
-                                                                          '"userId":"') + updated_remote_system.UserId +
-                   '", "userName":"' + updated_remote_system.UserName + ('", '
-                                                                         '"password":"' + updated_remote_system.Password + '"}'))
+        payload = ('{"remoteLoginId":' + str(updated_remote_system.remoteLoginId) +
+                   ',"addressBookId":' + str(updated_remote_system.addressBookId) +
+                   ',"systemName":"' + updated_remote_system.systemName +
+                   '","ipAddress":"' + updated_remote_system.ipAddress + ('",'
+                                                                          '"userId":"') + updated_remote_system.userId +
+                   '", "userName":"' + updated_remote_system.userName + ('", '
+                                                                         '"password":"' + updated_remote_system.password + '"}'))
 
         update_system_message = MessageCreator.create_socket_message(
             "update_system", "AddressBookComponent", "UPDATE_ENTRY", payload)

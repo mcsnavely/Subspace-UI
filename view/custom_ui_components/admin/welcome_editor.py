@@ -94,7 +94,7 @@ class WelcomeEditWindow(QWidget):
         self.assets = SessionFactory.instance().get_session(self.__session_id).welcome_asset_model.contents
         self.welcome_selection_box.addItem("< New >")
         for asset in self.assets:
-            self.welcome_selection_box.addItem(asset.Id)
+            self.welcome_selection_box.addItem(asset.id)
         if self.is_add:
             self.is_add = False
             self.welcome_selection_box.setCurrentIndex(self.welcome_selection_box.count() - 1)
@@ -114,15 +114,15 @@ class WelcomeEditWindow(QWidget):
             return
         asset_id = int(self.welcome_selection_box.itemText(selected_index))
         for asset in self.assets:
-            if asset.Id == str(asset_id):
+            if asset.id == str(asset_id):
                 self.selected_asset = asset
-                self.welcome_content_type_selection_box.setCurrentIndex(int(self.selected_asset.Content_type)-1)
-                self.sequence_field.setText(str(self.selected_asset.Sequence))
-                if self.selected_asset.Content_type == 2:   # html
-                    self.welcome_content_preview.setHtml(self.selected_asset.Content)
+                self.welcome_content_type_selection_box.setCurrentIndex(int(self.selected_asset.content_type) - 1)
+                self.sequence_field.setText(str(self.selected_asset.sequence))
+                if self.selected_asset.content_type == 2:   # html
+                    self.welcome_content_preview.setHtml(self.selected_asset.content)
                 else:
-                    self.welcome_content_preview.setPlainText(self.selected_asset.Content)
-                self.welcome_content_edit.setPlainText(self.selected_asset.Content)
+                    self.welcome_content_preview.setPlainText(self.selected_asset.content)
+                self.welcome_content_edit.setPlainText(self.selected_asset.content)
                 break
 
     def submit_clicked(self) -> None:
@@ -132,10 +132,10 @@ class WelcomeEditWindow(QWidget):
                 str(self.welcome_content_type_selection_box.currentIndex()+1),
                 self.welcome_content_edit.toPlainText())
         else:
-            self.welcome_controller.update_welcome_asset(self.__session_id, self.selected_asset.Id,
-                self.sequence_field.text(),
-                str(self.welcome_content_type_selection_box.currentIndex()+1),
-                self.welcome_content_edit.toPlainText())
+            self.welcome_controller.update_welcome_asset(self.__session_id, self.selected_asset.id,
+                                                         self.sequence_field.text(),
+                                                         str(self.welcome_content_type_selection_box.currentIndex()+1),
+                                                         self.welcome_content_edit.toPlainText())
 
     def clear_clicked(self) -> None:
         self.welcome_content_edit.clear()
@@ -143,5 +143,5 @@ class WelcomeEditWindow(QWidget):
 
     def delete_clicked(self) -> None:
         if self.selected_asset is not None:
-            self.welcome_controller.delete_welcome_asset(self.__session_id, self.selected_asset.Id)
+            self.welcome_controller.delete_welcome_asset(self.__session_id, self.selected_asset.id)
 

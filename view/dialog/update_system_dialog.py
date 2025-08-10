@@ -76,21 +76,21 @@ class UpdateSystemDialog(QWidget):
         self.setLayout(vertical_layout_widget)
 
     def show(self) -> None:
-        self.name_input.setText(self.__system_to_update.SystemName)
-        self.ip_input.setText(self.__system_to_update.IpAddress)
-        self.user_id_input.setText(self.__system_to_update.UserId)
-        self.user_name_input.setText(self.__system_to_update.UserName)
-        self.password_input.setText(self.__system_to_update.Password)
+        self.name_input.setText(self.__system_to_update.systemName)
+        self.ip_input.setText(self.__system_to_update.ipAddress)
+        self.user_id_input.setText(self.__system_to_update.userId)
+        self.user_name_input.setText(self.__system_to_update.userName)
+        self.password_input.setText(self.__system_to_update.password)
         super().show()
 
     @pyqtSlot()
     def ok_pressed(self):
         changed = False
-        if self.password_input.text() != self.__system_to_update.Password or \
-                self.user_name_input.text() != self.__system_to_update.UserName or \
-                self.user_id_input.text() != self.__system_to_update.UserId or \
-                self.ip_input.text() != self.__system_to_update.IpAddress or \
-                self.name_input.text() != self.__system_to_update.SystemName:
+        if self.password_input.text() != self.__system_to_update.password or \
+                self.user_name_input.text() != self.__system_to_update.userName or \
+                self.user_id_input.text() != self.__system_to_update.userId or \
+                self.ip_input.text() != self.__system_to_update.ipAddress or \
+                self.name_input.text() != self.__system_to_update.systemName:
             changed = True
 
         if changed and len(self.ip_input.text()) > 0 and \

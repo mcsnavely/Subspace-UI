@@ -33,18 +33,18 @@ class PluginBuilder:
 
     def build(self):
         p = PlugIn()
-        p.Id = self.__id
-        p.Name = self.__name
-        p.Version = self.__version
-        p.Key = self.__key
-        p.Description = self.__description
+        p.id = self.__id
+        p.name = self.__name
+        p.version = self.__version
+        p.key = self.__key
+        p.description = self.__description
         return p
 
 
 class PlugIn:
     def __init__(self):
-        self.Id = ""
-        self.Name = ""
-        self.Version = ""
-        self.Key = ""
-        self.Description = ""
+        self.id = ""
+        self.name = ""
+        self.version = ""
+        self.key = ""
+        self.description = ""

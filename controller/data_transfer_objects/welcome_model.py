@@ -30,16 +30,16 @@ class WelcomeAssetBuilder:
 
     def build(self):
         asset = WelcomeAsset()
-        asset.Id = self.__id
-        asset.Sequence = self.__sequence
-        asset.Content_type = self.__content_type
-        asset.Content = self.__content
+        asset.id = self.__id
+        asset.sequence = self.__sequence
+        asset.content_type = self.__content_type
+        asset.content = self.__content
         return asset
 
 
 class WelcomeAsset:
     def __init__(self):
-        self.Id = ""
-        self.Sequence = ""
-        self.Content_type = ""
-        self.Content = ""
+        self.id = ""
+        self.sequence = ""
+        self.content_type = ""
+        self.content = ""

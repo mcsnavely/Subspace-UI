@@ -19,11 +19,11 @@ class TestPluginModel(unittest.TestCase):
             .build()
 
         self.assertIsNotNone(plugin)
-        self.assertEqual(plugin.Id, "")
-        self.assertEqual(plugin.Name, "")
-        self.assertEqual(plugin.Key, "")
-        self.assertEqual(plugin.Version, "")
-        self.assertEqual(plugin.Description, "")
+        self.assertEqual(plugin.id, "")
+        self.assertEqual(plugin.name, "")
+        self.assertEqual(plugin.key, "")
+        self.assertEqual(plugin.version, "")
+        self.assertEqual(plugin.description, "")
 
     def test_instantiate_build_with_data(self):
         plugin = PluginBuilder()\
@@ -35,11 +35,11 @@ class TestPluginModel(unittest.TestCase):
             .build()
 
         self.assertIsNotNone(plugin)
-        self.assertEqual(plugin.Id, "1")
-        self.assertEqual(plugin.Name, "super-chat")
-        self.assertEqual(plugin.Key, "123abc")
-        self.assertEqual(plugin.Version, "1.0.0")
-        self.assertEqual(plugin.Description, "a chat plug-in")
+        self.assertEqual(plugin.id, "1")
+        self.assertEqual(plugin.name, "super-chat")
+        self.assertEqual(plugin.key, "123abc")
+        self.assertEqual(plugin.version, "1.0.0")
+        self.assertEqual(plugin.description, "a chat plug-in")
 
     def test_instantiate_build_with_none(self):
         plugin = PluginBuilder()\
@@ -51,11 +51,11 @@ class TestPluginModel(unittest.TestCase):
             .build()
 
         self.assertIsNotNone(plugin)
-        self.assertEqual(plugin.Id, "")
-        self.assertEqual(plugin.Name, "")
-        self.assertEqual(plugin.Key, "")
-        self.assertEqual(plugin.Version, "")
-        self.assertEqual(plugin.Description, "")
+        self.assertEqual(plugin.id, "")
+        self.assertEqual(plugin.name, "")
+        self.assertEqual(plugin.key, "")
+        self.assertEqual(plugin.version, "")
+        self.assertEqual(plugin.description, "")
 
     if __name__ == "__main__":
         unittest.main()

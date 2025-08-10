@@ -119,46 +119,46 @@ class RoleBuilder:
 
     def build(self):
         role = Role()
-        role.Id = self.__id
-        role.Name = self.__name
-        role.Enabled = self.__enabled
-        role.DateCreated = self.__date_created
-        role.SuperAdmin = self.__super_admin
-        role.ViewProps = self.__view_props
-        role.EditProps = self.__edit_props
-        role.ViewFeeds = self.__view_feeds
-        role.SubscribeFeeds = self.__subscribe_feeds
-        role.ViewMessages = self.__view_messages
-        role.PostMessages = self.__post_messages
-        role.UserLookup = self.__user_lookup
-        role.AllPlugins = self.__all_plugins
-        role.ConnectRemotely = self.__connect_remotely
-        role.LimitConnTime = self.__limit_conn_time
-        role.MinutesLimit = self.__minutes_limit
-        role.LimitDailyConns = self.__limit_daily_conns
-        role.MaxDailyConns = self.__max_daily_conns
-        role.AccessiblePlugins = self.__accessible_plugins
+        role.id = self.__id
+        role.name = self.__name
+        role.enabled = self.__enabled
+        role.dateCreated = self.__date_created
+        role.superAdmin = self.__super_admin
+        role.viewProps = self.__view_props
+        role.editProps = self.__edit_props
+        role.viewFeeds = self.__view_feeds
+        role.subscribeFeeds = self.__subscribe_feeds
+        role.viewMessages = self.__view_messages
+        role.postMessages = self.__post_messages
+        role.userLookup = self.__user_lookup
+        role.allPlugins = self.__all_plugins
+        role.connectRemotely = self.__connect_remotely
+        role.limitConnTime = self.__limit_conn_time
+        role.minutesLimit = self.__minutes_limit
+        role.limitDailyConns = self.__limit_daily_conns
+        role.maxDailyConns = self.__max_daily_conns
+        role.accessiblePlugins = self.__accessible_plugins
         return role
 
 
 class Role:
     def __init__(self):
-        self.Id = ""
-        self.Name = ""
-        self.Enabled = ""
-        self.DateCreated = ""
-        self.SuperAdmin = False
-        self.ViewProps = False
-        self.EditProps = False
-        self.ViewFeeds = False
-        self.SubscribeFeeds = False
-        self.ViewMessages = False
-        self.PostMessages = False
-        self.UserLookup = False
-        self.AllPlugins = False
-        self.ConnectRemotely = False
-        self.LimitConnTime = False
-        self.MinutesLimit = ""
-        self.LimitDailyConns = False
-        self.MaxDailyConns = ""
-        self.AccessiblePlugins = []
+        self.id = ""
+        self.name = ""
+        self.enabled = ""
+        self.dateCreated = ""
+        self.superAdmin = False
+        self.viewProps = False
+        self.editProps = False
+        self.viewFeeds = False
+        self.subscribeFeeds = False
+        self.viewMessages = False
+        self.postMessages = False
+        self.userLookup = False
+        self.allPlugins = False
+        self.connectRemotely = False
+        self.limitConnTime = False
+        self.minutesLimit = ""
+        self.limitDailyConns = False
+        self.maxDailyConns = ""
+        self.accessiblePlugins = []

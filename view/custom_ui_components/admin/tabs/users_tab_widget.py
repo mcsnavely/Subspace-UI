@@ -229,8 +229,8 @@ class UsersTab(QtWidgets.QWidget):
                 print("removing role key " + key + " from all users")
                 if self.users is not None:
                     for user in self.users:
-                        if key in user.AssignedRoleIds:
-                            user.AssignedRoleIds.remove(key)
+                        if key in user.assignedRoleIds:
+                            user.assignedRoleIds.remove(key)
                             self.__controller.update_user(user)
 
         self.roles = new_roles
@@ -244,39 +244,39 @@ class UsersTab(QtWidgets.QWidget):
         selected_index = self.user_selection_box.currentIndex()
         selected_user = self.users[selected_index]
 
-        self.user_id_value_label.setText(selected_user.Id)
-        self.first_name_text.setPlainText(selected_user.FirstName)
-        self.last_name_text.setPlainText(selected_user.LastName)
-        self.ip_address_value_label.setText(selected_user.IpAddress)
-        self.password_hash_label.setText(selected_user.PasswordHash)
+        self.user_id_value_label.setText(selected_user.id)
+        self.first_name_text.setPlainText(selected_user.firstName)
+        self.last_name_text.setPlainText(selected_user.lastName)
+        self.ip_address_value_label.setText(selected_user.ipAddress)
+        self.password_hash_label.setText(selected_user.passwordHash)
 
         try:
             self.first_log_in_value_label.clear()
             self.last_log_in_value_label.clear()
-            if selected_user.FirstLogIn is not None and len(selected_user.FirstLogIn) > 0:
-                self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.FirstLogIn))))
-            if selected_user.LastLogIn is not None and len(selected_user.LastLogIn) > 0:
-                self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.LastLogIn))))
+            if selected_user.firstLogIn is not None and len(selected_user.firstLogIn) > 0:
+                self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.firstLogIn))))
+            if selected_user.lastLogIn is not None and len(selected_user.lastLogIn) > 0:
+                self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.lastLogIn))))
         except Exception as e:
             print(e)
 
-        self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.ExcludeFromLookup))
-        self.black_listed_checkbox.setChecked(bool(selected_user.BlackListed))
-        self.banned_checkbox.setChecked(bool(selected_user.Banned))
+        self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.excludeFromLookup))
+        self.black_listed_checkbox.setChecked(bool(selected_user.blackListed))
+        self.banned_checkbox.setChecked(bool(selected_user.banned))
 
         if self.roles is not None:
             self.assigned_roles_list.clear()
-            for role_id in selected_user.AssignedRoleIds:
+            for role_id in selected_user.assignedRoleIds:
                 new_item = QListWidgetItem()
                 if role_id in self.roles:
-                    new_item.setText(self.roles[role_id].Id + ": " + self.roles[role_id].Name)
+                    new_item.setText(self.roles[role_id].id + ": " + self.roles[role_id].name)
                 self.assigned_roles_list.addItem(new_item)
 
             self.unassigned_roles_list.clear()
             for key, value in self.roles.items():
-                if key not in selected_user.AssignedRoleIds:
+                if key not in selected_user.assignedRoleIds:
                     new_item = QListWidgetItem()
-                    new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
+                    new_item.setText(self.roles[key].id + ": " + self.roles[key].name)
                     self.unassigned_roles_list.addItem(new_item)
 
     def get_users(self):
@@ -288,7 +288,7 @@ class UsersTab(QtWidgets.QWidget):
         user_names = []
         if users is not None:
             for user in users:
-                user_names.append(user.Id + " : " + user.FirstName + " " + user.LastName)
+                user_names.append(user.id + " : " + user.firstName + " " + user.lastName)
 
             self.users = users
             self.user_selection_box.clear()
@@ -318,18 +318,18 @@ class UsersTab(QtWidgets.QWidget):
             self.unassigned_roles_list.clear()
             for key, value in self.roles.items():
                 new_item = QListWidgetItem()
-                new_item.setText(self.roles[key].Id + ": " + self.roles[key].Name)
+                new_item.setText(self.roles[key].id + ": " + self.roles[key].name)
                 self.unassigned_roles_list.addItem(new_item)
 
     def validate_user(self, user, is_new=False):
         errors = []
-        if len(user.FirstName) == 0:
+        if len(user.firstName) == 0:
             errors.append("First Name is required!")
-        if len(user.LastName) == 0:
+        if len(user.lastName) == 0:
             errors.append("Last Name is required!")
         if is_new and self.users is not None:
             for existing_user in self.users:
-                if existing_user.FirstName == user.FirstName and existing_user.LastName == user.LastName:
+                if existing_user.firstName == user.firstName and existing_user.lastName == user.lastName:
                     errors.append("First/last name already exists!")
         return errors
 
