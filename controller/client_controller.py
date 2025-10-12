@@ -90,13 +90,13 @@ class ClientController:
         if payload is not None:
             for i in range(len(payload)):
                 system = SystemBuilder() \
-                    .with_id(str(payload[i]["AddressBookId"])) \
-                    .with_name(payload[i]["SystemName"]) \
-                    .with_ip_address(payload[i]["IpAddress"]) \
-                    .with_remote_login_id(str(payload[i]["RemoteLoginId"])) \
-                    .with_user_id(payload[i]["UserId"]) \
-                    .with_user_name(payload[i]["UserName"]) \
-                    .with_password(payload[i]["Password"]) \
+                    .with_id(str(payload[i]["addressBookId"])) \
+                    .with_name(payload[i]["systemName"]) \
+                    .with_ip_address(payload[i]["ipAddress"]) \
+                    .with_remote_login_id(str(payload[i]["remoteLoginId"])) \
+                    .with_user_id(payload[i]["userId"]) \
+                    .with_user_name(payload[i]["userName"]) \
+                    .with_password(payload[i]["password"]) \
                     .build()
 
                 systems[system.addressBookId] = system

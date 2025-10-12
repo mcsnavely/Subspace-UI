@@ -92,9 +92,11 @@ class SocketMonitor:
                 listeners_to_remove.append(listener_to_remove)
 
         for message_to_remove in messages_to_remove:
-            self.__received_messages.remove(message_to_remove)
+            if message_to_remove in self.__received_messages:
+                self.__received_messages.remove(message_to_remove)
         for listener_to_remove in listeners_to_remove:
-            self.__transient_listeners.remove(listener_to_remove)
+            if listener_to_remove in self.__transient_listeners:
+                self.__transient_listeners.remove(listener_to_remove)
 
     def __deliver_message_to_listeners(self, message) -> bool:
         delete_me = False

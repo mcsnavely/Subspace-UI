@@ -51,7 +51,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before + 2)
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                                .having("targetAction", "MARK_NOTIFICATIONS")
+                                                                .having("targetAction", "MARK_NOTIFICATION")
                                                                 .build())
         assert widget.notif_window.text_area.toPlainText() == "Hi! Would you please grant access to your system?"
 
@@ -92,7 +92,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.notif_window.mark_unread_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before + 1)
         mark_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                                .having("targetAction", "MARK_NOTIFICATIONS")
+                                                                .having("targetAction", "MARK_NOTIFICATION")
                                                                 .build())
         assert len(widget.notif_window.text_area.toPlainText()) == 87
         assert len(mark_messages) == 1

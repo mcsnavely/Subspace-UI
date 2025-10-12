@@ -56,19 +56,19 @@ class AccessRequestView(BaseView):
         self.form_fields = []
         self.clearLayout(self.form_layout)
 
-        for row in self.__form_data["Fields"]:
-            if row["Type"] == 1 or row["Type"] == 3 or row["Type"] == 4 or row["Type"] == 5:  # string input
+        for row in self.__form_data["fields"]:
+            if row["type"] == 1 or row["type"] == 3 or row["type"] == 4 or row["type"] == 5:  # string input
                 form_input = QLineEdit(self)
-                form_input.setText(row["Value"])
-                self.form_layout.addRow(row["Name"], form_input)
+                form_input.setText(row["value"])
+                self.form_layout.addRow(row["name"], form_input)
                 self.form_fields.append(form_input)
-                if row["Pattern"] is not None and len(row["Pattern"]) > 0:
-                    validator = QRegExpValidator(QRegExp(row["Pattern"]), form_input)
+                if row["pattern"] is not None and len(row["pattern"]) > 0:
+                    validator = QRegExpValidator(QRegExp(row["pattern"]), form_input)
                     form_input.setValidator(validator)
-            elif row["Type"] == 2:  # test area
+            elif row["type"] == 2:  # test area
                 form_input = QPlainTextEdit(self)
-                form_input.setPlainText(row["Value"])
-                self.form_layout.addRow(row["Name"], form_input)
+                form_input.setPlainText(row["value"])
+                self.form_layout.addRow(row["name"], form_input)
                 self.form_fields.append(form_input)
 
     def clearLayout(self, layout: QLayout):
@@ -96,12 +96,12 @@ class AccessRequestView(BaseView):
         for field in self.form_fields:
             if isinstance(field, QLineEdit):
                 form_name_values.append(
-                    (self.__form_data["Fields"][i]["Name"], field.text(), self.__form_data["Fields"][i]["Type"],
-                     self.__form_data["Fields"][i]["Pattern"]))
+                    (self.__form_data["fields"][i]["name"], field.text(), self.__form_data["fields"][i]["type"],
+                     self.__form_data["fields"][i]["pattern"]))
             elif isinstance(field, QPlainTextEdit):
                 form_name_values.append(
-                    (self.__form_data["Fields"][i]["Name"], field.toPlainText(), self.__form_data["Fields"][i]["Type"],
-                     self.__form_data["Fields"][i]["Pattern"]))
+                    (self.__form_data["fields"][i]["name"], field.toPlainText(), self.__form_data["fields"][i]["type"],
+                     self.__form_data["fields"][i]["pattern"]))
             i += 1
         self._access_request_controller.submit_access_request(self._session_id, form_name_values)
 
@@ -112,11 +112,11 @@ class AccessRequestView(BaseView):
             self.setVisible(False)
         else:
             print(session.registration_form_model.error_message)
-            error_message = session.registration_form_model.error_message
+            error_message = str(session.registration_form_model.error_message)
             i = 0
 
-            for field_data in self.__form_data["Fields"]:
-                if error_message.find(field_data["Name"]) > -1:
+            for field_data in self.__form_data["fields"]:
+                if error_message.find(field_data["name"]) > -1:
                     self.form_fields[i].setFocus()
                     break
                 i += 1

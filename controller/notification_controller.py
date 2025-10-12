@@ -20,7 +20,7 @@ class NotificationController:
 
         self.__notif_service.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("targetAction", "MARK_NOTIFICATIONS")
+            .having("targetAction", "MARK_NOTIFICATION")
             .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
@@ -53,13 +53,13 @@ class NotificationController:
     # TODO: convert into a mapper
     def populate_notification_model(self, session_id: str, data):
         notifications = []
-        for notif in data:
+        for notif in data["notifications"]:
             n = NotificationBuilder()\
-                .with_id(notif["Id"])\
-                .with_unread(notif["Unread"])\
-                .with_message(notif["Message"])\
-                .with_subject(notif["Subject"])\
-                .with_from_name(notif["FromName"])\
+                .with_id(notif["id"])\
+                .with_unread(notif["unread"])\
+                .with_message(notif["message"])\
+                .with_subject(notif["subject"])\
+                .with_from_name(notif["fromUserId"])\
                 .build()
             notifications.append(n)
         SessionFactory.instance().get_session(session_id).notification_model.contents = notifications

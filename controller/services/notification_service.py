@@ -14,9 +14,9 @@ class NotificationService(BaseService):
         else:
             unread = "false"
 
-        payload = '{"notifications":[{"Id":'+str(notif_id)+',"toUserId":'+to_user_id+',"unread":'+unread+'}]}'
+        payload = '{"id":'+str(notif_id)+',"toUserId":'+to_user_id+',"unread":'+unread+'}'
         mark_notif_message = \
-            MessageCreator.create_socket_message(session_id, "NotificationComponent", "MARK_NOTIFICATIONS", payload)
+            MessageCreator.create_socket_message(session_id, "NotificationComponent", "MARK_NOTIFICATION", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(mark_notif_message)
 
     def send_request_notifications(self, session_id: str, user_id: str) -> None:
@@ -30,12 +30,12 @@ class NotificationService(BaseService):
         payload = '{"id":'+str(notif_id)+',"toUserId":'+user_id+'}'
 
         delete_notif_message = \
-            MessageCreator.create_socket_message("delete_notif", "NotificationComponent", "DELETE_USER_NOTIFICATION", payload)
+            MessageCreator.create_socket_message(session_id, "NotificationComponent", "DELETE_USER_NOTIFICATION", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(delete_notif_message)
 
     def send_request_access(self, session_id: str):
         access_request_message = \
-            MessageCreator.create_socket_message("delete_notif", "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
+            MessageCreator.create_socket_message(session_id, "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
         SessionFactory.instance().get_session(session_id).network.send_bytes(access_request_message)
 
     def send_access_notification_reviewed(self, session_id: str, notif_id, first_name, last_name, email, is_approved):

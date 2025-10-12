@@ -1,3 +1,4 @@
+import base64
 import json
 
 from controller.services.access_request_service import AccessRequestService
@@ -71,7 +72,7 @@ class AccessRequestController:
             session.registration_form_model.is_accepted = True
         else:
             print("error response code")
-            session.registration_form_model.error_message = resp["errorMessage"]
+            session.registration_form_model.error_message = base64.b64decode(resp["payload"])
             session.registration_form_model.is_accepted = False
 
     def request_access(self, session_id: str) -> None:
