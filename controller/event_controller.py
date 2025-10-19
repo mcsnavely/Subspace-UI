@@ -16,7 +16,7 @@ class EventController:
         self.__network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("processingKey", "no_reply")
-            .having("originator", "EventDispatchComponent")
+            .having("originator", "EventComponent")
             .having("targetAction", "send")
             .build(),
             self.received_event)
@@ -33,7 +33,7 @@ class EventController:
         payload = decode_and_parse(payload)
 
         for event_type_listener in self.__event_listeners:
-            if event_type_listener[EventController.EVENT_TYPE] == payload["EventType"]:
+            if event_type_listener[EventController.EVENT_TYPE] == payload["eventType"]:
                 event_type_listener[EventController.CALLBACK](payload)
 
 

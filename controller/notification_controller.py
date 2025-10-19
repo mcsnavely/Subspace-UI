@@ -1,9 +1,9 @@
+import base64
 import json
 
 from controller.data_transfer_objects.notification_model import NotificationBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
-from model.notification_model import NotificationModel
 from utils.utilities import decode_and_parse
 
 
@@ -46,7 +46,8 @@ class NotificationController:
         self.populate_notification_model(session_id, payload)
 
     def receive_events(self, session_id: str, events_dictionary):
-        data = events_dictionary["Data"]
+        data = events_dictionary["data"]
+        data = base64.b64decode(data)
         data = json.loads(data)
         self.populate_notification_model(session_id, data)
 

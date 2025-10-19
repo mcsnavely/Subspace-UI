@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QHBoxLayout
 
 from controller.services.welcome_service import WelcomeService
 from controller.welcome_controller import WelcomeController
+from utils.utilities import decode_and_parse
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
@@ -115,6 +116,13 @@ class UiMainWindow(object):
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
             print("NOTIFICATION EVENT PROCESSED!  ", payload_dict)
+
+            notifications_container = decode_and_parse(payload_dict["data"])
+            print("NOTIFICATION EVENT PARSED!  ", notifications_container)
+            if len(notifications_container["notifications"]) == 0:
+                print("Notifications are empty")
+                return
+
             if not self.notif_window.isVisible():
                 palette = QtGui.QPalette(self.notification_button.palette())
                 if self.__notification_default_color is None:
