@@ -94,9 +94,9 @@ class SearchTab(QtWidgets.QWidget):
 
         model = self.__client_controller.search_model.contents
         for i in range(0, len(model)):
-            for j in range(0, len(model[i]["MatchingIps"])):
-                new_item = SearchResultListItem(model[i]["RespondingIpAddress"], model[i]["RespondingSystemName"],
-                                                model[i]["MatchingIps"][j])
+            for j in range(0, len(model[i]["matchingIps"])):
+                new_item = SearchResultListItem(model[i]["respondingIpAddress"], model[i]["respondingSystemName"],
+                                                model[i]["matchingIps"][j])
                 items = [self.results_list.item(x) for x in range(self.results_list.count())]
                 if new_item not in items:
                     self.results_list.addItem(new_item)

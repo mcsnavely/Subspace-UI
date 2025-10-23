@@ -47,11 +47,11 @@ class ClientService(BaseService):
                    '"searchTerms":["'+search_for+'"]}')
 
         search_message = MessageCreator.create_socket_message(
-            "system_search", "SixDegreesComponent", "FIND_USER", payload)
+            "system_search", "SixDegreesSearch", "FIND_USER", payload)
         self._local_network.send_bytes(search_message)
 
     def get_updated_search_results(self) -> None:
         search_message = MessageCreator.create_socket_message_extended("",
-                                                                       "system_search", "SixDegreesComponent",
+                                                                       "system_search", "SixDegreesSearch",
                                                                        "FIND_USER_RESPONSE", "")
         self._local_network.send_bytes(search_message)
