@@ -1,3 +1,5 @@
+from time import sleep
+
 from PyQt5 import QtGui, Qt
 from pytestqt.qt_compat import qt_api
 
@@ -30,8 +32,8 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_2, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
         qtbot.waitUntil(lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)
 
         qtbot.mouseClick(widget.message_viewer.refresh_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
@@ -80,9 +82,11 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 0)
         qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
 
+        sleep(1)
         widget.message_viewer.tab_widget.setCurrentIndex(NetworkMessageViewer.FIELDS_TAB)
         qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.rowCount() > 0)
 
+        sleep(1)
         TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 3)
         qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentIndex() == NetworkMessageViewer.RAW_TAB)
 
@@ -95,6 +99,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
 
+        sleep(1)
         TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 3)
         qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
 
@@ -125,6 +130,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         widget.message_viewer.incoming_checkbox.setChecked(True)
         widget.message_viewer.incoming_checkbox_clicked()
+        sleep(1)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
 
         assert widget.message_viewer.incoming_checkbox.isChecked()
@@ -169,6 +175,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         assert not widget.message_viewer.match_req_resp_checkbox.isChecked()
         assert widget.message_viewer.decode_checkbox.isChecked()
 
+        sleep(1)
         widget.message_viewer.incoming_checkbox.setChecked(True)
         widget.message_viewer.incoming_checkbox_clicked()
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
@@ -197,6 +204,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
         server_good_logon.send_to_client('{"requestId": "567", "name": "Jose"}')
 
+        sleep(1)
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
         assert not widget.message_viewer.incoming_checkbox.isChecked()
@@ -257,6 +265,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
 
+        sleep(1)
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "SysOp")
         qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
@@ -290,6 +299,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        sleep(1)
         qtbot.keyClicks(widget.message_viewer.search_text, "responseCode")
         qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)

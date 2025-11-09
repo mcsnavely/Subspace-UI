@@ -1,83 +1,81 @@
-import base64
+SYSTEM_PROPS_RESPONSE = '{"properties":[{"id":1,"name":"SystemName","groupId":2,"groupName":"system",' \
+                        '"value":"Electric Gypsy"},{"id":2,"name":"SystemDescription","groupId":2,' \
+                        '"groupName":"system","value":"De-Centralize!"},{"id":3,"name":"SystemInfo",' \
+                        '"groupId":2,"groupName":"system","value":"mac pro"},{"id":4,"name":"SubspaceVersion",' \
+                        '"groupId":2,"groupName":"system","value":"0.1.0 alpha, April 2022"},{"id":5,' \
+                        '"name":"SystemBanner","groupId":2,"groupName":"system","value":""},{"id":6,' \
+                        '"name":"OwnerName","groupId":2,"groupName":"system","value":"jane owner"},{"id":15,' \
+                        '"name":"OwnerAvatar","groupId":2,"groupName":"system","value":" "}]}'
 
-SYSTEM_PROPS_RESPONSE = '{"Properties":[{"Id":1,"Name":"SystemName","GroupId":2,"GroupName":"system",' \
-                        '"Value":"Electric Gypsy"},{"Id":2,"Name":"SystemDescription","GroupId":2,' \
-                        '"GroupName":"system","Value":"De-Centralize!"},{"Id":3,"Name":"SystemInfo",' \
-                        '"GroupId":2,"GroupName":"system","Value":"mac pro"},{"Id":4,"Name":"SubspaceVersion",' \
-                        '"GroupId":2,"GroupName":"system","Value":"0.1.0 alpha, April 2022"},{"Id":5,' \
-                        '"Name":"SystemBanner","GroupId":2,"GroupName":"system","Value":""},{"Id":6,' \
-                        '"Name":"OwnerName","GroupId":2,"GroupName":"system","Value":"jane owner"},{"Id":15,' \
-                        '"Name":"OwnerAvatar","GroupId":2,"GroupName":"system","Value":" "}]}'
+ALL_REMOTE_SYSTEMS_RESPONSE = ('[{"addressBookId": 1, "systemName": "Blue Tile Lounge", "ipAddress": "127.0.0.1:800", '
+                               '"remoteLoginId": 1, "userId": "100", "userName": "Eileen Dover", "password": "abc"}, '
+                               '{"addressBookId": 2, "systemName": "Black Ice", "ipAddress": "127.0.0.1:801", '
+                               '"remoteLoginId": 2, "userId": "102", "userName": "Eileen Dover", "password": "abc"}, '
+                               '{"addressBookId": 3, "systemName": "Glorified Answering Machine", "ipAddress": "127.0.0.1:802", '
+                               '"remoteLoginId": 3, "userId": "103", "userName": "Eileen Dover", "password": "abc"}, '
+                               '{"addressBookId": 4, "systemName": "werwewe", "ipAddress": "wer", "remoteLoginId": 4, '
+                               '"userId": "wer", "userName": "wer", "password": "wer"}, {"addressBookId": 5, '
+                               '"systemName": "Spitfire", "ipAddress": "10.10.10.10", "remoteLoginId": 5, "userId": "abc", '
+                               '"userName": "def", "password": "ghi"}, {"addressBookId": 6, "systemName": "Castle Rock", '
+                               '"ipAddress": "10.01.10.01:123", "remoteLoginId": 6, "userId": "someyoungguy", '
+                               '"userName": "youngguy", "password": "creamofsomeyoungguy"}]')
 
-ALL_REMOTE_SYSTEMS_RESPONSE = ('[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", '
-                               '"RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, '
-                               '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", '
-                               '"RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, '
-                               '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", '
-                               '"RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}, '
-                               '{"AddressBookId": 4, "SystemName": "werwewe", "IpAddress": "wer", "RemoteLoginId": 4, '
-                               '"UserId": "wer", "UserName": "wer", "Password": "wer"}, {"AddressBookId": 5, '
-                               '"SystemName": "Spitfire", "IpAddress": "10.10.10.10", "RemoteLoginId": 5, "UserId": "abc", '
-                               '"UserName": "def", "Password": "ghi"}, {"AddressBookId": 6, "SystemName": "Castle Rock", '
-                               '"IpAddress": "10.01.10.01:123", "RemoteLoginId": 6, "UserId": "someyoungguy", '
-                               '"UserName": "youngguy", "Password": "creamofsomeyoungguy"}]')
+PLUGINS_RESPONSE = "{\"properties\":[{\"id\": 15, \"name\": \"Super Chat\", \"groupId\": 3, \"groupName\": \"plugins\", " \
+                   "\"value\": \"eyJ2ZXJzaW9uIjogIjEuMCIsICJrZXkiOiAiYWJjMTIzIiwgImRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
 
-PLUGINS_RESPONSE = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
-                   "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}]}"
+PLUGINS_RESPONSE_2 = "{\"properties\":[{\"id\": 15, \"name\": \"Super Chat\", \"groupId\": 3, \"groupName\": \"plugins\", " \
+                     "\"value\": \"eyJ2ZXJzaW9uIjogIjEuMCIsICJrZXkiOiAiYWJjMTIzIiwgImRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}, " \
+                     "{\"id\": 16, \"name\": \"Operation Overkill ][\", \"groupId\": 3, \"groupName\": \"plugins\", " \
+                     "\"value\": \"eyJ2ZXJzaW9uIjogIjAuOTc3IGJldGEiLCAia2V5IjogImFiYzEyMyIsICJkZXNjcmlwdGlvbiI6ICJ0ZXh0IFJQRyBnYW1lIn0K\"}]}"
 
-PLUGINS_RESPONSE_2 = "{\"Properties\":[{\"Id\": 15, \"Name\": \"Super Chat\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
-                     "\"Value\": \"eyJWZXJzaW9uIjogIjEuMCIsICJLZXkiOiAiYWJjMTIzIiwgIkRlc2NyaXB0aW9uIjogIkNoYXQgd2l0aCBhbnlvbmUifQo=\"}, " \
-                     "{\"Id\": 16, \"Name\": \"Operation Overkill ][\", \"GroupId\": 3, \"GroupName\": \"plugins\", " \
-                     "\"Value\": \"eyJWZXJzaW9uIjogIjAuOTc3IGJldGEiLCAiS2V5IjogImFiYzEyMyIsICJEZXNjcmlwdGlvbiI6ICJ0ZXh0IFJQRyBnYW1lIn0K\"}]}"
-
-ROLES_RESPONSE = "{\"Properties\": [{\"Id\": 9, \"Name\": \"SuperAdminRole\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                 "\"Value\": \"eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ==\"}, " \
-                 "{\"Id\": 28, \"Name\": \"Guest\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                 "\"Value\": \"eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ==\"}, " \
-                 "{\"Id\": 29, \"Name\": \"Registered User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                 "\"Value\": \"ICAgIHsiSWQiOiAiMjkiLCAiTmFtZSI6ICJSZWdpc3RlcmVkIFVzZXIiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIxMi8yMi8yMDIyLCAxOTo1Mzo0OSIsICJTdXBlckFkbWluIjogZmFsc2UsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogdHJ1ZSwgIlN1YnNjcmliZUZlZWRzIjogdHJ1ZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IHRydWUsICJNaW51dGVzTGltaXQiOiAiNjAiLCAiTGltaXREYWlseUNvbm5zIjogdHJ1ZSwgIk1heERhaWx5Q29ubnMiOiAiMyIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFsiMTUiXX0K\"}" \
+ROLES_RESPONSE = "{\"properties\": [{\"id\": 9, \"name\": \"SuperAdminRole\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                 "\"value\": \"eyJpZCI6ICI5IiwgIm5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiZW5hYmxlZCI6IHRydWUsICJkYXRlQ3JlYXRlZCI6ICIiLCAic3VwZXJBZG1pbiI6IHRydWUsICJ2aWV3UHJvcHMiOiBmYWxzZSwgImVkaXRQcm9wcyI6IGZhbHNlLCAidmlld0ZlZWRzIjogZmFsc2UsICJzdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAidmlld01lc3NhZ2VzIjogZmFsc2UsICJwb3N0TWVzc2FnZXMiOiBmYWxzZSwgInVzZXJMb29rdXAiOiBmYWxzZSwgImFsbFBsdWdpbnMiOiB0cnVlLCAiY29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgImxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIm1pbnV0ZXNMaW1pdCI6ICIiLCAibGltaXREYWlseUNvbm5zIjogZmFsc2UsICJtYXhEYWlseUNvbm5zIjogIiIsICJhY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQo=\"}, " \
+                 "{\"id\": 28, \"name\": \"Guest\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                 "\"value\": \"eyJpZCI6ICIyOCIsICJuYW1lIjogIkd1ZXN0IiwgImVuYWJsZWQiOiB0cnVlLCAiZGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAic3VwZXJBZG1pbiI6IGZhbHNlLCAidmlld1Byb3BzIjogZmFsc2UsICJlZGl0UHJvcHMiOiBmYWxzZSwgInZpZXdGZWVkcyI6IGZhbHNlLCAic3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgInZpZXdNZXNzYWdlcyI6IHRydWUsICJwb3N0TWVzc2FnZXMiOiB0cnVlLCAidXNlckxvb2t1cCI6IHRydWUsICJhbGxQbHVnaW5zIjogZmFsc2UsICJjb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAibGltaXRDb25uVGltZSI6IGZhbHNlLCAibWludXRlc0xpbWl0IjogIiIsICJsaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIm1heERhaWx5Q29ubnMiOiAiIiwgImFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQo=\"}, " \
+                 "{\"id\": 29, \"name\": \"Registered User\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                 "\"value\": \"eyJpZCI6ICIyOSIsICJuYW1lIjogIlJlZ2lzdGVyZWQgVXNlciIsICJlbmFibGVkIjogdHJ1ZSwgImRhdGVDcmVhdGVkIjogIjEyLzIyLzIwMjIsIDE5OjUzOjQ5IiwgInN1cGVyQWRtaW4iOiBmYWxzZSwgInZpZXdQcm9wcyI6IGZhbHNlLCAiZWRpdFByb3BzIjogZmFsc2UsICJ2aWV3RmVlZHMiOiB0cnVlLCAic3Vic2NyaWJlRmVlZHMiOiB0cnVlLCAidmlld01lc3NhZ2VzIjogdHJ1ZSwgInBvc3RNZXNzYWdlcyI6IHRydWUsICJ1c2VyTG9va3VwIjogdHJ1ZSwgImFsbFBsdWdpbnMiOiBmYWxzZSwgImNvbm5lY3RSZW1vdGVseSI6IHRydWUsICJsaW1pdENvbm5UaW1lIjogdHJ1ZSwgIm1pbnV0ZXNMaW1pdCI6ICI2MCIsICJsaW1pdERhaWx5Q29ubnMiOiB0cnVlLCAibWF4RGFpbHlDb25ucyI6ICIzIiwgImFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQo=\"}" \
                  "]}"
 
-ROLES_RESPONSE_2 = "{\"Properties\": [{\"Id\": 9, \"Name\": \"SuperAdminRole\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                   "\"Value\": \"eyJJZCI6ICI5IiwgIk5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiRW5hYmxlZCI6IHRydWUsICJEYXRlQ3JlYXRlZCI6ICIiLCAiU3VwZXJBZG1pbiI6IHRydWUsICJWaWV3UHJvcHMiOiBmYWxzZSwgIkVkaXRQcm9wcyI6IGZhbHNlLCAiVmlld0ZlZWRzIjogZmFsc2UsICJTdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAiVmlld01lc3NhZ2VzIjogZmFsc2UsICJQb3N0TWVzc2FnZXMiOiBmYWxzZSwgIlVzZXJMb29rdXAiOiBmYWxzZSwgIkFsbFBsdWdpbnMiOiB0cnVlLCAiQ29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgIkxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIk1pbnV0ZXNMaW1pdCI6ICIiLCAiTGltaXREYWlseUNvbm5zIjogZmFsc2UsICJNYXhEYWlseUNvbm5zIjogIiIsICJBY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQ==\"}, " \
-                   "{\"Id\": 28, \"Name\": \"Guest\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                   "\"Value\": \"eyJJZCI6ICIyOCIsICJOYW1lIjogIkd1ZXN0IiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IHRydWUsICJQb3N0TWVzc2FnZXMiOiB0cnVlLCAiVXNlckxvb2t1cCI6IHRydWUsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQ==\"}, " \
-                   "{\"Id\": 29, \"Name\": \"Registered User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                   "\"Value\": \"eyJJZCI6ICIzMCIsICJOYW1lIjogIkJhbm5lZCBVc2VyIiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IGZhbHNlLCAiUG9zdE1lc3NhZ2VzIjogZmFsc2UsICJVc2VyTG9va3VwIjogZmFsc2UsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}, " \
-                   "{\"Id\": 30, \"Name\": \"Banned User\", \"GroupId\": 5, \"GroupName\": \"roles\", " \
-                   "\"Value\": \"eyJJZCI6ICIzMCIsICJOYW1lIjogIkJhbm5lZCBVc2VyIiwgIkVuYWJsZWQiOiB0cnVlLCAiRGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAiU3VwZXJBZG1pbiI6IGZhbHNlLCAiVmlld1Byb3BzIjogZmFsc2UsICJFZGl0UHJvcHMiOiBmYWxzZSwgIlZpZXdGZWVkcyI6IGZhbHNlLCAiU3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgIlZpZXdNZXNzYWdlcyI6IGZhbHNlLCAiUG9zdE1lc3NhZ2VzIjogZmFsc2UsICJVc2VyTG9va3VwIjogZmFsc2UsICJBbGxQbHVnaW5zIjogZmFsc2UsICJDb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAiTGltaXRDb25uVGltZSI6IGZhbHNlLCAiTWludXRlc0xpbWl0IjogIiIsICJMaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIk1heERhaWx5Q29ubnMiOiAiIiwgIkFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}" \
+ROLES_RESPONSE_2 = "{\"properties\": [{\"id\": 9, \"name\": \"SuperAdminRole\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                   "\"value\": \"eyJpZCI6ICI5IiwgIm5hbWUiOiAiU3VwZXJBZG1pblJvbGUiLCAiZW5hYmxlZCI6IHRydWUsICJkYXRlQ3JlYXRlZCI6ICIiLCAic3VwZXJBZG1pbiI6IHRydWUsICJ2aWV3UHJvcHMiOiBmYWxzZSwgImVkaXRQcm9wcyI6IGZhbHNlLCAidmlld0ZlZWRzIjogZmFsc2UsICJzdWJzY3JpYmVGZWVkcyI6IGZhbHNlLCAidmlld01lc3NhZ2VzIjogZmFsc2UsICJwb3N0TWVzc2FnZXMiOiBmYWxzZSwgInVzZXJMb29rdXAiOiBmYWxzZSwgImFsbFBsdWdpbnMiOiB0cnVlLCAiY29ubmVjdFJlbW90ZWx5IjogdHJ1ZSwgImxpbWl0Q29ublRpbWUiOiBmYWxzZSwgIm1pbnV0ZXNMaW1pdCI6ICIiLCAibGltaXREYWlseUNvbm5zIjogZmFsc2UsICJtYXhEYWlseUNvbm5zIjogIiIsICJhY2Nlc3NpYmxlUGx1Z2lucyI6IFtdfQo=\"}, " \
+                   "{\"id\": 28, \"name\": \"Guest\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                   "\"value\": \"eyJpZCI6ICIyOCIsICJuYW1lIjogIkd1ZXN0IiwgImVuYWJsZWQiOiB0cnVlLCAiZGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6Mzk6MDAiLCAic3VwZXJBZG1pbiI6IGZhbHNlLCAidmlld1Byb3BzIjogZmFsc2UsICJlZGl0UHJvcHMiOiBmYWxzZSwgInZpZXdGZWVkcyI6IGZhbHNlLCAic3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgInZpZXdNZXNzYWdlcyI6IHRydWUsICJwb3N0TWVzc2FnZXMiOiB0cnVlLCAidXNlckxvb2t1cCI6IHRydWUsICJhbGxQbHVnaW5zIjogZmFsc2UsICJjb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAibGltaXRDb25uVGltZSI6IGZhbHNlLCAibWludXRlc0xpbWl0IjogIiIsICJsaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIm1heERhaWx5Q29ubnMiOiAiIiwgImFjY2Vzc2libGVQbHVnaW5zIjogWyIxNSJdfQo=\"}, " \
+                   "{\"id\": 29, \"name\": \"Registered User\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                   "\"value\": \"eyJpZCI6ICIzMCIsICJuYW1lIjogIkJhbm5lZCBVc2VyIiwgImVuYWJsZWQiOiB0cnVlLCAiZGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAic3VwZXJBZG1pbiI6IGZhbHNlLCAidmlld1Byb3BzIjogZmFsc2UsICJlZGl0UHJvcHMiOiBmYWxzZSwgInZpZXdGZWVkcyI6IGZhbHNlLCAic3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgInZpZXdNZXNzYWdlcyI6IGZhbHNlLCAicG9zdE1lc3NhZ2VzIjogZmFsc2UsICJ1c2VyTG9va3VwIjogZmFsc2UsICJhbGxQbHVnaW5zIjogZmFsc2UsICJjb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAibGltaXRDb25uVGltZSI6IGZhbHNlLCAibWludXRlc0xpbWl0IjogIiIsICJsaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIm1heERhaWx5Q29ubnMiOiAiIiwgImFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}, " \
+                   "{\"id\": 30, \"name\": \"Banned User\", \"groupId\": 5, \"groupName\": \"roles\", " \
+                   "\"value\": \"eyJpZCI6ICIzMCIsICJuYW1lIjogIkJhbm5lZCBVc2VyIiwgImVuYWJsZWQiOiB0cnVlLCAiZGF0ZUNyZWF0ZWQiOiAiMTIvMjIvMjAyMiwgMTk6NTM6NDkiLCAic3VwZXJBZG1pbiI6IGZhbHNlLCAidmlld1Byb3BzIjogZmFsc2UsICJlZGl0UHJvcHMiOiBmYWxzZSwgInZpZXdGZWVkcyI6IGZhbHNlLCAic3Vic2NyaWJlRmVlZHMiOiBmYWxzZSwgInZpZXdNZXNzYWdlcyI6IGZhbHNlLCAicG9zdE1lc3NhZ2VzIjogZmFsc2UsICJ1c2VyTG9va3VwIjogZmFsc2UsICJhbGxQbHVnaW5zIjogZmFsc2UsICJjb25uZWN0UmVtb3RlbHkiOiB0cnVlLCAibGltaXRDb25uVGltZSI6IGZhbHNlLCAibWludXRlc0xpbWl0IjogIiIsICJsaW1pdERhaWx5Q29ubnMiOiBmYWxzZSwgIm1heERhaWx5Q29ubnMiOiAiIiwgImFjY2Vzc2libGVQbHVnaW5zIjogW119Cg==\"}" \
                    "]}"
 
-USERS_RESPONSE = "{\"Properties\": [{\"Id\": 8, \"Name\": \"AdminGUI.User\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6IiIsIkZpcnN0TmFtZSI6IkFkbWluR1VJIiwiTGFzdE5hbWUiOiJVc2VyIiwiUGFzc3dvcmRIYXNoIjoiSEl2K2o0QWRlWFJjUmpIUW4vODJ5Q3FqZjhUTTVQeVVab1BYc3phMk1EST0iLCJJcEFkZHJlc3MiOiIxMjcuMC4wLjE6NTM2NjEiLCJGaXJzdExvZ0luIjoiMTY3MDY4NzIwOSIsIkxhc3RMb2dJbiI6IjE2NzE4MzQyNzIiLCJFeGNsdWRlRnJvbUxvb2t1cCI6dHJ1ZSwiQmFubmVkIjpmYWxzZSwiQmxhY2tMaXN0ZWQiOmZhbHNlLCJBc3NpZ25lZFJvbGVJZHMiOlsiOSJdfQ==\"}, " \
-                 "{\"Id\": 23, \"Name\": \"Test.User 3\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciAzIiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                 "{\"Id\": 24, \"Name\": \"Test.User 4\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA0IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                 "{\"Id\": 25, \"Name\": \"Test.User 5\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA1IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IHRydWUsICJCbGFja0xpc3RlZCI6IHRydWUsICJBc3NpZ25lZFJvbGVJZHMiOiBbXX0=\"}, " \
-                 "{\"Id\": 26, \"Name\": \"Test.User 6\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6ICIiLCAiRmlyc3ROYW1lIjogIlRlc3QiLCAiTGFzdE5hbWUiOiAiVXNlciA2IiwgIlBhc3N3b3JkSGFzaCI6ICIiLCAiSXBBZGRyZXNzIjogIiIsICJGaXJzdExvZ0luIjogIiIsICJMYXN0TG9nSW4iOiAiIiwgIkV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgIkJhbm5lZCI6IGZhbHNlLCAiQmxhY2tMaXN0ZWQiOiBmYWxzZSwgIkFzc2lnbmVkUm9sZUlkcyI6IFtdfQ==\"}, " \
-                 "{\"Id\": 27, \"Name\": \"Test.User 7\", \"GroupId\": 4, \"GroupName\": \"users\", " \
-                 "\"Value\": \"eyJJZCI6ICIyNyIsICJGaXJzdE5hbWUiOiAiVGVzdCIsICJMYXN0TmFtZSI6ICJVc2VyIDciLCAiUGFzc3dvcmRIYXNoIjogIiIsICJJcEFkZHJlc3MiOiAiIiwgIkZpcnN0TG9nSW4iOiAiIiwgIkxhc3RMb2dJbiI6ICIiLCAiRXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiQmFubmVkIjogZmFsc2UsICJCbGFja0xpc3RlZCI6IGZhbHNlLCAiQXNzaWduZWRSb2xlSWRzIjogW119\"}" \
+USERS_RESPONSE = "{\"properties\": [{\"id\": 8, \"name\": \"AdminGUI.User\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6IiIsImZpcnN0TmFtZSI6IkFkbWluR1VJIiwibGFzdE5hbWUiOiJVc2VyIiwicGFzc3dvcmRIYXNoIjoiSEl2K2o0QWRlWFJjUmpIUW4vODJ5Q3FqZjhUTTVQeVVab1BYc3phMk1EST0iLCJpcEFkZHJlc3MiOiIxMjcuMC4wLjE6NTM2NjEiLCJmaXJzdExvZ0luIjoiMTY3MDY4NzIwOSIsImxhc3RMb2dJbiI6IjE2NzE4MzQyNzIiLCJleGNsdWRlRnJvbUxvb2t1cCI6dHJ1ZSwiYmFubmVkIjpmYWxzZSwiYmxhY2tMaXN0ZWQiOmZhbHNlLCJhc3NpZ25lZFJvbGVJZHMiOlsiOSJdfQo=\"}, " \
+                 "{\"id\": 23, \"name\": \"Test.User 3\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6ICIiLCAiZmlyc3ROYW1lIjogIlRlc3QiLCAibGFzdE5hbWUiOiAiVXNlciAzIiwgInBhc3N3b3JkSGFzaCI6ICIiLCAiaXBBZGRyZXNzIjogIiIsICJmaXJzdExvZ0luIjogIiIsICJsYXN0TG9nSW4iOiAiIiwgImV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgImJhbm5lZCI6IHRydWUsICJibGFja0xpc3RlZCI6IHRydWUsICJhc3NpZ25lZFJvbGVJZHMiOiBbXX0K\"}, " \
+                 "{\"id\": 24, \"name\": \"Test.User 4\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6ICIiLCAiZmlyc3ROYW1lIjogIlRlc3QiLCAibGFzdE5hbWUiOiAiVXNlciA0IiwgInBhc3N3b3JkSGFzaCI6ICIiLCAiaXBBZGRyZXNzIjogIiIsICJmaXJzdExvZ0luIjogIiIsICJsYXN0TG9nSW4iOiAiIiwgImV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgImJhbm5lZCI6IHRydWUsICJibGFja0xpc3RlZCI6IHRydWUsICJhc3NpZ25lZFJvbGVJZHMiOiBbXX0K\"}, " \
+                 "{\"id\": 25, \"name\": \"Test.User 5\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6ICIiLCAiZmlyc3ROYW1lIjogIlRlc3QiLCAibGFzdE5hbWUiOiAiVXNlciA1IiwgInBhc3N3b3JkSGFzaCI6ICIiLCAiaXBBZGRyZXNzIjogIiIsICJmaXJzdExvZ0luIjogIiIsICJsYXN0TG9nSW4iOiAiIiwgImV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgImJhbm5lZCI6IHRydWUsICJibGFja0xpc3RlZCI6IHRydWUsICJhc3NpZ25lZFJvbGVJZHMiOiBbXX0K\"}, " \
+                 "{\"id\": 26, \"name\": \"Test.User 6\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6ICIiLCAiZmlyc3ROYW1lIjogIlRlc3QiLCAibGFzdE5hbWUiOiAiVXNlciA2IiwgInBhc3N3b3JkSGFzaCI6ICIiLCAiaXBBZGRyZXNzIjogIiIsICJmaXJzdExvZ0luIjogIiIsICJsYXN0TG9nSW4iOiAiIiwgImV4Y2x1ZGVGcm9tTG9va3VwIjogdHJ1ZSwgImJhbm5lZCI6IGZhbHNlLCAiYmxhY2tMaXN0ZWQiOiBmYWxzZSwgImFzc2lnbmVkUm9sZUlkcyI6IFtdfQo=\"}, " \
+                 "{\"id\": 27, \"name\": \"Test.User 7\", \"groupId\": 4, \"groupName\": \"users\", " \
+                 "\"value\": \"eyJpZCI6ICIyNyIsICJmaXJzdE5hbWUiOiAiVGVzdCIsICJsYXN0TmFtZSI6ICJVc2VyIDciLCAicGFzc3dvcmRIYXNoIjogIiIsICJpcEFkZHJlc3MiOiAiIiwgImZpcnN0TG9nSW4iOiAiIiwgImxhc3RMb2dJbiI6ICIiLCAiZXhjbHVkZUZyb21Mb29rdXAiOiB0cnVlLCAiYmFubmVkIjogZmFsc2UsICJibGFja0xpc3RlZCI6IGZhbHNlLCAiYXNzaWduZWRSb2xlSWRzIjogW119Cg==\"}" \
                  "]}"
 
-NOTIFICATION_EVENT = '{"EventType":"NOTIFICATIONS","Data":"[{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}]"}'
+NOTIFICATION_EVENT = '{"eventType":"NOTIFICATIONS","data": { "notifications": [{"id":1,"subject":"Test Subject","message":"Hello World!","unread":true,"fromUserId":"Joe.Schmoe"}]}}'
 
-NOTIFICATION_EVENT_2 = '{"EventType":"NOTIFICATIONS","Data":"[' \
-                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"Hello World!\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"},' \
-                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"Hi! Would you please grant access to your system?\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"},' \
-                       '{\\"Id\\":3,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"EncodedObject:eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiJhYmMiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiJkZWYiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiZ2hpQGdtYWlsLmNvbSIsIlR5cGUiOjUsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsiTmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJWYWx1ZSI6ImprbCIsIlR5cGUiOjIsIlBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBcXCFcXChcXClcXF5cXCRcXCdAXFwlXFxcdTAwMjZcXCpdKiQifV19\\",\\"Unread\\":true,\\"FromName\\":\\"AdminGUI.User\\"}' \
-                       ']"}'
+NOTIFICATION_EVENT_2 = '{"eventType":"NOTIFICATIONS","data": { "notifications": [' \
+                       '{"id":1,"subject":"Test Subject","message":"Hello World!","unread":true,"fromUserId":"Joe.Schmoe"},' \
+                       '{"id":2,"subject":"Request for Access","message":"Hi! Would you please grant access to your system?","unread":true,"fromUserId":"Joe.Schmoe"},' \
+                       '{"id":3,"subject":"Request for Access","message":"EncodedObject:eyJmb3JtIjp7ImZpZWxkcyI6W3sibmFtZSI6IkZpcnN0IE5hbWUiLCJ2YWx1ZSI6ImFhYSIsInR5cGUiOjEsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBdezIsNTB9JCJ9LHsibmFtZSI6Ikxhc3QgTmFtZSIsInZhbHVlIjoiYmJiIiwidHlwZSI6MSwicGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIF17Miw1MH0kIn0seyJuYW1lIjoiZU1haWwgQWRkcmVzcyIsInZhbHVlIjoibWNzbmF2ZWx5QGdtYWlsLmNvbSIsInR5cGUiOjUsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsibmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJ2YWx1ZSI6IiIsInR5cGUiOjIsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBcXCFcXChcXClcXF5cXCRcXCdAXFwlXFwmXFwqXSokIn1dfX0=","unread":true,"fromUserId":"AdminGUI.User"}' \
+                       '] } }'
 
-NOTIFICATION_EVENT_3 = '{"EventType":"NOTIFICATIONS","Data":"[' \
-                       '{\\"Id\\":1,\\"Subject\\":\\"Test Subject\\",\\"Message\\":\\"First Name: Jim\\\\n\\\\nLast Name: Smyth\\\\n\\\\neMail Address: j.smyth@example.com\\\\n\\\\nMessage; Testing\\",\\"Unread\\":false,\\"FromName\\":\\"Joe.Schmoe\\"},' \
-                       '{\\"Id\\":2,\\"Subject\\":\\"Request for Access\\",\\"Message\\":\\"First Name: Jim\\\\n\\\\nLast Name: Smyth\\\\n\\\\neMail Address: j.smyth@example.com\\\\n\\\\nMessage; Testing\\",\\"Unread\\":true,\\"FromName\\":\\"Joe.Schmoe\\"}' \
-                       ']"}'
+NOTIFICATION_EVENT_3 = '{"eventType":"NOTIFICATIONS","data": { "notifications": [' \
+                       '{"id":1,"subject":"Test Subject","message":"First Name: Jim\\n\\nLast Name: Smyth\\n\\neMail Address: j.smyth@example.com\\n\\nMessage; Testing","unread":false,"fromUserId":"Joe.Schmoe"},' \
+                       '{"id":2,"subject":"Request for Access","message":"First Name: Jim\\n\\nLast Name: Smyth\\n\\neMail Address: j.smyth@example.com\\n\\nMessage; Testing","unread":true,"fromUserId":"Joe.Schmoe"}' \
+                       '] } }'
 
 ACCESS_FORM_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
                        '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"REQUEST_REGISTRATION_FORM","payloadType":0,' \
-                       '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
+                       '"payload":"eyJmaWVsZHMiOlt7Im5hbWUiOiJGaXJzdCBOYW1lIiwidmFsdWUiOiIiLCJ0eXBlIjoxLCJwYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cXyBdKiQifSx7Im5hbWUiOiJMYXN0IE5hbWUiLCJ2YWx1ZSI6IiIsInR5cGUiOjEsInBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIF0qJCJ9LHsibmFtZSI6ImVNYWlsIEFkZHJlc3MiLCJ2YWx1ZSI6IiIsInR5cGUiOjUsInBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfXSpbYS16QS1aXGRcLV1AW2EtekEtWlxkXStcLmNvbXxlZHV8YXBwfG5ldCQifSx7Im5hbWUiOiJOb3RlIHRvIFN5c09wIiwidmFsdWUiOiIiLCJ0eXBlIjoyLCJwYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cXyBcIVwoXClcXlwkQFwlXCZcKl0qJCJ9XX0K",' \
                        '"responseCode":"OK","errorMessage":""}'
 
 ACCESS_FORM_ACCEPTED = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
@@ -90,18 +88,18 @@ ACCESS_FORM_REJECTED = '{"originalRequestId":"","requestId":"test_4","processing
 
 ENCODED_PAYLOAD_RESPONSE = '{"originalRequestId":"","requestId":"test_4","processingKey":"","originator":"AdminComponent","originatorType":0,' \
                        '"targetType":1,"targetKey":"127.0.0.1:55028","targetAction":"TEST_RESPONSE","payloadType":0,' \
-                       '"payload":"eyJGaWVsZHMiOlt7Ik5hbWUiOiJGaXJzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiTGFzdCBOYW1lIiwiVmFsdWUiOiIiLCJUeXBlIjoxLCJQYXR0ZXJuIjoiXlthLXpBLVpcXGRcXC5cXC1cXF8gXSokIn0seyJOYW1lIjoiZU1haWwgQWRkcmVzcyIsIlZhbHVlIjoiIiwiVHlwZSI6NSwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfXSpbYS16QS1aXFxkXFwtXUBbYS16QS1aXFxkXStcXC5jb218ZWR1fGFwcHxuZXQkIn0seyJOYW1lIjoiTm90ZSB0byBTeXNPcCIsIlZhbHVlIjoiIiwiVHlwZSI6MiwiUGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIFxcIVxcKFxcKVxcXlxcJFxcJ0BcXCVcXFx1MDAyNlxcKl0qJCJ9XX0=",' \
+                       '"payload":"eyJmaWVsZHMiOlt7Im5hbWUiOiJGaXJzdCBOYW1lIiwidmFsdWUiOiIiLCJ0eXBlIjoxLCJwYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cXyBdKiQifSx7Im5hbWUiOiJMYXN0IE5hbWUiLCJ2YWx1ZSI6IiIsInR5cGUiOjEsInBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfIF0qJCJ9LHsibmFtZSI6ImVNYWlsIEFkZHJlc3MiLCJ2YWx1ZSI6IiIsInR5cGUiOjUsInBhdHRlcm4iOiJeW2EtekEtWlxkXC5cLVxfXSpbYS16QS1aXGRcLV1AW2EtekEtWlxkXStcLmNvbXxlZHV8YXBwfG5ldCQifSx7Im5hbWUiOiJOb3RlIHRvIFN5c09wIiwidmFsdWUiOiIiLCJ0eXBlIjoyLCJwYXR0ZXJuIjoiXlthLXpBLVpcZFwuXC1cXyBcIVwoXClcXlwkQFwlXCZcKl0qJCJ9XX0K",' \
                        '"responseCode":"OK","errorMessage":""}'
 
-REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"AddressBookId": 1, "SystemName": "Blue Tile Lounge", "IpAddress": "127.0.0.1:800", "RemoteLoginId": 1, "UserId": "100", "UserName": "Eileen Dover", "Password": "abc"}, ' \
-                             '{"AddressBookId": 2, "SystemName": "Black Ice", "IpAddress": "127.0.0.1:801", "RemoteLoginId": 2, "UserId": "102", "UserName": "Eileen Dover", "Password": "abc"}, ' \
-                             '{"AddressBookId": 3, "SystemName": "Glorified Answering Machine", "IpAddress": "127.0.0.1:802", "RemoteLoginId": 3, "UserId": "103", "UserName": "Eileen Dover", "Password": "abc"}]'
+REMOTE_ALL_SYSTEMS_PAYLOAD = '[{"addressBookId": 1, "systemName": "Blue Tile Lounge", "ipAddress": "127.0.0.1:800", "remoteLoginId": 1, "userId": "100", "userName": "Eileen Dover", "password": "abc"}, ' \
+                             '{"addressBookId": 2, "systemName": "Black Ice", "ipAddress": "127.0.0.1:801", "remoteLoginId": 2, "userId": "102", "userName": "Eileen Dover", "password": "abc"}, ' \
+                             '{"addressBookId": 3, "systemName": "Glorified Answering Machine", "ipAddress": "127.0.0.1:802", "remoteLoginId": 3, "userId": "103", "userName": "Eileen Dover", "password": "abc"}]'
 
-WELCOME_ALL_ASSETS_PAYLOAD = '[{"Id":1,"Sequence":1,"ContentType":1,"Content":"RWxlY3RyaWMgR3lwc3kK"},{"Id":2,"Sequence":2,"ContentType":1,"Content":"U3lzdGVtIEluZm8K"}]'
+WELCOME_ALL_ASSETS_PAYLOAD = '[{"id":1,"sequence":1,"contentType":1,"content":"RWxlY3RyaWMgR3lwc3kK"},{"id":2,"sequence":2,"contentType":1,"content":"U3lzdGVtIEluZm8K"}]'
 
-USER_SEARCH_SINGLE_RESPONSE = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1"]}'
+USER_SEARCH_SINGLE_RESPONSE = '{"respondingIpAddress":"","respondingSystemName":"","matchingIps":["AdminGUI,User:10.0.0.1"]}'
 
-USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"RespondingIpAddress":"","RespondingSystemName":"","MatchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'
+USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"respondingIpAddress":"","respondingSystemName":"","matchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'
 
-AVAILABLE_SERVICES_PAYLOAD = '{"AvailableServices":[{"Id":1,"ComponentName":"SixDegreesComponent","TargetAction":"FIND_USER","Description":"Search for users across known systems."}]}'
+AVAILABLE_SERVICES_PAYLOAD = '{"availableServices":[{"id":1,"componentName":"SixDegreesComponent","targetAction":"FIND_USER","description":"Search for users across known systems."}]}'
 

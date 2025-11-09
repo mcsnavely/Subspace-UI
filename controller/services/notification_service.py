@@ -20,7 +20,7 @@ class NotificationService(BaseService):
         SessionFactory.instance().get_session(session_id).network.send_bytes(mark_notif_message)
 
     def send_request_notifications(self, session_id: str, user_id: str) -> None:
-        print("Send request for notifications called with session_id", session_id)
+        print(f"Send request for notifications called with {session_id}, {user_id}")
         payload = '{ "toUserId": '+user_id+' }'
         get_notif_message = \
             MessageCreator.create_socket_message(session_id, "NotificationComponent", "GET_NOTIFICATIONS_FOR_USER", payload)

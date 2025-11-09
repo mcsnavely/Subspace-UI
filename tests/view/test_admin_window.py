@@ -1,6 +1,5 @@
 import base64
 import json
-from time import sleep
 
 from PyQt5.QtWidgets import qApp
 from flaky import flaky
@@ -75,11 +74,11 @@ class TestAdminWindow(BaseServerTestWithUi):
         update_payload = update_payload.decode("utf-8")
         update_payload = json.loads(update_payload)
 
-        assert len(update_payload["Properties"]) == 4
-        assert "Blue Tile Lounge" in update_payload["Properties"][0]["Value"]
-        assert "new description" in update_payload["Properties"][1]["Value"]
-        assert "TRS-80" in update_payload["Properties"][2]["Value"]
-        assert "bare root" in update_payload["Properties"][3]["Value"]
+        assert len(update_payload["properties"]) == 4
+        assert "Blue Tile Lounge" in update_payload["properties"][0]["value"]
+        assert "new description" in update_payload["properties"][1]["value"]
+        assert "TRS-80" in update_payload["properties"][2]["value"]
+        assert "bare root" in update_payload["properties"][3]["value"]
 
     def test_props_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -113,7 +112,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Value"] == "x"
+        assert payload["properties"][0]["value"] == "x"
 
     def test_props_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -136,7 +135,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "OwnerName"
+        assert payload["properties"][0]["name"] == "OwnerName"
 
     def test_props_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -164,8 +163,8 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(add_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "acme"
-        assert payload["Properties"][0]["Value"] == "various explosives"
+        assert payload["properties"][0]["name"] == "acme"
+        assert payload["properties"][0]["value"] == "various explosives"
         assert not widget.admin_window.tab_widget.currentWidget().add_property_dialog.isVisible()
 
     def test_props_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
@@ -221,7 +220,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "a"
+        assert payload["properties"][0]["name"] == "a"
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
                                      version="1.0", key="abc123", description="Chat with anyone")
@@ -248,9 +247,9 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Key"] == "a"
+        assert payload_value["key"] == "a"
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
                                      name="Super Chat", version="1.0", description="Chat with anyone")
@@ -277,9 +276,9 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Version"] == "a"
+        assert payload_value["version"] == "a"
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
                                      name="Super Chat", key="abc123", description="Chat with anyone")
@@ -305,9 +304,9 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Description"] == "a"
+        assert payload_value["description"] == "a"
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
                                      name="Super Chat", version="1.0", key="abc123")
@@ -339,8 +338,8 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert len(payload["Properties"]) == 1
-        assert payload["Properties"][0]["Name"] == "Super Chat"
+        assert len(payload["properties"]) == 1
+        assert payload["properties"][0]["name"] == "Super Chat"
 
     def test_plugins_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -373,13 +372,13 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(add_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Food Fight"
+        assert payload["properties"][0]["name"] == "Food Fight"
 
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Version"] == "0.96 beta"
-        assert payload_value["Key"] == "def456"
-        assert payload_value["Description"] == "Text-based food fight game"
+        assert payload_value["version"] == "0.96 beta"
+        assert payload_value["key"] == "def456"
+        assert payload_value["description"] == "Text-based food fight game"
         assert not widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.isVisible()
 
     def test_plugins_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
@@ -442,7 +441,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Id"] == 23
+        assert payload["properties"][0]["id"] == 23
 
     def test_users_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
@@ -481,20 +480,20 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Ben.Dover"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "Ben.Dover"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Id"] == "23"
-        assert payload_value["FirstName"] == "Ben"
-        assert payload_value["LastName"] == "Dover"
-        assert payload_value["PasswordHash"] == ""
-        assert payload_value["IpAddress"] == ""
-        assert payload_value["FirstLogIn"] == ""
-        assert payload_value["LastLogIn"] == ""
-        assert not payload_value["ExcludeFromLookup"]
-        assert payload_value["Banned"]
-        assert payload_value["BlackListed"]
-        assert payload_value["AssignedRoleIds"][0] == "9"
+        assert payload_value["id"] == "23"
+        assert payload_value["firstName"] == "Ben"
+        assert payload_value["lastName"] == "Dover"
+        assert payload_value["passwordHash"] == ""
+        assert payload_value["ipAddress"] == ""
+        assert payload_value["firstLogIn"] == ""
+        assert payload_value["lastLogIn"] == ""
+        assert not payload_value["excludeFromLookup"]
+        assert payload_value["banned"]
+        assert payload_value["blackListed"]
+        assert payload_value["assignedRoleIds"][0] == "9"
 
     def test_users_modify_remove_role(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
@@ -530,22 +529,22 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "AdminGUI.User"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "AdminGUI.User"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert payload_value["Id"] == "8"
-        assert payload_value["FirstName"] == "AdminGUI"
-        assert payload_value["LastName"] == "User"
-        assert payload_value["PasswordHash"] != ""
-        assert len(payload_value["IpAddress"]) > 0
-        assert len(payload_value["FirstLogIn"]) > 0
-        assert len(payload_value["LastLogIn"]) > 0
-        assert payload_value["ExcludeFromLookup"]
-        assert not payload_value["Banned"]
-        assert not payload_value["BlackListed"]
+        assert payload_value["id"] == "8"
+        assert payload_value["firstName"] == "AdminGUI"
+        assert payload_value["lastName"] == "User"
+        assert payload_value["passwordHash"] != ""
+        assert len(payload_value["ipAddress"]) > 0
+        assert len(payload_value["firstLogIn"]) > 0
+        assert len(payload_value["lastLogIn"]) > 0
+        assert payload_value["excludeFromLookup"]
+        assert not payload_value["banned"]
+        assert not payload_value["blackListed"]
 
         # the above values were the original values... the only change is the role ids
-        assert len(payload_value["AssignedRoleIds"]) == 0
+        assert len(payload_value["assignedRoleIds"]) == 0
 
     def test_users_add(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
@@ -583,21 +582,21 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Johnny.Silverhand"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "Johnny.Silverhand"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert len(payload_value["Id"]) == 0
-        assert payload_value["FirstName"] == "Johnny"
-        assert payload_value["LastName"] == "Silverhand"
-        assert payload_value["PasswordHash"] == ""
-        assert len(payload_value["IpAddress"]) == 0
-        assert len(payload_value["FirstLogIn"]) == 0
-        assert len(payload_value["LastLogIn"]) == 0
-        assert payload_value["ExcludeFromLookup"]
-        assert not payload_value["Banned"]
-        assert not payload_value["BlackListed"]
-        assert len(payload_value["AssignedRoleIds"]) == 1
-        assert payload_value["AssignedRoleIds"][0] == "9"
+        assert len(payload_value["id"]) == 0
+        assert payload_value["firstName"] == "Johnny"
+        assert payload_value["lastName"] == "Silverhand"
+        assert payload_value["passwordHash"] == ""
+        assert len(payload_value["ipAddress"]) == 0
+        assert len(payload_value["firstLogIn"]) == 0
+        assert len(payload_value["lastLogIn"]) == 0
+        assert payload_value["excludeFromLookup"]
+        assert not payload_value["banned"]
+        assert not payload_value["blackListed"]
+        assert len(payload_value["assignedRoleIds"]) == 1
+        assert payload_value["assignedRoleIds"][0] == "9"
 
     def test_roles_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
@@ -646,7 +645,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Registered User"
+        assert payload["properties"][0]["name"] == "Registered User"
 
     def test_roles_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
@@ -726,30 +725,30 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "SuperAdminRole"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "SuperAdminRole"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
 
-        assert payload_value["Id"] == "9"
-        assert payload_value["Name"] == "SuperAdminRole"
-        assert not payload_value["Enabled"]
-        assert payload_value["DateCreated"] == ""
-        assert not payload_value["SuperAdmin"]
-        assert payload_value["ViewProps"]
-        assert payload_value["EditProps"]
-        assert payload_value["ViewFeeds"]
-        assert payload_value["SubscribeFeeds"]
-        assert payload_value["ViewMessages"]
-        assert payload_value["PostMessages"]
-        assert payload_value["UserLookup"]
-        assert not payload_value["AllPlugins"]
-        assert not payload_value["ConnectRemotely"]
-        assert payload_value["LimitConnTime"]
-        assert payload_value["MinutesLimit"] == "100"
-        assert payload_value["LimitDailyConns"]
-        assert payload_value["MaxDailyConns"] == "5"
-        assert len(payload_value["AccessiblePlugins"]) == 1
-        assert payload_value["AccessiblePlugins"][0] == "15"
+        assert payload_value["id"] == "9"
+        assert payload_value["name"] == "SuperAdminRole"
+        assert not payload_value["enabled"]
+        assert payload_value["dateCreated"] == ""
+        assert not payload_value["superAdmin"]
+        assert payload_value["viewProps"]
+        assert payload_value["editProps"]
+        assert payload_value["viewFeeds"]
+        assert payload_value["subscribeFeeds"]
+        assert payload_value["viewMessages"]
+        assert payload_value["postMessages"]
+        assert payload_value["userLookup"]
+        assert not payload_value["allPlugins"]
+        assert not payload_value["connectRemotely"]
+        assert payload_value["limitConnTime"]
+        assert payload_value["minutesLimit"] == "100"
+        assert payload_value["limitDailyConns"]
+        assert payload_value["maxDailyConns"] == "5"
+        assert len(payload_value["accessiblePlugins"]) == 1
+        assert payload_value["accessiblePlugins"][0] == "15"
 
     def test_roles_modify_remove_plugin(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
@@ -774,29 +773,29 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Registered User"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "Registered User"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
 
-        assert payload_value["Id"] == "29"
-        assert payload_value["Name"] == "Registered User"
-        assert payload_value["Enabled"]
-        assert len(payload_value["DateCreated"]) > 0
-        assert not payload_value["SuperAdmin"]
-        assert not payload_value["ViewProps"]
-        assert not payload_value["EditProps"]
-        assert payload_value["ViewFeeds"]
-        assert payload_value["SubscribeFeeds"]
-        assert payload_value["ViewMessages"]
-        assert payload_value["PostMessages"]
-        assert payload_value["UserLookup"]
-        assert not payload_value["AllPlugins"]
-        assert payload_value["ConnectRemotely"]
-        assert payload_value["LimitConnTime"]
-        assert payload_value["MinutesLimit"] == "60"
-        assert payload_value["LimitDailyConns"]
-        assert payload_value["MaxDailyConns"] == "3"
-        assert len(payload_value["AccessiblePlugins"]) == 0
+        assert payload_value["id"] == "29"
+        assert payload_value["name"] == "Registered User"
+        assert payload_value["enabled"]
+        assert len(payload_value["dateCreated"]) > 0
+        assert not payload_value["superAdmin"]
+        assert not payload_value["viewProps"]
+        assert not payload_value["editProps"]
+        assert payload_value["viewFeeds"]
+        assert payload_value["subscribeFeeds"]
+        assert payload_value["viewMessages"]
+        assert payload_value["postMessages"]
+        assert payload_value["userLookup"]
+        assert not payload_value["allPlugins"]
+        assert payload_value["connectRemotely"]
+        assert payload_value["limitConnTime"]
+        assert payload_value["minutesLimit"] == "60"
+        assert payload_value["limitDailyConns"]
+        assert payload_value["maxDailyConns"] == "3"
+        assert len(payload_value["accessiblePlugins"]) == 0
 
     def test_roles_add(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
@@ -844,31 +843,31 @@ class TestAdminWindow(BaseServerTestWithUi):
         payload = base64.b64decode(modify_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["Properties"][0]["Name"] == "Backup Registered User"
-        payload_value = base64.b64decode(payload["Properties"][0]["Value"])
+        assert payload["properties"][0]["name"] == "Backup Registered User"
+        payload_value = base64.b64decode(payload["properties"][0]["value"])
         payload_value = json.loads(payload_value)
-        assert len(payload_value["Id"]) == 0
+        assert len(payload_value["id"]) == 0
 
-        assert payload_value["Id"] == ""
-        assert payload_value["Name"] == "Backup Registered User"
-        assert payload_value["Enabled"]
-        assert len(payload_value["DateCreated"]) > 0
-        assert not payload_value["SuperAdmin"]
-        assert not payload_value["ViewProps"]
-        assert not payload_value["EditProps"]
-        assert payload_value["ViewFeeds"]
-        assert payload_value["SubscribeFeeds"]
-        assert payload_value["ViewMessages"]
-        assert payload_value["PostMessages"]
-        assert payload_value["UserLookup"]
-        assert not payload_value["AllPlugins"]
-        assert payload_value["ConnectRemotely"]
-        assert payload_value["LimitConnTime"]
-        assert payload_value["MinutesLimit"] == "60"
-        assert payload_value["LimitDailyConns"]
-        assert payload_value["MaxDailyConns"] == "3"
-        assert len(payload_value["AccessiblePlugins"]) == 1
-        assert payload_value["AccessiblePlugins"][0] == "15"
+        assert payload_value["id"] == ""
+        assert payload_value["name"] == "Backup Registered User"
+        assert payload_value["enabled"]
+        assert len(payload_value["dateCreated"]) > 0
+        assert not payload_value["superAdmin"]
+        assert not payload_value["viewProps"]
+        assert not payload_value["editProps"]
+        assert payload_value["viewFeeds"]
+        assert payload_value["subscribeFeeds"]
+        assert payload_value["viewMessages"]
+        assert payload_value["postMessages"]
+        assert payload_value["userLookup"]
+        assert not payload_value["allPlugins"]
+        assert payload_value["connectRemotely"]
+        assert payload_value["limitConnTime"]
+        assert payload_value["minutesLimit"] == "60"
+        assert payload_value["limitDailyConns"]
+        assert payload_value["maxDailyConns"] == "3"
+        assert len(payload_value["accessiblePlugins"]) == 1
+        assert payload_value["accessiblePlugins"][0] == "15"
 
     def test_roles_plugins_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
@@ -877,7 +876,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE_2, response_code=0))
+            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE_2, response_code="OK"))
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -892,7 +891,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, ["15: Super Chat"])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload="{\"Properties\":[]}", response_code=0))
+            request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -907,7 +906,7 @@ class TestAdminWindow(BaseServerTestWithUi):
                                        ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE_2, response_code=0))
+            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE_2, response_code="OK"))
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -923,7 +922,7 @@ class TestAdminWindow(BaseServerTestWithUi):
                                        ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload="{\"Properties\":[]}", response_code=0))
+            request_id="roles", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
 
         qApp.processEvents()
         qtbot.wait(100)

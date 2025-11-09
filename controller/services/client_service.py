@@ -15,7 +15,7 @@ class ClientService(BaseService):
     def add_new_remote_system(self, new_remote_system) -> None:
         payload = '{"systemName":"' + new_remote_system.systemName + '","ipAddress":"' + new_remote_system.ipAddress + (
             '",'
-            '"userId":"') + new_remote_system.userId + '", "username":"' + new_remote_system.userName + ('", '
+            '"userId":"') + new_remote_system.userId + '", "userName":"' + new_remote_system.userName + ('", '
                                                                                                          '"password":"' + new_remote_system.password + '"}')
 
         add_system_message = MessageCreator.create_socket_message(

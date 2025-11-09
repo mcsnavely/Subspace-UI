@@ -93,17 +93,20 @@ class WelcomeController:
 
         payload = decode_and_parse(resp["payload"])
         welcome_assets = []
-        print(payload)
+        print(f"decoded and parsed payload: {payload}")
         if payload is not None:
+            print(f"payload length: {len(payload)}")
             for i in range(len(payload)):
+                print(f"payload {i}: {payload[i]}")
                 asset = ((WelcomeAssetBuilder()
-                          .with_id(str(payload[i]["id"]))
-                          .with_sequence(payload[i]["sequence"])
+                    .with_id(str(payload[i]["id"]))
+                    .with_sequence(payload[i]["sequence"])
                     .with_content_type(payload[i]["contentType"])
                     .with_content(decode(payload[i]["content"])))
                     .build())
-
+                print(f"asset number {i} built")
                 welcome_assets.append(asset)
+            print(f"Welcome assets size: {len(welcome_assets)}")
             session.welcome_asset_model.contents = welcome_assets
         else:
             session.welcome_asset_model.contents = []

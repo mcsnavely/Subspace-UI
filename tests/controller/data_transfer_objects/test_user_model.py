@@ -36,7 +36,7 @@ class TestUserModel(unittest.TestCase):
             .black_listed(True) \
             .banned(True) \
             .exclude_from_lookup(True) \
-            .with_ip_address("192.0.0.1:700") \
+            .with_ip_address("192.0.0.1:7000") \
             .build()
 
         self.assertIsNotNone(user)
@@ -50,7 +50,7 @@ class TestUserModel(unittest.TestCase):
         self.assertEqual(user.blackListed, True)
         self.assertEqual(user.banned, True)
         self.assertEqual(user.excludeFromLookup, True)
-        self.assertEqual(user.ipAddress, "192.0.0.1:700")
+        self.assertEqual(user.ipAddress, "192.0.0.1:7000")
 
     def test_instantiate_build_with_none(self):
         user = UserBuilder() \

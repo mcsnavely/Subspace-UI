@@ -1,5 +1,6 @@
 import base64
 import string
+from time import sleep
 
 import pytest
 from PyQt5 import QtWidgets
@@ -40,11 +41,11 @@ class BaseServerTestWithUi:
         # ===== BEFORE =====
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
-             BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code=0))
+             BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
 
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(700, matcher_response_list)
+        ts.startup(7000, matcher_response_list)
         yield ts
         # ===== AFTER =====
         ts.shutdown()
@@ -54,7 +55,7 @@ class BaseServerTestWithUi:
         # ===== BEFORE =====
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
-             BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code=0))
+             BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
 
         ts = MockServer(Protocol(use_encryption=False))
@@ -65,11 +66,11 @@ class BaseServerTestWithUi:
 
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",
-                                payload="", processing_key="", originator="AdminComponent", response_code=0,
+                                payload="", processing_key="", originator="AdminComponent", response_code="OK",
                                 error_message="") -> string:
         template = '{{"originalRequestId":"","requestId":"{rid}","processingKey":"{pk}","originator":"{orig}",' \
                    '"originatorType":0,"targetType":1,"targetKey":"{tk}","targetAction":"{ta}","payloadType":0,' \
-                   '"payload":"{pl}","responseCode":{rc},"errorMessage":"{em}"}}'
+                   '"payload":"{pl}","responseCode":"{rc}","errorMessage":"{em}"}}'
         base64_payload = "".encode("utf-8")
 
         if len(payload) > 0:
@@ -80,7 +81,7 @@ class BaseServerTestWithUi:
         return response_string
 
     @staticmethod
-    def to_base64_string(text) -> string:
+    def to_base64_string(text) -> str:
         text_bytes = text.encode("utf-8")
         base64_bytes = base64.b64encode(text_bytes)
         return base64_bytes.decode("utf-8")
@@ -92,11 +93,11 @@ class BaseServerTestWithUi:
         qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
         qApp.processEvents()
-        # sleep(0.1)
+        #sleep(0.1)
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod
-    def setup_matcher_response(server, action="", request_id="", response_code=0, payload=""):
+    def setup_matcher_response(server, action="", request_id="", response_code="OK", payload=""):
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("requestId", request_id).having("targetAction", action).build(),
              BaseServerTestWithUi.create_response_message(
@@ -105,7 +106,7 @@ class BaseServerTestWithUi:
         server.matcher_response = matcher_response_list
 
     @staticmethod
-    def setup_server_and_login(server, qtbot, main_window, widget, context, action="", request_id="", response_code=0,
+    def setup_server_and_login(server, qtbot, main_window, widget, context, action="", request_id="", response_code="OK",
                                payload="", navigate_to_tab=None):
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
@@ -127,29 +128,29 @@ class BaseServerTestWithUi:
                                                                                "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="system", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE,
-                 response_code=0)),
+                 response_code="OK")),
 
             (MessageMatcherBuilder(False).having("requestId", "properties").having("targetAction",
                                                                                    "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="properties", target_action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE,
-                 response_code=0)),
+                 response_code="OK")),
 
             (MessageMatcherBuilder(False).having("requestId", "plugins").having("targetAction",
                                                                                 "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
                  request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE,
-                 response_code=0)),
+                 response_code="OK")),
 
             (MessageMatcherBuilder(False).having("requestId", "roles").having("targetAction",
                                                                               "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code=0)),
+                 request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE, response_code="OK")),
 
             (MessageMatcherBuilder(False).having("requestId", "users").having("targetAction",
                                                                               "GET_GROUP_PROPERTIES").build(),
              BaseServerTestWithUi.create_response_message(
-                 request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code=0)),
+                 request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code="OK")),
         ]
         server.matcher_response = matcher_response_list
 

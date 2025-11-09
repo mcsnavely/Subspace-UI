@@ -117,12 +117,15 @@ class UiMainWindow(object):
         if payload_dict is not None:
             print("NOTIFICATION EVENT PROCESSED!  ", payload_dict)
 
+            print(f"Data: { payload_dict['data']}")
             notifications_container = decode_and_parse(payload_dict["data"])
+
             print("NOTIFICATION EVENT PARSED!  ", notifications_container)
             if len(notifications_container["notifications"]) == 0:
                 print("Notifications are empty")
                 return
 
+            print("notification container length is > 0")
             if not self.notif_window.isVisible():
                 palette = QtGui.QPalette(self.notification_button.palette())
                 if self.__notification_default_color is None:

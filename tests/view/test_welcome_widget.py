@@ -27,8 +27,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 
         # send remote server llist response from server to client
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
+            request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
+            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() > 0)
         assert widget.client_window.systems_list.count() > 0
@@ -70,8 +70,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         # send welcome assets response
         remote_server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id=widget.client_window.system_browser.remote_systems_tab_group.currentWidget().session_id, processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_WELCOME_ENTRIES", payload=WELCOME_ALL_ASSETS_PAYLOAD, response_code=0))
+            request_id=widget.client_window.system_browser.remote_systems_tab_group.currentWidget().session_id, processing_key="no_reply", originator="EventComponent",
+            target_action="GET_ALL_WELCOME_ENTRIES", payload=WELCOME_ALL_ASSETS_PAYLOAD, response_code="OK"))
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remote_systems_tab_group.currentWidget().welcome.welcome_view.remote_content_window.toPlainText()) > 0)
         assert widget.client_window.system_browser.remote_systems_tab_group.currentWidget().welcome.welcome_view.remote_content_window.toPlainText() == "Electric Gypsy\nSystem Info\n"
         # disconnect from remote system server

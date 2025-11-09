@@ -22,8 +22,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code=0))
+            request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
+            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() > 0)
         assert widget.client_window.systems_list.count() > 0
@@ -68,13 +68,14 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         add_message = json.loads(add_message)
         assert add_message["payload"] is not None
         payload = base64.b64decode(add_message["payload"])
+        print(f"payload: {payload}")
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["SystemName"] == "Wizard of War"
-        assert payload["IpAddress"] == "localhost"
-        assert payload["UserId"] == "100"
-        assert payload["UserName"] == "wargames"
-        assert payload["Password"] == "pencil"
+        assert payload["systemName"] == "Wizard of War"
+        assert payload["ipAddress"] == "localhost"
+        assert payload["userId"] == "100"
+        assert payload["userName"] == "wargames"
+        assert payload["password"] == "pencil"
         assert not widget.client_window.add_system_dialog.isVisible()
 
     def test_delete_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
@@ -97,7 +98,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         payload = base64.b64decode(delete_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["AddressBookId"] == 2
+        assert payload["addressBookId"] == 2
 
     def test_update_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
@@ -125,10 +126,10 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         payload = base64.b64decode(update_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["RemoteLoginId"] is not None
-        assert payload["AddressBookId"] is not None
-        assert payload["UserName"] == "wargames"
-        assert payload["Password"] == "pencil"
+        assert payload["remoteLoginId"] is not None
+        assert payload["addressBookId"] is not None
+        assert payload["userName"] == "wargames"
+        assert payload["password"] == "pencil"
         assert not widget.client_window.add_system_dialog.isVisible()
 
     def test_search(self, qtbot, server_good_logon, widget, main_window, context):
@@ -151,16 +152,16 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         search_message = search_messages[0].decode("utf-8")
         search_message = json.loads(search_message)
         assert search_message["requestId"] == "system_search"
-        assert search_message["targetKey"] == "SixDegreesComponent"
+        assert search_message["targetKey"] == "SixDegreesSearch"
         assert search_message["payload"] is not None
         payload = base64.b64decode(search_message["payload"])
         payload = json.loads(payload)
         assert payload is not None
-        assert payload["OriginIpAddress"] == "192.168.0.0.1"
-        assert payload["OriginSystemName"] == "Electric Gypsy"
-        assert payload["CurrentDepth"] == 0
-        assert payload["MaxDepth"] == 6
-        assert payload["SearchTerms"] == ["abc"]
+        assert payload["originIpAddress"] == "192.168.0.0.1"
+        assert payload["originSystemName"] == "Electric Gypsy"
+        assert payload["currentDepth"] == 0
+        assert payload["maxDepth"] == 6
+        assert payload["searchTerms"] == ["abc"]
 
     def test_search_update_results(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
@@ -183,7 +184,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         search_message = search_messages[0].decode("utf-8")
         search_message = json.loads(search_message)
         assert search_message["requestId"] == "system_search"
-        assert search_message["targetKey"] == "SixDegreesComponent"
+        assert search_message["targetKey"] == "SixDegreesSearch"
         assert search_message["payload"] == ""
 
         assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
@@ -203,7 +204,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
-            target_action="FIND_USER_RESPONSE", payload=USER_SEARCH_SINGLE_RESPONSE, response_code=0))
+            target_action="FIND_USER_RESPONSE", payload=USER_SEARCH_SINGLE_RESPONSE, response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
         assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
@@ -223,7 +224,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
-            target_action="FIND_USER", payload=USER_SEARCH_SINGLE_RESPONSE, response_code=0))
+            target_action="FIND_USER", payload=USER_SEARCH_SINGLE_RESPONSE, response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
@@ -243,7 +244,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
-            target_action="FIND_USER", payload=USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, response_code=0))
+            target_action="FIND_USER", payload=USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == 2)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
@@ -254,8 +255,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.skip_network_timer = True
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="get_all_systems", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="GET_AVAILABLE_SERVICES", payload=AVAILABLE_SERVICES_PAYLOAD, response_code=0))
+            request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
+            target_action="GET_AVAILABLE_SERVICES", payload=AVAILABLE_SERVICES_PAYLOAD, response_code="OK"))
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -264,11 +265,12 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         session = widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session
         assert session.available_services_model is not None
         assert session.available_services_model.contents is not None
-        svcs = session.available_services_model.contents["AvailableServices"]
-        print(svcs)
+        print(f"session.available_services_model.contents: {session.available_services_model.contents}")
+        svcs = session.available_services_model.contents["availableServices"]
+        print(f"available services in model: {svcs}")
         assert len(svcs) == 1
-        assert svcs[0]["Id"] == 1
-        assert svcs[0]["ComponentName"] == "SixDegreesComponent"
-        assert svcs[0]["TargetAction"] == "FIND_USER"
-        assert svcs[0]["Description"] == "Search for users across known systems."
+        assert svcs[0]["id"] == 1
+        assert svcs[0]["componentName"] == "SixDegreesComponent"
+        assert svcs[0]["targetAction"] == "FIND_USER"
+        assert svcs[0]["description"] == "Search for users across known systems."
 

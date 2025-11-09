@@ -138,6 +138,7 @@ class NotificationsDash(QtWidgets.QWidget):
 
         message = self.notif_list.currentItem().message
         tokens = message.split("\n\n")
+        print(f" tokens: {tokens}")
         first_name = tokens[0][len("First Name: "):]
         last_name = tokens[1][len("Last Name: "):]
         email = tokens[2][len("eMail Address: "):]

@@ -15,12 +15,12 @@ from tests.tools.mock_server import MockServer
 class TestServerTestCase(unittest.TestCase):
     def test_start_connect_send_and_shutdown(self):
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(700)
+        ts.startup(7000)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", 7000))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")
@@ -34,12 +34,12 @@ class TestServerTestCase(unittest.TestCase):
         ts = MockServer(Protocol(use_encryption=False))
         matcher_response = [
             (MessageMatcherBuilder(False).having("action", "logon").build(), "{ \"response_code\": OK }")]
-        ts.startup(700, matcher_response)
+        ts.startup(7000, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", 7000))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")
@@ -60,12 +60,12 @@ class TestServerTestCase(unittest.TestCase):
         ts = MockServer(Protocol(use_encryption=False))
         matcher_response = [
             (MessageMatcherBuilder(False).having("action", "no_match").build(), "{ \"response_code\": OK }")]
-        ts.startup(700, matcher_response)
+        ts.startup(7000, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", 7000))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")

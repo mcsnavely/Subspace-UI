@@ -14,7 +14,7 @@ from model.network_status_model import NetworkStatusModel
 from model.notification_model import NotificationModel
 from model.registration_form_model import RegistrationFormModel
 from model.welcome_asset_model import WelcomeAssetModel
-from utils.utilities import decode
+from utils.utilities import decode, decode_and_parse
 
 
 class RemoteSession(QObject):
@@ -95,10 +95,13 @@ class RemoteSession(QObject):
         print("Response: "+resp.decode("utf-8"))
         resp_json = json.loads(resp)
 
-        payload_element = decode(resp_json["payload"])
-        print("Payload Element: "+payload_element)
-        payload = json.loads(payload_element)
-        print(payload)
+        # payload_element = decode(resp_json["payload"])
+        # print("Payload Element: "+payload_element)
+        # payload = json.loads(payload_element)
+        # print(payload)
+
+        payload = decode_and_parse(resp_json["payload"])
+        print(f"Payload decoded and parsed: {payload}")
 
         self.available_services_model.contents = payload
 

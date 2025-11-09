@@ -1,5 +1,6 @@
 import base64
 import json
+from time import sleep
 
 from PyQt5 import QtGui
 from pytestqt.qt_compat import qt_api
@@ -7,6 +8,7 @@ from pytestqt.qt_compat import qt_api
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT_2, NOTIFICATION_EVENT_3
+from utils.utilities import decode_and_parse
 
 YELLOW = "#ffff00"
 
@@ -17,11 +19,12 @@ class TestNotificationWidget(BaseServerTestWithUi):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_2, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
 
+        sleep(1)
         qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 3)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list,
@@ -37,16 +40,14 @@ class TestNotificationWidget(BaseServerTestWithUi):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_2, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
-
         qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         qtbot.waitUntil(lambda: len(widget.notif_window.notif_list) == 3)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list,
                                               ["* Test Subject", "* Request for Access", "* Request for Access"])
-
         size_before = len(server_good_logon.get_received_messages())
         TestNotificationWidget.select_list_box_item(qtbot, widget.notif_window.notif_list, 1)
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages()) > size_before + 2)
@@ -61,25 +62,27 @@ class TestNotificationWidget(BaseServerTestWithUi):
         mark_payload = mark_payload.decode("utf-8")
         mark_payload = json.loads(mark_payload)
 
-        assert mark_payload["Notifications"][0]["Id"] == 1
-        assert mark_payload["Notifications"][0]["ToUserId"] == 8
-        assert not mark_payload["Notifications"][0]["Unread"]
+        print(f"Mark Payload: {mark_payload}")
+
+        assert mark_payload["id"] == 1
+        assert mark_payload["toUserId"] == 8
+        assert not mark_payload["unread"]
 
         mark_message = json.loads(mark_messages[1])
         mark_payload = base64.b64decode(mark_message["payload"])
         mark_payload = mark_payload.decode("utf-8")
         mark_payload = json.loads(mark_payload)
 
-        assert mark_payload["Notifications"][0]["Id"] == 2
-        assert mark_payload["Notifications"][0]["ToUserId"] == 8
-        assert not mark_payload["Notifications"][0]["Unread"]
+        assert mark_payload["id"] == 2
+        assert mark_payload["toUserId"] == 8
+        assert not mark_payload["unread"]
 
     def test_mark_unread_button(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
 
@@ -97,20 +100,21 @@ class TestNotificationWidget(BaseServerTestWithUi):
         assert len(widget.notif_window.text_area.toPlainText()) == 87
         assert len(mark_messages) == 1
         mark_message = json.loads(mark_messages[0])
-        mark_payload = base64.b64decode(mark_message["payload"])
-        mark_payload = mark_payload.decode("utf-8")
-        mark_payload = json.loads(mark_payload)
+        mark_payload = decode_and_parse(mark_message["payload"])
+        print(f'mark_payload: {mark_payload}')
+        # mark_payload = mark_payload.decode("utf-8")
+        # mark_payload = json.loads(mark_payload)
 
-        assert mark_payload["Notifications"][0]["Id"] == 1
-        assert mark_payload["Notifications"][0]["ToUserId"] == 8
-        assert mark_payload["Notifications"][0]["Unread"]
+        assert mark_payload["id"] == 1
+        assert mark_payload["toUserId"] == 8
+        assert mark_payload["unread"]
 
     def test_delete_notification_button(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
 
@@ -128,19 +132,17 @@ class TestNotificationWidget(BaseServerTestWithUi):
         assert len(widget.notif_window.text_area.toPlainText()) == 87
         assert len(delete_messages) == 1
         delete_message = json.loads(delete_messages[0])
-        delete_payload = base64.b64decode(delete_message["payload"])
-        delete_payload = delete_payload.decode("utf-8")
-        delete_payload = json.loads(delete_payload)
+        delete_payload = decode_and_parse(delete_message["payload"])
 
-        assert delete_payload["Id"] == 1
-        assert delete_payload["ToUserId"] == 8
+        assert delete_payload["id"] == 1
+        assert delete_payload["toUserId"] == 8
 
     def test_sysop_reject_access_request(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
 
@@ -161,17 +163,17 @@ class TestNotificationWidget(BaseServerTestWithUi):
         payload = payload.decode("utf-8")
         payload = json.loads(payload)
 
-        assert payload["NotificationId"] == 1
-        fields = payload["Form"]["Fields"]
+        assert payload["notificationId"] == 1
+        fields = payload["form"]["fields"]
         assert len(fields) == 3
-        assert fields[2]["Value"] == "j.smyth@example.com"
+        assert fields[2]["value"] == "j.smyth@example.com"
 
     def test_sysop_approve_access_request(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
-            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventDispatchComponent",
-            target_action="send", payload=NOTIFICATION_EVENT_3, response_code=0))
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
             lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
 
@@ -192,7 +194,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         payload = payload.decode("utf-8")
         payload = json.loads(payload)
 
-        assert payload["NotificationId"] == 1
-        fields = payload["Form"]["Fields"]
+        assert payload["notificationId"] == 1
+        fields = payload["form"]["fields"]
         assert len(fields) == 3
-        assert fields[2]["Value"] == "j.smyth@example.com"
+        assert fields[2]["value"] == "j.smyth@example.com"

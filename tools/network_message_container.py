@@ -2,6 +2,7 @@ import json
 from datetime import datetime
 from json import JSONDecodeError
 from threading import Lock
+from typing import List
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -109,9 +110,9 @@ class MessageContainer(QObject):
         finally:
             self.__lock.release()
 
-    def get_messages(self, limit=-1) -> []:
+    def get_messages(self, limit=-1) -> List[MessageWrapper]:
         self.__lock.acquire()
-        result = []
+        result: List[MessageWrapper] = []
 
         try:
             for key, value in self._id_to_message_map.items():
@@ -121,9 +122,9 @@ class MessageContainer(QObject):
         finally:
             self.__lock.release()
 
-    def search(self, message_filter, limit=-1) -> []:
+    def search(self, message_filter, limit=-1) -> List[MessageWrapper]:
         self.__lock.acquire()
-        result = []
+        result: List[MessageWrapper] = []
 
         try:
             if message_filter is None:

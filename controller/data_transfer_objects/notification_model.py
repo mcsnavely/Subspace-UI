@@ -43,7 +43,10 @@ class NotificationBuilder:
         n.from_name = self.__from_name
         if self.__message.startswith("EncodedObject:"):
             decoded_msg = base64.b64decode(self.__message[len("EncodedObject:"):]).decode("utf-8")
+            print(f"decoded_msg: {decoded_msg}")
             decoded_msg = json.loads(decoded_msg)
+            print("AFTER DECODE")
+
             for kv_dict in decoded_msg["form"]["fields"]:
                 n.message += kv_dict["name"] + ": " + str(kv_dict["value"]) + "\n\n"
         else:

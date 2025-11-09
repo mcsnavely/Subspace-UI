@@ -125,14 +125,20 @@ class ClientController:
         self.process_search_results_common(resp, True)
 
     def process_search_results_common(self, resp, is_final):
+        resp = resp.decode("utf-8")
+        print(f"Common response: {resp}")
         resp_json = json.loads(resp)
+        print("After common response: ", resp_json)
 
-        payload_element = decode(resp_json["payload"])
-        print("Payload Element: "+payload_element)
+        # payload_element = decode(resp_json["payload"])
+        # print("Payload Element: "+payload_element)
 
-        payload = json.loads(payload_element)
+        # payload = json.loads(payload_element)
+
+        payload = decode_and_parse(resp_json["payload"])
+        print(f"Payload decoded and parsed: {payload}")
         results = []
-        print(payload)
+        # print(payload)
 
         self.__search_model.is_final_result_set = is_final
         if payload is not None:
