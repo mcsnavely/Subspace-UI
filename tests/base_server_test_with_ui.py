@@ -45,7 +45,7 @@ class BaseServerTestWithUi:
         ]
 
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(7000, matcher_response_list)
+        ts.startup(700, matcher_response_list)
         yield ts
         # ===== AFTER =====
         ts.shutdown()
