@@ -8,11 +8,6 @@
 # from tests.base_server_test_with_ui import BaseServerTestWithUi
 # from tests.view.view_data import ACCESS_FORM_RESPONSE, ACCESS_FORM_ACCEPTED, ACCESS_FORM_REJECTED
 #
-# YELLOW = "#ffff00"
-#
-#
-# class TestAccessRequestWidget(BaseServerTestWithUi):
-#
 #     def test_request_registration_button_sends_form_request(self, qtbot, server_good_logon, widget, main_window, context):
 #         TestAccessRequestWidget.connect_and_login(qtbot, main_window, widget, context)
 #         qtbot.mouseClick(widget.request_access_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)

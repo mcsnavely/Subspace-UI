@@ -359,7 +359,6 @@ class UsersTab(QtWidgets.QWidget):
             self.user_selection_box.setCurrentIndex(self.user_selection_box.count()-1)
 
     def update_user(self):
-        print("updating user")
 
         assigned_roles = []
         for i in range(self.assigned_roles_list.count()):

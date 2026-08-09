@@ -119,8 +119,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def system_properties_change(self):
-        print("system props change ui")
-
         self.is_accepting_user_input = False
 
         self.system_properties = self.__controller.system_props_model.contents
@@ -140,10 +138,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.is_accepting_user_input = True
 
     def update_system_properties(self):
-        print("update system props ui")
         if self.is_accepting_user_input:
-
-            print("updating system properties")
 
             self.is_accepting_user_input = False
             new_system_properties = SystemProperties()

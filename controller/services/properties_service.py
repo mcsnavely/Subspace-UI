@@ -70,7 +70,6 @@ class PropertiesService(BaseService):
         self._local_network.send_bytes(del_property_message)
 
     def send_update_plugin(self, plugin_id, name, version, key, description):
-        print("updating plugins service")
         plugin_data = {"version": version, "key": key, "description": description}
         payload = '{"propertyName":"","groupId":0,"groupName":"Properties","properties":[{' \
                   '"id":' + plugin_id + ',"name":"' + name + '","groupId":3,"groupName":"","value":"' + \

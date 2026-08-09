@@ -1,4 +1,6 @@
+import errno
 import select
+import time
 from _socket import SOL_SOCKET, SO_REUSEADDR
 from socket import socket, AF_INET, SOCK_STREAM
 from threading import Thread
@@ -13,6 +15,7 @@ class MockServer:
         self.__protocol = protocol
         self.__t = None
         self.__received_messages = []
+        self.__con = None
 
     @property
     def matcher_response(self):
@@ -23,10 +26,30 @@ class MockServer:
         self.__matcher_response = value
 
     def startup(self, port, matcher_response=None):
-        self.__socket = socket(AF_INET, SOCK_STREAM)
-        self.__socket.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        self.__socket.bind(("", port))
+        self.__stop = False
         self.__matcher_response = matcher_response
+
+        # In CI/full-suite runs the previous test's socket can still be releasing.
+        # Retry bind briefly to avoid flaky "Address already in use" failures.
+        last_error = None
+        for _ in range(25):
+            sock = socket(AF_INET, SOCK_STREAM)
+            sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
+            try:
+                sock.bind(("", port))
+                self.__socket = sock
+                break
+            except OSError as ex:
+                last_error = ex
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                if ex.errno != errno.EADDRINUSE:
+                    raise
+                time.sleep(0.1)
+        else:
+            raise last_error
 
         self.__t = Thread(target=self.__run, daemon=True)
         self.__t.start()
@@ -36,33 +59,64 @@ class MockServer:
     # Format: (MessageMatcher/Response) tuple -- the response message must be in string format
     def __run(self):
         self.__socket.listen(1)
-        con, address = self.__socket.accept()
-        con.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        self.__con = con
-        print("\nConnection from: " + str(address))
+        self.__socket.settimeout(0.25)
 
         try:
-            self.__protocol.connect_as_server()
             while not self.__stop:
-                input_ready, output_ready, exception_ready = select.select([con], [], [], 0.25)
-                if not input_ready:
+                try:
+                    con, address = self.__socket.accept()
+                except TimeoutError:
                     continue
-                for inSock in input_ready:
-                    message = self.__protocol.recv_all(inSock)
-                    if not message:
-                        break
-                    print("Received message from client: " + message.decode("utf-8"))
-                    self.__check_matches(con, message)
-                    self.__received_messages.append(message)
+                except OSError:
+                    break
+
+                con.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
+                self.__con = con
+                print("\nConnection from: " + str(address))
+
+                try:
+                    self.__protocol.connect_as_server()
+                    while not self.__stop:
+                        try:
+                            input_ready, output_ready, exception_ready = select.select([con], [], [], 0.25)
+                        except OSError:
+                            break
+                        if not input_ready:
+                            continue
+                        for inSock in input_ready:
+                            message = self.__protocol.recv_all(inSock)
+                            if not message:
+                                break
+                            print("Received message from client: " + message.decode("utf-8"))
+                            self.__check_matches(con, message)
+                            self.__received_messages.append(message)
+                finally:
+                    try:
+                        con.close()
+                    except OSError:
+                        pass
+                    self.__con = None
 
         finally:
-            con.close()
-            self.__socket.close()
+            try:
+                self.__socket.close()
+            except OSError:
+                pass
 
         print("Thread stopped")
 
     def shutdown(self):
         self.__stop = True
+        try:
+            if self.__con is not None:
+                self.__con.close()
+        except OSError:
+            pass
+        try:
+            if self.__socket is not None:
+                self.__socket.close()
+        except OSError:
+            pass
         self.__t.join(3.0)
 
     def get_received_messages(self, matcher=None):
@@ -88,5 +142,3 @@ class MockServer:
     def send_to_client(self, message):
         print("Sending Message ---> ", message)
         self.__protocol.send_all(self.__con, message.encode("utf-8"))
-
-

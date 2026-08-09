@@ -1,6 +1,7 @@
 import select
 import typing
 from socket import socket
+import threading
 from threading import Thread
 
 from controller.services.messaging import MessageMatcher
@@ -17,16 +18,21 @@ class SocketMonitor:
             sock.setblocking(False)
         self.__sock = sock
         self.__protocol = protocol
-        self.__listeners: (MessageMatcher, typing.Callable[[any], any]) = []
-        self.__transient_listeners: (MessageMatcher, typing.Callable[[any], any]) = []
+        self.__listeners: typing.List[typing.Tuple[MessageMatcher, typing.Callable[[typing.Any], typing.Any]]] = []
+        self.__transient_listeners: typing.List[typing.Tuple[MessageMatcher, typing.Callable[[typing.Any], typing.Any]]] = []
         self.__listening = False
         self.__listen_thread = None
         self.__received_messages = []
+        # lock to protect access to listener lists and received messages
+        self.__lock = threading.Lock()
+        # event to stop the listening loop promptly without orphaning the thread
+        self.__stop_event = threading.Event()
 
     def set_socket(self, sock: socket):
         if sock is not None:
             sock.setblocking(False)
-        self.__sock = sock
+        with self.__lock:
+            self.__sock = sock
 
     # adds a listener for a message matched by matcher.  if match, call the listener object passing
     # the matching message.  Repeat for all listeners.
@@ -34,90 +40,166 @@ class SocketMonitor:
     # the whole program waiting for input.)
     # The listener callback should be a function taking a single parameter -- the message
     def add_listener(self, matcher, listener_callback, is_transient: bool):
-        if is_transient:
-            self.__transient_listeners.append((matcher, listener_callback))
-        else:
-            self.__listeners.append((matcher, listener_callback))
+        with self.__lock:
+            if is_transient:
+                self.__transient_listeners.append((matcher, listener_callback))
+            else:
+                self.__listeners.append((matcher, listener_callback))
+        # attempt delivery of any undelivered messages to the newly added listener(s)
+        # delivery will copy state under lock and execute callbacks without holding the lock
         self.__deliver_message()
 
     def listen(self):
-        if self.__listen_thread is not None:
+        if self.__listen_thread is not None and self.__listen_thread.is_alive():
             raise Exception("There is already a thread listening!")
+        self.__stop_event.clear()
         self.__listen_thread = Thread(target=self.__listen, daemon=True)
         self.__listen_thread.start()
 
     def __listen(self):
+        # socket and protocol are required for active listening
         if self.__sock is None or self.__protocol is None:
             return
         self.__listening = True
 
         try:
-            timeout = 0
-            self.__sock.setblocking(True)
-            while self.__listening:
+            timeout = 0.01
+
+            # Perform one immediate non-blocking read attempt so messages already available
+            # at startup are captured quickly for late-listener scenarios.
+            self.__recv_and_deliver(self.__sock)
+
+            while self.__listening and not self.__stop_event.is_set():
                 # wait for input from socket...
-                input_ready, output_ready, exception_ready = select.select([self.__sock], [], [], timeout)
+                try:
+                    input_ready, output_ready, exception_ready = select.select([self.__sock], [], [], timeout)
+                except Exception:
+                    # if select fails, continue and allow graceful shutdown
+                    if self.__stop_event.wait(timeout):
+                        break
+                    continue
                 if not (input_ready or output_ready or exception_ready):
                     continue
                 for inSock in input_ready:
-                    message = self.__protocol.recv_all(inSock)
-                    if message is not None:
-                        self.__received_messages.append(message)
-                        self.__deliver_message(msg=message)
+                    self.__recv_and_deliver(inSock)
 
         finally:
-            self.__sock.close()
+            self.__listening = False
+            try:
+                if self.__sock:
+                    self.__sock.close()
+            except Exception:
+                pass
+
+    def __recv_and_deliver(self, in_sock):
+        try:
+            message = self.__protocol.recv_all(in_sock)
+        except (BlockingIOError, InterruptedError):
+            return
+        except Exception:
+            return
+
+        if message is not None:
+            with self.__lock:
+                self.__received_messages.append(message)
+            # deliver the specific message (will copy listeners under lock)
+            self.__deliver_message(msg=message)
 
     def __deliver_message(self, msg=None):
-        if not self.__listening:
+        # Allow explicit delivery of a specific message even during shutdown.
+        if not self.__listening and msg is None:
             return
+
+        # Copy current state under lock to avoid holding the lock while executing callbacks
+        with self.__lock:
+            if msg is None:
+                messages = list(self.__received_messages)
+            else:
+                messages = [msg]
+            listeners = list(self.__listeners)
+            transient_listeners = list(self.__transient_listeners)
+
         messages_to_remove = []
         listeners_to_remove = []
 
-        if msg is None:
-            # late-comers will check the undelivered messages for matches
-            for undelivered_message in self.__received_messages:
-                remove_message = self.__deliver_message_to_listeners(undelivered_message)
-                if remove_message:
-                    messages_to_remove.append(undelivered_message)
-                remove_listeners = self.__deliver_message_to_transient_listeners(undelivered_message)
-                for listener_to_remove in remove_listeners:
-                    listeners_to_remove.append(listener_to_remove)
-        else:
-            remove_message = self.__deliver_message_to_listeners(msg)
-            if remove_message:
-                messages_to_remove.append(msg)
-            remove_listeners = self.__deliver_message_to_transient_listeners(msg)
-            for listener_to_remove in remove_listeners:
-                listeners_to_remove.append(listener_to_remove)
+        # Execute callbacks without holding the lock
+        for undelivered_message in messages:
+            # persistent listeners
+            remove_message = False
+            for matcher_listener in listeners:
+                try:
+                    if matcher_listener[MATCHER].matches(undelivered_message):
+                        matcher_listener[CALLBACK](undelivered_message)
+                        remove_message = True
+                except Exception:
+                    # swallow callback exceptions to avoid killing the monitor thread
+                    continue
 
-        for message_to_remove in messages_to_remove:
-            if message_to_remove in self.__received_messages:
-                self.__received_messages.remove(message_to_remove)
-        for listener_to_remove in listeners_to_remove:
-            if listener_to_remove in self.__transient_listeners:
-                self.__transient_listeners.remove(listener_to_remove)
+            # transient listeners
+            for matcher_listener in transient_listeners:
+                try:
+                    if matcher_listener[MATCHER].matches(undelivered_message):
+                        matcher_listener[CALLBACK](undelivered_message)
+                        listeners_to_remove.append(matcher_listener)
+                        remove_message = True
+                except Exception:
+                    continue
+
+            # Mark for removal if ANY listener (persistent or transient) matched
+            if remove_message:
+                messages_to_remove.append(undelivered_message)
+
+        # Now remove matched messages and transient listeners under lock
+        with self.__lock:
+            for message_to_remove in messages_to_remove:
+                if message_to_remove in self.__received_messages:
+                    try:
+                        self.__received_messages.remove(message_to_remove)
+                    except ValueError:
+                        pass
+
+            for listener_to_remove in listeners_to_remove:
+                if listener_to_remove in self.__transient_listeners:
+                    try:
+                        self.__transient_listeners.remove(listener_to_remove)
+                    except ValueError:
+                        pass
 
     def __deliver_message_to_listeners(self, message) -> bool:
+        # backward compatibility (not used by new delivery path)
         delete_me = False
-        for matcher_listener in self.__listeners:
+        with self.__lock:
+            listeners = list(self.__listeners)
+        for matcher_listener in listeners:
             if matcher_listener[MATCHER].matches(message):
-                matcher_listener[CALLBACK](message)
+                try:
+                    matcher_listener[CALLBACK](message)
+                except Exception:
+                    pass
                 delete_me = True
         return delete_me
 
-    def __deliver_message_to_transient_listeners(self, message) -> []:
+    def __deliver_message_to_transient_listeners(self, message) -> list:
+        # backward compatibility (not used by new delivery path)
         delete_listeners = []
-        for matcher_listener in self.__transient_listeners:
+        with self.__lock:
+            transient = list(self.__transient_listeners)
+        for matcher_listener in transient:
             if matcher_listener[MATCHER].matches(message):
-                matcher_listener[CALLBACK](message)
+                try:
+                    matcher_listener[CALLBACK](message)
+                except Exception:
+                    pass
                 delete_listeners.append(matcher_listener)
         return delete_listeners
 
     def stop_listening(self):
         self.__listening = False
+        self.__stop_event.set()
         if self.__listen_thread is not None:
-            self.__listen_thread.join()
+            self.__listen_thread.join(timeout=2.0)
+            self.__listen_thread = None
 
     def get_undelivered_messages(self):
-        return self.__received_messages
+        with self.__lock:
+            return list(self.__received_messages)

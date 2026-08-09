@@ -183,7 +183,6 @@ class SystemBrowserTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def tab_changed(self):
-        print("TAB CHANGED")
         if self.remote_systems_tab_group.currentWidget() is None:
             self.button_bar.highlight_button(None)
             self.enable_all_buttons(False)

@@ -82,7 +82,6 @@ class PluginsTab(QtWidgets.QWidget):
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
-            print("updating plugins ui")
 
             self.is_accepting_user_input = False
             self.__controller.update_plugin(

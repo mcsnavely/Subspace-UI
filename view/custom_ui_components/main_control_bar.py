@@ -97,35 +97,33 @@ class UiMainWindow(object):
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
 
-    def connected_status_change(self):
-        if self.__controller.network_status_model.connected:
-            self.statusbar.showMessage("Phase: connected")
-            self.connect_button.setEnabled(False)
-            self.client_button.setEnabled(True)
-            self.shutdown_button.setEnabled(True)
-            self.admin_button.setEnabled(True)
-            self.notification_button.setEnabled(True)
-        else:
-            self.statusbar.showMessage("Phase: not connected")
-            self.connect_button.setEnabled(True)
-            self.client_button.setEnabled(False)
-            self.shutdown_button.setEnabled(False)
-            self.admin_button.setEnabled(False)
-            self.notification_button.setEnabled(False)
+    def connected_status_change(self, _=None):
+        # During teardown, delayed network-state signals can arrive after widgets are deleted.
+        try:
+            if self.__controller.network_status_model.connected:
+                self.statusbar.showMessage("Phase: connected")
+                self.connect_button.setEnabled(False)
+                self.client_button.setEnabled(True)
+                self.shutdown_button.setEnabled(True)
+                self.admin_button.setEnabled(True)
+                self.notification_button.setEnabled(True)
+            else:
+                self.statusbar.showMessage("Phase: not connected")
+                self.connect_button.setEnabled(True)
+                self.client_button.setEnabled(False)
+                self.shutdown_button.setEnabled(False)
+                self.admin_button.setEnabled(False)
+                self.notification_button.setEnabled(False)
+        except RuntimeError:
+            return
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
-            print("NOTIFICATION EVENT PROCESSED!  ", payload_dict)
-
-            print(f"Data: { payload_dict['data']}")
             notifications_container = decode_and_parse(payload_dict["data"])
 
-            print("NOTIFICATION EVENT PARSED!  ", notifications_container)
             if len(notifications_container["notifications"]) == 0:
-                print("Notifications are empty")
                 return
 
-            print("notification container length is > 0")
             if not self.notif_window.isVisible():
                 palette = QtGui.QPalette(self.notification_button.palette())
                 if self.__notification_default_color is None:

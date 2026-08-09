@@ -111,7 +111,6 @@ class AccessRequestView(BaseView):
         if session.registration_form_model.is_accepted:
             self.setVisible(False)
         else:
-            print(session.registration_form_model.error_message)
             error_message = str(session.registration_form_model.error_message)
             i = 0
 
@@ -122,7 +121,6 @@ class AccessRequestView(BaseView):
                 i += 1
 
     def showEvent(self, event):
-        print("show event fired")
         self._access_request_controller.request_access(self._session_id)
 
 # well this is interesting.  This is the 2nd call to connect.  It seems only the first is honored, as the callback only

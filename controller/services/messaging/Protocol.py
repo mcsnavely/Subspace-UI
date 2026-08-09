@@ -149,26 +149,18 @@ class Protocol:
             if x < 4:
                 return None
 
-            buffer_size = 4096
             leng_tup = struct.unpack_from(">1I", socket.recv(4))
             leng = leng_tup[0]
 
-            if leng < buffer_size:
-                message = socket.recv(leng)
-                if self._opts.shared_secret is not None and self._opts.use_encryption is True:
-                    message = base64.b64decode(message)
-                    message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)
-                if self._message_container is not None:
-                    self._message_container.add_message(message, socket.getpeername(), True)
-                return message
-
+            # Read exactly the framed payload length; recv() can return partial chunks.
+            remaining = leng
             message = b''
-            while leng > 0:
-                data_chunk = socket.recv(buffer_size)
-                message += data_chunk
-                leng -= len(data_chunk)
-                if leng < buffer_size:
-                    buffer_size = leng
+            while remaining > 0:
+                chunk = socket.recv(min(4096, remaining))
+                if not chunk:
+                    return None
+                message += chunk
+                remaining -= len(chunk)
 
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 message = base64.b64decode(message)
@@ -178,11 +170,9 @@ class Protocol:
                 self._message_container.add_message(message, socket.getpeername(), True)
             return message
 
-        except (BrokenPipeError, ConnectionResetError) as e:
-            print("-------- ERROR: ", e)
+        except (BrokenPipeError, ConnectionResetError):
             return None
-        except Exception as e:
-            print(e)
+        except Exception:
             return None
         finally:
             self.__lock.release()

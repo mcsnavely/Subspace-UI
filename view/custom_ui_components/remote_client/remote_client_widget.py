@@ -113,7 +113,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
         # create an active remote session...
         session_id = self.__controller.connect_to_remote(ip_and_port[0], ip_and_port[1], user_id, user_name, password)
         self.__remote_system_to_session_id_map[system_id] = session_id
-        print(f"New Session with id {session_id} added to the remote system to session map")
         session = SessionFactory.instance().get_session(session_id)
         session.remote_system_connected.connect(lambda: self.new_remote_connected(system.systemName, session_id))
 
@@ -164,7 +163,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     @pyqtSlot()
     def remote_systems_change(self):
-        print("\n--== PROCESSING REMOTE SYSTEMS CHANGE ==--\n")
         self.systems_list.clear()
         self.__systems_model = self.__controller.remote_systems_model.contents
         if self.__systems_model is None:
@@ -173,6 +171,10 @@ class RemoteClientWindow(QtWidgets.QWidget):
         for system_id in self.__systems_model:
             system = self.__systems_model[system_id]
             self.systems_list.addItem(system_id + ": " + system.systemName)
+
+        # Do not auto-select a row; action buttons should remain disabled until explicit selection.
+        self.systems_list.clearSelection()
+        self.enable_system_related_buttons(False)
 
     def systems_selection_changed(self):
         if self.systems_list.currentItem() is not None:

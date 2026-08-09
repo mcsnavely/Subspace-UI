@@ -1,5 +1,5 @@
 from PyQt5 import QtWidgets
-from PyQt5.QtCore import pyqtSlot
+from PyQt5.QtCore import pyqtSlot, Qt
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QPlainTextEdit, QPushButton
 
@@ -105,7 +105,7 @@ class NotificationsDash(QtWidgets.QWidget):
         notif_list.currentItemChanged.connect(self.notification_selection_changed)
 
         (SessionFactory.instance().get_session(session_id).notification_model.
-         notification_model_changed.connect(self.notification_change))
+         notification_model_changed.connect(self.notification_change, Qt.QueuedConnection))
         self.notification_selection_changed()
 
         if parent is None:
@@ -138,7 +138,6 @@ class NotificationsDash(QtWidgets.QWidget):
 
         message = self.notif_list.currentItem().message
         tokens = message.split("\n\n")
-        print(f" tokens: {tokens}")
         first_name = tokens[0][len("First Name: "):]
         last_name = tokens[1][len("Last Name: "):]
         email = tokens[2][len("eMail Address: "):]
@@ -161,7 +160,10 @@ class NotificationsDash(QtWidgets.QWidget):
     #  will map the response field to the UI widget.
     @pyqtSlot()
     def notification_change(self):
-        received_notifications = SessionFactory.instance().get_session(self.__session_id).notification_model.contents
+        session = SessionFactory.instance().get_session(self.__session_id)
+        if session is None:
+            return
+        received_notifications = session.notification_model.contents
         self.notif_list.clear()
         self.text_area.clear()
         if received_notifications is not None:
@@ -175,6 +177,9 @@ class NotificationsDash(QtWidgets.QWidget):
                     id_found = True
             if not id_found:
                 self.notif_list.setCurrentRow(0)
+        elif self.notif_list.count() > 0:
+            # Preserve prior behavior where the first row becomes the active selection.
+            self.notif_list.setCurrentRow(0)
 
     def notification_selection_changed(self):
         skip_mark = False
@@ -188,6 +193,8 @@ class NotificationsDash(QtWidgets.QWidget):
 
         if not skip_mark and self.notif_list.currentItem().unread:
             self.__controller.mark_notification(self.__session_id, self.notif_list.currentItem().id, "8", False)
+            # Keep the server state synchronized after read transitions.
+            self.__controller.request_notifications(self.__session_id, "8")
 
         if self.notif_list.currentItem().text().find("Request for Access") > -1 and \
                 self.notif_list.currentItem().text().find(" (responded)") == -1:

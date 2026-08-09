@@ -16,13 +16,15 @@ from tools.network_message_container import MessageContainer
 
 class ApplicationContext:
 
-    def __init__(self, use_encryption=False):
+    def __init__(self, use_encryption=False, host="127.0.0.1", port=700):
         self.__message_container = MessageContainer()
 
         self.__services = dict()
         self.__controllers = dict()
 
-        session_id = SessionFactory.instance().create_session("127.0.0.1", 700, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container)
+        session_id = SessionFactory.instance().create_session(
+            host, port, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container
+        )
         local_session = SessionFactory.instance().get_session(session_id)
         self.__local_session = local_session
 
@@ -57,7 +59,8 @@ class ApplicationContext:
         return self.__local_session
 
     def close(self):
-        self.__services["network_service"].close()
+        # Reset all sessions to avoid cross-test state leakage.
+        SessionFactory.reset()
 
     @property
     def message_container(self):

@@ -194,7 +194,6 @@ class NetworkMessageViewer(QtWidgets.QWidget):
     @pyqtSlot()
     def export_message(self):
         filename = QFileDialog.getSaveFileName()
-        print(filename[0])
         with open(filename[0], 'w') as f:
             f.write(self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.toPlainText())
 

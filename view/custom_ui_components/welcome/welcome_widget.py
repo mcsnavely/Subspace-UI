@@ -30,7 +30,6 @@ class WelcomeWidget(QtWidgets.QWidget):
 
     @pyqtSlot()
     def welcome_assets_changed(self):
-        print("welcome assets changed")
         welcome_assets = SessionFactory.instance().get_session(self.__session_id).welcome_asset_model.contents
         self.remote_content_window.clear()
 
@@ -42,6 +41,5 @@ class WelcomeWidget(QtWidgets.QWidget):
         self.remote_content_window.setText(complete_welcome_message)
 
     def showEvent(self, event):
-        print("show event fired")
         self.__welcome_controller.get_all_welcome_assets(self.__session_id)
 

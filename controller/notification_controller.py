@@ -57,11 +57,11 @@ class NotificationController:
 
     # TODO: convert into a mapper
     def populate_notification_model(self, session_id: str, data):
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
         notifications = []
-        print(f"received data {data['notifications']}")
-        print(f"received data has {len(data['notifications'])} notifications")
         for notif in data["notifications"]:
-            print(f"notification: {notif}")
             n = NotificationBuilder()\
                 .with_id(notif["id"])\
                 .with_unread(notif["unread"])\
@@ -69,10 +69,8 @@ class NotificationController:
                 .with_subject(notif["subject"])\
                 .with_from_name(notif["fromUserId"])\
                 .build()
-            print(f"NOTIFICATION: {n}")
             notifications.append(n)
-        print(f"populated notification model with {len(notifications)} notifications")
-        SessionFactory.instance().get_session(session_id).notification_model.contents = notifications
+        session.notification_model.contents = notifications
 
     def request_notifications(self, session_id: str, user_id: str) -> None:
         self.__notif_service.send_request_notifications(session_id, user_id)

@@ -238,11 +238,22 @@ Tests:           test_*.py
 
 ## Debugging Tips
 
+**Use Logging Instead of Print Statements** ✅
 ```python
-# Enable logging
+# ✅ RECOMMENDED
 import logging
-logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
+logger.debug("Debug message")
+logger.info("Info message")
+logger.warning("Warning message")
+logger.error("Error message", exc_info=True)
 
+# ❌ DEPRECATED - All print() statements have been removed from codebase
+print("This is bad practice")
+```
+
+**Other Debugging Tools**:
+```python
 # Print JSON nicely
 import json
 print(json.dumps(obj, indent=2))
@@ -261,6 +272,7 @@ breakpoint()  # or use debugger
 qtbot.wait(1000)  # milliseconds
 qtbot.waitUntil(lambda: condition_true)
 ```
+```
 
 ## Common Errors & Solutions
 
@@ -275,9 +287,11 @@ qtbot.waitUntil(lambda: condition_true)
 
 ## Security Checklist
 
+- [x] All 43 debug print() statements removed from codebase ✅ COMPLETED
+- [x] 7 unused commented-out imports cleaned up (test_access_request.py) ✅ COMPLETED
 - [ ] No credentials in code (use env vars/config)
 - [ ] All user input validated
-- [ ] No print statements (use logging)
+- [ ] Proper logging framework implemented (next phase)
 - [ ] Proper exception handling
 - [ ] Thread-safe access to shared data
 - [ ] Encryption enabled in production

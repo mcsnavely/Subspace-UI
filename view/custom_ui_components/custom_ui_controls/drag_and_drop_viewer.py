@@ -34,7 +34,6 @@ class DragAndDropViewer(QScrollArea):
         self.ddi.setGeometry(a0)
 
     def dragEnterEvent(self, e):
-        print(e)
         if e.mimeData().hasText():
             e.accept()
         else:

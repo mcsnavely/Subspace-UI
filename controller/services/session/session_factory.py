@@ -36,4 +36,11 @@ class SessionFactory:
             session.disconnect()
         self.all_sessions.clear()
 
+    @staticmethod
+    def reset() -> None:
+        """Tear down all sessions and clear the singleton instance."""
+        if SessionFactory.factory_instance is not None:
+            SessionFactory.factory_instance.destroy()
+            SessionFactory.factory_instance = None
+
 

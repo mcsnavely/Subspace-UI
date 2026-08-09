@@ -34,22 +34,17 @@ def decode(value) -> str:
 
 
 def decode_and_parse(value:str) -> Any:
-    print("DECODING start")
     if type(value) is not str:
-        print("ERROR value is not a string")
         return value
 
     if value is None or len(value) == 0:
         return {}
 
-    print(f"value is not none or empty string: {value}")
     decoded_value = value
     while is_base64_encoded(decoded_value):
-        print("DECODING...")
         decoded_value = base64.b64decode(decoded_value)
         decoded_value = decoded_value.decode("utf-8")
 
-    print(f"value is now: {decoded_value}")
     if decoded_value is None or len(decoded_value) == 0:
         return {}
     return json.loads(decoded_value)

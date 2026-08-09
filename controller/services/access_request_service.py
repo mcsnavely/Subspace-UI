@@ -28,7 +28,6 @@ class AccessRequestService(BaseService):
 
         payload = payload.replace("\\", "\\\\")
 
-        print(payload)
         form_message = MessageCreator.create_socket_message(session_id, "AdminComponent",
                                                             "PROCESS_REGISTRATION_FORM", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(form_message)

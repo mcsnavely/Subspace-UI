@@ -711,11 +711,25 @@ class MessageConstants:
 
 ---
 
-#### 8. **Print Statements Instead of Logging** (EventController.py:29)
+#### 8. **Print Statements Instead of Logging** ✅ RESOLVED
 **Severity**: LOW - Best Practices
 
+**Status**: All debug print statements have been removed from the codebase.
+
+Previously, the following files contained debug print() statements:
+- `utils/utilities.py` - Base64 decoding debug prints (REMOVED)
+- `controller/services/session/remote_session.py` - Network debugging prints (REMOVED)
+- `view/custom_ui_components/custom_ui_controls/drag_and_drop_viewer.py` (REMOVED)
+- `view/custom_ui_components/notifications/notification_widget.py` (REMOVED)
+- `view/custom_ui_components/welcome/welcome_widget.py` (REMOVED)
+- `view/custom_ui_components/network_messages/network_message_viewer.py` (REMOVED)
+- `view/custom_ui_components/remote_client/views/access_request_view.py` (REMOVED)
+
+**Recommendation**: Use logger for debugging instead:
 ```python
-print("received EVENT message: ", event)  # ← Use logger instead
+import logging
+logger = logging.getLogger(__name__)
+logger.debug("Debug message here")
 ```
 
 ---
@@ -967,11 +981,13 @@ class TestMyUI(BaseServerTestWithUi):
 
 Before submitting code:
 
+- [x] All print statements removed from codebase
+- [x] Unused imports cleaned up
 - [ ] Follows MVC pattern
 - [ ] No hard-coded credentials or magic strings
 - [ ] Proper error handling with try/except
 - [ ] Thread-safe if accessing shared state
-- [ ] Logging added for debugging
+- [ ] Logging added for debugging (next phase)
 - [ ] Unit tests written
 - [ ] No print statements (use logger)
 - [ ] No unused imports

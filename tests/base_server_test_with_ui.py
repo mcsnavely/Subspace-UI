@@ -1,4 +1,5 @@
 import base64
+import socket
 import string
 from time import sleep
 
@@ -10,7 +11,9 @@ from pytestqt.qt_compat import qt_api
 from application_context import ApplicationContext
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
+from controller.services.session.session_factory import SessionFactory
 from tests.tools.mock_server import MockServer
+from tools.network_message_container import MessageWrapper
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
@@ -19,10 +22,19 @@ class BaseServerTestWithUi:
     @pytest.fixture()
     def context(self):
         # ===== BEFORE =====
-        context = ApplicationContext(use_encryption=False)
+        SessionFactory.reset()
+        MessageWrapper.id_count = 0
+
+        # Allocate an isolated local port per test to avoid cross-test bind collisions.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            local_port = s.getsockname()[1]
+
+        context = ApplicationContext(use_encryption=False, host="127.0.0.1", port=local_port)
         yield context
         # ===== AFTER =====
         context.close()
+        SessionFactory.reset()
 
     @pytest.fixture()
     def main_window(self):
@@ -35,9 +47,62 @@ class BaseServerTestWithUi:
         widget = UiMainWindow(main_window, context, context.message_container)
         yield widget
         # ===== AFTER =====
+        def _dispose(qt_obj):
+            if qt_obj is None:
+                return
+            try:
+                qt_obj.close()
+            except:
+                pass
+            try:
+                qt_obj.deleteLater()
+            except:
+                pass
+
+        # Clean up any open windows/dialogs to prevent test pollution
+        try:
+            if hasattr(widget, 'admin_window') and widget.admin_window is not None:
+                _dispose(widget.admin_window)
+                widget.admin_window = None
+        except:
+            pass
+        try:
+            if hasattr(widget, 'client_window') and widget.client_window is not None:
+                _dispose(widget.client_window)
+                widget.client_window = None
+        except:
+            pass
+        try:
+            if hasattr(widget, 'access_request_form') and widget.access_request_form is not None:
+                _dispose(widget.access_request_form)
+                widget.access_request_form = None
+        except:
+            pass
+        try:
+            if hasattr(widget, 'message_viewer') and widget.message_viewer is not None:
+                _dispose(widget.message_viewer)
+                widget.message_viewer = None
+        except:
+            pass
+        try:
+            if hasattr(widget, 'notif_window') and widget.notif_window is not None:
+                _dispose(widget.notif_window)
+                widget.notif_window = None
+        except:
+            pass
+        _dispose(widget)
+        _dispose(main_window)
+        # Process pending events to ensure cleanup is complete
+        from PyQt5.QtWidgets import QApplication
+        try:
+            QApplication.closeAllWindows()
+            QApplication.instance().processEvents()
+        except:
+            pass
+        sleep(0.1)
 
     @pytest.fixture()
-    def server_good_logon(self):
+    def server_good_logon(self, context):
         # ===== BEFORE =====
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
@@ -45,10 +110,11 @@ class BaseServerTestWithUi:
         ]
 
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(700, matcher_response_list)
+        ts.startup(context.get_local_session().port, matcher_response_list)
         yield ts
         # ===== AFTER =====
         ts.shutdown()
+        sleep(0.1)  # Allow OS to fully release the port
 
     @pytest.fixture()
     def remote_server_good_logon(self):
@@ -63,6 +129,7 @@ class BaseServerTestWithUi:
         yield ts
         # ===== AFTER =====
         ts.shutdown()
+        sleep(0.1)  # Allow OS to fully release the port
 
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",

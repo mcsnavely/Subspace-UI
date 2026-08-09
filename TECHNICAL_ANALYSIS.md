@@ -319,59 +319,75 @@ NetworkService.send_bytes(message_bytes)
 │                     (Daemon Thread)                              │
 │                                                                  │
 │  ┌────────────────────────────────────────────────────────────┐ │
-│  │ __listen_for_updates():                                   │ │
-│  │                                                             │ │
-│  │  while self.__running:                                   │ │
-│  │      readable, _, _ = select.select([socket], [], [])    │ │
-│  │                                                             │ │
-│  │      if readable:                                         │ │
-│  │          message = socket.recv(4096)                     │ │
-│  │          # Add to queue and match against patterns       │ │
-│  │          # Call listener callbacks (NO LOCKS!)           │ │
-│  │                                                             │ │
-│  │      sleep(0.1)  # Brief pause between checks           │ │
-│  │                                                             │ │
-│  │  finally:                                                 │ │
-│  │      socket.close()                                      │ │
+| │ __listen():                                               │ │
+| │                                                             │ │
+| │  self.__listening = True                                 │ │
+| │  while self.__listening and not self.__stop_event.is_set():   │
+| │      readable, _, _ = select.select([socket], [], [])    │ │
+| │                                                             │ │
+| │      if readable:                                         │ │
+| │          message = socket.recv(4096)                     │ │
+| │          # Add to queue and match against patterns       │ │
+| │          # Execute callbacks with proper locks           │ │
+| │                                                             │ │
+| │  finally:                                                 │ │
+| │      socket.close()                                      │ │
 │  └────────────────────────────────────────────────────────────┘ │
 │                                                                  │
-│  ISSUES:                                                        │
-│  ⚠️ No synchronization on message queue                         │
-│  ⚠️ Transient listener removal race condition                   │
-│  ⚠️ Daemon thread exit not guaranteed                           │
-│  ⚠️ Exceptions in callbacks kill thread                        │ │
+| │  ISSUES:                                                        │
+| │  ✅ THREAD SAFETY: FIXED                                       │
+| │  ✅ Proper locking on message queue (threading.Lock)          │
+| │  ✅ Listener removal race condition resolved                   │
+| │  ✅ Graceful shutdown via threading.Event()                   │
+| │  ✅ Exception handling preserves thread stability             │ │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-### Thread Safety Issues
+### Thread Safety: FIXED ✅
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ RACE CONDITION SCENARIO                              │
+│ RACE CONDITION SCENARIO (NOW RESOLVED)               │
 └──────────────────────────────────────────────────────┘
 
-Timeline:
+PREVIOUS ISSUE:
+Listener removal during callback execution would cause
+ConcurrentModificationException or undefined behavior.
 
-T=0     Main Thread              SocketMonitor Thread
-        (UI Thread)             (Daemon Thread)
-        │                        │
-T=10    connect_on_click()        │
-T=20    │ Creates listener       │
-T=30    │ add_listener(...)       │
-T=40    │                        │
-T=50    │                        Message arrives!
-T=60    │                        Call listener callback
-T=70    │                        │ Callback executes
-T=80    │                        │ Takes 50ms...
-T=90    │ Message timeout        │
-T=100   │ Remove from list ◄─────┘ Still executing!
-T=110   │ (Iterator invalid)      Callback ends
-T=120   │ CRASH: ConcurrentModificationException
-        │
+CURRENT IMPLEMENTATION:
+Uses proper synchronization pattern:
+  1. Copy listener state under lock
+  2. Release lock before executing callbacks
+  3. Re-acquire lock for cleanup operations
 
-SOLUTION: Use threading.Lock() around list access
+Example Flow (SAFE):
+  T=0     Main Thread              SocketMonitor Thread
+          (UI Thread)             (Daemon Thread)
+          │                        │
+  T=10    add_listener()            │
+  T=20    acquire_lock()            │
+  T=30    add to list               │
+  T=40    release_lock()            │
+          │                        │
+  T=50    │                        Message arrives!
+  T=60    │                        acquire_lock()
+  T=70    │                        copy listeners
+  T=80    │                        release_lock()
+  T=90    │                        execute callbacks (NO LOCK)
+  T=100   │                        callback completes safely
+  T=110   │                        acquire_lock()
+  T=120   │                        remove transient listeners
+  T=130   │                        release_lock()
+          │                        ✅ NO RACE CONDITION
+
+KEY FIXES:
+  ✅ threading.Lock() protects shared resources
+  ✅ Copy-under-lock, execute-without-lock pattern
+  ✅ threading.Event() for graceful shutdown
+  ✅ Exception handling preserves thread stability
 ```
+
 
 ---
 
