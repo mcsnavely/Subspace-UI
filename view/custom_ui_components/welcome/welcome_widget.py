@@ -30,7 +30,10 @@ class WelcomeWidget(QtWidgets.QWidget):
 
     @pyqtSlot()
     def welcome_assets_changed(self):
-        welcome_assets = SessionFactory.instance().get_session(self.__session_id).welcome_asset_model.contents
+        session = SessionFactory.instance().get_session(self.__session_id)
+        if session is None:
+            return
+        welcome_assets = session.welcome_asset_model.contents
         self.remote_content_window.clear()
 
         welcome_assets.sort(key=lambda _asset: _asset.sequence)

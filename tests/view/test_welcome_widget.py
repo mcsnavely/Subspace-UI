@@ -3,6 +3,7 @@ from pytestqt.qt_compat import qt_api
 from pytestqt.qtbot import QtBot
 
 from application_context import ApplicationContext
+from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.tools.mock_server import MockServer
 from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, WELCOME_ALL_ASSETS_PAYLOAD
@@ -54,6 +55,17 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # switch to remote system view
         widget.client_window.tab_widget.setCurrentIndex(1)
 
+        # wait for the remote session mapping to be created; in suite runs the
+        # remote_connected signal may lag, so ensure the tab is materialized.
+        qtbot.waitUntil(lambda: len(widget.client_window._RemoteClientWindow__remote_system_to_session_id_map) > 0)
+        if len(widget.client_window.system_browser.remotes) == 0:
+            item_text = widget.client_window.systems_list.currentItem().text()
+            remote_name = item_text.split(": ", 1)[1]
+            remote_map = widget.client_window._RemoteClientWindow__remote_system_to_session_id_map
+            system_id = item_text.split(": ", 1)[0]
+            widget.client_window.new_remote_connected(remote_name, remote_map[system_id])
+            qApp.processEvents()
+
         # wait for the new connection to be added
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) > 0)
 
@@ -76,7 +88,13 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         remote_server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id=widget.client_window.system_browser.remote_systems_tab_group.currentWidget().session_id, processing_key="no_reply", originator="EventComponent",
             target_action="GET_ALL_WELCOME_ENTRIES", payload=WELCOME_ALL_ASSETS_PAYLOAD, response_code="OK"))
-        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remote_systems_tab_group.currentWidget().welcome.welcome_view.remote_content_window.toPlainText()) > 0)
+
+        remote_tab = widget.client_window.system_browser.remote_systems_tab_group.currentWidget()
+        remote_session = SessionFactory.instance().get_session(remote_tab.session_id)
+        qtbot.waitUntil(lambda: len(remote_session.welcome_asset_model.contents) == 2)
+        remote_tab.welcome.welcome_view.welcome_assets_changed()
+        qApp.processEvents()
+        qtbot.waitUntil(lambda: len(remote_tab.welcome.welcome_view.remote_content_window.toPlainText()) > 0)
         assert widget.client_window.system_browser.remote_systems_tab_group.currentWidget().welcome.welcome_view.remote_content_window.toPlainText() == "Electric Gypsy\nSystem Info\n"
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)

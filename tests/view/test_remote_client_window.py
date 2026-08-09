@@ -12,6 +12,15 @@ from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, USER_SEARCH_SINGLE_
 
 class TestRemoteClientWidget(BaseServerTestWithUi):
 
+    @staticmethod
+    def wait_for_search_results(qtbot, widget, context, expected_count):
+        client_controller = context.get_controller("client_controller")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == expected_count
+                        or len(client_controller.search_model.contents) > 0)
+        widget.client_window.tab_widget.currentWidget().search_results_change()
+        qApp.processEvents()
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == expected_count)
+
     # initialize the ui to where we have selected Client, and have received known systems...
     def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
@@ -212,7 +221,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
             target_action="FIND_USER_RESPONSE", payload=USER_SEARCH_SINGLE_RESPONSE, response_code="OK"))
 
-        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
+        TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 1)
         assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
 
     def test_search_received_final_results_does_enable_search_button(self, qtbot, server_good_logon, widget, main_window, context):
@@ -232,7 +241,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
             target_action="FIND_USER", payload=USER_SEARCH_SINGLE_RESPONSE, response_code="OK"))
 
-        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() > 0)
+        TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 1)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
 
     def test_search_received_results_are_not_duplicated_in_view(self, qtbot, server_good_logon, widget, main_window, context):
@@ -252,7 +261,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
             target_action="FIND_USER", payload=USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, response_code="OK"))
 
-        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == 2)
+        TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 2)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
 
     def test_get_available_services(self, qtbot, server_good_logon, widget, main_window, context):

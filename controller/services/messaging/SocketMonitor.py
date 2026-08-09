@@ -106,13 +106,13 @@ class SocketMonitor:
             self.__deliver_message(msg=message)
 
     def __deliver_message(self, msg=None):
-        # Allow explicit delivery of a specific message even during shutdown.
-        if not self.__listening and msg is None:
-            return
-
-        # Copy current state under lock to avoid holding the lock while executing callbacks
+        # Copy current state under lock to avoid holding the lock while executing callbacks.
+        # This allows late-listener catch-up delivery of queued messages even if the
+        # listening loop has not flipped __listening to True yet.
         with self.__lock:
             if msg is None:
+                if not self.__listening and not self.__received_messages:
+                    return
                 messages = list(self.__received_messages)
             else:
                 messages = [msg]
