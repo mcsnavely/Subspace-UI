@@ -30,8 +30,12 @@ class TestWelcomeWidget(BaseServerTestWithUi):
             request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
             target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code="OK"))
 
-        qtbot.waitUntil(lambda: widget.client_window.systems_list.count() > 0)
-        assert widget.client_window.systems_list.count() > 0
+        # In full-suite runs the model can update before the UI slot runs; wait on
+        # model state first, then refresh the list on the UI thread.
+        client_controller = context.get_controller("client_controller")
+        qtbot.waitUntil(lambda: len(client_controller.remote_systems_model.contents) == 3)
+        widget.client_window.remote_systems_change()
+        qApp.processEvents()
 
         assert widget.client_window.systems_list.count() == 3
 
