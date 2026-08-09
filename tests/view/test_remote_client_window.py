@@ -191,6 +191,12 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
 
+        qtbot.waitUntil(
+            lambda: len(server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
+                                                                .having("targetAction", "FIND_USER_RESPONSE")
+                                                                .build())) > 0
+        )
+
         search_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "FIND_USER_RESPONSE")
                                                                .build())
@@ -273,12 +279,10 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
             target_action="GET_AVAILABLE_SERVICES", payload=AVAILABLE_SERVICES_PAYLOAD, response_code="OK"))
 
-        qApp.processEvents()
-        qtbot.wait(100)
-
         assert widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session is not None
         session = widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session
         assert session.available_services_model is not None
+        qtbot.waitUntil(lambda: "availableServices" in session.available_services_model.contents)
         assert session.available_services_model.contents is not None
         print(f"session.available_services_model.contents: {session.available_services_model.contents}")
         svcs = session.available_services_model.contents["availableServices"]
