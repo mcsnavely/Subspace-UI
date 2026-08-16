@@ -30,7 +30,7 @@ SubSpace UI is a PyQt5-based desktop application that implements a **Peer-to-Pee
 - **Networking**: Custom TCP/IP implementation with non-blocking sockets
 - **Cryptography**: cryptography 44.0.1, pycryptodome 3.16.0
 - **Testing**: pytest 7.2.0, pytest-qt 4.2.0
-- **Python Version**: 3.x
+    - **Python Version**: 3.10+ (tested on 3.10.11)
 
 ---
 
@@ -71,7 +71,11 @@ The `ApplicationContext` class serves as a central dependency injection containe
 
 ```python
 context = ApplicationContext(use_encryption=True)
+# or with custom host/port:
+context = ApplicationContext(use_encryption=True, host="127.0.0.1", port=700)
 ```
+
+**Constructor signature**: `ApplicationContext(use_encryption=False, host="127.0.0.1", port=700)`
 
 **Responsibilities**:
 - Instantiates all services and controllers
@@ -132,11 +136,13 @@ BaseService (QObject) ◄── Wraps NetworkService
 - **MessageMatcher** (`controller/services/messaging/MessageMatcher.py`)
   - Pattern-based message filtering
   - Supports nested JSON field matching
-  - Builder pattern: `MessageMatcherBuilder(has_reply).having("field", "value").build()`
+  - Builder pattern: `MessageMatcherBuilder(decode_message=False).having("field", "value").build()`
+  - First parameter `decode_message`: if `True`, the raw message bytes are Base64-decoded before JSON parsing
   - Advanced features:
-    - Base64 decoding
-    - JSON unmarshalling
-    - Nested path matching (e.g., "payload.user.name")
+    - Base64 decoding of the full message (`decode_message=True`)
+    - Per-field Base64 decoding via `.decode(field_name)`
+    - JSON unmarshalling via `.unmarshal(field_name)` or combined `.decode_and_unmarshal(field_name)`
+    - Nested path matching (e.g., `"payload.user.name"`)
 
 - **EventController** (`controller/event_controller.py`)
   - High-level event routing
@@ -192,7 +198,9 @@ SubSpace-UI/
 │   │   └── messaging/
 │   │       ├── MessageCreator.py    # Message construction
 │   │       ├── MessageMatcher.py    # Pattern matching
-│   │       └── SocketMonitor.py     # Async listener
+│   │       ├── MinimalProtocol.py   # Minimal protocol (test/mock use)
+│   │       ├── Protocol.py          # Full protocol with optional AES-GCM encryption
+│   │       └── SocketMonitor.py     # Async listener (daemon thread)
 │   │
 │   └── data_transfer_objects/      # DTOs
 │       ├── notification_model.py
@@ -292,15 +300,19 @@ UiMainWindow.connect_on_click()
     ↓
 MainController.connect_to_subspace()
     ↓
-LocalSession.connect()
+RemoteSession.connect()
     ↓
 NetworkService.connect(address, port)
     ↓
 BaseTcpService establishes TCP connection
     ↓
-Protocol handshake
+Protocol handshake (optional AES-GCM key exchange)
+    ↓
+NetworkService.login(req_id, user_id, user_name, password)
     ↓
 SocketMonitor starts listening in daemon thread
+    ↓
+RemoteSession.received_logon_response() sets network_status_model.connected = True
     ↓
 UI buttons enabled based on network_status_model signals
 ```
@@ -385,9 +397,10 @@ self.__controller.network_status_model.network_status_model_changed.connect(
 #### 2. AdminWindow
 **File**: `view/custom_ui_components/admin/admin_main_ui.py`
 
-- System property management
+- System property management (tabs: Properties, System Properties, Plugins, Users, User Roles)
 - Plugin administration
 - User role management
+- Composed with a `WelcomeEditWindow` (`view/custom_ui_components/admin/welcome_editor.py`) for editing welcome content
 
 #### 3. NotificationsDash
 **File**: `view/custom_ui_components/notifications/notification_widget.py`
@@ -491,21 +504,21 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 
 ```bash
 # All tests
-python -m pytest tests/
+python3 -m pytest tests/
 
 # Specific test suite
-python -m pytest tests/view/
-python -m pytest tests/services/
-python -m pytest tests/controller/
+python3 -m pytest tests/view/
+python3 -m pytest tests/services/
+python3 -m pytest tests/controller/
 
 # Single test
-pytest tests/view/test_welcome_widget.py::TestWelcomeWidget::test_method
+python3 -m pytest tests/view/test_welcome_widget.py::TestWelcomeWidget::test_method
 
 # Verbose output
-pytest -v tests/
+python3 -m pytest -v tests/
 
 # With coverage
-pytest --cov=controller --cov=view tests/
+python3 -m pytest --cov=controller --cov=view tests/
 ```
 
 #### Test Execution Script
@@ -540,71 +553,78 @@ session_id = SessionFactory.instance().create_session(
 
 ---
 
-#### 2. **Thread Safety Issues** (SocketMonitor.py)
-**Severity**: HIGH - Data Race Condition
+#### 2. **Thread Safety Issues** (SocketMonitor.py) ✅ RESOLVED
+**Severity**: HIGH - Data Race Condition → **FIXED**
 
-The message queue in `SocketMonitor` lacks synchronization:
-
-```python
-# SocketMonitor.py (lines 94-99)
-for transient_listener in self.__message_listeners_transient:
-    transient_listener[1](message)  # Callback executes
-    
-# Meanwhile, another thread could remove items from the list
-self.__message_listeners_transient.remove(transient_listener)  # Race condition!
-```
-
-**Impact**: Transient listeners may be removed while processing, causing:
-- Lost message callbacks
-- Unpredictable behavior
-- Potential crashes
-
-**Fix**:
-- Use `threading.Lock()` to synchronize list access
-- Use thread-safe collections: `queue.Queue` or `collections.deque` with locks
-- Consider using `concurrent.futures` or `asyncio`
+The message queue in `SocketMonitor` is now fully synchronized:
 
 ```python
-# Recommended fix
-import threading
+# Current implementation (SocketMonitor.py)
 self.__lock = threading.Lock()
+self.__stop_event = threading.Event()
 
-def add_listener(self, matcher, callback, is_transient=False):
+def add_listener(self, matcher, listener_callback, is_transient: bool):
     with self.__lock:
-        listeners = self.__message_listeners_transient if is_transient else self.__message_listeners
-        listeners.append((matcher, callback))
+        if is_transient:
+            self.__transient_listeners.append((matcher, listener_callback))
+        else:
+            self.__listeners.append((matcher, listener_callback))
+    self.__deliver_message()  # attempt late delivery under copy-under-lock pattern
+
+def __deliver_message(self, msg=None):
+    # Copy state under lock, execute callbacks WITHOUT holding lock
+    with self.__lock:
+        messages = list(self.__received_messages)
+        listeners = list(self.__listeners)
+        transient_listeners = list(self.__transient_listeners)
+    # ... execute callbacks ...
+    # Re-acquire lock for cleanup
+    with self.__lock:
+        # remove matched messages and transient listeners
 ```
+
+**Key fixes implemented**:
+- ✅ `threading.Lock()` protects all shared state
+- ✅ Copy-under-lock, execute-without-lock pattern prevents deadlocks
+- ✅ `threading.Event()` for graceful shutdown via `stop_listening()`
+- ✅ Exception in callbacks does not crash the monitor thread
+- ✅ No ConcurrentModificationException during listener removal
 
 ---
 
-#### 3. **Resource Management** (SocketMonitor.py)
-**Severity**: HIGH - Resource Leak
+#### 3. **Resource Management** (SocketMonitor.py) ✅ RESOLVED
+**Severity**: HIGH - Resource Leak → **FIXED**
 
 ```python
+# Current implementation
 def listen(self):
-    # Daemon thread may exit uncleanly
-    self.__socket_monitor_thread = threading.Thread(
-        target=self.__listen_for_updates, daemon=True
-    )
-    self.__socket_monitor_thread.start()
-    
-def __listen_for_updates(self):
+    if self.__listen_thread is not None and self.__listen_thread.is_alive():
+        raise Exception("There is already a thread listening!")
+    self.__stop_event.clear()
+    self.__listen_thread = Thread(target=self.__listen, daemon=True)
+    self.__listen_thread.start()
+
+def stop_listening(self):
+    self.__listening = False
+    self.__stop_event.set()
+    if self.__listen_thread is not None:
+        self.__listen_thread.join(timeout=2.0)
+        self.__listen_thread = None
+
+def __listen(self):
     try:
-        while self.__running:
-            # select() for incoming data
+        ...  # select() loop using self.__stop_event.is_set() to exit cleanly
     finally:
-        self._socket.close()  # Only closes socket, not thread cleanup
+        self.__listening = False
+        if self.__sock:
+            self.__sock.close()
 ```
 
-**Impact**: 
-- Daemon threads don't guarantee proper cleanup
-- Exception in callback leaves listener in bad state
-- Socket may not close on exception
-
-**Fix**:
-- Use proper thread management with `concurrent.futures.ThreadPoolExecutor`
-- Implement graceful shutdown mechanism
-- Use context managers for resource cleanup
+**Fixes implemented**:
+- ✅ `stop_listening()` gracefully signals and joins the daemon thread
+- ✅ `threading.Event()` replaces volatile boolean for prompt shutdown
+- ✅ Socket closed in `finally` block regardless of exception
+- ✅ Double-start guard prevents orphaned threads
 
 ---
 
@@ -711,25 +731,22 @@ class MessageConstants:
 
 ---
 
-#### 8. **Print Statements Instead of Logging** ✅ RESOLVED
+#### 8. **Print Statements Instead of Logging** ⚠️ PARTIALLY RESOLVED
 **Severity**: LOW - Best Practices
 
-**Status**: All debug print statements have been removed from the codebase.
+Most debug `print()` statements have been removed, but the following files still contain `print()` calls as of the last review:
 
-Previously, the following files contained debug print() statements:
-- `utils/utilities.py` - Base64 decoding debug prints (REMOVED)
-- `controller/services/session/remote_session.py` - Network debugging prints (REMOVED)
-- `view/custom_ui_components/custom_ui_controls/drag_and_drop_viewer.py` (REMOVED)
-- `view/custom_ui_components/notifications/notification_widget.py` (REMOVED)
-- `view/custom_ui_components/welcome/welcome_widget.py` (REMOVED)
-- `view/custom_ui_components/network_messages/network_message_viewer.py` (REMOVED)
-- `view/custom_ui_components/remote_client/views/access_request_view.py` (REMOVED)
+- `base_tcp_service.py` — connection lifecycle messages ("Socket successfully created", "Socket successfully connected")
+- `Protocol.py` — exception/error prints in `send_all` and `__decrypt_aes_gcm`
+- `controller/services/session/remote_session.py` — logon failure and skip-logon messages
+- `controller/event_controller.py` — "received EVENT message" debug print
 
-**Recommendation**: Use logger for debugging instead:
+**Recommendation**: Replace remaining `print()` statements with `logger` calls:
 ```python
 import logging
 logger = logging.getLogger(__name__)
-logger.debug("Debug message here")
+logger.debug("Socket successfully connected")
+logger.error(f"Failed to send: {e}", exc_info=True)
 ```
 
 ---
@@ -864,25 +881,43 @@ def test_my_feature():
 ```python
 from controller.services.messaging.MessageCreator import MessageCreator
 
-# Standard message
-message = MessageCreator.get_custom_message(
-    request_id="my_request",
-    processing_key="my_key",
-    originator="MyComponent",
-    target_action="ACTION",
-    payload={},
-    response_code="OK"
+# Send a message to a named component with a JSON payload
+message_bytes = MessageCreator.create_socket_message(
+    request_id="my_request_1",
+    target_key="MyComponent",
+    target_action="MY_ACTION",
+    payload='{"key": "value"}'  # plain JSON string; payload is Base64-encoded internally
+)
+network_service.send_bytes(message_bytes)
+
+# Extended form (includes originalRequestId for reply correlation)
+message_bytes = MessageCreator.create_socket_message_extended(
+    original_request_id="orig_123",
+    request_id="req_456",
+    target_key="MyComponent",
+    target_action="MY_ACTION",
+    payload='{"key": "value"}'
 )
 ```
+
+> **Note**: `MessageCreator.get_custom_message()` does not exist. Use `create_socket_message()` or `create_socket_message_extended()` instead.
 
 #### Listening for Messages
 
 ```python
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 
-matcher = MessageMatcherBuilder(has_reply=False) \
+# decode_message=False means the raw bytes are JSON (most common case)
+# decode_message=True means the raw bytes are Base64-encoded JSON
+matcher = MessageMatcherBuilder(False) \
     .having("processingKey", "my_key") \
     .having("originator", "MyComponent") \
+    .build()
+
+# Optional: decode/unmarshal a specific field before matching
+matcher = MessageMatcherBuilder(False) \
+    .decode_and_unmarshal("payload") \
+    .having("payload.someField", "value") \
     .build()
 
 self.__network.add_message_listener(matcher, self.on_message_received)
@@ -981,7 +1016,7 @@ class TestMyUI(BaseServerTestWithUi):
 
 Before submitting code:
 
-- [x] All print statements removed from codebase
+- [ ] No print statements (use logger instead — some still remain in base_tcp_service.py, Protocol.py, remote_session.py, event_controller.py)
 - [x] Unused imports cleaned up
 - [ ] Follows MVC pattern
 - [ ] No hard-coded credentials or magic strings
@@ -989,7 +1024,6 @@ Before submitting code:
 - [ ] Thread-safe if accessing shared state
 - [ ] Logging added for debugging (next phase)
 - [ ] Unit tests written
-- [ ] No print statements (use logger)
 - [ ] No unused imports
 - [ ] Docstrings for public methods
 - [ ] Type hints where applicable
@@ -1017,7 +1051,7 @@ def process_event(self, message_bytes):
 ```python
 def fetch_resource(self, resource_id):
     """Fetch a resource and listen for response."""
-    request_id = f"fetch_{resource_id}_{uuid.uuid4()}"
+    request_id = f"fetch_{resource_id}"
     
     # Setup listener for response
     matcher = MessageMatcherBuilder(False) \
@@ -1030,12 +1064,12 @@ def fetch_resource(self, resource_id):
         is_transient=True
     )
     
-    # Send request
-    self.network.send_object({
-        "requestId": request_id,
-        "action": "GET_RESOURCE",
-        "resourceId": resource_id
-    })
+    # Send request using MessageCreator
+    message = MessageCreator.create_socket_message(
+        request_id, "TargetComponent", "GET_RESOURCE",
+        f'{{"resourceId": "{resource_id}"}}'
+    )
+    self._local_network.send_bytes(message)
 
 def _on_resource_received(self, message_bytes):
     data = json.loads(message_bytes.decode('utf-8'))
@@ -1055,7 +1089,7 @@ def _on_resource_received(self, message_bytes):
 
 ---
 
-**Document Version**: 1.0  
-**Last Updated**: August 9, 2026  
+**Document Version**: 1.1  
+**Last Updated**: August 16, 2026  
 **Generated for**: SubSpace UI Development Team
 

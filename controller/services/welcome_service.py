@@ -1,5 +1,3 @@
-import base64
-
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.session.session_factory import SessionFactory

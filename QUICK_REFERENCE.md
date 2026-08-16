@@ -29,23 +29,23 @@ tests/              → Unit & integration tests
 
 ```bash
 # Run application
-python SubSpace_Gui_Main.py
+python3 SubSpace_Gui_Main.py
 
 # Run all tests
-python -m pytest tests/
+python3 -m pytest tests/
 
 # Run specific test suite
-pytest tests/view/
-pytest tests/services/
+python3 -m pytest tests/view/
+python3 -m pytest tests/services/
 
 # Run single test
-pytest tests/view/test_welcome_widget.py::TestWelcomeWidget::test_name
+python3 -m pytest tests/view/test_welcome_widget.py::TestWelcomeWidget::test_name
 
 # Run tests with output
-pytest -v tests/
+python3 -m pytest -v tests/
 
 # Check test coverage
-pytest --cov=controller --cov=view tests/
+python3 -m pytest --cov=controller --cov=view tests/
 ```
 
 ## Common Code Patterns
@@ -69,7 +69,9 @@ class MyService(BaseService):
 ```python
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 
-matcher = MessageMatcherBuilder(has_reply=False) \
+# decode_message=False: raw message bytes are JSON (most common)
+# decode_message=True:  raw bytes are Base64-encoded JSON
+matcher = MessageMatcherBuilder(False) \
     .having("processingKey", "key_value") \
     .having("originator", "ComponentName") \
     .build()
@@ -153,16 +155,22 @@ class TestMyFeature(BaseServerTestWithUi):
 
 ### ApplicationContext
 ```python
+# Default — connects to 127.0.0.1:700
 context = ApplicationContext(use_encryption=True)
+
+# Custom host/port
+context = ApplicationContext(use_encryption=True, host="192.168.1.10", port=700)
+
 context.get_service("network_service")
 context.get_controller("main_controller")
 context.get_local_session()
-context.close()  # Cleanup
+context.close()  # Cleanup / teardown (resets SessionFactory singleton)
 ```
 
 ### NetworkService
 ```python
 network.connect(address, port)
+network.login(req_id, user_id="8", user_name="AdminGUI User", password="letmein")
 network.send_object(dict_obj)
 network.send_string(str_message)
 network.send_bytes(bytes_message)
@@ -170,11 +178,44 @@ network.add_message_listener(matcher, callback, is_transient=False)
 network.close()
 ```
 
+### SocketMonitor (via NetworkService / internal)
+```python
+monitor.add_listener(matcher, listener_callback, is_transient=False)
+monitor.listen()                  # starts daemon thread
+monitor.stop_listening()          # graceful shutdown (joins thread)
+monitor.get_undelivered_messages()  # inspect queued messages
+monitor.set_socket(sock)          # replace socket (used after connect)
+```
+
+### MessageCreator
+```python
+# Simple message to a named component
+MessageCreator.create_socket_message(request_id, target_key, target_action, payload_str)
+
+# Same but includes originalRequestId for reply correlation
+MessageCreator.create_socket_message_extended(original_request_id, request_id, target_key, target_action, payload_str)
+
+# Get available services for a user
+MessageCreator.create_get_available_services_message(session_id, user_id)
+
+# Shutdown message (bytes)
+MessageCreator.get_shutdown_message()
+```
+
 ### MessageMatcherBuilder
 ```python
-matcher = MessageMatcherBuilder(has_reply=False) \
+# First argument: decode_message
+#   False = raw bytes are JSON  (most services)
+#   True  = raw bytes are Base64-encoded JSON
+matcher = MessageMatcherBuilder(False) \
     .having("field_name", "value") \
     .having("nested.path", "value") \
+    .build()
+
+# Decode a Base64 field before matching
+matcher = MessageMatcherBuilder(False) \
+    .decode_and_unmarshal("payload") \
+    .having("payload.someKey", "someValue") \
     .build()
 ```
 
@@ -224,9 +265,9 @@ Tests:           test_*.py
 ## Key Configuration Points
 
 **Hard-Coded (Should Be Externalized)**
-- Server address: `127.0.0.1` (application_context.py)
-- Server port: `700` (application_context.py)
-- Credentials: `user_id="8"`, `password="letmein"` (application_context.py)
+- Server address: `127.0.0.1` (application_context.py default — now overridable via `host=` param)
+- Server port: `700` (application_context.py default — now overridable via `port=` param)
+- Credentials: `user_id="8"`, `password="letmein"` (application_context.py — still hard-coded)
 - Window size: `900x74` (main_control_bar.py)
 
 **Should Add Configuration For**
@@ -287,13 +328,13 @@ qtbot.waitUntil(lambda: condition_true)
 
 ## Security Checklist
 
-- [x] All 43 debug print() statements removed from codebase ✅ COMPLETED
+- [ ] Remaining print() statements replaced with logger (base_tcp_service.py, Protocol.py, remote_session.py, event_controller.py)
 - [x] 7 unused commented-out imports cleaned up (test_access_request.py) ✅ COMPLETED
 - [ ] No credentials in code (use env vars/config)
 - [ ] All user input validated
 - [ ] Proper logging framework implemented (next phase)
 - [ ] Proper exception handling
-- [ ] Thread-safe access to shared data
+- [x] Thread-safe access to shared data ✅ COMPLETED (SocketMonitor)
 - [ ] Encryption enabled in production
 - [ ] HTTPS/TLS for network (if not using custom encryption)
 - [ ] Input size limits enforced
@@ -336,5 +377,5 @@ qtbot.waitUntil(lambda: condition_true)
 
 ---
 
-**Last Updated**: August 9, 2026
+**Last Updated**: August 16, 2026
 

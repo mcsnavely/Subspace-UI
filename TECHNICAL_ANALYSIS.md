@@ -246,16 +246,19 @@ Controller.method() invoked
               ├─ Create message object
               │
               ▼
-MessageCreator.get_custom_message()
+MessageCreator.create_socket_message(request_id, target_key, target_action, payload)
               │
               ▼
-Message object: {
+Message bytes (JSON, payload Base64-encoded):
+{
   "requestId": "...",
-  "processingKey": "...",
-  "originator": "...",
+  "originator": "",
+  "originatorType": 1,
+  "targetType": 0,
+  "targetKey": "...",
   "targetAction": "...",
-  "payload": "...",
-  "responseCode": "..."
+  "payloadType": 0,
+  "payload": "<base64>"
 }
               │
               ▼
@@ -326,7 +329,7 @@ NetworkService.send_bytes(message_bytes)
 | │      readable, _, _ = select.select([socket], [], [])    │ │
 | │                                                             │ │
 | │      if readable:                                         │ │
-| │          message = socket.recv(4096)                     │ │
+| │          message = protocol.recv_all(inSock)             │ │
 | │          # Add to queue and match against patterns       │ │
 | │          # Execute callbacks with proper locks           │ │
 | │                                                             │ │
@@ -361,6 +364,13 @@ Uses proper synchronization pattern:
   2. Release lock before executing callbacks
   3. Re-acquire lock for cleanup operations
 
+Internal fields (SocketMonitor):
+  self.__lock              — threading.Lock()
+  self.__stop_event        — threading.Event()
+  self.__listeners         — persistent listeners list
+  self.__transient_listeners — one-shot listeners list
+  self.__received_messages — queued undelivered messages
+
 Example Flow (SAFE):
   T=0     Main Thread              SocketMonitor Thread
           (UI Thread)             (Daemon Thread)
@@ -384,7 +394,7 @@ Example Flow (SAFE):
 KEY FIXES:
   ✅ threading.Lock() protects shared resources
   ✅ Copy-under-lock, execute-without-lock pattern
-  ✅ threading.Event() for graceful shutdown
+  ✅ threading.Event() for graceful shutdown (stop_listening())
   ✅ Exception handling preserves thread stability
 ```
 
@@ -399,13 +409,14 @@ The `MessageMatcherBuilder` provides flexible pattern matching:
 
 ```python
 # Basic pattern
-matcher = MessageMatcherBuilder(has_reply=False) \
+# decode_message=False: raw bytes are plain JSON (most common)
+matcher = MessageMatcherBuilder(False) \
     .having("processingKey", "no_reply") \
     .having("originator", "EventComponent") \
     .build()
 
 # What this does:
-# 1. Parse incoming JSON message
+# 1. Parse incoming JSON message bytes
 # 2. Extract "processingKey" field → compare to "no_reply"
 # 3. Extract "originator" field → compare to "EventComponent"
 # 4. If ALL conditions match → call listener
@@ -440,31 +451,32 @@ JSON Unmarshalling:
 ### Event Listener Management
 
 ```
-┌─────────────────────────────────┐
-│  NetworkService                 │
-│  (manages listeners)            │
-│                                 │
-│  __message_listeners = [        │
-│    (matcher1, callback1),       │
-│    (matcher2, callback2),       │
-│    (matcher3, callback3),       │
-│  ]                              │
-│                                 │
-│  __message_listeners_transient =│
-│    (matcher4, callback4),       │
-│    (matcher5, callback5),       │
-│  ]                              │
-│                                 │
-│  add_listener(matcher,          │
-│               callback,         │
-│               is_transient=True)│
-│  ↓                              │
-│  Add to list                    │
-│                                 │
-│  remove_listener(matcher)       │
-│  ↓                              │
-│  Remove from list (race!)       │
-└─────────────────────────────────┘
+┌─────────────────────────────────────────┐
+│  SocketMonitor                          │
+│  (manages listeners, protected by lock) │
+│                                         │
+│  __listeners = [                        │
+│    (matcher1, callback1),               │
+│    (matcher2, callback2),               │
+│    (matcher3, callback3),               │
+│  ]                                      │
+│                                         │
+│  __transient_listeners = [              │
+│    (matcher4, callback4),               │
+│    (matcher5, callback5),               │
+│  ]                                      │
+│                                         │
+│  add_listener(matcher,                  │
+│               callback,                 │
+│               is_transient=True)        │
+│  ↓                                      │
+│  Acquire lock, add to list,             │
+│  release lock, attempt delivery         │
+│                                         │
+│  stop_listening()                       │
+│  ↓                                      │
+│  Set stop_event, join daemon thread     │
+└─────────────────────────────────────────┘
 ```
 
 ---
@@ -509,14 +521,16 @@ UiMainWindow
 ### Hard-Coded Configuration
 
 ```python
-# application_context.py line 25
+# application_context.py
+# Constructor: ApplicationContext(use_encryption=False, host="127.0.0.1", port=700)
+# host and port are now overridable via constructor params, but credentials are still hard-coded:
 session_id = SessionFactory.instance().create_session(
-    address="127.0.0.1",           # Server address
-    port=700,                       # Server port
-    user_id="8",                    # Hard-coded!
-    user_name="AdminGUI User",      # Hard-coded!
-    password="letmein",             # Hard-coded! ⚠️
-    use_encryption=True,            # Only changeable at startup
+    address=host,                   # overridable via constructor ✅
+    port=port,                      # overridable via constructor ✅
+    user_id="8",                    # Hard-coded ⚠️
+    user_name="AdminGUI User",      # Hard-coded ⚠️
+    password="letmein",             # Hard-coded ⚠️
+    use_encryption=use_encryption,
     message_container=self.__message_container
 )
 ```
@@ -844,6 +858,6 @@ Recommended Configuration:
 
 ---
 
-**Document Version**: 1.0  
-**Last Updated**: August 9, 2026
+**Document Version**: 1.1  
+**Last Updated**: August 16, 2026
 

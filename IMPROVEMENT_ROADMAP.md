@@ -180,38 +180,16 @@ pytest tests/test_config.py
 ---
 
 #### Week 2: Add Logging Framework
-**Priority**: 🟡 MEDIUM | **Effort**: 4 hours | **Risk**: Low | **Status**: ✅ CLEANUP COMPLETED
+**Priority**: 🟡 MEDIUM | **Effort**: 4 hours | **Risk**: Low | **Status**: ⚠️ PARTIALLY COMPLETED
 
-**Issue**: No centralized logging, debug statements use print()
+**Issue**: No centralized logging. Most `print()` statements have been removed but the following still remain:
 
-**Cleanup Status**: ✅ All 43 debug print() statements have been successfully removed from the codebase.
+- `controller/services/base_tcp_service.py` — "Socket successfully created/connected"
+- `controller/services/messaging/Protocol.py` — `print(e)` in `send_all` and `__decrypt_aes_gcm`
+- `controller/services/session/remote_session.py` — logon failure and skip-logon messages
+- `controller/event_controller.py` — "received EVENT message"
 
-**Files Cleaned**: 20 files with a total of 43 print statements removed:
-- utils/utilities.py (6 prints)
-- controller/services/session/remote_session.py (2 prints - skipping logon, connection error)
-- controller/services/access_request_service.py (1 print)
-- controller/services/notification_service.py (1 print)
-- controller/services/properties_service.py (1 print)
-- controller/services/messaging/Protocol.py (4 prints)
-- controller/client_controller.py (7 prints)
-- controller/notification_controller.py (8 prints)
-- view/custom_ui_components/custom_ui_controls/drag_and_drop_viewer.py (1 print)
-- view/custom_ui_components/notifications/notification_widget.py (1 print)
-- view/custom_ui_components/welcome/welcome_widget.py (2 prints)
-- view/custom_ui_components/network_messages/network_message_viewer.py (1 print)
-- view/custom_ui_components/remote_client/views/access_request_view.py (2 prints)
-- view/custom_ui_components/remote_client/remote_client_content_container.py (1 print)
-- view/custom_ui_components/remote_client/remote_client_widget.py (2 prints)
-- view/custom_ui_components/main_control_bar.py (5 prints)
-- view/custom_ui_components/admin/tabs/system_properties_tab_widget.py (3 prints)
-- view/custom_ui_components/admin/tabs/plugins_tab_widget.py (1 print)
-- view/custom_ui_components/admin/tabs/user_roles_tab_widget.py (2 prints)
-- view/custom_ui_components/admin/tabs/users_tab_widget.py (2 prints)
-
-**Unused Imports Cleaned**: 
-- tests/view/test_access_request.py (7 commented-out imports removed)
-
-**Next Step**: Implement proper logging framework
+**Next Step**: Remove remaining prints and implement proper logging framework
 
 **Solution**:
 ```python
@@ -266,21 +244,25 @@ logger.warning("Connection timeout, retrying...")
 logger.error("Failed to send message", exc_info=True)
 ```
 
-**Update existing code**:
+**Remaining prints to replace**:
 ```python
-# CLEANUP COMPLETED - Print statements removed from:
-# - utils/utilities.py (6 prints removed)
-# - controller/services/session/remote_session.py (4 prints removed)
-# - view/custom_ui_components/custom_ui_controls/drag_and_drop_viewer.py (1 print removed)
-# - view/custom_ui_components/notifications/notification_widget.py (1 print removed)
-# - view/custom_ui_components/welcome/welcome_widget.py (2 prints removed)
-# - view/custom_ui_components/network_messages/network_message_viewer.py (1 print removed)
-# - view/custom_ui_components/remote_client/views/access_request_view.py (2 prints removed)
+# Replace print() calls like these with logger calls:
+# base_tcp_service.py
+# print("Socket successfully created")   →  logger.debug("Socket successfully created")
+# print("Socket successfully connected") →  logger.debug("Socket successfully connected")
 
-# NEXT: Implement logging framework below
+# Protocol.py
+# print(e)  →  logger.error("Decryption error", exc_info=True)
+
+# remote_session.py
+# print("skipping logon")  →  logger.info("Skipping logon (no password)")
+# print("Unable to connect...")  →  logger.warning(f"Unable to connect: {resp}")
+
+# event_controller.py
+# print("received EVENT message: ", event)  →  logger.debug(f"Received EVENT: {event}")
+
 import logging
 logger = logging.getLogger(__name__)
-logger.debug("Debug message here")
 ```
 
 **Example: Replace print in EventController**:
@@ -720,4 +702,9 @@ jsonschema==4.17.3  (validation)
 ```
 pytest==7.4.0  (better features)
 pytest-cov==4.1.0  (coverage)
+```
 
+---
+
+**Document Version**: 1.1  
+**Last Updated**: August 16, 2026

@@ -14,7 +14,7 @@ SubSpace_Gui_Main.py
 to run all tests from command line:
 
 ```
-python -m pytest tests/
+python3 -m pytest tests/
 ```
 
 to generate a file containing all dependencies:
@@ -24,21 +24,25 @@ pipreqs --force ./
 ```
 
 ## Setup
-* brew install pyqt
-* install pycryptodome instead of crypto
+* brew install pyqt5 (or: pip3 install pyqt5)
+* install pycryptodome — do NOT install the plain `crypto` package
 
 ## Pip Packages
-* pip install pyqt5
-* pip install cryptography
-* pip install pycryptodome
-* pip install pytest
-* pip install pytest-mock
-* pip install pytest-qt
-* pip install buffer
-* pip install pipreqs
-* pip install flaky
 
-DO NOT INSTALL buffer-alpaca
+Install all dependencies at once:
+
+```
+pip3 install -r requirements.txt
+```
+
+Or individually:
+* pip3 install pyqt5
+* pip3 install cryptography
+* pip3 install pycryptodome
+* pip3 install pytest
+* pip3 install pytest-qt
+* pip3 install pipreqs
+* pip3 install flaky
 
 ## Tips
 * If you get connection reset by peer errors, it could be due to a JSON parse error (like it needs double quotes around name.)
