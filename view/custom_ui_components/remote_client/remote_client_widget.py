@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
+from controller.messaging_controller import MessagingController
 from controller.notification_controller import NotificationController
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
@@ -17,7 +18,8 @@ from view.dialog.update_system_dialog import UpdateSystemDialog
 
 class RemoteClientWindow(QtWidgets.QWidget):
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
-                 access_request_controller: AccessRequestController, welcome_controller: WelcomeController):
+                 access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
+                 messaging_controller: MessagingController):
         super().__init__()
         self.__systems_model = RemoteSystemsModel()
         self.__controller = client_controller
@@ -25,6 +27,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.__access_request_controller = access_request_controller
         self.__remote_system_to_session_id_map = dict()
         self.__welcome_controller = welcome_controller
+        self.__messaging_controller = messaging_controller
 
         self.setMinimumSize(1390, 800)
         self.setMaximumSize(1390, 800)
@@ -74,7 +77,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         SearchTab(self.tab_widget, self.__controller)
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
-                                               self.__access_request_controller, self.__welcome_controller)
+                                               self.__access_request_controller, self.__welcome_controller,
+                                               self.__messaging_controller)
 
         self.tab_widget.setCurrentIndex(0)
         side_layout.addWidget(self.tab_widget)

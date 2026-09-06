@@ -13,6 +13,7 @@ from model.available_services_model import AvailableServicesModel
 from model.network_status_model import NetworkStatusModel
 from model.notification_model import NotificationModel
 from model.registration_form_model import RegistrationFormModel
+from model.topics_model import TopicsModel
 from model.welcome_asset_model import WelcomeAssetModel
 from utils.utilities import decode, decode_and_parse
 
@@ -37,6 +38,7 @@ class RemoteSession(QObject):
         self.__welcome_model = WelcomeAssetModel()
         self.__notification_model = NotificationModel()
         self.__registration_form_model = RegistrationFormModel()
+        self.__topics_model = TopicsModel()
 
     def connect(self):
         self.__network.connect(self.__address, self.__port)
@@ -132,3 +134,9 @@ class RemoteSession(QObject):
     @property
     def registration_form_model(self) -> RegistrationFormModel:
         return self.__registration_form_model
+
+    @property
+    def topics_model(self) -> TopicsModel:
+        return self.__topics_model
+
+    

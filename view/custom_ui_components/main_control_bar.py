@@ -3,8 +3,6 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets, QtGui
 from PyQt5.QtWidgets import QHBoxLayout
 
-from controller.services.welcome_service import WelcomeService
-from controller.welcome_controller import WelcomeController
 from utils.utilities import decode_and_parse
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
@@ -26,6 +24,7 @@ class UiMainWindow(object):
         self.__client_controller = self.__context.get_controller("client_controller")
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
         self.__welcome_controller = self.__context.get_controller("welcome_controller")
+        self.__messaging_controller = self.__context.get_controller("messaging_controller")
 
         self.skip_network_timer = False
         self.admin_window = None
@@ -138,7 +137,7 @@ class UiMainWindow(object):
     def client_on_click(self):
         if self.client_window is None:
             self.client_window = RemoteClientWindow(self.__client_controller, self.__notif_controller,
-                                                    self.__access_request_controller, self.__welcome_controller)
+                                                    self.__access_request_controller, self.__welcome_controller, self.__messaging_controller)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
 

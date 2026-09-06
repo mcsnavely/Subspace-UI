@@ -2,6 +2,7 @@
 .vs
 .idea
 venv
+__pycache__
 
 # code coverage
 .nyc_output

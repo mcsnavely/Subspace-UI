@@ -1,0 +1,41 @@
+import json
+
+from controller.services.base_service import BaseService
+from controller.services.messaging.MessageCreator import MessageCreator
+from controller.services.session.session_factory import SessionFactory
+
+
+class MessagingService(BaseService):
+    def __init__(self, network):
+        super().__init__(network)
+
+    def get_all_message_topics(self, session_id: str) -> None:
+        payload = ""
+        get_all_topics = \
+            MessageCreator.create_socket_message(session_id, "MessageBoardComponent", "GET_TOPICS", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(get_all_topics)
+
+    def add_message_topic(self, session_id: str, name: str) -> None:
+        payload = json.dumps({
+            "topics": [{"name": name}]
+        }, separators=(",", ":"))
+        add_topic = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "ADD_TOPIC", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(add_topic)
+
+    def remove_message_topic(self, session_id: str, topic_id: str) -> None:
+        payload = json.dumps({
+            "topics": [{"id": int(topic_id)}]
+        }, separators=(",", ":"))
+        remove_topic = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "DELETE_TOPIC", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(remove_topic)
+
+    def update_message_topic(self, session_id: str, topic_id: str, name: str) -> None:
+        payload = json.dumps({
+            "topics": [{"id": int(topic_id), "name": name}]
+        }, separators=(",", ":"))
+        update_topic = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "UPDATE_TOPIC", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(update_topic)
+

@@ -5,7 +5,7 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
-from utils.utilities import decode_and_parse, decode
+from utils.utilities import decode_and_parse
 
 
 class ClientController:
@@ -124,14 +124,8 @@ class ClientController:
         resp = resp.decode("utf-8")
         resp_json = json.loads(resp)
 
-        # payload_element = decode(resp_json["payload"])
-        # print("Payload Element: "+payload_element)
-
-        # payload = json.loads(payload_element)
-
         payload = decode_and_parse(resp_json["payload"])
         results = []
-        # print(payload)
 
         self.__search_model.is_final_result_set = is_final
         if payload is not None:
