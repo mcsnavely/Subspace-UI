@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTextEdit, QSizePolicy
+from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit
 from PyQt5.QtCore import pyqtSlot, Qt
 
 from controller.client_controller import ClientController
@@ -28,6 +28,7 @@ class MessagingView(BaseView):
         session = SessionFactory.instance().get_session(session_id)
         messaging_controller.register_session(session)
         session.topics_model.topics_model_changed.connect(self.topics_changed)
+        session.messages_model.messages_model_changed.connect(self.messages_changed)
 
         main_layout = QVBoxLayout()
         self.setLayout(main_layout)
@@ -58,22 +59,47 @@ class MessagingView(BaseView):
 
         threads_vlayout = QVBoxLayout()
         threads_vlayout.addWidget(QLabel("Threads"))
-        threads_tree = QTreeWidget(self)
-        threads_vlayout.addWidget(threads_tree)
+        self.threads_tree = QTreeWidget(self)
+        self.threads_tree.setHeaderHidden(True)
+        self.threads_tree.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.threads_tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.threads_tree.itemSelectionChanged.connect(self.thread_selection_changed)
+        threads_vlayout.addWidget(self.threads_tree)
+        threads_vlayout.addWidget(QLabel("Messages"))
+        self.messages_list = QListWidget(self)
+        self.messages_list.setSelectionMode(QListWidget.SingleSelection)
+        self.messages_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.messages_list.itemSelectionChanged.connect(self.message_selection_changed)
+        threads_vlayout.addWidget(self.messages_list)
         top_row_layout.addLayout(threads_vlayout)
 
         bottom_row_layout = QVBoxLayout()
         message_content_button_row = QHBoxLayout()
 
         message_content = QTextEdit(self)
-        new_message_button = QPushButton("New Message")
-        edit_message_button = QPushButton("Edit Message")
-        remove_message_button = QPushButton("Remove Message")
+        self.message_title = QLineEdit(self)
+        self.message_title.setPlaceholderText("Message title")
+        self.message_content = message_content
+        message_content.setMinimumHeight(300)
+        message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.message_title.setEnabled(False)
+        message_content.setEnabled(False)
+        self.new_message_button = QPushButton("New Message")
+        self.new_message_button.setEnabled(False)
+        self.new_message_button.clicked.connect(self.add_message)
+        self.edit_message_button = QPushButton("Edit Message")
+        self.edit_message_button.setEnabled(False)
+        self.remove_message_button = QPushButton("Remove Message")
+        self.remove_message_button.setEnabled(False)
 
-        message_content_button_row.addWidget(new_message_button)
-        message_content_button_row.addWidget(edit_message_button)
-        message_content_button_row.addWidget(remove_message_button)
+        message_content_button_row.addWidget(self.new_message_button)
+        message_content_button_row.addWidget(self.edit_message_button)
+        message_content_button_row.addWidget(self.remove_message_button)
 
+        bottom_row_layout.addWidget(self.message_title)
         bottom_row_layout.addWidget(message_content)
         bottom_row_layout.addLayout(message_content_button_row)
 
@@ -94,6 +120,71 @@ class MessagingView(BaseView):
         has_single_selection = len(self.topics_list.selectedItems()) == 1
         self.edit_topic_button.setEnabled(has_single_selection)
         self.remove_topic_button.setEnabled(has_single_selection)
+        self.message_title.setEnabled(has_single_selection)
+        self.message_content.setEnabled(has_single_selection)
+        self.new_message_button.setEnabled(has_single_selection)
+        self.edit_message_button.setEnabled(has_single_selection)
+        self.remove_message_button.setEnabled(has_single_selection)
+        self.threads_tree.clear()
+        self.messages_list.clear()
+        self.message_title.clear()
+        self.message_content.clear()
+        if has_single_selection:
+            self.__messaging_controller.get_messages_by_topic(
+                self._session_id, self.topics_list.selectedItems()[0].data(Qt.UserRole))
+
+    @pyqtSlot()
+    def messages_changed(self):
+        self.threads_tree.clear()
+        self.messages_list.clear()
+        thread_messages = {}
+        default_thread_name = self.topics_list.currentItem().text() \
+            if self.topics_list.currentItem() else ""
+        for message in self.session.messages_model.contents or []:
+            thread_name = self._thread_name_for_message(message, default_thread_name)
+            thread_messages.setdefault(thread_name, []).append(message)
+
+        for thread_name, messages in thread_messages.items():
+            item = QTreeWidgetItem([thread_name])
+            item.setData(0, Qt.UserRole, messages)
+            self.threads_tree.addTopLevelItem(item)
+
+        if self.threads_tree.topLevelItemCount() > 0:
+            self.threads_tree.setCurrentItem(self.threads_tree.topLevelItem(0))
+
+    @staticmethod
+    def _thread_name_for_message(message, default_thread_name):
+        thread = message.get("thread")
+        if isinstance(thread, dict):
+            return thread.get("name", default_thread_name)
+        return message.get("threadName") or message.get("thread_name") \
+            or thread or message.get("name") or default_thread_name
+
+    @pyqtSlot()
+    def thread_selection_changed(self):
+        self.messages_list.clear()
+        selected_items = self.threads_tree.selectedItems()
+        if len(selected_items) != 1:
+            self.message_title.clear()
+            self.message_content.clear()
+            return
+        for message in selected_items[0].data(0, Qt.UserRole) or []:
+            item = QListWidgetItem(message.get("title", ""))
+            item.setData(Qt.UserRole, message)
+            self.messages_list.addItem(item)
+        if self.messages_list.count() > 0:
+            self.messages_list.setCurrentRow(0)
+
+    @pyqtSlot()
+    def message_selection_changed(self):
+        selected_items = self.messages_list.selectedItems()
+        if len(selected_items) != 1:
+            self.message_title.clear()
+            self.message_content.clear()
+            return
+        message = selected_items[0].data(Qt.UserRole)
+        self.message_title.setText(message.get("title", ""))
+        self.message_content.setPlainText(message.get("body", ""))
 
     @pyqtSlot()
     def add_topic(self):
@@ -120,5 +211,15 @@ class MessagingView(BaseView):
             self.__messaging_controller.update_topic(
                 self._session_id, selected_items[0].data(Qt.UserRole),
                 self.edit_topic_dialog.name_input.text().strip())
+
+    @pyqtSlot()
+    def add_message(self):
+        selected_items = self.topics_list.selectedItems()
+        title = self.message_title.text().strip()
+        body = self.message_content.toPlainText().strip()
+        if len(selected_items) == 1 and title and body:
+            self.__messaging_controller.add_message(
+                self._session_id, selected_items[0].data(Qt.UserRole),
+                self.session.user_id, title, body)
 
 

@@ -43,6 +43,18 @@ class MessagingController:
             .having("targetAction", "UPDATE_TOPIC")
             .build(),
             self.topic_updated)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "OK")
+            .having("targetAction", "ADD_MESSAGE")
+            .build(),
+            self.message_added)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "OK")
+            .having("targetAction", "GET_MESSAGES_BY_TOPIC")
+            .build(),
+            self.received_messages_by_topic)
 
     """
     Because multiple sessions use this controller, the controller cannot only listen to the session passed in its 
@@ -71,6 +83,13 @@ class MessagingController:
     def update_topic(self, session_id: str, topic_id: str, name: str) -> None:
         self.messaging_service.update_message_topic(session_id, topic_id, name)
 
+    def add_message(self, session_id: str, topic_id: str, author_user_id: str,
+                    title: str, body: str) -> None:
+        self.messaging_service.add_message(session_id, topic_id, author_user_id, title, body)
+
+    def get_messages_by_topic(self, session_id: str, topic_id: str) -> None:
+        self.messaging_service.get_messages_by_topic(session_id, topic_id)
+
     def topic_added(self, resp) -> None:
         resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
         self.get_all_topics(json.loads(resp)["requestId"])
@@ -82,6 +101,15 @@ class MessagingController:
     def topic_updated(self, resp) -> None:
         resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
         self.get_all_topics(json.loads(resp)["requestId"])
+
+    def message_added(self, resp) -> None:
+        resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
+        self.get_all_topics(json.loads(resp)["requestId"])
+
+    def received_messages_by_topic(self, resp) -> None:
+        resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
+        session = SessionFactory.instance().get_session(resp["requestId"])
+        session.messages_model.contents = decode_and_parse(resp["payload"]) or []
 
     # This can be called from multiple sessions.  All models must be placed into each remote_session object.  When updated,
     # retrieve the session by id, and set the model.

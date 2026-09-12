@@ -29,8 +29,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.__welcome_controller = welcome_controller
         self.__messaging_controller = messaging_controller
 
-        self.setMinimumSize(1390, 800)
-        self.setMaximumSize(1390, 800)
+        self.setMinimumSize(1390, 1000)
+        self.setMaximumSize(1390, 1000)
         self.setWindowTitle("Remote Client")
 
         self.add_system_dialog = AddSystemDialog()

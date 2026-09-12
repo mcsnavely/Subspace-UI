@@ -12,6 +12,7 @@ from controller.services.network_service import NetworkService
 from model.available_services_model import AvailableServicesModel
 from model.network_status_model import NetworkStatusModel
 from model.notification_model import NotificationModel
+from model.messages_model import MessagesModel
 from model.registration_form_model import RegistrationFormModel
 from model.topics_model import TopicsModel
 from model.welcome_asset_model import WelcomeAssetModel
@@ -37,6 +38,7 @@ class RemoteSession(QObject):
         self.__available_services_model = AvailableServicesModel()
         self.__welcome_model = WelcomeAssetModel()
         self.__notification_model = NotificationModel()
+        self.__messages_model = MessagesModel()
         self.__registration_form_model = RegistrationFormModel()
         self.__topics_model = TopicsModel()
 
@@ -120,6 +122,10 @@ class RemoteSession(QObject):
         return self.__port
 
     @property
+    def user_id(self) -> str:
+        return self.__user_id
+
+    @property
     def available_services_model(self) -> AvailableServicesModel:
         return self.__available_services_model
 
@@ -130,6 +136,10 @@ class RemoteSession(QObject):
     @property
     def notification_model(self) -> NotificationModel:
         return self.__notification_model
+
+    @property
+    def messages_model(self) -> MessagesModel:
+        return self.__messages_model
 
     @property
     def registration_form_model(self) -> RegistrationFormModel:

@@ -39,3 +39,25 @@ class MessagingService(BaseService):
             session_id, "MessageBoardComponent", "UPDATE_TOPIC", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(update_topic)
 
+    def add_message(self, session_id: str, topic_id: str, author_user_id: str,
+                    title: str, body: str) -> None:
+        payload = json.dumps({
+            "topicId": int(topic_id),
+            "messages": [{
+                "id": 0,
+                "private": False,
+                "authorUserId": int(author_user_id),
+                "title": title,
+                "body": body
+            }]
+        }, separators=(",", ":"))
+        add_message = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "ADD_MESSAGE", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(add_message)
+
+    def get_messages_by_topic(self, session_id: str, topic_id: str) -> None:
+        payload = json.dumps({"topicId": int(topic_id)}, separators=(",", ":"))
+        get_messages = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "GET_MESSAGES_BY_TOPIC", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(get_messages)
+
