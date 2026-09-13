@@ -122,7 +122,10 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     @pyqtSlot()
     def new_remote_connected(self, name, session_id):
-        self.system_browser.add_new_connection(name, session_id)
+        system_id = next((sid for sid, sess_id in self.__remote_system_to_session_id_map.items()
+                          if sess_id == session_id), None)
+        system = self.__systems_model.get(system_id) if system_id is not None else None
+        self.system_browser.add_new_connection(name, session_id, system)
 
     @pyqtSlot()
     def add_system_button_clicked(self):

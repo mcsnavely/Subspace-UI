@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import os
+import select
 import struct
 from enum import Enum
 from socket import MSG_PEEK
@@ -152,11 +153,19 @@ class Protocol:
             leng_tup = struct.unpack_from(">1I", socket.recv(4))
             leng = leng_tup[0]
 
-            # Read exactly the framed payload length; recv() can return partial chunks.
+            # Read exactly the framed payload length; recv() can return partial chunks,
+            # and a non-blocking socket can also raise BlockingIOError while the rest of a
+            # large message (e.g. system properties) is still in flight. Wait for the socket
+            # to become readable again instead of discarding bytes already read -- losing them
+            # here desyncs the length-prefixed framing and causes MAC check failures downstream.
             remaining = leng
             message = b''
             while remaining > 0:
-                chunk = socket.recv(min(4096, remaining))
+                try:
+                    chunk = socket.recv(min(4096, remaining))
+                except BlockingIOError:
+                    select.select([socket], [], [], 1.0)
+                    continue
                 if not chunk:
                     return None
                 message += chunk

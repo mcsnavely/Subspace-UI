@@ -55,9 +55,41 @@ class MessagingService(BaseService):
             session_id, "MessageBoardComponent", "ADD_MESSAGE", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(add_message)
 
+    def update_message(self, session_id: str, topic_id: str, thread_id: str, message_id: str,
+                        author_user_id: str, title: str, body: str) -> None:
+        payload = json.dumps({
+            "topicId": int(topic_id),
+            "threadId": int(thread_id),
+            "messages": [{
+                "id": int(message_id),
+                "private": False,
+                "authorUserId": int(author_user_id),
+                "title": title,
+                "body": body
+            }]
+        }, separators=(",", ":"))
+        update_message = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "UPDATE_MESSAGE", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(update_message)
+
     def get_messages_by_topic(self, session_id: str, topic_id: str) -> None:
         payload = json.dumps({"topicId": int(topic_id)}, separators=(",", ":"))
         get_messages = MessageCreator.create_socket_message(
             session_id, "MessageBoardComponent", "GET_MESSAGES_BY_TOPIC", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(get_messages)
+
+    def delete_message(self, session_id: str, topic_id: str, message_id: str) -> None:
+        payload = json.dumps({
+            "topicId": int(topic_id),
+            "messages": [{
+                "id": int(message_id)
+            }]
+        }, separators=(",", ":"))
+        delete_message = MessageCreator.create_socket_message(
+            session_id, "MessageBoardComponent", "DELETE_MESSAGE", payload)
+        SessionFactory.instance().get_session(session_id).network.send_bytes(delete_message)
+
+    def remove_message(self, session_id: str, topic_id: str, message_id: str) -> None:
+        self.delete_message(session_id, topic_id, message_id)
+
 

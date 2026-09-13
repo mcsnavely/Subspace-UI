@@ -45,6 +45,70 @@ def test_message_added_requests_topics_again():
     service.get_all_message_topics.assert_called_once_with("session-1")
 
 
+def test_update_message_delegates_to_service():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.update_message("session-1", "42", "7", "101", "8", "Updated title", "Updated body")
+
+    service.update_message.assert_called_once_with(
+        "session-1", "42", "7", "101", "8", "Updated title", "Updated body")
+
+
+def test_message_updated_requests_messages_by_topic_when_topic_known():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.update_message("session-1", "42", "7", "101", "8", "Updated title", "Updated body")
+    controller.message_updated('{"requestId":"session-1"}')
+
+    service.get_messages_by_topic.assert_called_once_with("session-1", "42")
+
+
+def test_message_updated_requests_topics_again_when_topic_unknown():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.message_updated('{"requestId":"session-1"}')
+
+    service.get_all_message_topics.assert_called_once_with("session-1")
+
+
+def test_message_added_requests_messages_by_topic_when_topic_known():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.add_message("session-1", "42", "8", "Hello", "Body text")
+    controller.message_added('{"requestId":"session-1"}')
+
+    service.get_messages_by_topic.assert_called_once_with("session-1", "42")
+
+
+def test_delete_message_delegates_to_service():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.delete_message("session-1", "42", "101")
+
+    service.delete_message.assert_called_once_with("session-1", "42", "101")
+
+
+def test_message_deleted_requests_messages_by_topic():
+    service = Mock()
+    service.network = Mock()
+    controller = MessagingController(service)
+
+    controller.delete_message("session-1", "42", "101")
+    controller.message_deleted('{"requestId":"session-1"}')
+
+    service.get_messages_by_topic.assert_called_once_with("session-1", "42")
+
+
 def test_received_messages_by_topic_updates_session_model(monkeypatch):
     service = Mock()
     service.network = Mock()

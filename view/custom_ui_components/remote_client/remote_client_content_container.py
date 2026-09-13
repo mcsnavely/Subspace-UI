@@ -190,14 +190,22 @@ class SystemBrowserTab(QtWidgets.QWidget):
             self.button_bar.highlight_button(None)
             self.enable_all_buttons(False)
         else:
-            self.button_bar.highlight_button(self.remote_systems_tab_group.currentWidget().button_bar_selected_name)
+            current_tab = self.remote_systems_tab_group.currentWidget()
+            self.button_bar.highlight_button(current_tab.button_bar_selected_name)
             self.enable_all_buttons(True)
+            self.__update_request_access_button(current_tab.remote_system)
 
-    def add_new_connection(self, remote_name, session_id):
+    def __update_request_access_button(self, remote_system) -> None:
+        has_all_credentials = bool(
+            remote_system and remote_system.userId and remote_system.userName and remote_system.password)
+        self.button_bar.set_state(not has_all_credentials, "Request Access")
+
+    def add_new_connection(self, remote_name, session_id, remote_system=None):
         self.remotes[remote_name] = session_id
         self.remote_systems_tab_group.addTab(
             RemoteTab(remote_name, session_id, self.__controller, self.__notif_controller,
-                      self.__access_request_controller, self.__welcome_controller, self.__messaging_controller), remote_name)
+                      self.__access_request_controller, self.__welcome_controller, self.__messaging_controller,
+                      remote_system), remote_name)
 
     def button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if button is None:
@@ -228,12 +236,13 @@ class RemoteTab(QtWidgets.QWidget):
     def __init__(self, name, session_id, client_controller: ClientController,
                  notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
-                 messaging_controller: MessagingController):
+                 messaging_controller: MessagingController, remote_system=None):
         super().__init__()
         self.__controller = client_controller
         self.__notif_controller = notification_controller
         self.__name = name
         self.__session_id = session_id
+        self.remote_system = remote_system
 
         self.__button_bar_selected_name = None
         self.setLayout(QVBoxLayout())

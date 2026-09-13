@@ -7,6 +7,7 @@ from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 from view.dialog.add_topic_dialog import AddTopicDialog
 from view.dialog.edit_topic_dialog import EditTopicDialog
+from view.dialog.new_message_dialog import NewMessageDialog
 
 
 class MessagingView(BaseView):
@@ -24,6 +25,10 @@ class MessagingView(BaseView):
         self.add_topic_dialog.add_topic_ok.connect(self.add_topic)
         self.edit_topic_dialog = EditTopicDialog()
         self.edit_topic_dialog.edit_topic_ok.connect(self.edit_topic)
+        self.new_message_dialog = NewMessageDialog()
+        self.new_message_dialog.new_message_ok.connect(self.send_new_message)
+        self._editing_message_id = None
+        self._editing_thread_id = None
 
         session = SessionFactory.instance().get_session(session_id)
         messaging_controller.register_session(session)
@@ -80,20 +85,26 @@ class MessagingView(BaseView):
         message_content = QTextEdit(self)
         self.message_title = QLineEdit(self)
         self.message_title.setPlaceholderText("Message title")
+        self.message_title.setReadOnly(True)
         self.message_content = message_content
         message_content.setMinimumHeight(300)
         message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        message_content.setReadOnly(True)
         self.message_title.setEnabled(False)
         message_content.setEnabled(False)
         self.new_message_button = QPushButton("New Message")
         self.new_message_button.setEnabled(False)
-        self.new_message_button.clicked.connect(self.add_message)
+        self.new_message_button.clicked.connect(self.open_new_message_dialog)
         self.edit_message_button = QPushButton("Edit Message")
         self.edit_message_button.setEnabled(False)
+        self.edit_message_button.clicked.connect(self.open_edit_message_dialog)
         self.remove_message_button = QPushButton("Remove Message")
         self.remove_message_button.setEnabled(False)
+        self.remove_message_button.clicked.connect(self.remove_message)
+        self.delete_message_button = self.remove_message_button
+        self._pending_delete_index = None
 
         message_content_button_row.addWidget(self.new_message_button)
         message_content_button_row.addWidget(self.edit_message_button)
@@ -123,8 +134,8 @@ class MessagingView(BaseView):
         self.message_title.setEnabled(has_single_selection)
         self.message_content.setEnabled(has_single_selection)
         self.new_message_button.setEnabled(has_single_selection)
-        self.edit_message_button.setEnabled(has_single_selection)
-        self.remove_message_button.setEnabled(has_single_selection)
+        self.edit_message_button.setEnabled(False)
+        self.remove_message_button.setEnabled(False)
         self.threads_tree.clear()
         self.messages_list.clear()
         self.message_title.clear()
@@ -135,6 +146,9 @@ class MessagingView(BaseView):
 
     @pyqtSlot()
     def messages_changed(self):
+        current_thread_item = self.threads_tree.currentItem()
+        current_thread_name = current_thread_item.text(0) if current_thread_item else None
+
         self.threads_tree.clear()
         self.messages_list.clear()
         thread_messages = {}
@@ -144,13 +158,24 @@ class MessagingView(BaseView):
             thread_name = self._thread_name_for_message(message, default_thread_name)
             thread_messages.setdefault(thread_name, []).append(message)
 
+        target_tree_item = None
         for thread_name, messages in thread_messages.items():
             item = QTreeWidgetItem([thread_name])
             item.setData(0, Qt.UserRole, messages)
             self.threads_tree.addTopLevelItem(item)
+            if current_thread_name is not None and thread_name == current_thread_name:
+                target_tree_item = item
 
         if self.threads_tree.topLevelItemCount() > 0:
-            self.threads_tree.setCurrentItem(self.threads_tree.topLevelItem(0))
+            if target_tree_item is None:
+                target_tree_item = self.threads_tree.topLevelItem(0)
+            self.threads_tree.setCurrentItem(target_tree_item)
+        else:
+            self._pending_delete_index = None
+            self.message_title.clear()
+            self.message_content.clear()
+            self.remove_message_button.setEnabled(False)
+            self.edit_message_button.setEnabled(False)
 
     @staticmethod
     def _thread_name_for_message(message, default_thread_name):
@@ -167,18 +192,48 @@ class MessagingView(BaseView):
         if len(selected_items) != 1:
             self.message_title.clear()
             self.message_content.clear()
+            self.remove_message_button.setEnabled(False)
+            self.edit_message_button.setEnabled(False)
             return
         for message in selected_items[0].data(0, Qt.UserRole) or []:
             item = QListWidgetItem(message.get("title", ""))
             item.setData(Qt.UserRole, message)
             self.messages_list.addItem(item)
         if self.messages_list.count() > 0:
-            self.messages_list.setCurrentRow(0)
+            if self._pending_delete_index is not None:
+                idx = self._pending_delete_index
+                self._pending_delete_index = None
+                if idx < self.messages_list.count():
+                    target_row = idx
+                elif idx - 1 >= 0:
+                    target_row = idx - 1
+                else:
+                    target_row = -1
+            else:
+                target_row = 0
+
+            if target_row >= 0 and target_row < self.messages_list.count():
+                self.messages_list.setCurrentRow(target_row)
+            else:
+                self.messages_list.clearSelection()
+                self.message_title.clear()
+                self.message_content.clear()
+                self.remove_message_button.setEnabled(False)
+                self.edit_message_button.setEnabled(False)
+        else:
+            self._pending_delete_index = None
+            self.message_title.clear()
+            self.message_content.clear()
+            self.remove_message_button.setEnabled(False)
+            self.edit_message_button.setEnabled(False)
 
     @pyqtSlot()
     def message_selection_changed(self):
         selected_items = self.messages_list.selectedItems()
-        if len(selected_items) != 1:
+        has_selection = len(selected_items) == 1
+        self.remove_message_button.setEnabled(has_selection)
+        self.edit_message_button.setEnabled(has_selection)
+        if not has_selection:
             self.message_title.clear()
             self.message_content.clear()
             return
@@ -214,12 +269,60 @@ class MessagingView(BaseView):
 
     @pyqtSlot()
     def add_message(self):
+        self._send_message(self.message_title.text().strip(),
+                            self.message_content.toPlainText().strip())
+
+    @pyqtSlot()
+    def open_new_message_dialog(self):
+        self._editing_message_id = None
+        self._editing_thread_id = None
+        self.new_message_dialog.show()
+
+    @pyqtSlot()
+    def open_edit_message_dialog(self):
+        selected_items = self.messages_list.selectedItems()
+        if len(selected_items) == 1:
+            message = selected_items[0].data(Qt.UserRole)
+            self._editing_message_id = message.get("id")
+            thread = message.get("thread")
+            self._editing_thread_id = thread.get("id") if isinstance(thread, dict) else None
+            self.new_message_dialog.open_for_edit(
+                message.get("title", ""), message.get("body", ""))
+
+    @pyqtSlot()
+    def send_new_message(self):
+        self._send_message(self.new_message_dialog.title_input.text().strip(),
+                            self.new_message_dialog.body_input.toPlainText().strip(),
+                            self._editing_message_id, self._editing_thread_id)
+
+    def _send_message(self, title: str, body: str, message_id=None, thread_id=None):
         selected_items = self.topics_list.selectedItems()
-        title = self.message_title.text().strip()
-        body = self.message_content.toPlainText().strip()
         if len(selected_items) == 1 and title and body:
-            self.__messaging_controller.add_message(
-                self._session_id, selected_items[0].data(Qt.UserRole),
-                self.session.user_id, title, body)
+            topic_id = selected_items[0].data(Qt.UserRole)
+            if message_id is not None:
+                self.__messaging_controller.update_message(
+                    self._session_id, topic_id, thread_id, message_id,
+                    self.session.user_id, title, body)
+            else:
+                self.__messaging_controller.add_message(
+                    self._session_id, topic_id, self.session.user_id, title, body)
+            self._editing_message_id = None
+            self._editing_thread_id = None
+
+    @pyqtSlot()
+    def remove_message(self):
+        selected_topics = self.topics_list.selectedItems()
+        selected_messages = self.messages_list.selectedItems()
+        if len(selected_topics) == 1 and len(selected_messages) == 1:
+            self._pending_delete_index = self.messages_list.currentRow()
+            topic_id = selected_topics[0].data(Qt.UserRole)
+            message = selected_messages[0].data(Qt.UserRole)
+            message_id = message.get("id")
+            self.__messaging_controller.delete_message(
+                self._session_id, topic_id, str(message_id))
+
+    @pyqtSlot()
+    def delete_message(self):
+        self.remove_message()
 
 

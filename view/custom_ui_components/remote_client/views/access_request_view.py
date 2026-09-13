@@ -56,7 +56,7 @@ class AccessRequestView(BaseView):
         self.form_fields = []
         self.clearLayout(self.form_layout)
 
-        for row in self.__form_data["fields"]:
+        for row in (self.__form_data or {}).get("fields", []):
             if row["type"] == 1 or row["type"] == 3 or row["type"] == 4 or row["type"] == 5:  # string input
                 form_input = QLineEdit(self)
                 form_input.setText(row["value"])

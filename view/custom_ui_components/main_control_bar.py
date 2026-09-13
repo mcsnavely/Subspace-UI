@@ -1,7 +1,7 @@
 from time import sleep
 
 from PyQt5 import QtCore, QtWidgets, QtGui
-from PyQt5.QtWidgets import QHBoxLayout
+from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from utils.utilities import decode_and_parse
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
@@ -9,6 +9,7 @@ from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notifications.notification_widget import NotificationsDash
 from view.custom_ui_components.remote_client.remote_client_widget import RemoteClientWindow
+from view.custom_ui_components.rocket_illustration import RocketIllustrationWidget
 
 
 class UiMainWindow(object):
@@ -33,8 +34,8 @@ class UiMainWindow(object):
         self.message_viewer = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(900, 74)
-        main_window.setWindowOpacity(0.9)
+        main_window.setFixedSize(560, 360)
+        main_window.setWindowOpacity(1.0)
         main_window.setWindowTitle("Sub-Space")
 
         self.centralwidget = QtWidgets.QWidget(main_window)
@@ -42,32 +43,35 @@ class UiMainWindow(object):
         main_layout = QHBoxLayout()
         self.centralwidget.setLayout(main_layout)
 
+        button_layout = QVBoxLayout()
+        main_layout.addLayout(button_layout)
+
         self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.shutdown_button)
+        button_layout.addWidget(self.shutdown_button)
         self.shutdown_button.setObjectName("shutdown_button")
         self.shutdown_button.clicked.connect(self.shutdown_on_click)
         self.shutdown_button.setText("Shutdown")
 
         self.connect_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.connect_button)
+        button_layout.addWidget(self.connect_button)
         self.connect_button.setObjectName("connect_button")
         self.connect_button.clicked.connect(self.connect_on_click)
         self.connect_button.setText("Connect")
 
         self.client_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.client_button)
+        button_layout.addWidget(self.client_button)
         self.client_button.setObjectName("client_button")
         self.client_button.clicked.connect(self.client_on_click)
         self.client_button.setText("Client")
 
         self.admin_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.admin_button)
+        button_layout.addWidget(self.admin_button)
         self.admin_button.setObjectName("admin_button")
         self.admin_button.clicked.connect(self.admin_on_click)
         self.admin_button.setText("Admin")
 
         self.notification_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.notification_button)
+        button_layout.addWidget(self.notification_button)
         self.notification_button.setObjectName("notification_button")
         self.notification_button.clicked.connect(self.notif_on_click)
         self.notification_button.setText("Notifications")
@@ -76,9 +80,12 @@ class UiMainWindow(object):
         self.notif_window = NotificationsDash(self.__session.id, self.__notif_controller)
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
-        main_layout.addWidget(self.messages_button)
+        button_layout.addWidget(self.messages_button)
         self.messages_button.setText("Network Messages")
         self.messages_button.clicked.connect(self.messages_on_click)
+
+        self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
+        main_layout.addWidget(self.rocket_illustration)
 
         main_window.setCentralWidget(self.centralwidget)
 

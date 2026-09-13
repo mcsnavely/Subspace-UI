@@ -104,6 +104,15 @@ class RemoteSession(QObject):
     def disconnect(self):
         self.__network_status_model.connected = False
         self.__network.close()
+        self.clear_all_data()
+
+    def clear_all_data(self):
+        self.__available_services_model.contents = {}
+        self.__welcome_model.contents = []
+        self.__notification_model.contents = []
+        self.__messages_model.contents = {}
+        self.__registration_form_model.contents = {}
+        self.__topics_model.contents = {}
 
     @property
     def id(self) -> str:

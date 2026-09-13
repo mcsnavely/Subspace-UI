@@ -16,6 +16,7 @@ class MessagingController:
     """
     def __init__(self, messaging_service: MessagingService):
         self.messaging_service = messaging_service
+        self.__last_topic_id = {}
         self.__register_listeners(messaging_service.network)  # add listeners to the default network connection
 
     def __register_listeners(self, network: NetworkService) -> None:
@@ -52,6 +53,18 @@ class MessagingController:
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("responseCode", "OK")
+            .having("targetAction", "UPDATE_MESSAGE")
+            .build(),
+            self.message_updated)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "OK")
+            .having("targetAction", "DELETE_MESSAGE")
+            .build(),
+            self.message_deleted)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "OK")
             .having("targetAction", "GET_MESSAGES_BY_TOPIC")
             .build(),
             self.received_messages_by_topic)
@@ -85,9 +98,24 @@ class MessagingController:
 
     def add_message(self, session_id: str, topic_id: str, author_user_id: str,
                     title: str, body: str) -> None:
+        self.__last_topic_id[session_id] = str(topic_id)
         self.messaging_service.add_message(session_id, topic_id, author_user_id, title, body)
 
+    def update_message(self, session_id: str, topic_id: str, thread_id: str, message_id: str,
+                        author_user_id: str, title: str, body: str) -> None:
+        self.__last_topic_id[session_id] = str(topic_id)
+        self.messaging_service.update_message(
+            session_id, topic_id, thread_id, message_id, author_user_id, title, body)
+
+    def delete_message(self, session_id: str, topic_id: str, message_id: str) -> None:
+        self.__last_topic_id[session_id] = str(topic_id)
+        self.messaging_service.delete_message(session_id, topic_id, message_id)
+
+    def remove_message(self, session_id: str, topic_id: str, message_id: str) -> None:
+        self.delete_message(session_id, topic_id, message_id)
+
     def get_messages_by_topic(self, session_id: str, topic_id: str) -> None:
+        self.__last_topic_id[session_id] = str(topic_id)
         self.messaging_service.get_messages_by_topic(session_id, topic_id)
 
     def topic_added(self, resp) -> None:
@@ -104,7 +132,23 @@ class MessagingController:
 
     def message_added(self, resp) -> None:
         resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
-        self.get_all_topics(json.loads(resp)["requestId"])
+        self.__refresh_messages_after_change(json.loads(resp)["requestId"])
+
+    def message_updated(self, resp) -> None:
+        resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
+        self.__refresh_messages_after_change(json.loads(resp)["requestId"])
+
+    def message_deleted(self, resp) -> None:
+        resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
+        self.__refresh_messages_after_change(json.loads(resp)["requestId"])
+
+    def __refresh_messages_after_change(self, session_id: str) -> None:
+        topic_id = self.__last_topic_id.get(session_id)
+        if topic_id:
+            self.get_messages_by_topic(session_id, topic_id)
+        else:
+            self.get_all_topics(session_id)
+
 
     def received_messages_by_topic(self, resp) -> None:
         resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
