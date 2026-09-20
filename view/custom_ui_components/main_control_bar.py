@@ -12,9 +12,10 @@ from view.custom_ui_components.remote_client.remote_client_widget import RemoteC
 from view.custom_ui_components.rocket_illustration import RocketIllustrationWidget
 
 
-class UiMainWindow(object):
+class UiMainWindow(QtCore.QObject):
 
     def __init__(self, main_window, context, message_container):
+        super().__init__(main_window)
         self.__context = context
         self.__message_container = message_container
         self.__session = context.get_local_session()
@@ -34,7 +35,7 @@ class UiMainWindow(object):
         self.message_viewer = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(560, 360)
+        main_window.setFixedSize(900, 360)
         main_window.setWindowOpacity(1.0)
         main_window.setWindowTitle("Sub-Space")
 
@@ -44,6 +45,8 @@ class UiMainWindow(object):
         self.centralwidget.setLayout(main_layout)
 
         button_layout = QVBoxLayout()
+        button_layout.setAlignment(QtCore.Qt.AlignTop)
+        button_layout.setSpacing(4)
         main_layout.addLayout(button_layout)
 
         self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
@@ -84,6 +87,13 @@ class UiMainWindow(object):
         self.messages_button.setText("Network Messages")
         self.messages_button.clicked.connect(self.messages_on_click)
 
+        self.application_log = QtWidgets.QPlainTextEdit(self.centralwidget)
+        self.application_log.setObjectName("application_log")
+        self.application_log.setReadOnly(True)
+        self.application_log.setPlaceholderText("Application log")
+        self.application_log.setMinimumWidth(360)
+        main_layout.addWidget(self.application_log, 1)
+
         self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
         main_layout.addWidget(self.rocket_illustration)
 
@@ -102,6 +112,14 @@ class UiMainWindow(object):
 
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
+
+    @QtCore.pyqtSlot(str)
+    def append_log_text(self, text):
+        cursor = self.application_log.textCursor()
+        cursor.movePosition(QtGui.QTextCursor.End)
+        cursor.insertText(text)
+        self.application_log.setTextCursor(cursor)
+        self.application_log.ensureCursorVisible()
 
     def connected_status_change(self, _=None):
         # During teardown, delayed network-state signals can arrive after widgets are deleted.

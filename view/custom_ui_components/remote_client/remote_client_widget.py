@@ -7,7 +7,6 @@ from controller.client_controller import ClientController
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.messaging_controller import MessagingController
 from controller.notification_controller import NotificationController
-from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from model.remote_systems_model import RemoteSystemsModel
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
@@ -17,6 +16,8 @@ from view.dialog.update_system_dialog import UpdateSystemDialog
 
 
 class RemoteClientWindow(QtWidgets.QWidget):
+    remote_connection_failed = QtCore.pyqtSignal(str, str, str)
+
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
                  messaging_controller: MessagingController):
@@ -28,6 +29,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.__remote_system_to_session_id_map = dict()
         self.__welcome_controller = welcome_controller
         self.__messaging_controller = messaging_controller
+        self.connection_error_dialog = None
+        self.remote_connection_failed.connect(self.show_connection_error)
 
         self.setMinimumSize(1390, 1000)
         self.setMaximumSize(1390, 1000)
@@ -115,17 +118,62 @@ class RemoteClientWindow(QtWidgets.QWidget):
         ip_and_port = system.ipAddress.split(":")
 
         # create an active remote session...
-        session_id = self.__controller.connect_to_remote(ip_and_port[0], ip_and_port[1], user_id, user_name, password)
+        try:
+            session_id = self.__controller.connect_to_remote(
+                ip_and_port[0], ip_and_port[1], user_id, user_name, password,
+                lambda connected_session_id: self.new_remote_connected(
+                    system.systemName, connected_session_id, system),
+                lambda failed_session_id, error: self.remote_connection_failed.emit(
+                    failed_session_id, system.systemName, error))
+        except Exception as error:
+            details = "{0}: {1}".format(type(error).__name__, error)
+            self.show_connection_error("", system.systemName, details)
+            return
         self.__remote_system_to_session_id_map[system_id] = session_id
-        session = SessionFactory.instance().get_session(session_id)
-        session.remote_system_connected.connect(lambda: self.new_remote_connected(system.systemName, session_id))
+
+    @pyqtSlot(str, str, str)
+    def show_connection_error(self, session_id, system_name, details):
+        if session_id:
+            self.__controller.discard_remote_session(session_id)
+            self.__remote_system_to_session_id_map = {
+                system_id: mapped_session_id
+                for system_id, mapped_session_id in self.__remote_system_to_session_id_map.items()
+                if mapped_session_id != session_id
+            }
+
+        if self.connection_error_dialog is not None:
+            self.connection_error_dialog.close()
+
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowFlags(QtCore.Qt.Dialog | QtCore.Qt.WindowTitleHint | QtCore.Qt.WindowCloseButtonHint)
+        dialog.setWindowTitle("Connection Failed")
+        dialog.setMinimumWidth(420)
+        dialog_layout = QVBoxLayout(dialog)
+
+        summary_label = QtWidgets.QLabel("Unable to connect to {0}.".format(system_name), dialog)
+        summary_label.setObjectName("connection_error_summary")
+        summary_label.setTextFormat(QtCore.Qt.PlainText)
+        summary_label.setWordWrap(True)
+        dialog_layout.addWidget(summary_label)
+
+        details_label = QtWidgets.QLabel(details, dialog)
+        details_label.setObjectName("connection_error_details")
+        details_label.setTextFormat(QtCore.Qt.PlainText)
+        details_label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        details_label.setWordWrap(True)
+        dialog_layout.addWidget(details_label)
+
+        self.connection_error_dialog = dialog
+        dialog.show()
 
     @pyqtSlot()
-    def new_remote_connected(self, name, session_id):
-        system_id = next((sid for sid, sess_id in self.__remote_system_to_session_id_map.items()
-                          if sess_id == session_id), None)
-        system = self.__systems_model.get(system_id) if system_id is not None else None
+    def new_remote_connected(self, name, session_id, system=None):
+        if system is None:
+            system_id = next((sid for sid, sess_id in self.__remote_system_to_session_id_map.items()
+                              if sess_id == session_id), None)
+            system = self.__systems_model.get(system_id) if system_id is not None else None
         self.system_browser.add_new_connection(name, session_id, system)
+        self.tab_widget.setCurrentWidget(self.system_browser)
 
     @pyqtSlot()
     def add_system_button_clicked(self):

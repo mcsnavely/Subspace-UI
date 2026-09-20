@@ -202,10 +202,14 @@ class SystemBrowserTab(QtWidgets.QWidget):
 
     def add_new_connection(self, remote_name, session_id, remote_system=None):
         self.remotes[remote_name] = session_id
-        self.remote_systems_tab_group.addTab(
-            RemoteTab(remote_name, session_id, self.__controller, self.__notif_controller,
-                      self.__access_request_controller, self.__welcome_controller, self.__messaging_controller,
-                      remote_system), remote_name)
+        remote_tab = RemoteTab(remote_name, session_id, self.__controller, self.__notif_controller,
+                               self.__access_request_controller, self.__welcome_controller,
+                               self.__messaging_controller, remote_system)
+        tab_index = self.remote_systems_tab_group.addTab(remote_tab, remote_name)
+        self.remote_systems_tab_group.setCurrentIndex(tab_index)
+        remote_tab.select_content("Welcome")
+        remote_tab.button_bar_selected_name = "Welcome"
+        self.button_bar.highlight_button("Welcome")
 
     def button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if button is None:
@@ -232,6 +236,99 @@ Each remote session established will have a corresponding instance of RemoteTab.
 """
 
 
+class ConnectionStatusBanner(QtWidgets.QFrame):
+    TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss"
+
+    def __init__(self, system_key, settings=None, parent=None):
+        super().__init__(parent)
+        self.setObjectName("connection_status_banner")
+        self.setFrameShape(QtWidgets.QFrame.StyledPanel)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+
+        self.__settings = settings or QtCore.QSettings("SubSpace", "SubSpace-UI")
+        self.__settings_group = "connectionStats/{0}".format(system_key)
+        self.__start_timestamp_key = self.__settings_group + "/lastConnectionStartedAt"
+        self.__duration_key = self.__settings_group + "/lastConnectionDurationSeconds"
+        self.__connection_started_at = QtCore.QDateTime.currentDateTime()
+        self.__elapsed_timer = QtCore.QElapsedTimer()
+        self.__elapsed_timer.start()
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 4, 8, 4)
+        self.connection_start_label = QtWidgets.QLabel(self)
+        self.connection_start_label.setObjectName("connection_start_timestamp")
+        layout.addWidget(self.connection_start_label)
+
+        self.connection_duration_label = QtWidgets.QLabel(self)
+        self.connection_duration_label.setObjectName("connection_duration")
+        layout.addWidget(self.connection_duration_label)
+
+        self.last_connection_label = QtWidgets.QLabel(self)
+        self.last_connection_label.setObjectName("last_connection_timestamp")
+        layout.addWidget(self.last_connection_label)
+
+        self.last_connection_duration_label = QtWidgets.QLabel(self)
+        self.last_connection_duration_label.setObjectName("last_connection_duration")
+        layout.addWidget(self.last_connection_duration_label)
+        layout.addStretch()
+
+        self.reset_button = create_button(self, "Reset", True)
+        self.reset_button.setObjectName("reset_connection_stats_button")
+        self.reset_button.clicked.connect(self.reset_stats)
+        layout.addWidget(self.reset_button)
+
+        self.__load_last_connection()
+        self.connection_start_label.setText(
+            "Connected: {0}".format(self.__connection_started_at.toString(self.TIMESTAMP_FORMAT)))
+        self.__update_duration()
+
+        self.__duration_timer = QtCore.QTimer(self)
+        self.__duration_timer.timeout.connect(self.__update_duration)
+        self.__duration_timer.start(1000)
+        self.setMaximumHeight(self.sizeHint().height() + 4)
+
+    def __load_last_connection(self):
+        stored_timestamp = self.__settings.value(self.__start_timestamp_key, "", type=str)
+        last_connection = QtCore.QDateTime.fromString(stored_timestamp, QtCore.Qt.ISODate)
+        if last_connection.isValid():
+            display_value = last_connection.toLocalTime().toString(self.TIMESTAMP_FORMAT)
+        else:
+            display_value = "Never"
+        self.last_connection_label.setText("Last connection: {0}".format(display_value))
+
+        duration_seconds = self.__settings.value(self.__duration_key, -1, type=int)
+        if duration_seconds >= 0:
+            duration_value = self.__format_duration(duration_seconds)
+        else:
+            duration_value = "Never"
+        self.last_connection_duration_label.setText("Last duration: {0}".format(duration_value))
+
+    @staticmethod
+    def __format_duration(total_seconds):
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return "{0:02d}:{1:02d}:{2:02d}".format(hours, minutes, seconds)
+
+    @pyqtSlot()
+    def __update_duration(self):
+        total_seconds = self.__elapsed_timer.elapsed() // 1000
+        self.connection_duration_label.setText("Duration: {0}".format(self.__format_duration(total_seconds)))
+
+    @pyqtSlot()
+    def reset_stats(self):
+        self.__settings.remove(self.__settings_group)
+        self.__settings.sync()
+        self.last_connection_label.setText("Last connection: Never")
+        self.last_connection_duration_label.setText("Last duration: Never")
+
+    def stop(self):
+        self.__duration_timer.stop()
+        self.__settings.setValue(
+            self.__start_timestamp_key, self.__connection_started_at.toString(QtCore.Qt.ISODate))
+        self.__settings.setValue(self.__duration_key, self.__elapsed_timer.elapsed() // 1000)
+        self.__settings.sync()
+
+
 class RemoteTab(QtWidgets.QWidget):
     def __init__(self, name, session_id, client_controller: ClientController,
                  notification_controller: NotificationController,
@@ -246,6 +343,15 @@ class RemoteTab(QtWidgets.QWidget):
 
         self.__button_bar_selected_name = None
         self.setLayout(QVBoxLayout())
+
+        if remote_system is not None and remote_system.addressBookId is not None:
+            system_key = "addressBook-{0}".format(remote_system.addressBookId)
+        elif remote_system is not None and remote_system.ipAddress:
+            system_key = "address-{0}".format(remote_system.ipAddress.replace("/", "_"))
+        else:
+            system_key = "name-{0}".format(name.replace("/", "_"))
+        self.connection_status_banner = ConnectionStatusBanner(system_key, parent=self)
+        self.layout().addWidget(self.connection_status_banner)
 
         # create and store all views...
         self.welcome = WelcomeView(session_id, welcome_controller, client_controller)
@@ -290,6 +396,7 @@ class RemoteTab(QtWidgets.QWidget):
                 pass
 
     def destroy_tab(self):
+        self.connection_status_banner.stop()
         SessionFactory.instance().destroy_session(self.session_id)
 
     @property

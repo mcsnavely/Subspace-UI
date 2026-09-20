@@ -68,11 +68,25 @@ class ClientController:
     def clone(self):
         return ClientController(self.__client_service, self.__use_encryption, self.__message_container)
 
-    def connect_to_remote(self, address, port, user_id, user_name, password) -> str:
+    def connect_to_remote(self, address, port, user_id, user_name, password, connected_callback=None,
+                          failed_callback=None) -> str:
         # new connection creates a new remote session
         session_id = SessionFactory.instance().create_session(address, port, user_id, user_name, password, self.__use_encryption, self.__message_container)
-        SessionFactory.instance().get_session(session_id).connect()
+        session = SessionFactory.instance().get_session(session_id)
+        if connected_callback is not None:
+            session.remote_system_connected.connect(lambda: connected_callback(session_id))
+        if failed_callback is not None:
+            session.remote_system_connection_failed.connect(lambda error: failed_callback(session_id, error))
+        try:
+            session.connect()
+        except Exception:
+            SessionFactory.instance().destroy_session(session_id)
+            raise
         return session_id
+
+    def discard_remote_session(self, session_id):
+        if SessionFactory.instance().get_session(session_id) is not None:
+            SessionFactory.instance().destroy_session(session_id)
 
     def get_all_remote_systems(self):
         self.__client_service.request_all_remote_systems()

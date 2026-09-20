@@ -1,10 +1,13 @@
 import base64
 import json
 
+import pytest
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.session.remote_session import RemoteSession
+from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, USER_SEARCH_SINGLE_RESPONSE, \
     USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, AVAILABLE_SERVICES_PAYLOAD
@@ -58,6 +61,45 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.delete_system_button.isEnabled() is True
         assert widget.client_window.update_system_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
+
+    def test_failed_connection_shows_close_only_error(self, qtbot, server_good_logon, widget, main_window,
+                                                      context, monkeypatch):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 0)
+
+        client_controller = context.get_controller("client_controller")
+
+        def refuse_connection(*args, **kwargs):
+            raise ConnectionRefusedError(61, "Connection refused")
+
+        monkeypatch.setattr(client_controller, "connect_to_remote", refuse_connection)
+        qtbot.mouseClick(widget.client_window.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+
+        dialog = widget.client_window.connection_error_dialog
+        assert dialog.isVisible()
+        assert dialog.windowTitle() == "Connection Failed"
+        summary = dialog.findChild(qt_api.QtWidgets.QLabel, "connection_error_summary")
+        details = dialog.findChild(qt_api.QtWidgets.QLabel, "connection_error_details")
+        assert "Blue Tile Lounge" in summary.text()
+        assert "ConnectionRefusedError" in details.text()
+        assert "Connection refused" in details.text()
+        assert dialog.findChildren(qt_api.QtWidgets.QPushButton) == []
+        assert dialog.windowFlags() & qt_api.QtCore.Qt.WindowCloseButtonHint
+        dialog.close()
+
+    def test_failed_connection_discards_remote_session(self, context, monkeypatch):
+        client_controller = context.get_controller("client_controller")
+        sessions_before = set(SessionFactory.instance().all_sessions)
+
+        def refuse_connection(self):
+            raise ConnectionRefusedError(61, "Connection refused")
+
+        monkeypatch.setattr(RemoteSession, "connect", refuse_connection)
+
+        with pytest.raises(ConnectionRefusedError):
+            client_controller.connect_to_remote("127.0.0.1", "65535", "1", "user", "password")
+
+        assert set(SessionFactory.instance().all_sessions) == sessions_before
 
     def test_add_new_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)

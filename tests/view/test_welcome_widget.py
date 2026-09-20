@@ -52,31 +52,27 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # connect to remote system server (port 800) comes in as remote_server_good_logon
         qtbot.mouseClick(widget.client_window.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        # switch to remote system view
-        widget.client_window.tab_widget.setCurrentIndex(1)
-
-        # wait for the remote session mapping to be created; in suite runs the
-        # remote_connected signal may lag, so ensure the tab is materialized.
-        qtbot.waitUntil(lambda: len(widget.client_window._RemoteClientWindow__remote_system_to_session_id_map) > 0)
-        if len(widget.client_window.system_browser.remotes) == 0:
-            item_text = widget.client_window.systems_list.currentItem().text()
-            remote_name = item_text.split(": ", 1)[1]
-            remote_map = widget.client_window._RemoteClientWindow__remote_system_to_session_id_map
-            system_id = item_text.split(": ", 1)[0]
-            widget.client_window.new_remote_connected(remote_name, remote_map[system_id])
-            qApp.processEvents()
-
         # wait for the new connection to be added
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) > 0)
+
+        remote_tab = widget.client_window.system_browser.remote_systems_tab_group.currentWidget()
+        assert widget.client_window.tab_widget.currentWidget() is widget.client_window.system_browser
+        assert remote_tab.button_bar_selected_name == "Welcome"
+        assert remote_tab.welcome.isVisible()
+        assert remote_tab.connection_status_banner.isVisible()
+        assert remote_tab.connection_status_banner.connection_duration_label.text() == "Duration: 00:00:00"
 
     def test_welcome_show(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):
         # set up server and login
         TestWelcomeWidget.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        remote_tab = widget.client_window.system_browser.remote_systems_tab_group.currentWidget()
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         # wait for the connection to be removed
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 0)
+        assert widget.client_window.system_browser.remote_systems_tab_group.count() == 0
+        assert not remote_tab.connection_status_banner.isVisible()
 
     def test_request_access_disabled_when_credentials_saved(self, qtbot: QtBot, server_good_logon: MockServer,
                           widget: UiMainWindow, main_window: QMainWindow, context: ApplicationContext,

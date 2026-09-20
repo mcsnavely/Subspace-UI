@@ -22,6 +22,7 @@ from utils.utilities import decode, decode_and_parse
 class RemoteSession(QObject):
 
     remote_system_connected = pyqtSignal()  # notifies listeners of a new remote system connection initiated by this UI.
+    remote_system_connection_failed = pyqtSignal(str)
 
     def __init__(self, address, port, user_id, user_name, password, use_encryption, message_container):
         super().__init__()
@@ -83,7 +84,12 @@ class RemoteSession(QObject):
             self.get_available_services()
             self.remote_system_connected.emit()
         else:
-            print("Unable to connect to " + self.__address + ":" + str(self.__port) + " -- response code is " + str(resp["responseCode"]))
+            error_message = "Unable to connect to {0}:{1} -- response code is {2}".format(
+                self.__address, self.__port, resp["responseCode"])
+            if resp.get("errorMessage"):
+                error_message += "\n" + resp["errorMessage"]
+            print(error_message)
+            self.remote_system_connection_failed.emit(error_message)
 
     def get_available_services(self):
         get_available_services_message = MessageCreator.create_get_available_services_message(self.id, self.__user_id)
