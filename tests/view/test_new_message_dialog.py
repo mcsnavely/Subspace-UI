@@ -3,6 +3,18 @@ from PyQt5.QtCore import Qt
 from view.dialog.new_message_dialog import NewMessageDialog
 
 
+def test_reply_resets_privacy_to_original_message(qtbot):
+    dialog = NewMessageDialog()
+    qtbot.addWidget(dialog)
+    dialog.open_for_reply("Secret", ">>Body", 24, is_private=True)
+    assert dialog.title_input.text() == "RE: Secret"
+    assert dialog.is_private()
+
+    dialog.open_for_reply("Public", ">>Body", 24, is_private=False)
+    assert dialog.title_input.text() == "RE: Public"
+    assert not dialog.is_private()
+
+
 def test_new_message_dialog_rejects_blank_title_or_body(qtbot):
     dialog = NewMessageDialog()
     qtbot.addWidget(dialog)

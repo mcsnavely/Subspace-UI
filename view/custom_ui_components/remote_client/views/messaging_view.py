@@ -85,6 +85,14 @@ class MessagingView(BaseView):
         message_content_button_row = QHBoxLayout()
 
         message_content = QTextEdit(self)
+        self.message_author_row = QWidget(self)
+        author_row_layout = QHBoxLayout(self.message_author_row)
+        author_row_layout.setContentsMargins(0, 0, 0, 0)
+        author_row_layout.addWidget(QLabel("From:"))
+        self.message_author = QLineEdit(self)
+        self.message_author.setReadOnly(True)
+        author_row_layout.addWidget(self.message_author)
+        self.message_author_row.setVisible(False)
         self.message_recipients_row = QWidget(self)
         recipients_row_layout = QHBoxLayout(self.message_recipients_row)
         recipients_row_layout.setContentsMargins(0, 0, 0, 0)
@@ -117,6 +125,9 @@ class MessagingView(BaseView):
             self.new_message_button.setToolTip(
                 "Connect to this system with saved user credentials to post messages")
         self.new_message_button.clicked.connect(self.open_new_message_dialog)
+        self.reply_message_button = QPushButton("Reply")
+        self.reply_message_button.setEnabled(False)
+        self.reply_message_button.clicked.connect(self.open_reply_message_dialog)
         self.edit_message_button = QPushButton("Edit Message")
         self.edit_message_button.setEnabled(False)
         self.edit_message_button.clicked.connect(self.open_edit_message_dialog)
@@ -127,9 +138,11 @@ class MessagingView(BaseView):
         self._pending_delete_index = None
 
         message_content_button_row.addWidget(self.new_message_button)
+        message_content_button_row.addWidget(self.reply_message_button)
         message_content_button_row.addWidget(self.edit_message_button)
         message_content_button_row.addWidget(self.remove_message_button)
 
+        bottom_row_layout.addWidget(self.message_author_row)
         bottom_row_layout.addWidget(self.message_recipients_row)
         self.message_title_row = QWidget(self)
         title_row_layout = QHBoxLayout(self.message_title_row)
@@ -213,6 +226,13 @@ class MessagingView(BaseView):
         return message.get("threadName") or message.get("thread_name") \
             or thread or message.get("name") or default_thread_name
 
+    @staticmethod
+    def _thread_id_for_message(message):
+        thread = message.get("thread")
+        if isinstance(thread, dict) and thread.get("id") is not None:
+            return thread.get("id")
+        return message.get("threadId")
+
     @pyqtSlot()
     def thread_selection_changed(self):
         self.messages_list.clear()
@@ -275,6 +295,15 @@ class MessagingView(BaseView):
         self._show_message_details(message)
 
     def _show_message_details(self, message):
+        author_id = message.get("authorUserId") if isinstance(message, dict) else None
+        self.reply_message_button.setEnabled(
+            author_id is not None and self.__has_valid_author_user_id())
+        author_name = ""
+        if author_id is not None:
+            author_name = self._usernames().get(str(author_id)) or "User " + str(author_id)
+        self.message_author.setText(author_name)
+        self.message_author.setCursorPosition(0)
+        self.message_author_row.setVisible(bool(author_name))
         self._show_recipients(message)
         self.message_private.setChecked(self._is_private(message))
 
@@ -291,17 +320,23 @@ class MessagingView(BaseView):
         self.message_recipients.setCursorPosition(0)
         self.message_recipients_row.setVisible(bool(names))
 
+    def _usernames(self) -> dict:
+        users = self.session.users_model.contents
+        return {str(user.get("id")): user.get("username")
+                for user in users if isinstance(user, dict)} if isinstance(users, list) else {}
+
     def _recipient_names(self, message) -> list:
         if not isinstance(message, dict):
             return []
-        users = self.session.users_model.contents
-        usernames = {str(user.get("id")): user.get("username")
-                     for user in users if isinstance(user, dict)} if isinstance(users, list) else {}
+        usernames = self._usernames()
+        author_id = message.get("authorUserId")
         names = []
         for recipient in message.get("recipients") or []:
             if not isinstance(recipient, dict) or recipient.get("userId") is None:
                 continue
             user_id = str(recipient["userId"])
+            if author_id is not None and user_id == str(author_id):
+                continue
             names.append(usernames.get(user_id) or "User " + user_id)
         return names
 
@@ -348,13 +383,24 @@ class MessagingView(BaseView):
         self.recipient_users_changed()
 
     @pyqtSlot()
+    def open_reply_message_dialog(self):
+        message = self._selected_message()
+        if not self.reply_message_button.isEnabled():
+            return
+        self._editing_message_id = None
+        self._editing_thread_id = self._thread_id_for_message(message)
+        quoted_body = "\n".join(">>" + line for line in message.get("body", "").split("\n"))
+        self.new_message_dialog.open_for_reply(
+            message.get("title", ""), quoted_body, message["authorUserId"], self._is_private(message))
+        self.recipient_users_changed()
+
+    @pyqtSlot()
     def open_edit_message_dialog(self):
         selected_items = self.messages_list.selectedItems()
         if len(selected_items) == 1:
             message = selected_items[0].data(Qt.UserRole)
             self._editing_message_id = message.get("id")
-            thread = message.get("thread")
-            self._editing_thread_id = thread.get("id") if isinstance(thread, dict) else None
+            self._editing_thread_id = self._thread_id_for_message(message)
             recipient_ids = [
                 recipient.get("userId")
                 for recipient in message.get("recipients", [])
@@ -406,7 +452,7 @@ class MessagingView(BaseView):
             else:
                 self.__messaging_controller.add_message(
                     self._session_id, topic_id, self.session.user_id, title, body, recipient_ids or [],
-                    is_private=is_private)
+                    is_private=is_private, thread_id=thread_id)
         except Exception as error:
             details = "{0}: {1}".format(type(error).__name__, error)
             print("Unable to save message: " + details)
@@ -451,5 +497,3 @@ class MessagingView(BaseView):
     @pyqtSlot()
     def delete_message(self):
         self.remove_message()
-
-

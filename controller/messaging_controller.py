@@ -106,10 +106,12 @@ class MessagingController:
         self.messaging_service.update_message_topic(session_id, topic_id, name)
 
     def add_message(self, session_id: str, topic_id: str, author_user_id: str,
-                    title: str, body: str, recipient_ids=None, is_private: bool = False) -> None:
+                    title: str, body: str, recipient_ids=None, is_private: bool = False,
+                    thread_id=None) -> None:
         self.__last_topic_id[session_id] = str(topic_id)
         self.messaging_service.add_message(
-            session_id, topic_id, author_user_id, title, body, recipient_ids or [], is_private=is_private)
+            session_id, topic_id, author_user_id, title, body, recipient_ids or [], is_private=is_private,
+            thread_id=thread_id)
 
     def update_message(self, session_id: str, topic_id: str, thread_id: str, message_id: str,
                         author_user_id: str, title: str, body: str, recipient_ids=None,

@@ -16,6 +16,7 @@ class NewMessageDialog(QWidget):
         self.setMaximumSize(960, 600)
         self.__default_recipient_id = None
         self.__pending_recipient_ids = set()
+        self.__users_loaded = False
         self.__updating_selection_controls = False
 
         layout = QVBoxLayout()
@@ -96,8 +97,18 @@ class NewMessageDialog(QWidget):
     def is_private(self) -> bool:
         return self.private_checkbox.isChecked()
 
+    def open_for_reply(self, title: str, body: str, author_user_id, is_private: bool = False) -> None:
+        self.setWindowTitle("New Message")
+        self.title_input.setText("RE: " + title)
+        self.body_input.setPlainText(body)
+        self.private_checkbox.setChecked(bool(is_private))
+        self.__prepare_recipients(None, [author_user_id])
+        super().show()
+
     def recipients(self) -> list:
         recipient_ids = set()
+        if not self.__users_loaded:
+            recipient_ids.update(self.__pending_recipient_ids)
         if self.__default_recipient_id:
             recipient_ids.add(self.__default_recipient_id)
         recipient_ids.update(
@@ -105,6 +116,7 @@ class NewMessageDialog(QWidget):
         return sorted(recipient_ids, key=lambda recipient_id: int(recipient_id))
 
     def set_users(self, users) -> None:
+        self.__users_loaded = True
         self.recipients_list.clear()
         for user in users:
             user_id = str(user.get("id", ""))
@@ -132,6 +144,7 @@ class NewMessageDialog(QWidget):
         self.recipients_list.clearSelection()
 
     def __prepare_recipients(self, default_recipient_id, recipient_ids):
+        self.__users_loaded = False
         self.__default_recipient_id = str(default_recipient_id) if default_recipient_id else None
         self.__pending_recipient_ids = {str(recipient_id) for recipient_id in recipient_ids}
         if self.__default_recipient_id:

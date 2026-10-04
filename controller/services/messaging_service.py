@@ -45,18 +45,20 @@ class MessagingService(BaseService):
         SessionFactory.instance().get_session(session_id).network.send_bytes(update_topic)
 
     def add_message(self, session_id: str, topic_id: str, author_user_id: str,
-                    title: str, body: str, recipient_ids=None, is_private: bool = False) -> None:
-        payload = json.dumps({
-            "topicId": int(topic_id),
-            "messages": [{
-                "id": 0,
-                "private": bool(is_private),
-                "authorUserId": int(author_user_id),
-                "title": title,
-                "body": body,
-                "recipientIds": [str(recipient_id) for recipient_id in recipient_ids or []]
-            }]
-        }, separators=(",", ":"))
+                    title: str, body: str, recipient_ids=None, is_private: bool = False,
+                    thread_id=None) -> None:
+        request = {"topicId": int(topic_id)}
+        if thread_id is not None:
+            request["threadId"] = int(thread_id)
+        request["messages"] = [{
+            "id": 0,
+            "private": bool(is_private),
+            "authorUserId": int(author_user_id),
+            "title": title,
+            "body": body,
+            "recipientIds": [str(recipient_id) for recipient_id in recipient_ids or []]
+        }]
+        payload = json.dumps(request, separators=(",", ":"))
         add_message = MessageCreator.create_socket_message(
             session_id, "MessageBoardComponent", "ADD_MESSAGE", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(add_message)

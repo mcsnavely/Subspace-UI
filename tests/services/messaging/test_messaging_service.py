@@ -95,6 +95,33 @@ def test_add_message_sends_selected_topic_payload(monkeypatch):
     }
 
 
+def test_add_reply_message_sends_original_thread_id(monkeypatch):
+    network = Mock()
+    session_factory = Mock()
+    session_factory.get_session.return_value = Mock(network=network)
+    monkeypatch.setattr(
+        "controller.services.messaging_service.SessionFactory.instance",
+        Mock(return_value=session_factory))
+
+    MessagingService(network).add_message(
+        "session-1", "42", "8", "RE: Hello", ">>Body text", ["24"], thread_id="7")
+
+    message = json.loads(network.send_bytes.call_args.args[0].decode("utf-8"))
+    assert message["targetAction"] == "ADD_MESSAGE"
+    assert json.loads(base64.b64decode(message["payload"])) == {
+        "topicId": 42,
+        "threadId": 7,
+        "messages": [{
+            "id": 0,
+            "private": False,
+            "authorUserId": 8,
+            "title": "RE: Hello",
+            "body": ">>Body text",
+            "recipientIds": ["24"]
+        }]
+    }
+
+
 def test_get_messages_by_topic_sends_topic_id(monkeypatch):
     network = Mock()
     session = Mock(network=network)

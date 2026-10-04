@@ -23,8 +23,8 @@ class QtLogStream(QtCore.QObject):
 
 # make this an executable stand-alone
 if __name__ == "__main__":
-    context = ApplicationContext()
     app = QtWidgets.QApplication(sys.argv)
+    context = ApplicationContext()
     window_placement = WindowPlacementManager(app)
     MainWindow = QtWidgets.QMainWindow()
 

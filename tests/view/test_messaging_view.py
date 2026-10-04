@@ -2,6 +2,8 @@ import base64
 import json
 from unittest.mock import Mock
 
+import pytest
+
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QListWidgetItem, QTreeWidgetItem
 
@@ -109,7 +111,7 @@ def test_add_message_uses_selected_topic_and_entry_fields(qtbot, monkeypatch):
     view.add_message()
 
     messaging_controller.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Hello", "Body text", [], is_private=False)
+        "session-1", "42", "8", "Hello", "Body text", [], is_private=False, thread_id=None)
 
 
 def test_selecting_topic_clears_message_view_and_requests_messages(qtbot, monkeypatch):
@@ -177,7 +179,7 @@ def test_send_new_message_uses_selected_topic_and_dialog_fields(qtbot, monkeypat
     view.new_message_dialog.save_button.click()
 
     messaging_controller.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Hello", "Body text", [], is_private=False)
+        "session-1", "42", "8", "Hello", "Body text", [], is_private=False, thread_id=None)
     assert view.new_message_dialog.isVisible() is False
 
 
@@ -209,7 +211,7 @@ def test_new_message_uses_cached_users_and_sends_selected_recipient_ids(qtbot, m
     view.new_message_dialog.save_button.click()
 
     messaging_controller.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Hello", "Body text", ["8", "23"], is_private=False)
+        "session-1", "42", "8", "Hello", "Body text", ["8", "23"], is_private=False, thread_id=None)
 
 
 def test_edit_message_uses_cached_users_and_preselects_existing_recipients(qtbot, monkeypatch):
@@ -437,7 +439,7 @@ def test_new_message_after_edit_does_not_reuse_editing_state(qtbot, monkeypatch)
     view.new_message_dialog.save_button.click()
 
     messaging_controller.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Brand new title", "Brand new body", ["8"], is_private=False)
+        "session-1", "42", "8", "Brand new title", "Brand new body", ["8"], is_private=False, thread_id=None)
     messaging_controller.update_message.assert_not_called()
 
 
@@ -766,6 +768,7 @@ def test_selecting_messaging_button_refreshes_users_for_that_remote_tab():
 
 def _view_with_selected_message(qtbot, monkeypatch, message, users):
     session = Mock()
+    session.user_id = "8"
     session.topics_model.topics_model_changed.connect = Mock()
     session.topics_model.contents = []
     session.users_model.contents = users
@@ -779,6 +782,105 @@ def _view_with_selected_message(qtbot, monkeypatch, message, users):
     return view, session
 
 
+@pytest.mark.parametrize("privacy_fields, expected_private", [
+    ({}, False),
+    ({"isPrivate": False}, False),
+    ({"isPrivate": True}, True),
+    ({"private": True}, True),
+])
+def test_reply_prefills_original_author_and_quotes_every_line(
+        qtbot, monkeypatch, privacy_fields, expected_private):
+    message = {"id": 101, "title": "Hello", "body": "First line\n\nThird line\n",
+               "authorUserId": 24, "recipients": [{"userId": 8}, {"userId": 25}],
+               "thread": {"id": 7, "name": "Hello"}}
+    message.update(privacy_fields)
+    view, session = _view_with_selected_message(
+        qtbot, monkeypatch, message,
+        [{"id": 8, "username": "Current user"}, {"id": 24, "username": "Original author"},
+         {"id": 25, "username": "Other recipient"}])
+    session.topics_model.contents = [Topic("General", "42")]
+    view.topics_changed()
+    view.topics_list.setCurrentRow(0)
+    item = QListWidgetItem("Hello")
+    item.setData(Qt.UserRole, message)
+    view.messages_list.addItem(item)
+    view.messages_list.setCurrentRow(0)
+    view._editing_message_id = 99
+    view._editing_thread_id = 3
+
+    view.reply_message_button.click()
+
+    assert view.new_message_dialog.isVisible()
+    assert view.new_message_dialog.windowTitle() == "New Message"
+    assert view.new_message_dialog.title_input.text() == "RE: Hello"
+    assert view.new_message_dialog.is_private() is expected_private
+    assert view.new_message_dialog.body_input.toPlainText() == ">>First line\n>>\n>>Third line\n>>"
+    assert view.new_message_dialog.recipients() == ["24"]
+    assert [item.text() for item in view.new_message_dialog.recipients_list.selectedItems()] == [
+        "Original author"]
+    view.new_message_dialog.save_button.click()
+
+    view._MessagingView__messaging_controller.add_message.assert_called_once_with(
+        "session-1", "42", "8", "RE: Hello", ">>First line\n>>\n>>Third line\n>>", ["24"],
+        is_private=expected_private, thread_id=7)
+    view._MessagingView__messaging_controller.update_message.assert_not_called()
+    assert view._editing_thread_id is None
+
+
+@pytest.mark.parametrize("thread_fields", [{"thread": {"id": 9, "name": "Hi"}}, {"threadId": 9}])
+def test_reply_uses_original_thread_and_new_message_does_not(qtbot, monkeypatch, thread_fields):
+    message = {"title": "Hi", "body": "Body", "authorUserId": 24}
+    message.update(thread_fields)
+    view, session = _view_with_selected_message(qtbot, monkeypatch, message, [])
+    session.topics_model.contents = [Topic("General", "42")]
+    view.topics_changed()
+    view.topics_list.setCurrentRow(0)
+    item = QListWidgetItem("Hi")
+    item.setData(Qt.UserRole, message)
+    view.messages_list.addItem(item)
+    view.messages_list.setCurrentRow(0)
+    controller = view._MessagingView__messaging_controller
+
+    view.reply_message_button.click()
+    view.new_message_dialog.cancel_button.click()
+    view.new_message_button.click()
+    view.new_message_dialog.title_input.setText("Fresh")
+    view.new_message_dialog.body_input.setPlainText("Body")
+    view.new_message_dialog.save_button.click()
+    assert controller.add_message.call_args.kwargs["thread_id"] is None
+
+    view.reply_message_button.click()
+    view.new_message_dialog.save_button.click()
+    assert controller.add_message.call_args.kwargs["thread_id"] == 9
+
+
+def test_reply_recipient_preserved_until_users_arrive(qtbot, monkeypatch):
+    view, session = _view_with_selected_message(
+        qtbot, monkeypatch, {"authorUserId": 24, "body": "Original"}, None)
+    view.reply_message_button.click()
+    assert view.new_message_dialog.recipients() == ["24"]
+    session.users_model.contents = [{"id": 24, "username": "Original author"}]
+    view.recipient_users_changed()
+    assert view.new_message_dialog.recipients() == ["24"]
+
+
+def test_reply_disabled_without_selection_author_or_current_user(qtbot, monkeypatch):
+    view, session = _view_with_selected_message(
+        qtbot, monkeypatch, {"authorUserId": 24}, [])
+    assert view.reply_message_button.isEnabled()
+    view.messages_list.clearSelection()
+    assert not view.reply_message_button.isEnabled()
+    view.messages_list.setCurrentRow(0)
+    session.user_id = ""
+    view.recipient_users_changed()
+    assert not view.reply_message_button.isEnabled()
+    session.user_id = "8"
+    item = view.messages_list.item(0)
+    item.setData(Qt.UserRole, {"title": "No author"})
+    view.message_selection_changed()
+    assert not view.reply_message_button.isEnabled()
+
+
 def test_recipients_display_shows_selected_message_recipient_names(qtbot, monkeypatch):
     message = {"title": "Hi", "body": "b", "recipients": [{"userId": 8}, {"userId": 24}]}
     view, _ = _view_with_selected_message(
@@ -789,6 +891,62 @@ def test_recipients_display_shows_selected_message_recipient_names(qtbot, monkey
     assert not view.message_recipients_row.isHidden()
     layout = view.layout().itemAt(1).layout()
     assert layout.indexOf(view.message_recipients_row) < layout.indexOf(view.message_title_row)
+
+
+def test_author_display_separates_sender_from_recipients(qtbot, monkeypatch):
+    message = {"title": "Hi", "authorUserId": 8,
+               "recipients": [{"userId": "8"}, {"userId": 24}, {"userId": 25}]}
+    view, _ = _view_with_selected_message(
+        qtbot, monkeypatch, message,
+        [{"id": 8, "username": "Alice"}, {"id": 24, "username": "Bob"},
+         {"id": 25, "username": "Alice"}])
+
+    assert view.message_author.text() == "Alice"
+    assert view.message_author.isReadOnly()
+    assert not view.message_author_row.isHidden()
+    assert view.message_author_row.layout().itemAt(0).widget().text() == "From:"
+    assert view.message_recipients.text() == "Bob, Alice"
+    layout = view.layout().itemAt(1).layout()
+    assert layout.indexOf(view.message_author_row) < layout.indexOf(view.message_recipients_row)
+
+
+def test_recipients_hidden_when_only_recipient_is_author(qtbot, monkeypatch):
+    view, _ = _view_with_selected_message(
+        qtbot, monkeypatch, {"authorUserId": "8", "recipients": [{"userId": 8}]},
+        [{"id": 8, "username": "Alice"}])
+
+    assert view.message_author.text() == "Alice"
+    assert view.message_recipients.text() == ""
+    assert view.message_recipients_row.isHidden()
+
+
+def test_author_display_updates_when_users_arrive(qtbot, monkeypatch):
+    view, session = _view_with_selected_message(
+        qtbot, monkeypatch, {"authorUserId": 8}, None)
+    assert view.message_author.text() == "User 8"
+
+    session.users_model.contents = [{"id": "8", "username": "Alice"}]
+    view.recipient_users_changed()
+
+    assert view.message_author.text() == "Alice"
+
+
+def test_author_display_cleared_when_selection_changes(qtbot, monkeypatch):
+    view, _ = _view_with_selected_message(
+        qtbot, monkeypatch, {"authorUserId": 8}, [{"id": 8, "username": "Alice"}])
+    item = QListWidgetItem("No author")
+    item.setData(Qt.UserRole, {"title": "No author"})
+    view.messages_list.addItem(item)
+    view.messages_list.setCurrentRow(1)
+
+    assert view.message_author.text() == ""
+    assert view.message_author_row.isHidden()
+
+    view.messages_list.setCurrentRow(0)
+    assert view.message_author.text() == "Alice"
+    view.messages_list.clearSelection()
+    assert view.message_author.text() == ""
+    assert view.message_author_row.isHidden()
 
 
 def test_recipients_display_hidden_when_message_has_no_recipients(qtbot, monkeypatch):
@@ -863,7 +1021,7 @@ def test_new_and_edit_message_send_private_flag(qtbot, monkeypatch):
     view.new_message_dialog.private_checkbox.setChecked(True)
     view.new_message_dialog.save_button.click()
     messaging_controller.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True)
+        "session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True, thread_id=None)
 
     message = {"id": 101, "title": "Secret", "body": "b", "isPrivate": True,
                "thread": {"id": 7, "name": "Secret"}}

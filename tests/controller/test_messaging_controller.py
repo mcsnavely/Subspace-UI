@@ -156,10 +156,10 @@ def test_add_and_update_message_pass_private_flag_to_service():
     service.network = Mock()
     controller = MessagingController(service)
 
-    controller.add_message("session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True)
+    controller.add_message("session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True, thread_id="7")
     controller.update_message("session-1", "42", "7", "101", "8", "Title", "Body", ["8"], is_private=True)
 
     service.add_message.assert_called_once_with(
-        "session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True)
+        "session-1", "42", "8", "Hello", "Body text", ["8"], is_private=True, thread_id="7")
     service.update_message.assert_called_once_with(
         "session-1", "42", "7", "101", "8", "Title", "Body", ["8"], is_private=True)
