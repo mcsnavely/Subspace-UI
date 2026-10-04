@@ -182,9 +182,21 @@ class BaseServerTestWithUi:
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qApp.processEvents()
+        if request_id:
+            qtbot.waitUntil(lambda: BaseServerTestWithUi.__received_response(context, request_id))
+            # The listener thread hands the response to the UI via queued signals; let them run.
+            qtbot.wait(200)
 
         if navigate_to_tab is not None:
             widget.admin_window.tab_widget.setCurrentIndex(navigate_to_tab)
+
+    @staticmethod
+    def __received_response(context, request_id) -> bool:
+        for wrapped in context.message_container.get_messages():
+            parsed = wrapped.parsed_message
+            if wrapped.is_incoming and isinstance(parsed, dict) and parsed.get("requestId") == request_id:
+                return True
+        return False
 
     @staticmethod
     def setup_server_and_all_listeners(server, qtbot, main_window, widget, context, tab_index=None):
@@ -223,15 +235,35 @@ class BaseServerTestWithUi:
 
         qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         qApp.processEvents()
+        qtbot.waitUntil(lambda: BaseServerTestWithUi.__admin_tabs_loaded(widget.admin_window))
 
         if tab_index is not None:
             widget.admin_window.tab_widget.setCurrentIndex(tab_index)
+
+    @staticmethod
+    def __admin_tabs_loaded(admin_window) -> bool:
+        # The mock server answers asynchronously; tests must not inspect tabs before their data arrives.
+        tab_widget = admin_window.tab_widget
+        for index in range(tab_widget.count()):
+            tab = tab_widget.widget(index)
+            for data_attribute in ("users", "roles", "plug_ins"):
+                if hasattr(tab, data_attribute) and getattr(tab, data_attribute) is None:
+                    return False
+        return True
 
     @staticmethod
     def select_grid_cell(qtbot, widget, row, col):
         item = widget.item(row, col)
         rect = widget.visualItemRect(item)
         qtbot.mouseClick(widget.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rect.center())
+
+    @staticmethod
+    def send_to_client_and_wait(qtbot, server, context, message):
+        # Wait until the client has recorded the message so later steps (e.g. searches) don't race its arrival.
+        container = context.message_container
+        expected = len(container.get_messages()) + 1
+        server.send_to_client(message)
+        qtbot.waitUntil(lambda: len(container.get_messages()) >= expected)
 
     @staticmethod
     def select_list_box_item(qtbot, widget, index):

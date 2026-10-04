@@ -87,12 +87,42 @@ class UiMainWindow(QtCore.QObject):
         self.messages_button.setText("Network Messages")
         self.messages_button.clicked.connect(self.messages_on_click)
 
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addLayout(content_layout, 1)
+
+        self.system_status_panel = QtWidgets.QGroupBox("System Status", self.centralwidget)
+        self.system_status_panel.setObjectName("system_status_panel")
+        self.system_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        status_layout = QtWidgets.QFormLayout(self.system_status_panel)
+        status_layout.setContentsMargins(8, 6, 8, 6)
+        self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
+        self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
+        self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
+        status_layout.addRow("Connected users", self.connected_users_value)
+        status_layout.addRow("Logged-in users", self.logged_in_users_value)
+        status_layout.addRow("Not logged-in users", self.not_logged_in_users_value)
+        self.system_status_panel.hide()
+        content_layout.addWidget(self.system_status_panel)
+
+        log_header_layout = QHBoxLayout()
+        log_header_layout.setContentsMargins(0, 0, 0, 0)
+        log_header_layout.addWidget(QtWidgets.QLabel("Application log", self.centralwidget))
+        log_header_layout.addStretch()
+        self.log_toggle_button = QtWidgets.QToolButton(self.centralwidget)
+        self.log_toggle_button.setObjectName("log_toggle_button")
+        self.log_toggle_button.setToolTip("Collapse application log")
+        self.log_toggle_button.setArrowType(QtCore.Qt.DownArrow)
+        self.log_toggle_button.clicked.connect(self.toggle_application_log)
+        log_header_layout.addWidget(self.log_toggle_button)
+        content_layout.addLayout(log_header_layout)
+
         self.application_log = QtWidgets.QPlainTextEdit(self.centralwidget)
         self.application_log.setObjectName("application_log")
         self.application_log.setReadOnly(True)
         self.application_log.setPlaceholderText("Application log")
         self.application_log.setMinimumWidth(360)
-        main_layout.addWidget(self.application_log, 1)
+        content_layout.addWidget(self.application_log, 1)
 
         self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
         main_layout.addWidget(self.rocket_illustration)
@@ -110,8 +140,13 @@ class UiMainWindow(QtCore.QObject):
         self.admin_button.setEnabled(False)
         self.notification_button.setEnabled(False)
 
+        self.system_status_refresh_timer = QtCore.QTimer(self)
+        self.system_status_refresh_timer.setInterval(context.system_status_refresh_interval_ms)
+        self.system_status_refresh_timer.timeout.connect(self.__controller.request_system_status)
+
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
+        self.__controller.system_status_model.system_status_model_changed.connect(self.system_status_change)
 
     @QtCore.pyqtSlot(str)
     def append_log_text(self, text):
@@ -120,6 +155,22 @@ class UiMainWindow(QtCore.QObject):
         cursor.insertText(text)
         self.application_log.setTextCursor(cursor)
         self.application_log.ensureCursorVisible()
+
+    @QtCore.pyqtSlot()
+    def toggle_application_log(self):
+        should_show = self.application_log.isHidden()
+        self.application_log.setVisible(should_show)
+        self.log_toggle_button.setArrowType(QtCore.Qt.DownArrow if should_show else QtCore.Qt.RightArrow)
+        self.log_toggle_button.setToolTip(
+            "Collapse application log" if should_show else "Expand application log")
+
+    @QtCore.pyqtSlot()
+    def system_status_change(self):
+        status = self.__controller.system_status_model.contents
+        self.connected_users_value.setText(str(status.get("connectedUsers", 0)))
+        self.logged_in_users_value.setText(str(status.get("loggedInUsers", 0)))
+        self.not_logged_in_users_value.setText(str(status.get("notLoggedInUsers", 0)))
+        self.system_status_panel.show()
 
     def connected_status_change(self, _=None):
         # During teardown, delayed network-state signals can arrive after widgets are deleted.
@@ -131,13 +182,17 @@ class UiMainWindow(QtCore.QObject):
                 self.shutdown_button.setEnabled(True)
                 self.admin_button.setEnabled(True)
                 self.notification_button.setEnabled(True)
+                self.__controller.request_system_status()
+                self.system_status_refresh_timer.start()
             else:
                 self.statusbar.showMessage("Phase: not connected")
+                self.system_status_refresh_timer.stop()
                 self.connect_button.setEnabled(True)
                 self.client_button.setEnabled(False)
                 self.shutdown_button.setEnabled(False)
                 self.admin_button.setEnabled(False)
                 self.notification_button.setEnabled(False)
+                self.system_status_panel.hide()
         except RuntimeError:
             return
 

@@ -47,3 +47,93 @@ def test_recv_all_returns_none_on_closed_socket_mid_message():
     result = protocol.recv_all(sock)
 
     assert result is None
+
+
+def _nonblocking_pair():
+    import socket
+    left, right = socket.socketpair()
+    left.setblocking(False)
+    return left, right
+
+
+def test_send_is_not_blocked_while_receive_waits_for_rest_of_message(monkeypatch):
+    # Regression: send_all and recv_all shared one lock, so a stalled partial receive on the listener thread
+    # froze the UI thread the next time it sent anything (e.g. the system-status refresh timer).
+    import threading
+    import controller.services.messaging.Protocol as protocol_module
+
+    monkeypatch.setattr(protocol_module, "PARTIAL_MESSAGE_TIMEOUT_SECONDS", 3)
+    protocol = Protocol(use_encryption=False)
+    client, server = _nonblocking_pair()
+    try:
+        server.sendall(struct.pack(">1I", 100) + b"only part of the body")
+        receiver = threading.Thread(target=lambda: _swallow_framing_error(protocol, client), daemon=True)
+        receiver.start()
+        threading.Event().wait(0.2)
+
+        sender = threading.Thread(target=protocol.send_all, args=(client, b"ping"), daemon=True)
+        sender.start()
+        sender.join(timeout=1.0)
+
+        assert not sender.is_alive(), "send_all blocked behind a pending recv_all"
+        receiver.join(timeout=5.0)
+    finally:
+        client.close()
+        server.close()
+
+
+def _swallow_framing_error(protocol, sock):
+    from controller.services.messaging.Protocol import ProtocolFramingError
+    try:
+        protocol.recv_all(sock)
+    except ProtocolFramingError:
+        pass
+
+
+def test_recv_all_rejects_impossible_length_header_immediately():
+    # A desynced stream turns message text into a length header, e.g. b'"}}\n' -> ~578 MB.
+    import pytest
+    from controller.services.messaging.Protocol import ProtocolFramingError
+
+    protocol = Protocol(use_encryption=False)
+    client, server = _nonblocking_pair()
+    try:
+        server.sendall(b'"}}\n' + b"trailing")
+        with pytest.raises(ProtocolFramingError):
+            protocol.recv_all(client)
+    finally:
+        client.close()
+        server.close()
+
+
+def test_recv_all_gives_up_on_partial_message_that_never_completes(monkeypatch):
+    import time
+    import pytest
+    import controller.services.messaging.Protocol as protocol_module
+    from controller.services.messaging.Protocol import ProtocolFramingError
+
+    monkeypatch.setattr(protocol_module, "PARTIAL_MESSAGE_TIMEOUT_SECONDS", 1)
+    protocol = Protocol(use_encryption=False)
+    client, server = _nonblocking_pair()
+    try:
+        server.sendall(struct.pack(">1I", 50) + b"short")
+        started = time.monotonic()
+        with pytest.raises(ProtocolFramingError):
+            protocol.recv_all(client)
+        assert time.monotonic() - started < 5
+    finally:
+        client.close()
+        server.close()
+
+
+def test_send_all_releases_lock_when_socket_is_disconnected():
+    # Regression: getpeername() ran before the try/finally, so a disconnected socket leaked the lock forever.
+    from tools.network_message_container import MessageContainer
+
+    protocol = Protocol(use_encryption=False, message_container=MessageContainer())
+    client, server = _nonblocking_pair()
+    server.close()
+    client.close()
+
+    protocol.send_all(client, b"first")
+    protocol.send_all(client, b"second")  # would deadlock if the first call leaked the lock

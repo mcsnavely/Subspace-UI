@@ -1,4 +1,5 @@
 from copy import deepcopy
+from typing import Optional
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -8,10 +9,10 @@ class UsersModel(QObject):
 
     def __init__(self):
         super().__init__()
-        self.__contents = {}
+        self.__contents = None
 
     @property
-    def contents(self) -> {}:
+    def contents(self) -> Optional[list]:
         return deepcopy(self.__contents)
 
     @contents.setter

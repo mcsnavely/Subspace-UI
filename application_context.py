@@ -13,19 +13,26 @@ from controller.services.properties_service import PropertiesService
 from controller.services.session.session_factory import SessionFactory
 from controller.services.welcome_service import WelcomeService
 from controller.welcome_controller import WelcomeController
+from config import load_config
 from tools.network_message_container import MessageContainer
 
 
 class ApplicationContext:
 
-    def __init__(self, use_encryption=False, host="127.0.0.1", port=700):
+    def __init__(self, use_encryption=None, host=None, port=None, config=None):
+        config = config or load_config()
+        use_encryption = config.use_encryption if use_encryption is None else use_encryption
+        host = config.host if host is None else host
+        port = config.port if port is None else port
+
         self.__message_container = MessageContainer()
+        self.__system_status_refresh_interval_ms = config.system_status_refresh_interval_seconds * 1000
 
         self.__services = dict()
         self.__controllers = dict()
 
         session_id = SessionFactory.instance().create_session(
-            host, port, "8", "AdminGUI User", "letmein", use_encryption, self.__message_container
+            host, port, config.user_id, config.user_name, config.password, use_encryption, self.__message_container
         )
         local_session = SessionFactory.instance().get_session(session_id)
         self.__local_session = local_session
@@ -70,3 +77,7 @@ class ApplicationContext:
     @property
     def message_container(self):
         return self.__message_container
+
+    @property
+    def system_status_refresh_interval_ms(self):
+        return self.__system_status_refresh_interval_ms

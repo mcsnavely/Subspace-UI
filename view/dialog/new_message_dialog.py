@@ -1,6 +1,6 @@
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                               QPushButton, QTextEdit, QVBoxLayout, QWidget)
 
 
@@ -14,6 +14,9 @@ class NewMessageDialog(QWidget):
         self.setWindowTitle("New Message")
         self.setMinimumSize(760, 420)
         self.setMaximumSize(960, 600)
+        self.__default_recipient_id = None
+        self.__pending_recipient_ids = set()
+        self.__updating_selection_controls = False
 
         layout = QVBoxLayout()
         content_layout = QHBoxLayout()
@@ -32,26 +35,29 @@ class NewMessageDialog(QWidget):
         self.body_input.setMinimumHeight(180)
         message_layout.addWidget(self.body_input)
 
+        self.private_checkbox = QCheckBox("Private")
+        self.private_checkbox.setToolTip("Mark this message as private")
+        message_layout.addWidget(self.private_checkbox)
+
         recipients_layout = QVBoxLayout()
         content_layout.addLayout(recipients_layout, 1)
 
         recipients_layout.addWidget(QLabel("Recipients"))
-        self.recipient_input = QLineEdit()
-        self.recipient_input.setPlaceholderText("Add recipient")
-        recipients_layout.addWidget(self.recipient_input)
+        self.recipients_status_label = QLabel("Loading recipients...")
+        recipients_layout.addWidget(self.recipients_status_label)
 
         self.recipients_list = QListWidget()
         self.recipients_list.setSelectionMode(QListWidget.ExtendedSelection)
+        self.recipients_list.itemSelectionChanged.connect(self.__sync_selection_controls)
         recipients_layout.addWidget(self.recipients_list)
 
         recipient_button_layout = QHBoxLayout()
-        self.add_recipient_button = QPushButton("Add")
-        self.add_recipient_button.clicked.connect(self.add_recipient)
-        recipient_button_layout.addWidget(self.add_recipient_button)
-
-        self.remove_recipient_button = QPushButton("Remove Selected")
-        self.remove_recipient_button.clicked.connect(self.remove_selected_recipients)
-        recipient_button_layout.addWidget(self.remove_recipient_button)
+        self.select_all_control = QCheckBox("Select All")
+        self.select_all_control.clicked.connect(self.select_all_recipients)
+        recipient_button_layout.addWidget(self.select_all_control)
+        self.deselect_all_control = QCheckBox("Deselect All")
+        self.deselect_all_control.clicked.connect(self.deselect_all_recipients)
+        recipient_button_layout.addWidget(self.deselect_all_control)
         recipients_layout.addLayout(recipient_button_layout)
 
         button_layout = QHBoxLayout()
@@ -68,42 +74,88 @@ class NewMessageDialog(QWidget):
         self.setLayout(layout)
 
     def show(self) -> None:
+        self.open_for_new(None)
+
+    def open_for_new(self, default_recipient_id) -> None:
         self.setWindowTitle("New Message")
         self.title_input.clear()
         self.body_input.clear()
-        self.recipient_input.clear()
-        self.recipients_list.clear()
+        self.private_checkbox.setChecked(False)
+        self.__prepare_recipients(default_recipient_id, [])
         super().show()
 
-    def open_for_edit(self, title: str, body: str) -> None:
+    def open_for_edit(self, title: str, body: str, recipient_ids=None, default_recipient_id=None,
+                      is_private: bool = False) -> None:
         self.setWindowTitle("Edit Message")
         self.title_input.setText(title)
         self.body_input.setPlainText(body)
-        self.recipient_input.clear()
-        self.recipients_list.clear()
+        self.private_checkbox.setChecked(bool(is_private))
+        self.__prepare_recipients(default_recipient_id, recipient_ids or [])
         super().show()
 
+    def is_private(self) -> bool:
+        return self.private_checkbox.isChecked()
+
     def recipients(self) -> list:
-        return [self.recipients_list.item(index).text()
-                for index in range(self.recipients_list.count())]
+        recipient_ids = set()
+        if self.__default_recipient_id:
+            recipient_ids.add(self.__default_recipient_id)
+        recipient_ids.update(
+            str(item.data(QtCore.Qt.UserRole)) for item in self.recipients_list.selectedItems())
+        return sorted(recipient_ids, key=lambda recipient_id: int(recipient_id))
+
+    def set_users(self, users) -> None:
+        self.recipients_list.clear()
+        for user in users:
+            user_id = str(user.get("id", ""))
+            if not user_id or user_id == self.__default_recipient_id:
+                continue
+            item = QListWidgetItem(str(user.get("username", "")))
+            item.setData(QtCore.Qt.UserRole, user_id)
+            self.recipients_list.addItem(item)
+            item.setSelected(user_id in self.__pending_recipient_ids)
+
+        self.recipients_status_label.setText(
+            "" if self.recipients_list.count() else "No other users available")
+        self.__sync_selection_controls()
 
     @pyqtSlot()
-    def add_recipient(self):
-        recipient = self.recipient_input.text().strip()
-        if recipient:
-            self.recipients_list.addItem(QListWidgetItem(recipient))
-            self.recipient_input.clear()
+    def select_all_recipients(self):
+        if self.__updating_selection_controls:
+            return
+        self.recipients_list.selectAll()
 
     @pyqtSlot()
-    def remove_selected_recipients(self):
-        for item in self.recipients_list.selectedItems():
-            self.recipients_list.takeItem(self.recipients_list.row(item))
+    def deselect_all_recipients(self):
+        if self.__updating_selection_controls:
+            return
+        self.recipients_list.clearSelection()
+
+    def __prepare_recipients(self, default_recipient_id, recipient_ids):
+        self.__default_recipient_id = str(default_recipient_id) if default_recipient_id else None
+        self.__pending_recipient_ids = {str(recipient_id) for recipient_id in recipient_ids}
+        if self.__default_recipient_id:
+            self.__pending_recipient_ids.add(self.__default_recipient_id)
+        self.recipients_list.clear()
+        self.recipients_status_label.setText("Loading recipients...")
+        self.__sync_selection_controls()
+
+    @pyqtSlot()
+    def __sync_selection_controls(self):
+        selected_count = len(self.recipients_list.selectedItems())
+        total_count = self.recipients_list.count()
+        self.__updating_selection_controls = True
+        self.select_all_control.setChecked(total_count > 0 and selected_count == total_count)
+        self.deselect_all_control.setChecked(selected_count == 0)
+        self.__updating_selection_controls = False
 
     @pyqtSlot()
     def save_pressed(self):
         if self.title_input.text().strip() and self.body_input.toPlainText().strip():
             self.new_message_ok.emit()
-            self.hide()
+
+    def save_succeeded(self):
+        self.hide()
 
     @pyqtSlot()
     def cancel_pressed(self):

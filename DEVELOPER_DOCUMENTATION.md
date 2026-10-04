@@ -28,9 +28,9 @@ SubSpace UI is a PyQt5-based desktop application that implements a **Peer-to-Pee
 ### Technology Stack
 - **GUI Framework**: PyQt5 5.15.11
 - **Networking**: Custom TCP/IP implementation with non-blocking sockets
-- **Cryptography**: cryptography 44.0.1, pycryptodome 3.16.0
-- **Testing**: pytest 7.2.0, pytest-qt 4.2.0
-    - **Python Version**: 3.10+ (tested on 3.10.11)
+- **Cryptography**: cryptography 44.0.1, pycryptodome 3.23.0
+- **Testing**: pytest 9.1.1, pytest-qt 4.5.0
+    - **Python Version**: 3.10+ (tested on 3.14.6)
 
 ---
 

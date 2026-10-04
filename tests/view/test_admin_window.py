@@ -2,7 +2,6 @@ import base64
 import json
 
 from PyQt5.QtWidgets import qApp
-from flaky import flaky
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -10,7 +9,6 @@ from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 
 
-@flaky(max_runs=3)
 class TestAdminWindow(BaseServerTestWithUi):
     @staticmethod
     def check_plugin(id=None, name=None, version=None, key=None, description=None, row=0, table_widget=None):

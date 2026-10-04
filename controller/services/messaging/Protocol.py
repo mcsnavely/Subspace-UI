@@ -4,6 +4,7 @@ import base64
 import os
 import select
 import struct
+import time
 from enum import Enum
 from socket import MSG_PEEK
 from threading import Lock
@@ -18,6 +19,14 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from controller.services.messaging.MessageCreator import MessageCreator
+
+
+MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+PARTIAL_MESSAGE_TIMEOUT_SECONDS = 10
+
+
+class ProtocolFramingError(Exception):
+    """The length-prefixed stream is out of sync; the connection cannot be used any further."""
 
 
 class Phase(Enum):
@@ -44,7 +53,9 @@ class Protocol:
 
     def __init__(self, use_encryption=False, message_container=None):
         super().__init__()
-        self.__lock = Lock()
+        # Separate locks so a slow/stalled receive on the listener thread can never block a send from the UI thread.
+        self.__send_lock = Lock()
+        self.__recv_lock = Lock()
         self._message_container = message_container
         if use_encryption:
             # generate private/public key pair
@@ -77,7 +88,7 @@ class Protocol:
         except Exception as e:
             print(e)
 
-    def login_to_subspace(self, socket, user_id="8", user_name="AdminGUI User", password="letmein", req_id="UI_LOGIN_1"):
+    def login_to_subspace(self, socket, user_id, user_name, password, req_id):
         login_message = MessageCreator.create_socket_message(req_id, "ConnectionHandler", "LOGON",
                                                              "{ \"username\": \"" + user_name + "\", \"userId\": "
                                                              "\"" + user_id + "\", \"password\": \"" + password + "\" }")
@@ -125,12 +136,11 @@ class Protocol:
 
     # the correctly formatted encrypted message is: 12-byte nonce, encrypted data, mac (or auth tag)
     def send_all(self, socket, message):
-        self.__lock.acquire()
-
-        if self._message_container is not None:
-            self._message_container.add_message(message, socket.getpeername(), False)
-
+        self.__send_lock.acquire()
         try:
+            if self._message_container is not None:
+                self._message_container.add_message(message, socket.getpeername(), False)
+
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 data = self.__encrypt_aes_gcm(message, self._opts.shared_secret)
                 message = data[1] + data[0] + data[2]
@@ -140,10 +150,10 @@ class Protocol:
         except OSError as e:
             print(e)
         finally:
-            self.__lock.release()
+            self.__send_lock.release()
 
     def recv_all(self, socket) -> bytes | None:
-        self.__lock.acquire()
+        self.__recv_lock.acquire()
         try:
             pkt = socket.recv(4, MSG_PEEK)
             x = len(pkt)
@@ -152,6 +162,10 @@ class Protocol:
 
             leng_tup = struct.unpack_from(">1I", socket.recv(4))
             leng = leng_tup[0]
+            if leng > MAX_MESSAGE_BYTES:
+                raise ProtocolFramingError(
+                    "message length header {0} exceeds the {1}-byte limit; the stream is out of sync".format(
+                        leng, MAX_MESSAGE_BYTES))
 
             # Read exactly the framed payload length; recv() can return partial chunks,
             # and a non-blocking socket can also raise BlockingIOError while the rest of a
@@ -160,16 +174,22 @@ class Protocol:
             # here desyncs the length-prefixed framing and causes MAC check failures downstream.
             remaining = leng
             message = b''
+            last_progress = time.monotonic()
             while remaining > 0:
                 try:
                     chunk = socket.recv(min(4096, remaining))
                 except BlockingIOError:
+                    if time.monotonic() - last_progress > PARTIAL_MESSAGE_TIMEOUT_SECONDS:
+                        raise ProtocolFramingError(
+                            "timed out after {0}s waiting for {1} of {2} message bytes; the stream is out of sync"
+                            .format(PARTIAL_MESSAGE_TIMEOUT_SECONDS, remaining, leng))
                     select.select([socket], [], [], 1.0)
                     continue
                 if not chunk:
                     return None
                 message += chunk
                 remaining -= len(chunk)
+                last_progress = time.monotonic()
 
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 message = base64.b64decode(message)
@@ -179,9 +199,11 @@ class Protocol:
                 self._message_container.add_message(message, socket.getpeername(), True)
             return message
 
+        except ProtocolFramingError:
+            raise
         except (BrokenPipeError, ConnectionResetError):
             return None
         except Exception:
             return None
         finally:
-            self.__lock.release()
+            self.__recv_lock.release()

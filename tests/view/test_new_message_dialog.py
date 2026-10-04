@@ -17,7 +17,7 @@ def test_new_message_dialog_rejects_blank_title_or_body(qtbot):
     assert dialog.isVisible() is True
 
 
-def test_new_message_dialog_emits_and_hides_on_save(qtbot):
+def test_new_message_dialog_waits_for_save_confirmation(qtbot):
     dialog = NewMessageDialog()
     qtbot.addWidget(dialog)
     emitted = []
@@ -30,6 +30,10 @@ def test_new_message_dialog_emits_and_hides_on_save(qtbot):
     qtbot.mouseClick(dialog.save_button, Qt.LeftButton)
 
     assert emitted == [("Hello", "Body text")]
+    assert dialog.isVisible() is True
+
+    dialog.save_succeeded()
+
     assert dialog.isVisible() is False
 
 
@@ -58,53 +62,98 @@ def test_new_message_dialog_clears_fields_on_show(qtbot):
     dialog.show()
     dialog.title_input.setText("Stale title")
     dialog.body_input.setPlainText("Stale body")
-    dialog.recipient_input.setText("stale@example.com")
-    dialog.add_recipient()
+    dialog.set_users([{"id": 23, "username": "Stale.User"}])
 
     dialog.show()
 
     assert dialog.title_input.text() == ""
     assert dialog.body_input.toPlainText() == ""
-    assert dialog.recipient_input.text() == ""
     assert dialog.recipients_list.count() == 0
+    assert dialog.recipients_status_label.text() == "Loading recipients..."
 
 
-def test_add_recipient_adds_to_list_and_clears_input(qtbot):
+def test_users_display_names_exclude_current_user_and_store_ids(qtbot):
     dialog = NewMessageDialog()
     qtbot.addWidget(dialog)
+    dialog.open_for_new("8")
+    dialog.set_users([
+        {"id": 8, "username": "Current.User"},
+        {"id": 23, "username": "Alice.User"},
+        {"id": 24, "username": "Bob.User"},
+    ])
 
-    dialog.show()
-    dialog.recipient_input.setText("alice@example.com")
-    dialog.add_recipient()
-    dialog.recipient_input.setText("bob@example.com")
-    dialog.add_recipient()
-
-    assert dialog.recipients() == ["alice@example.com", "bob@example.com"]
-    assert dialog.recipient_input.text() == ""
+    assert dialog.recipients_list.count() == 2
+    assert dialog.recipients_list.item(0).text() == "Alice.User"
+    assert dialog.recipients_list.item(0).data(Qt.UserRole) == "23"
+    assert dialog.recipients_list.item(1).text() == "Bob.User"
+    assert dialog.recipients() == ["8"]
 
 
-def test_add_recipient_ignores_blank_input(qtbot):
+def test_recipient_list_supports_multiselect_and_default_user(qtbot):
     dialog = NewMessageDialog()
     qtbot.addWidget(dialog)
-
-    dialog.show()
-    dialog.recipient_input.setText("   ")
-    dialog.add_recipient()
-
-    assert dialog.recipients() == []
-
-
-def test_remove_selected_recipients(qtbot):
-    dialog = NewMessageDialog()
-    qtbot.addWidget(dialog)
-
-    dialog.show()
-    dialog.recipient_input.setText("alice@example.com")
-    dialog.add_recipient()
-    dialog.recipient_input.setText("bob@example.com")
-    dialog.add_recipient()
+    dialog.open_for_new("8")
+    dialog.set_users([
+        {"id": 23, "username": "Alice.User"},
+        {"id": 24, "username": "Bob.User"},
+    ])
 
     dialog.recipients_list.item(0).setSelected(True)
-    dialog.remove_selected_recipients()
+    dialog.recipients_list.item(1).setSelected(True)
 
-    assert dialog.recipients() == ["bob@example.com"]
+    assert dialog.recipients() == ["8", "23", "24"]
+
+
+def test_select_all_and_deselect_all_are_mutually_exclusive(qtbot):
+    dialog = NewMessageDialog()
+    qtbot.addWidget(dialog)
+    dialog.open_for_new("8")
+    dialog.set_users([
+        {"id": 23, "username": "Alice.User"},
+        {"id": 24, "username": "Bob.User"},
+    ])
+
+    assert dialog.select_all_control.isChecked() is False
+    assert dialog.deselect_all_control.isChecked() is True
+
+    qtbot.mouseClick(dialog.select_all_control, Qt.LeftButton)
+
+    assert dialog.select_all_control.isChecked() is True
+    assert dialog.deselect_all_control.isChecked() is False
+    assert dialog.recipients() == ["8", "23", "24"]
+
+    qtbot.mouseClick(dialog.deselect_all_control, Qt.LeftButton)
+
+    assert dialog.select_all_control.isChecked() is False
+    assert dialog.deselect_all_control.isChecked() is True
+    assert dialog.recipients() == ["8"]
+
+
+def test_edit_preselects_existing_recipients(qtbot):
+    dialog = NewMessageDialog()
+    qtbot.addWidget(dialog)
+    dialog.open_for_edit("Title", "Body", recipient_ids=["24"], default_recipient_id="8")
+    dialog.set_users([
+        {"id": 8, "username": "Current.User"},
+        {"id": 23, "username": "Alice.User"},
+        {"id": 24, "username": "Bob.User"},
+    ])
+
+    assert dialog.recipients() == ["8", "24"]
+    assert dialog.recipients_list.item(1).isSelected() is True
+
+
+def test_private_checkbox_resets_for_new_and_prefills_for_edit(qtbot):
+    dialog = NewMessageDialog()
+    qtbot.addWidget(dialog)
+
+    dialog.open_for_edit("Title", "Body", is_private=True)
+    assert dialog.private_checkbox.isChecked()
+    assert dialog.is_private() is True
+
+    dialog.open_for_new(None)
+    assert not dialog.private_checkbox.isChecked()
+    assert dialog.is_private() is False
+
+    dialog.private_checkbox.click()
+    assert dialog.is_private() is True

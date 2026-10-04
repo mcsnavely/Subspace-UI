@@ -1,10 +1,11 @@
 import select
 import typing
-from socket import socket
+from socket import socket, MSG_PEEK
 import threading
 from threading import Thread
 
 from controller.services.messaging import MessageMatcher
+from controller.services.messaging.Protocol import ProtocolFramingError
 
 MATCHER = 0
 CALLBACK = 1
@@ -94,9 +95,21 @@ class SocketMonitor:
     def __recv_and_deliver(self, in_sock):
         try:
             message = self.__protocol.recv_all(in_sock)
+        except ProtocolFramingError as error:
+            # Message boundaries are lost; every later read would be garbage, so drop the connection.
+            print("Closing connection: " + str(error))
+            self.__listening = False
+            self.__stop_event.set()
+            return
         except (BlockingIOError, InterruptedError):
             return
         except Exception:
+            return
+
+        if message is None and self.__peer_closed(in_sock):
+            # select() reports a closed socket as permanently readable; stop instead of spinning.
+            self.__listening = False
+            self.__stop_event.set()
             return
 
         if message is not None:
@@ -104,6 +117,15 @@ class SocketMonitor:
                 self.__received_messages.append(message)
             # deliver the specific message (will copy listeners under lock)
             self.__deliver_message(msg=message)
+
+    @staticmethod
+    def __peer_closed(in_sock) -> bool:
+        try:
+            return in_sock.recv(1, MSG_PEEK) == b''
+        except (BlockingIOError, InterruptedError):
+            return False
+        except OSError:
+            return True
 
     def __deliver_message(self, msg=None):
         # Copy current state under lock to avoid holding the lock while executing callbacks.

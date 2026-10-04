@@ -39,3 +39,42 @@ def test_transient_listener_receives_message_and_is_removed():
         # Ensure no listeners remain that match our matcher & callback tuple
         assert all(l[0] != matcher or l[1] != callback for l in monitor._SocketMonitor__transient_listeners)
 
+
+
+def test_listener_drops_connection_when_stream_is_out_of_sync():
+    import socket
+    import time
+    from controller.services.messaging.Protocol import Protocol
+    from controller.services.messaging.SocketMonitor import SocketMonitor
+
+    client, server = socket.socketpair()
+    monitor = SocketMonitor(Protocol(use_encryption=False), client)
+    try:
+        monitor.listen()
+        server.sendall(b'"}}\n' + b"garbage")
+        deadline = time.monotonic() + 3
+        while client.fileno() != -1 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert client.fileno() == -1, "listener should close a desynced connection"
+    finally:
+        monitor.stop_listening()
+        server.close()
+
+
+def test_listener_stops_when_peer_closes_connection():
+    import socket
+    import time
+    from controller.services.messaging.Protocol import Protocol
+    from controller.services.messaging.SocketMonitor import SocketMonitor
+
+    client, server = socket.socketpair()
+    monitor = SocketMonitor(Protocol(use_encryption=False), client)
+    try:
+        monitor.listen()
+        server.close()
+        deadline = time.monotonic() + 3
+        while client.fileno() != -1 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert client.fileno() == -1, "listener should stop instead of spinning on a closed socket"
+    finally:
+        monitor.stop_listening()

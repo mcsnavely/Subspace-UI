@@ -4,23 +4,30 @@ from _socket import SOL_SOCKET, SO_REUSEADDR
 from socket import socket, AF_INET, SOCK_STREAM
 from time import sleep
 
-from flaky import flaky
-
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from tests.tools.mock_server import MockServer
 
 
-@flaky(max_runs=3)
+def _free_port():
+    # Port 700 is the real SubSpace server's default; use an ephemeral port so tests run alongside it.
+    with socket(AF_INET, SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class TestServerTestCase(unittest.TestCase):
+    def setUp(self):
+        self.port = _free_port()
+
     def test_start_connect_send_and_shutdown(self):
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(700)
+        ts.startup(self.port)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", self.port))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")
@@ -34,12 +41,12 @@ class TestServerTestCase(unittest.TestCase):
         ts = MockServer(Protocol(use_encryption=False))
         matcher_response = [
             (MessageMatcherBuilder(False).having("action", "logon").build(), "{ \"response_code\": OK }")]
-        ts.startup(700, matcher_response)
+        ts.startup(self.port, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", self.port))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")
@@ -60,12 +67,12 @@ class TestServerTestCase(unittest.TestCase):
         ts = MockServer(Protocol(use_encryption=False))
         matcher_response = [
             (MessageMatcherBuilder(False).having("action", "no_match").build(), "{ \"response_code\": OK }")]
-        ts.startup(700, matcher_response)
+        ts.startup(self.port, matcher_response)
 
         client_protocol = Protocol(use_encryption=False)
         client = socket(AF_INET, SOCK_STREAM)
         client.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        client.connect(("127.0.0.1", 700))
+        client.connect(("127.0.0.1", self.port))
         is_connected = client_protocol.connect_as_client(client)
         if not is_connected:
             self.fail("unable to connect to server")

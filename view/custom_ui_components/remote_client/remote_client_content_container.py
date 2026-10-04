@@ -383,6 +383,7 @@ class RemoteTab(QtWidgets.QWidget):
             case "Messaging":
                 self.layout().addWidget(self.messaging)
                 self.messaging.setVisible(True)
+                self.messaging.refresh_recipient_users()
             case "Notifications":
                 self.layout().addWidget(self.notifications)
                 self.notifications.setVisible(True)

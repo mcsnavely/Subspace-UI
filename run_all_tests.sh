@@ -9,7 +9,6 @@ pip3 install pytest-mock
 pip3 install pytest_qt
 pip3 install buffer
 pip3 install pipreqs
-pip3 install flaky
 
 python3 -m pytest ./tests/controller
 python3 -m pytest ./tests/services

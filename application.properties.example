@@ -1,0 +1,10 @@
+[connection]
+host = 127.0.0.1
+port = 700
+use_encryption = true
+user_id = your_user_id
+user_name = Your User Name
+password = your_password
+
+[system_status]
+refresh_interval_seconds = 15

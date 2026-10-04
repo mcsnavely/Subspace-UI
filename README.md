@@ -11,6 +11,15 @@ Main class to run:
 SubSpace_Gui_Main.py
 ```
 
+Create the local runtime configuration before starting the application:
+
+```bash
+cp application.properties.example application.properties
+```
+
+Set the server address, encryption setting, and login values under `[connection]`. Set the system-status polling period
+in seconds with `[system_status] refresh_interval_seconds`. The local `application.properties` file is ignored by Git.
+
 to run all tests from command line:
 
 ```
@@ -42,8 +51,10 @@ Or individually:
 * pip3 install pytest
 * pip3 install pytest-qt
 * pip3 install pipreqs
-* pip3 install flaky
 
 ## Tips
+* Window positions and sizes are remembered between runs (in the platform's `QSettings` store under
+  `SubSpace/SubSpace-UI`, group `WindowPlacement`). If a saved position no longer fits on any connected screen, the
+  window is centered on the primary screen instead. Delete that group to reset all window placements.
 * If you get connection reset by peer errors, it could be due to a JSON parse error (like it needs double quotes around name.)
 

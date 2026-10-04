@@ -3,6 +3,7 @@ import sys
 from PyQt5 import QtCore, QtWidgets
 
 from application_context import ApplicationContext
+from utils.window_placement import WindowPlacementManager
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
@@ -22,8 +23,9 @@ class QtLogStream(QtCore.QObject):
 
 # make this an executable stand-alone
 if __name__ == "__main__":
-    context = ApplicationContext(use_encryption=True)
+    context = ApplicationContext()
     app = QtWidgets.QApplication(sys.argv)
+    window_placement = WindowPlacementManager(app)
     MainWindow = QtWidgets.QMainWindow()
 
     ui = UiMainWindow(MainWindow, context, context.message_container)

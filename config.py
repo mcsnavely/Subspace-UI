@@ -1,0 +1,37 @@
+from configparser import ConfigParser
+from dataclasses import dataclass
+from pathlib import Path
+
+
+DEFAULT_CONFIG_PATH = Path(__file__).with_name("application.properties")
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    host: str
+    port: int
+    use_encryption: bool
+    user_id: str
+    user_name: str
+    password: str
+    system_status_refresh_interval_seconds: int
+
+
+def load_config(path=DEFAULT_CONFIG_PATH):
+    parser = ConfigParser()
+    if not parser.read(path):
+        raise FileNotFoundError("Application properties file not found: {0}".format(path))
+
+    refresh_interval = parser.getint("system_status", "refresh_interval_seconds")
+    if refresh_interval <= 0:
+        raise ValueError("system_status.refresh_interval_seconds must be greater than zero")
+
+    return AppConfig(
+        host=parser.get("connection", "host"),
+        port=parser.getint("connection", "port"),
+        use_encryption=parser.getboolean("connection", "use_encryption"),
+        user_id=parser.get("connection", "user_id"),
+        user_name=parser.get("connection", "user_name"),
+        password=parser.get("connection", "password"),
+        system_status_refresh_interval_seconds=refresh_interval,
+    )

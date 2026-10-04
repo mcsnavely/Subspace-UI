@@ -1,7 +1,8 @@
 # editors
 .vs
 .idea
-venv
+venv*
+.venv*
 __pycache__
 
 # code coverage

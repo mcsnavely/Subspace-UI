@@ -68,6 +68,12 @@ class MessagingController:
             .having("targetAction", "GET_MESSAGES_BY_TOPIC")
             .build(),
             self.received_messages_by_topic)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "OK")
+            .having("targetAction", "GET_ALL_USERS")
+            .build(),
+            self.received_all_users)
 
     """
     Because multiple sessions use this controller, the controller cannot only listen to the session passed in its 
@@ -87,6 +93,9 @@ class MessagingController:
     def get_all_topics(self, session_id: str) -> None:
         self.messaging_service.get_all_message_topics(session_id)
 
+    def get_all_users(self, session_id: str) -> None:
+        self.messaging_service.get_all_users(session_id)
+
     def add_topic(self, session_id: str, name: str) -> None:
         self.messaging_service.add_message_topic(session_id, name)
 
@@ -97,15 +106,18 @@ class MessagingController:
         self.messaging_service.update_message_topic(session_id, topic_id, name)
 
     def add_message(self, session_id: str, topic_id: str, author_user_id: str,
-                    title: str, body: str) -> None:
+                    title: str, body: str, recipient_ids=None, is_private: bool = False) -> None:
         self.__last_topic_id[session_id] = str(topic_id)
-        self.messaging_service.add_message(session_id, topic_id, author_user_id, title, body)
+        self.messaging_service.add_message(
+            session_id, topic_id, author_user_id, title, body, recipient_ids or [], is_private=is_private)
 
     def update_message(self, session_id: str, topic_id: str, thread_id: str, message_id: str,
-                        author_user_id: str, title: str, body: str) -> None:
+                        author_user_id: str, title: str, body: str, recipient_ids=None,
+                        is_private: bool = False) -> None:
         self.__last_topic_id[session_id] = str(topic_id)
         self.messaging_service.update_message(
-            session_id, topic_id, thread_id, message_id, author_user_id, title, body)
+            session_id, topic_id, thread_id, message_id, author_user_id, title, body, recipient_ids or [],
+            is_private=is_private)
 
     def delete_message(self, session_id: str, topic_id: str, message_id: str) -> None:
         self.__last_topic_id[session_id] = str(topic_id)
@@ -154,6 +166,12 @@ class MessagingController:
         resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
         session = SessionFactory.instance().get_session(resp["requestId"])
         session.messages_model.contents = decode_and_parse(resp["payload"]) or []
+
+    def received_all_users(self, resp) -> None:
+        resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
+        session = SessionFactory.instance().get_session(resp["requestId"])
+        if session is not None:
+            session.users_model.contents = decode_and_parse(resp["payload"]) or []
 
     # This can be called from multiple sessions.  All models must be placed into each remote_session object.  When updated,
     # retrieve the session by id, and set the model.

@@ -74,7 +74,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client("Hello World!")
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, "Hello World!")
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -87,20 +87,20 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentWidget().fields_table.rowCount() > 0)
 
         sleep(1)
-        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 3)
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 4)
         qtbot.waitUntil(lambda: widget.message_viewer.tab_widget.currentIndex() == NetworkMessageViewer.RAW_TAB)
 
     def test_message_browse_fields_view_decode_payload(self, qtbot, server_good_logon, widget, main_window, context):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
 
         sleep(1)
-        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 3)
+        TestNetworkMessageViewer.select_list_box_item(qtbot, widget.message_viewer.message_list, 4)
         qtbot.waitUntil(lambda: len(widget.message_viewer.tab_widget.currentWidget().text_area.toPlainText()) > 0)
 
         widget.message_viewer.tab_widget.setCurrentIndex(NetworkMessageViewer.FIELDS_TAB)
@@ -118,7 +118,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -142,7 +142,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -165,7 +165,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -198,11 +198,11 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client('{"requestId": "1234", "name": "Jose"}')
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
-        server_good_logon.send_to_client('{"name": "amltIHNtaXRo"}')
-        server_good_logon.send_to_client('{"requestId": "567", "name": "Jose"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"requestId": "1234", "name": "Jose"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"name": "amltIHNtaXRo"}')
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, '{"requestId": "567", "name": "Jose"}')
 
         sleep(1)
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -216,6 +216,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
                                               [" <-  LOGON",
                                                " ->  LOGON",
                                                " <-  GET_AVAILABLE_SERVICES",
+                                               " <-  GET_SYSTEM_STATUS",
                                                " ->  [Action Missing]",
                                                " ->  [Action Missing]",
                                                " ->  [Action Missing]",
@@ -231,6 +232,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.verify_listbox(widget.message_viewer.message_list,
                                               [" ->  [Action Missing]",
                                                " ->  [Action Missing]",
+                                               " <-  GET_SYSTEM_STATUS",
                                                " <-  GET_AVAILABLE_SERVICES",
                                                " ->  LOGON",
                                                " <-  LOGON",
@@ -247,6 +249,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
                                               [" <-  LOGON",
                                                " ->  LOGON",
                                                " <-  GET_AVAILABLE_SERVICES",
+                                               " <-  GET_SYSTEM_STATUS",
                                                " ->  [Action Missing]",
                                                " ->  [Action Missing]",
                                                " ->  [Action Missing]",
@@ -258,9 +261,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -275,9 +278,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -291,9 +294,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -308,9 +311,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -324,9 +327,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -340,9 +343,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)
@@ -357,9 +360,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
         widget.skip_network_timer = True
-        server_good_logon.send_to_client(PLUGINS_RESPONSE)
-        server_good_logon.send_to_client(ACCESS_FORM_ACCEPTED)
-        server_good_logon.send_to_client(ENCODED_PAYLOAD_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, PLUGINS_RESPONSE)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ACCESS_FORM_ACCEPTED)
+        TestNetworkMessageViewer.send_to_client_and_wait(qtbot, server_good_logon, context, ENCODED_PAYLOAD_RESPONSE)
 
         qtbot.mouseClick(widget.messages_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 0)

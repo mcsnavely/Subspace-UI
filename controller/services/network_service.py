@@ -17,7 +17,7 @@ class NetworkService(BaseTcpService):
         self._socket_monitor.set_socket(self._socket)
         self._socket_monitor.listen()
 
-    def login(self, req_id, user_id="8", user_name="AdminGUI User", password="letmein"):
+    def login(self, req_id, user_id, user_name, password):
         self._protocol.login_to_subspace(self._socket, user_id=user_id, user_name=user_name, password=password, req_id=req_id)
 
     def send_object(self, message_object):
