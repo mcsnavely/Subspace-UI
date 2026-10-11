@@ -1,36 +1,421 @@
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget, QTreeWidget, QTextEdit, \
-    QLineEdit, QAbstractItemView
+from datetime import datetime
 
+from PyQt5 import QtCore, QtWidgets
+from PyQt5.QtCore import Qt, pyqtSlot
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import (
+    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout
+)
+
+from controller.chat_controller import ChatController
 from controller.client_controller import ClientController
+from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
+class ChatRoomItem(QListWidgetItem):
+    def __init__(self, room: dict, created: bool, joined: bool):
+        super().__init__(room["roomName"])
+        self.room_key = str(room["roomName"])
+        self.created = created
+        self.joined = joined
+        self.setData(Qt.UserRole, self.room_key)
+        if created and not joined:
+            self.setToolTip("Created by you; you have left this room")
+        elif created:
+            self.setToolTip("Created by you")
+
+
 class ChatView(BaseView):
-    def __init__(self, session_id: str, client_controller: ClientController):
+    POLL_INTERVAL_MS = 3000
+    MEMBER_REFRESH_INTERVAL_MS = 30000
+    OFFLINE_MEMBER_COLOR = QColor(Qt.darkGray)
+
+    def __init__(self, session_id: str, client_controller: ClientController,
+                 chat_controller: ChatController):
         super().__init__(session_id, client_controller)
+        self.__chat_controller = chat_controller
+        self.__chat_model = self.session.chat_model
+        self.__active_room_key = None
+        self.__active_room_joined = False
+        self.__active_room_created = False
+        self.__pending_select_room = None
+        self.__poll_pending = False
+        self.__pending_message_text = None
 
-        main_layout = QVBoxLayout()
-        self.setLayout(main_layout)
+        self.__chat_controller.register_session(self.session)
+        self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.QueuedConnection)
+        self.__chat_controller.action_completed.connect(self.chat_action_completed)
+        self.session.users_model.user_model_changed.connect(self.__render_messages)
 
-        top_row_layout = QHBoxLayout()
-        main_layout.addLayout(top_row_layout)
+        main_layout = QVBoxLayout(self)
+        room_actions_layout = QHBoxLayout()
+        main_layout.addLayout(room_actions_layout)
 
-        user_list = QListWidget(self)
-        user_list.setMaximumWidth(240)
-        message_list = QListWidget(self)
+        room_actions_layout.addWidget(QLabel("Rooms"))
+        self.new_room_button = QPushButton("New Room", self)
+        self.new_room_button.clicked.connect(self.create_room)
+        room_actions_layout.addWidget(self.new_room_button)
+        self.join_room_button = QPushButton("Join Room", self)
+        self.join_room_button.clicked.connect(self.join_room)
+        room_actions_layout.addWidget(self.join_room_button)
+        self.invite_users_button = QPushButton("Invite Users", self)
+        self.invite_users_button.clicked.connect(self.invite_users)
+        room_actions_layout.addWidget(self.invite_users_button)
+        self.leave_room_button = QPushButton("Leave Room", self)
+        self.leave_room_button.clicked.connect(self.leave_room)
+        room_actions_layout.addWidget(self.leave_room_button)
+        self.delete_room_button = QPushButton("Delete Room", self)
+        self.delete_room_button.clicked.connect(self.delete_room)
+        room_actions_layout.addWidget(self.delete_room_button)
+        room_actions_layout.addStretch()
 
-        top_row_layout.addWidget(user_list)
-        top_row_layout.addWidget(message_list)
+        content_layout = QHBoxLayout()
+        main_layout.addLayout(content_layout, 1)
+        self.rooms_list = QListWidget(self)
+        self.rooms_list.setMaximumWidth(260)
+        self.rooms_list.setSelectionMode(QListWidget.SingleSelection)
+        self.rooms_list.currentItemChanged.connect(self.room_selection_changed)
+        content_layout.addWidget(self.rooms_list)
 
-        bottom_row_layout = QVBoxLayout()
+        message_panel = QVBoxLayout()
+        content_layout.addLayout(message_panel, 1)
+        self.active_room_label = QLabel("Select a chat room")
+        message_panel.addWidget(self.active_room_label)
+        self.messages_list = QListWidget(self)
+        self.messages_list.setSelectionMode(QListWidget.NoSelection)
+        self.messages_list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        message_panel.addWidget(self.messages_list, 1)
 
-        chat_message_input = QTextEdit(self)
-        chat_message_input.setMaximumHeight(60)
-        send_button = QPushButton("Send")
-        send_button.setMaximumWidth(120)
+        compose_layout = QHBoxLayout()
+        message_panel.addLayout(compose_layout)
+        self.message_input = QLineEdit(self)
+        self.message_input.setPlaceholderText("Write a message")
+        self.message_input.returnPressed.connect(self.send_message)
+        compose_layout.addWidget(self.message_input, 1)
+        self.send_button = QPushButton("Send", self)
+        self.send_button.clicked.connect(self.send_message)
+        compose_layout.addWidget(self.send_button)
 
-        bottom_row_layout.addWidget(chat_message_input)
-        bottom_row_layout.addWidget(send_button)
-        main_layout.addLayout(bottom_row_layout)
+        member_panel = QVBoxLayout()
+        content_layout.addLayout(member_panel)
+        member_panel.addWidget(QLabel("Members"))
+        self.members_list = QListWidget(self)
+        self.members_list.setMaximumWidth(200)
+        self.members_list.setSelectionMode(QListWidget.NoSelection)
+        self.members_list.setFocusPolicy(Qt.NoFocus)
+        member_panel.addWidget(self.members_list, 1)
 
+        self.status_label = QLabel(self)
+        self.status_label.setWordWrap(True)
+        main_layout.addWidget(self.status_label)
 
+        self.__poll_timer = QtCore.QTimer(self)
+        self.__poll_timer.setInterval(self.POLL_INTERVAL_MS)
+        self.__poll_timer.timeout.connect(self.poll_active_room)
+        self.__member_refresh_timer = QtCore.QTimer(self)
+        self.__member_refresh_timer.setInterval(self.MEMBER_REFRESH_INTERVAL_MS)
+        self.__member_refresh_timer.timeout.connect(self.refresh_room_members)
+        self.__update_controls()
+        try:
+            self.__chat_controller.refresh_rooms(self._session_id)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    def __refresh_rooms(self):
+        try:
+            self.__chat_controller.refresh_rooms(self._session_id)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def chat_model_changed(self):
+        current_key = self.__active_room_key
+        self.rooms_list.blockSignals(True)
+        self.rooms_list.clear()
+        rooms = {}
+        for room in self.__chat_model.created_rooms:
+            room_key = str(room.get("roomName", ""))
+            if room_key:
+                rooms[room_key] = (room, True, room_key in {
+                    str(joined.get("roomName", "")) for joined in self.__chat_model.joined_rooms
+                })
+        for room in self.__chat_model.joined_rooms:
+            room_key = str(room.get("roomName", ""))
+            if room_key and room_key not in rooms:
+                rooms[room_key] = (room, False, True)
+
+        for room_key, (room, created, joined) in sorted(rooms.items(), key=lambda entry: entry[0].casefold()):
+            item = ChatRoomItem(room, created, joined)
+            self.rooms_list.addItem(item)
+            if room_key == current_key or room_key == self.__pending_select_room:
+                self.rooms_list.setCurrentItem(item)
+        self.rooms_list.blockSignals(False)
+        if current_key is not None:
+            self.__active_room_created = any(
+                str(room.get("roomName", "")) == current_key for room in self.__chat_model.created_rooms)
+            self.__active_room_joined = any(
+                str(room.get("roomName", "")) == current_key for room in self.__chat_model.joined_rooms)
+
+        if self.__pending_select_room is not None:
+            pending = self.__pending_select_room
+            self.__pending_select_room = None
+            self.select_room(pending)
+        elif current_key is not None:
+            self.__render_messages()
+            self.__render_members()
+        self.__update_controls()
+
+    @pyqtSlot()
+    def room_selection_changed(self, *_):
+        item = self.rooms_list.currentItem()
+        if item is not None:
+            self.select_room(item.room_key)
+
+    def select_room(self, room_key: str) -> None:
+        if not room_key:
+            return
+        self.__active_room_key = room_key
+        item = next((self.rooms_list.item(index) for index in range(self.rooms_list.count())
+                     if self.rooms_list.item(index).room_key == room_key), None)
+        if item is not None and self.rooms_list.currentItem() is not item:
+            self.rooms_list.setCurrentItem(item)
+        self.__active_room_created = any(
+            str(room.get("roomName", "")) == room_key for room in self.__chat_model.created_rooms)
+        self.__active_room_joined = any(
+            str(room.get("roomName", "")) == room_key for room in self.__chat_model.joined_rooms)
+        self.active_room_label.setText(room_key)
+        self.status_label.clear()
+        self.__render_messages()
+        self.__render_members()
+        self.__update_controls()
+        try:
+            self.__chat_controller.get_room_messages(self._session_id, room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+        self.refresh_room_members()
+
+    @pyqtSlot()
+    def refresh_room_members(self):
+        if self.__active_room_key is None:
+            return
+        try:
+            self.__chat_controller.get_room_members(self._session_id, self.__active_room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    def __render_members(self):
+        self.members_list.clear()
+        if self.__active_room_key is None:
+            return
+        members = self.__chat_model.members_for_room(self.__active_room_key)
+        for member in sorted(members, key=lambda entry: (
+                str(entry.get("status", "")).upper() != "ONLINE",
+                str(entry.get("userName", "")).casefold())):
+            user_id = str(member.get("userId", ""))
+            name = member.get("userName") or "User " + user_id
+            online = str(member.get("status", "")).upper() == "ONLINE"
+            item = QListWidgetItem(name)
+            item.setData(Qt.UserRole, user_id)
+            item.setFlags(Qt.ItemIsEnabled)
+            item.setToolTip("Online" if online else "Offline")
+            if not online:
+                item.setForeground(self.OFFLINE_MEMBER_COLOR)
+            self.members_list.addItem(item)
+
+    def __render_messages(self):
+        self.messages_list.clear()
+        if self.__active_room_key is None:
+            return
+        users = self.session.users_model.contents or []
+        usernames = {
+            str(user.get("id")): user.get("username") or
+            " ".join(part for part in (user.get("firstName"), user.get("lastName")) if part)
+            for user in users
+        }
+        for message in self.__chat_model.messages_for_room(self.__active_room_key):
+            user_id = str(message.get("fromUserId", ""))
+            author = usernames.get(user_id) or "User " + user_id
+            created_at = int(message.get("createdAtEpochMs", 0))
+            timestamp = datetime.fromtimestamp(created_at / 1000).strftime("%Y-%m-%d %H:%M:%S") \
+                if created_at else ""
+            item = QListWidgetItem("{0}  {1}\n{2}".format(author, timestamp, message.get("message", "")))
+            item.setData(Qt.UserRole, str(message.get("id", "")))
+            self.messages_list.addItem(item)
+        self.messages_list.scrollToBottom()
+
+    def __update_controls(self):
+        self.leave_room_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
+        self.delete_room_button.setEnabled(self.__active_room_key is not None and self.__active_room_created)
+        self.invite_users_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
+        self.send_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
+        self.message_input.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
+
+    @pyqtSlot()
+    def create_room(self):
+        room_key, accepted = QtWidgets.QInputDialog.getText(self, "Create chat room", "Room name:")
+        room_key = room_key.strip()
+        if not accepted or not room_key:
+            return
+        if any(str(room.get("roomName", "")).casefold() == room_key.casefold()
+               for room in self.__chat_model.created_rooms + self.__chat_model.joined_rooms):
+            self.status_label.setText("You already have a room with that name.")
+            return
+        self.__pending_select_room = room_key
+        try:
+            self.__chat_controller.start_room(self._session_id, room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.__pending_select_room = None
+            self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def join_room(self):
+        room_key, accepted = QtWidgets.QInputDialog.getText(self, "Join chat room", "Room name:")
+        room_key = room_key.strip()
+        if not accepted or not room_key:
+            return
+        try:
+            self.__chat_controller.join_room(self._session_id, room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def invite_users(self):
+        if self.__active_room_key is None:
+            return
+        users = self.session.users_model.contents or []
+        current_user_id = str(self.session.user_id)
+        candidates = [user for user in users if str(user.get("id", "")) != current_user_id]
+        if not candidates:
+            self.status_label.setText("No other users are available to invite.")
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Invite users to {0}".format(self.__active_room_key))
+        layout = QVBoxLayout(dialog)
+        user_list = QListWidget(dialog)
+        user_list.setSelectionMode(QListWidget.MultiSelection)
+        for user in candidates:
+            user_id = str(user.get("id", ""))
+            name = user.get("username") or " ".join(
+                part for part in (user.get("firstName"), user.get("lastName")) if part)
+            item = QListWidgetItem("{0} ({1})".format(name or "User", user_id))
+            item.setData(Qt.UserRole, user_id)
+            user_list.addItem(item)
+        layout.addWidget(user_list)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=dialog)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        invitee_ids = [item.data(Qt.UserRole) for item in user_list.selectedItems()]
+        if not invitee_ids:
+            self.status_label.setText("Select at least one user to invite.")
+            return
+        try:
+            self.__chat_controller.invite_to_room(self._session_id, self.__active_room_key, invitee_ids)
+            self.status_label.setText("Invitation sent.")
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def leave_room(self):
+        if self.__active_room_key is None:
+            return
+        answer = QMessageBox.question(
+            self, "Leave chat room", "Leave {0}?".format(self.__active_room_key),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            try:
+                self.__chat_controller.leave_room(self._session_id, self.__active_room_key)
+            except (OSError, RuntimeError, ValueError) as error:
+                self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def delete_room(self):
+        if self.__active_room_key is None:
+            return
+        answer = QMessageBox.question(
+            self, "Delete chat room",
+            "Permanently delete {0} and all of its messages?".format(self.__active_room_key),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            try:
+                self.__chat_controller.delete_room(self._session_id, self.__active_room_key)
+            except (OSError, RuntimeError, ValueError) as error:
+                self.status_label.setText(str(error))
+
+    @pyqtSlot()
+    def send_message(self):
+        if self.__active_room_key is None or not self.__active_room_joined:
+            return
+        text = self.message_input.text().strip()
+        if not text:
+            return
+        self.__pending_message_text = text
+        try:
+            self.__chat_controller.send_message(self._session_id, self.__active_room_key, text)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+            self.__pending_message_text = None
+
+    @pyqtSlot()
+    def poll_active_room(self):
+        if self.__active_room_key is None or not self.__active_room_joined or self.__poll_pending:
+            return
+        messages = self.__chat_model.messages_for_room(self.__active_room_key)
+        since_epoch_ms = max((int(message.get("createdAtEpochMs", 0)) for message in messages), default=0)
+        try:
+            self.__chat_controller.get_messages(self._session_id, self.__active_room_key, since_epoch_ms)
+            self.__poll_pending = True
+        except (OSError, RuntimeError, ValueError) as error:
+            self.status_label.setText(str(error))
+
+    @pyqtSlot(str, str, str, str, str)
+    def chat_action_completed(self, session_id: str, action: str, room_key: str,
+                              response_code: str, error_message: str):
+        if session_id != self._session_id:
+            return
+        if action == "GET_MESSAGES":
+            self.__poll_pending = False
+        if response_code == "OK":
+            self.status_label.clear()
+            if action == "START_ROOM":
+                self.__pending_select_room = room_key
+            elif action == "JOIN_ROOM":
+                self.__pending_select_room = room_key
+                self.select_room(room_key)
+            elif action in {"LEAVE_ROOM", "DELETE_ROOM"} and room_key == self.__active_room_key:
+                self.__active_room_key = None
+                self.__active_room_joined = False
+                self.__active_room_created = False
+                self.rooms_list.blockSignals(True)
+                self.rooms_list.clearSelection()
+                self.rooms_list.blockSignals(False)
+                self.active_room_label.setText("Select a chat room")
+                self.messages_list.clear()
+                self.members_list.clear()
+                self.message_input.clear()
+                self.__update_controls()
+            elif action == "SEND_MESSAGE" and room_key == self.__active_room_key:
+                if self.message_input.text() == self.__pending_message_text:
+                    self.message_input.clear()
+                self.__pending_message_text = None
+        elif action == "GET_ROOM_MEMBERS":
+            return
+        elif response_code not in {"", "NOT_FOUND"}:
+            self.status_label.setText(error_message or "Chat request failed: {0}".format(response_code))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.__poll_timer.start()
+        self.__member_refresh_timer.start()
+        self.__refresh_rooms()
+        self.refresh_room_members()
+
+    def hideEvent(self, event):
+        self.__poll_timer.stop()
+        self.__member_refresh_timer.stop()
+        super().hideEvent(event)

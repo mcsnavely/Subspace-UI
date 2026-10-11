@@ -1,7 +1,6 @@
 import sys
 
 from PyQt5 import QtCore, QtWidgets
-
 from application_context import ApplicationContext
 from utils.window_placement import WindowPlacementManager
 from view.custom_ui_components.main_control_bar import UiMainWindow

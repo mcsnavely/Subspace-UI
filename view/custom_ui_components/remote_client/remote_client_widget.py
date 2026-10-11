@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
+from controller.chat_controller import ChatController
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.messaging_controller import MessagingController
 from controller.notification_controller import NotificationController
@@ -20,7 +21,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
-                 messaging_controller: MessagingController):
+                 messaging_controller: MessagingController, chat_controller: ChatController):
         super().__init__()
         self.__systems_model = RemoteSystemsModel()
         self.__controller = client_controller
@@ -29,6 +30,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.__remote_system_to_session_id_map = dict()
         self.__welcome_controller = welcome_controller
         self.__messaging_controller = messaging_controller
+        self.__chat_controller = chat_controller
         self.connection_error_dialog = None
         self.remote_connection_failed.connect(self.show_connection_error)
 
@@ -43,29 +45,41 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         dash_layout = QHBoxLayout()
         self.setLayout(dash_layout)
-        dash_sidebar_layout = QVBoxLayout()
-        dash_layout.addLayout(dash_sidebar_layout)
+        self.systems_sidebar = QtWidgets.QWidget(self)
+        self.systems_sidebar.setObjectName("systems_sidebar")
+        dash_sidebar_layout = QVBoxLayout(self.systems_sidebar)
+        dash_sidebar_layout.setContentsMargins(0, 0, 0, 0)
+        dash_layout.addWidget(self.systems_sidebar)
+
+        self.sidebar_toggle_button = QtWidgets.QToolButton(self)
+        self.sidebar_toggle_button.setObjectName("sidebar_toggle_button")
+        self.sidebar_toggle_button.setArrowType(QtCore.Qt.LeftArrow)
+        self.sidebar_toggle_button.setToolTip("Collapse systems list")
+        self.sidebar_toggle_button.setAccessibleName("Collapse systems list")
+        self.sidebar_toggle_button.clicked.connect(self.toggle_systems_sidebar)
+        dash_layout.addWidget(self.sidebar_toggle_button)
+
         side_layout = QVBoxLayout()
-        dash_layout.addLayout(side_layout)
+        dash_layout.addLayout(side_layout, 1)
 
         self.systems_list = QListWidget()
         self.systems_list.setMinimumSize(100, 50)
         self.systems_list.setMaximumSize(200, 800)
         dash_sidebar_layout.addWidget(self.systems_list)
 
-        self.connect_button = create_button(self, "Connect", True)
+        self.connect_button = create_button(self.systems_sidebar, "Connect", True)
         dash_sidebar_layout.addWidget(self.connect_button)
         self.connect_button.clicked.connect(self.connect_button_clicked)
 
-        self.add_system_button = create_button(self, "Add System", True)
+        self.add_system_button = create_button(self.systems_sidebar, "Add System", True)
         dash_sidebar_layout.addWidget(self.add_system_button)
         self.add_system_button.clicked.connect(self.add_system_button_clicked)
 
-        self.delete_system_button = create_button(self, "Delete System", True)
+        self.delete_system_button = create_button(self.systems_sidebar, "Delete System", True)
         dash_sidebar_layout.addWidget(self.delete_system_button)
         self.delete_system_button.clicked.connect(self.delete_system_button_clicked)
 
-        self.update_system_button = create_button(self, "Edit System", True)
+        self.update_system_button = create_button(self.systems_sidebar, "Edit System", True)
         dash_sidebar_layout.addWidget(self.update_system_button)
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
@@ -81,7 +95,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         SearchTab(self.tab_widget, self.__controller)
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
                                                self.__access_request_controller, self.__welcome_controller,
-                                               self.__messaging_controller)
+                                               self.__messaging_controller, self.__chat_controller)
 
         self.tab_widget.setCurrentIndex(0)
         side_layout.addWidget(self.tab_widget)
@@ -90,6 +104,15 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.get_remote_systems()
 
         self.systems_list.currentItemChanged.connect(self.systems_selection_changed)
+
+    @pyqtSlot()
+    def toggle_systems_sidebar(self):
+        collapsed = self.systems_sidebar.isVisible()
+        self.systems_sidebar.setVisible(not collapsed)
+        self.sidebar_toggle_button.setArrowType(QtCore.Qt.RightArrow if collapsed else QtCore.Qt.LeftArrow)
+        tooltip = "Expand systems list" if collapsed else "Collapse systems list"
+        self.sidebar_toggle_button.setToolTip(tooltip)
+        self.sidebar_toggle_button.setAccessibleName(tooltip)
 
     def _create_update_dialog(self, system_to_update):
         self.update_system_dialog = UpdateSystemDialog(system_to_update)

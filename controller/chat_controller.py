@@ -1,0 +1,181 @@
+import json
+from uuid import uuid4
+
+from PyQt5.QtCore import QObject, pyqtSignal
+
+from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.session.session_factory import SessionFactory
+from controller.services.session.remote_session import RemoteSession
+from utils.utilities import decode_and_parse
+
+
+class ChatController(QObject):
+    action_completed = pyqtSignal(str, str, str, str, str)
+
+    ACTIONS = (
+        "START_ROOM",
+        "JOIN_ROOM",
+        "INVITE_TO_ROOM",
+        "IGNORE_ROOM_INVITE",
+        "LEAVE_ROOM",
+        "DELETE_ROOM",
+        "GET_CREATED_ROOMS",
+        "GET_JOINED_ROOMS",
+        "GET_ROOM_MESSAGES_WITH_READ_POSITION",
+        "SEND_MESSAGE",
+        "GET_MESSAGES",
+        "GET_ROOM_MEMBERS",
+    )
+
+    def __init__(self, chat_service):
+        super().__init__()
+        self.__chat_service = chat_service
+        self.__registered_sessions = set()
+        self.__pending_requests = {}
+
+    def register_session(self, session: RemoteSession) -> None:
+        if session.id in self.__registered_sessions:
+            return
+
+        self.__registered_sessions.add(session.id)
+        for action in self.ACTIONS:
+            session.network.add_message_listener(
+                MessageMatcherBuilder(False)
+                .having("targetAction", action)
+                .build(),
+                lambda response, registered_action=action: self.__received_response(
+                    response, registered_action))
+
+    def refresh_rooms(self, session_id: str) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot refresh chat rooms for an inactive session")
+        user_id = self.__user_id(session)
+        self.__send(session_id, "GET_CREATED_ROOMS", {"fromUserId": user_id})
+        self.__send(session_id, "GET_JOINED_ROOMS", {"fromUserId": user_id})
+
+    def start_room(self, session_id: str, room_key: str) -> None:
+        self.__send(session_id, "START_ROOM", {
+            "roomKey": room_key,
+            "fromUserId": self.__user_id_for(session_id),
+            "inviteeUserIds": [],
+        })
+
+    def join_room(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "JOIN_ROOM", room_key)
+
+    def ignore_room_invite(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "IGNORE_ROOM_INVITE", room_key)
+
+    def leave_room(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "LEAVE_ROOM", room_key)
+
+    def delete_room(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "DELETE_ROOM", room_key)
+
+    def invite_to_room(self, session_id: str, room_key: str, invitee_user_ids: list) -> None:
+        if not invitee_user_ids:
+            raise ValueError("Select at least one user to invite")
+        self.__send(session_id, "INVITE_TO_ROOM", {
+            "roomKey": room_key,
+            "fromUserId": self.__user_id_for(session_id),
+            "inviteeUserIds": [int(user_id) for user_id in invitee_user_ids],
+        })
+
+    def send_message(self, session_id: str, room_key: str, message: str) -> None:
+        self.__send(session_id, "SEND_MESSAGE", {
+            "roomKey": room_key,
+            "fromUserId": self.__user_id_for(session_id),
+            "message": message,
+        })
+
+    def get_room_messages(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", room_key)
+
+    def get_messages(self, session_id: str, room_key: str, since_epoch_ms: int) -> None:
+        self.__send(session_id, "GET_MESSAGES", {
+            "roomKey": room_key,
+            "fromUserId": self.__user_id_for(session_id),
+            "sinceEpochMs": int(since_epoch_ms),
+        })
+
+    def get_room_members(self, session_id: str, room_key: str) -> None:
+        self.__send_room_action(session_id, "GET_ROOM_MEMBERS", room_key)
+
+    def __send_room_action(self, session_id: str, action: str, room_key: str) -> None:
+        self.__send(session_id, action, {
+            "roomKey": room_key,
+            "fromUserId": self.__user_id_for(session_id),
+        })
+
+    def __send(self, session_id: str, action: str, payload: dict) -> None:
+        request_id = str(uuid4())
+        self.__pending_requests[request_id] = (session_id, action, payload.get("roomKey", ""))
+        try:
+            self.__chat_service.send_action(session_id, request_id, action, payload)
+        except (OSError, RuntimeError, ValueError):
+            self.__pending_requests.pop(request_id, None)
+            raise
+
+    def __received_response(self, response, action: str) -> None:
+        response = response.decode("utf-8") if isinstance(response, bytes) else response
+        response_json = json.loads(response)
+        request_id = response_json.get("requestId", "")
+        request = self.__pending_requests.pop(request_id, None)
+        if request is None:
+            return
+
+        session_id, requested_action, room_key = request
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
+
+        response_code = response_json.get("responseCode", "")
+        payload = decode_and_parse(response_json.get("payload", ""))
+
+        if response_code == "OK":
+            if action == "GET_CREATED_ROOMS":
+                session.chat_model.created_rooms = payload or []
+            elif action == "GET_JOINED_ROOMS":
+                session.chat_model.joined_rooms = payload or []
+            elif action == "GET_ROOM_MESSAGES_WITH_READ_POSITION":
+                messages = payload.get("messages", []) if isinstance(payload, dict) else []
+                session.chat_model.set_messages_for_room(room_key, messages)
+            elif action == "GET_MESSAGES":
+                session.chat_model.append_messages_for_room(room_key, payload or [])
+            elif action == "GET_ROOM_MEMBERS":
+                session.chat_model.set_members_for_room(room_key, payload if isinstance(payload, list) else [])
+            elif action in {"START_ROOM", "JOIN_ROOM", "LEAVE_ROOM", "DELETE_ROOM"}:
+                self.refresh_rooms(session_id)
+            elif action == "SEND_MESSAGE":
+                self.get_room_messages(session_id, room_key)
+        elif response_code == "NOT_FOUND" and action in {"GET_CREATED_ROOMS", "GET_JOINED_ROOMS"}:
+            if action == "GET_CREATED_ROOMS":
+                session.chat_model.created_rooms = []
+            else:
+                session.chat_model.joined_rooms = []
+        elif response_code == "NOT_FOUND" and action == "GET_ROOM_MESSAGES_WITH_READ_POSITION":
+            session.chat_model.set_messages_for_room(room_key, [])
+        elif response_code in {"NOT_FOUND", "NOT_AUTHORIZED"} and action == "GET_ROOM_MEMBERS":
+            session.chat_model.set_members_for_room(room_key, [])
+
+        error_message = response_json.get("errorMessage", "")
+        if not error_message and response_code not in {"", "OK", "NOT_FOUND"}:
+            error_message = response_code
+        self.action_completed.emit(session_id, requested_action, room_key, response_code, error_message)
+
+    @staticmethod
+    def __user_id(session: RemoteSession) -> int:
+        try:
+            user_id = int(session.user_id)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Chat requires a numeric user ID for this server") from error
+        if user_id <= 0:
+            raise ValueError("Chat requires a positive numeric user ID for this server")
+        return user_id
+
+    def __user_id_for(self, session_id: str) -> int:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot send chat request for an inactive session")
+        return self.__user_id(session)

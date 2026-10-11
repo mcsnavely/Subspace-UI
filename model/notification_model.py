@@ -5,6 +5,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 class NotificationModel(QObject):
     notification_model_changed = pyqtSignal()
+    new_notifications_received = pyqtSignal()
 
     def __init__(self):
         super().__init__()

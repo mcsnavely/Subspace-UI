@@ -10,6 +10,7 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from controller.services.network_service import NetworkService
 from model.available_services_model import AvailableServicesModel
+from model.chat_model import ChatModel
 from model.network_status_model import NetworkStatusModel
 from model.notification_model import NotificationModel
 from model.messages_model import MessagesModel
@@ -38,6 +39,7 @@ class RemoteSession(QObject):
 
         self.__network_status_model = NetworkStatusModel()
         self.__available_services_model = AvailableServicesModel()
+        self.__chat_model = ChatModel()
         self.__welcome_model = WelcomeAssetModel()
         self.__notification_model = NotificationModel()
         self.__messages_model = MessagesModel()
@@ -116,6 +118,7 @@ class RemoteSession(QObject):
 
     def clear_all_data(self):
         self.__available_services_model.contents = {}
+        self.__chat_model.clear()
         self.__welcome_model.contents = []
         self.__notification_model.contents = []
         self.__messages_model.contents = {}
@@ -146,6 +149,10 @@ class RemoteSession(QObject):
     @property
     def available_services_model(self) -> AvailableServicesModel:
         return self.__available_services_model
+
+    @property
+    def chat_model(self) -> ChatModel:
+        return self.__chat_model
 
     @property
     def welcome_asset_model(self) -> WelcomeAssetModel:

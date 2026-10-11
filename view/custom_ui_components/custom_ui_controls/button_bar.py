@@ -10,6 +10,8 @@ class ButtonBar(QtWidgets.QWidget):
     def __init__(self, enabled: bool, *button_labels: str) -> None:
         super().__init__()
         self.buttons: typing.Dict[str, QtWidgets.QPushButton] = {}
+        self.__highlighted_button = None
+        self.__notification_unread = False
 
         for label in button_labels:
             self.buttons[label] = ButtonBar.__create_button(self, label, enabled)
@@ -32,11 +34,16 @@ class ButtonBar(QtWidgets.QWidget):
         return self
 
     def highlight_button(self, button_label: str | None) -> None:
+        self.__highlighted_button = button_label
         for label, button in self.buttons.items():
-            if button.text() == button_label:
-                button.setStyleSheet("QPushButton{background-color : darkblue;}")
-            else:
-                button.setStyleSheet("QPushButton{background-color : gray;}")
+            background_color = "darkblue" if button.text() == button_label else "gray"
+            text_color = " color : yellow;" if label == "Notifications" and self.__notification_unread else ""
+            button.setStyleSheet(
+                "QPushButton{background-color : " + background_color + ";" + text_color + "}")
+
+    def set_notification_unread(self, unread: bool) -> None:
+        self.__notification_unread = unread
+        self.highlight_button(self.__highlighted_button)
 
     # The listener method passed MUST accept a button parameter.  This will be the button pressed.
     def add_listener(self, button_label: str, listener: Callable[[QtWidgets.QPushButton], None]) -> QtWidgets.QWidget:

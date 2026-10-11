@@ -10,32 +10,72 @@ from utils.utilities import decode_and_parse, decode
 class NotificationController:
     def __init__(self, notif_service):
         self.__notif_service = notif_service
+        self.__registered_sessions = set()
+        self.__register_listeners(notif_service.network)
 
-        self.__notif_service.add_message_listener(
+    def __register_listeners(self, network):
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
-            .having("responseCode", "OK")
             .build(),
             self.received_notif_response)
 
-        self.__notif_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "MARK_NOTIFICATION")
             .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 
-        self.__notif_service.add_message_listener(
+        network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "DELETE_USER_NOTIFICATION")
             .having("responseCode", "OK")
             .build(),
             self.refresh_notifications)
 
+    def register_session(self, session):
+        if session.id in self.__registered_sessions:
+            return
+        self.__registered_sessions.add(session.id)
+        network = session.network
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
+            .build(),
+            self.received_notif_response)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "MARK_NOTIFICATION")
+            .having("responseCode", "OK")
+            .build(),
+            self.refresh_notifications)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("processingKey", "no_reply")
+            .having("originator", "EventComponent")
+            .having("targetAction", "send")
+            .build(),
+            lambda resp: self.received_session_event(session.id, resp))
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "DELETE_USER_NOTIFICATION")
+            .having("responseCode", "OK")
+            .build(),
+            self.refresh_notifications)
+
+    def received_session_event(self, session_id: str, resp) -> None:
+        event_response = json.loads(resp.decode("utf-8"))
+        event = decode_and_parse(event_response["payload"])
+        if event.get("eventType") == "NOTIFICATIONS":
+            self.receive_events(session_id, event)
+
     def refresh_notifications(self, resp):
         resp = resp.decode("utf-8")
         resp = json.loads(resp)
-        self.request_notifications(resp["requestId"], "8")
+        session = SessionFactory.instance().get_session(resp["requestId"])
+        if session is not None:
+            self.request_notifications(resp["requestId"], session.user_id)
 
     def received_notif_response(self, resp):
         resp = resp.decode("utf-8")
@@ -43,7 +83,10 @@ class NotificationController:
         session_id = resp["requestId"]
         payload = resp["payload"]
         payload = decode_and_parse(payload)
-        self.populate_notification_model(session_id, payload)
+        if resp.get("responseCode") == "NOT_FOUND":
+            self.populate_notification_model(session_id, {"notifications": []})
+        else:
+            self.populate_notification_model(session_id, payload)
 
     def receive_events(self, session_id: str, events_dictionary):
         print("inside receive_events")
@@ -54,6 +97,10 @@ class NotificationController:
 
         #data = json.loads(data)
         self.populate_notification_model(session_id, data)
+        if data.get("notifications"):
+            session = SessionFactory.instance().get_session(session_id)
+            if session is not None:
+                session.notification_model.new_notifications_received.emit()
 
     # TODO: convert into a mapper
     def populate_notification_model(self, session_id: str, data):
@@ -61,7 +108,7 @@ class NotificationController:
         if session is None:
             return
         notifications = []
-        for notif in data["notifications"]:
+        for notif in data.get("notifications", []):
             n = NotificationBuilder()\
                 .with_id(notif["id"])\
                 .with_unread(notif["unread"])\
@@ -90,5 +137,3 @@ class NotificationController:
     # @property
     # def notification_model(self) -> NotificationModel:
     #     return self.__notification_model
-
-

@@ -8,9 +8,28 @@ from SubSpace_Gui_Main import QtLogStream
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT
+from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 
 
 class TestMainControlBar(BaseServerTestWithUi):
+
+    def test_client_notification_button_stays_yellow_for_unread_notifications(self):
+        button_bar = ButtonBar(True, "Welcome", "Notifications")
+        notifications_button = button_bar.get_button("Notifications")
+
+        button_bar.highlight_button("Welcome")
+        button_bar.set_notification_unread(True)
+        assert "color : yellow" in notifications_button.styleSheet()
+        assert "background-color : yellow" not in notifications_button.styleSheet()
+        assert "background-color : gray" in notifications_button.styleSheet()
+
+        button_bar.highlight_button("Notifications")
+        assert "color : yellow" in notifications_button.styleSheet()
+        assert "background-color : darkblue" in notifications_button.styleSheet()
+
+        button_bar.set_notification_unread(False)
+        assert "darkblue" in notifications_button.styleSheet()
+        assert "color : yellow" not in notifications_button.styleSheet()
 
     def test_compact_controls_and_application_log(self, qtbot, widget, main_window):
         main_layout = widget.centralwidget.layout()
@@ -29,6 +48,14 @@ class TestMainControlBar(BaseServerTestWithUi):
 
         assert terminal_output.getvalue() == "connected\n"
         assert widget.application_log.toPlainText() == "connected\n"
+
+        for line in range(1001):
+            widget.append_log_text(f"line {line}\n")
+
+        log_lines = widget.application_log.toPlainText().splitlines()
+        assert widget.application_log.document().blockCount() <= 1000
+        assert log_lines[0] == "line 2"
+        assert log_lines[-1] == "line 1000"
 
         qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.LeftButton)
         assert widget.application_log.isHidden()

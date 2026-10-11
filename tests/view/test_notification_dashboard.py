@@ -1,19 +1,54 @@
 import base64
 import json
 from time import sleep
+from types import SimpleNamespace
 
 from PyQt5 import QtGui
+from PyQt5.QtTest import QSignalSpy
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT_2, NOTIFICATION_EVENT_3
 from utils.utilities import decode_and_parse
+from view.custom_ui_components.notifications.notification_widget import NotificationsDash
 
 YELLOW = "#ffff00"
 
 
 class TestNotificationWidget(BaseServerTestWithUi):
+
+    def test_chat_invitation_exposes_join_and_ignore_actions(self, qtbot, context):
+        session = context.get_local_session()
+        session.notification_model.contents = [SimpleNamespace(
+            id=15,
+            subject="Chat Room Invitation",
+            unread=False,
+            message=json.dumps({
+                "type": "chat_invite",
+                "roomId": 12,
+                "roomName": "General",
+                "actions": ["JOIN_ROOM", "IGNORE_ROOM_INVITE"],
+            }),
+        )]
+        dash = NotificationsDash(
+            session.id, context.get_controller("notification_controller"), show_chat_actions=True)
+        qtbot.addWidget(dash)
+        dash.show()
+        dash.notification_change()
+        join_spy = QSignalSpy(dash.chat_invite_join_requested)
+        ignore_spy = QSignalSpy(dash.chat_invite_ignore_requested)
+
+        assert dash.join_chat_room_button.isVisible()
+        assert dash.ignore_chat_invite_button.isVisible()
+        qtbot.mouseClick(dash.join_chat_room_button, qt_api.QtCore.Qt.LeftButton)
+        assert len(join_spy) == 1
+        assert join_spy[0] == [session.id, "General", "15"]
+
+        dash.enable_chat_invite_actions()
+        qtbot.mouseClick(dash.ignore_chat_invite_button, qt_api.QtCore.Qt.LeftButton)
+        assert len(ignore_spy) == 1
+        assert ignore_spy[0] == [session.id, "General", "15"]
 
     @staticmethod
     def wait_for_notif_list_count(qtbot, widget, context, expected_count):

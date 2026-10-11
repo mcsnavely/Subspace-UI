@@ -27,6 +27,7 @@ class UiMainWindow(QtCore.QObject):
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
         self.__welcome_controller = self.__context.get_controller("welcome_controller")
         self.__messaging_controller = self.__context.get_controller("messaging_controller")
+        self.__chat_controller = self.__context.get_controller("chat_controller")
 
         self.skip_network_timer = False
         self.admin_window = None
@@ -120,6 +121,7 @@ class UiMainWindow(QtCore.QObject):
         self.application_log = QtWidgets.QPlainTextEdit(self.centralwidget)
         self.application_log.setObjectName("application_log")
         self.application_log.setReadOnly(True)
+        self.application_log.document().setMaximumBlockCount(1000)
         self.application_log.setPlaceholderText("Application log")
         self.application_log.setMinimumWidth(360)
         content_layout.addWidget(self.application_log, 1)
@@ -217,7 +219,8 @@ class UiMainWindow(QtCore.QObject):
     def client_on_click(self):
         if self.client_window is None:
             self.client_window = RemoteClientWindow(self.__client_controller, self.__notif_controller,
-                                                    self.__access_request_controller, self.__welcome_controller, self.__messaging_controller)
+                                                    self.__access_request_controller, self.__welcome_controller,
+                                                    self.__messaging_controller, self.__chat_controller)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
 

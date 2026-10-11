@@ -62,6 +62,29 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.update_system_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
 
+    def test_systems_sidebar_collapses_and_restores_tab_space(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client_window = widget.client_window
+        qtbot.waitUntil(lambda: client_window.isVisible())
+        expanded_tab_width = client_window.tab_widget.width()
+
+        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: client_window.systems_sidebar.isHidden())
+        qtbot.waitUntil(lambda: client_window.tab_widget.width() > expanded_tab_width)
+        assert client_window.systems_list.isHidden()
+        assert client_window.connect_button.isHidden()
+        assert client_window.add_system_button.isHidden()
+        assert client_window.delete_system_button.isHidden()
+        assert client_window.update_system_button.isHidden()
+        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.RightArrow
+
+        collapsed_tab_width = client_window.tab_widget.width()
+        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: client_window.systems_sidebar.isVisible())
+        qtbot.waitUntil(lambda: client_window.tab_widget.width() < collapsed_tab_width)
+        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.LeftArrow
+
     def test_failed_connection_shows_close_only_error(self, qtbot, server_good_logon, widget, main_window,
                                                       context, monkeypatch):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
@@ -334,4 +357,3 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert svcs[0]["componentName"] == "SixDegreesComponent"
         assert svcs[0]["targetAction"] == "FIND_USER"
         assert svcs[0]["description"] == "Search for users across known systems."
-

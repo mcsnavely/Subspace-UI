@@ -1,5 +1,7 @@
+import json
+
 from PyQt5 import QtWidgets
-from PyQt5.QtCore import pyqtSlot, Qt
+from PyQt5.QtCore import pyqtSignal, pyqtSlot, Qt
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QPlainTextEdit, QPushButton
 
@@ -41,13 +43,18 @@ class NotificationSmall(QListWidgetItem):
 
 
 class NotificationsDash(QtWidgets.QWidget):
+    chat_invite_join_requested = pyqtSignal(str, str, str)
+    chat_invite_ignore_requested = pyqtSignal(str, str, str)
 
-    def __init__(self, session_id: str, notification_controller, parent=None):
+    def __init__(self, session_id: str, notification_controller, parent=None, show_chat_actions=False):
         super().__init__(parent)
 
         self.__controller = notification_controller
         self.setObjectName("notifications_dash")
         self.__session_id = session_id
+        self.__show_chat_actions = show_chat_actions
+        session = SessionFactory.instance().get_session(session_id)
+        self.__user_id = session.user_id if session is not None else ""
 
         self.last_selected_id = None
 
@@ -94,6 +101,16 @@ class NotificationsDash(QtWidgets.QWidget):
         button_bar_layout.addWidget(self.reject_button)
         self.reject_button.setVisible(False)
         self.reject_button.clicked.connect(self.reject_access_request)
+
+        self.join_chat_room_button = QPushButton("Join Chat Room", self)
+        self.join_chat_room_button.setVisible(False)
+        button_bar_layout.addWidget(self.join_chat_room_button)
+        self.join_chat_room_button.clicked.connect(self.join_chat_room)
+
+        self.ignore_chat_invite_button = QPushButton("Ignore Invite", self)
+        self.ignore_chat_invite_button.setVisible(False)
+        button_bar_layout.addWidget(self.ignore_chat_invite_button)
+        self.ignore_chat_invite_button.clicked.connect(self.ignore_chat_invite)
 
         unread_count = 0
         total_count = 0
@@ -149,12 +166,38 @@ class NotificationsDash(QtWidgets.QWidget):
     @pyqtSlot()
     def mark_notification_unread(self):
         if self.notif_list.currentItem() is not None and not self.notif_list.currentItem().unread:
-            self.__controller.mark_notification(self.__session_id, self.notif_list.currentItem().id, "8", True)
+            self.__controller.mark_notification(
+                self.__session_id, self.notif_list.currentItem().id, self.__user_id, True)
 
     @pyqtSlot()
     def delete_notification(self):
         if self.notif_list.currentItem() is not None:
-            self.__controller.delete_notifications(self.__session_id, self.notif_list.currentItem().id, "8")
+            self.__controller.delete_notifications(
+                self.__session_id, self.notif_list.currentItem().id, self.__user_id)
+
+    @pyqtSlot()
+    def join_chat_room(self):
+        notification = self.notif_list.currentItem()
+        invite = self.__chat_invite(notification)
+        if invite is not None:
+            self.join_chat_room_button.setEnabled(False)
+            self.ignore_chat_invite_button.setEnabled(False)
+            self.chat_invite_join_requested.emit(
+                self.__session_id, invite["roomName"], str(notification.id))
+
+    @pyqtSlot()
+    def ignore_chat_invite(self):
+        notification = self.notif_list.currentItem()
+        invite = self.__chat_invite(notification)
+        if invite is not None:
+            self.join_chat_room_button.setEnabled(False)
+            self.ignore_chat_invite_button.setEnabled(False)
+            self.chat_invite_ignore_requested.emit(
+                self.__session_id, invite["roomName"], str(notification.id))
+
+    def enable_chat_invite_actions(self):
+        self.join_chat_room_button.setEnabled(True)
+        self.ignore_chat_invite_button.setEnabled(True)
 
     # todo -- convert this into a mapper where source and target fields are mapped and reflected to populate
     #  will map the response field to the UI widget.
@@ -192,9 +235,10 @@ class NotificationsDash(QtWidgets.QWidget):
             return
 
         if not skip_mark and self.notif_list.currentItem().unread:
-            self.__controller.mark_notification(self.__session_id, self.notif_list.currentItem().id, "8", False)
+            self.__controller.mark_notification(
+                self.__session_id, self.notif_list.currentItem().id, self.__user_id, False)
             # Keep the server state synchronized after read transitions.
-            self.__controller.request_notifications(self.__session_id, "8")
+            self.__controller.request_notifications(self.__session_id, self.__user_id)
 
         if self.notif_list.currentItem().text().find("Request for Access") > -1 and \
                 self.notif_list.currentItem().text().find(" (responded)") == -1:
@@ -204,4 +248,23 @@ class NotificationsDash(QtWidgets.QWidget):
             self.approve_button.setVisible(False)
             self.reject_button.setVisible(False)
 
+        is_chat_invite = (self.__show_chat_actions
+                          and self.__chat_invite(self.notif_list.currentItem()) is not None)
+        self.join_chat_room_button.setVisible(is_chat_invite)
+        self.ignore_chat_invite_button.setVisible(is_chat_invite)
+        self.join_chat_room_button.setEnabled(True)
+        self.ignore_chat_invite_button.setEnabled(True)
         self.text_area.setPlainText(self.notif_list.currentItem().message)
+
+    @staticmethod
+    def __chat_invite(notification):
+        if notification is None:
+            return None
+        try:
+            metadata = json.loads(notification.message)
+        except (TypeError, json.JSONDecodeError):
+            return None
+        if (isinstance(metadata, dict) and metadata.get("type") == "chat_invite"
+                and isinstance(metadata.get("roomName"), str) and metadata["roomName"].strip()):
+            return metadata
+        return None

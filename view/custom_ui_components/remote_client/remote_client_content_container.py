@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetIt
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
+from controller.chat_controller import ChatController
 from controller.notification_controller import NotificationController
 from controller.messaging_controller import MessagingController
 from controller.services.session.session_factory import SessionFactory
@@ -151,13 +152,14 @@ class SystemBrowserTab(QtWidgets.QWidget):
 
     def __init__(self, tab_widget, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
-                 messaging_controller: MessagingController):
+                 messaging_controller: MessagingController, chat_controller: ChatController):
         super().__init__()
         self.__controller = client_controller
         self.__notif_controller = notification_controller
         self.__access_request_controller = access_request_controller
         self.__welcome_controller = welcome_controller
         self.__messaging_controller = messaging_controller
+        self.__chat_controller = chat_controller
         self.setObjectName("system_browser_tab")
         tab_widget.addTab(self, "System Browser")
 
@@ -183,6 +185,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.enable_all_buttons(False)
 
         self.remotes = {}
+        self.__notification_unread_by_session = {}
 
     @pyqtSlot()
     def tab_changed(self):
@@ -191,9 +194,18 @@ class SystemBrowserTab(QtWidgets.QWidget):
             self.enable_all_buttons(False)
         else:
             current_tab = self.remote_systems_tab_group.currentWidget()
+            self.button_bar.set_notification_unread(
+                self.__notification_unread_by_session.get(current_tab.session_id, False))
             self.button_bar.highlight_button(current_tab.button_bar_selected_name)
             self.enable_all_buttons(True)
             self.__update_request_access_button(current_tab.remote_system)
+
+    @pyqtSlot(str, bool)
+    def notification_status_changed(self, session_id: str, unread: bool) -> None:
+        self.__notification_unread_by_session[session_id] = unread
+        current_tab = self.remote_systems_tab_group.currentWidget()
+        if current_tab is not None and current_tab.session_id == session_id:
+            self.button_bar.set_notification_unread(unread)
 
     def __update_request_access_button(self, remote_system) -> None:
         has_all_credentials = bool(
@@ -204,7 +216,11 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.remotes[remote_name] = session_id
         remote_tab = RemoteTab(remote_name, session_id, self.__controller, self.__notif_controller,
                                self.__access_request_controller, self.__welcome_controller,
-                               self.__messaging_controller, remote_system)
+                               self.__messaging_controller, self.__chat_controller, remote_system)
+        self.__notification_unread_by_session[session_id] = remote_tab.has_unread_notifications
+        remote_tab.notification_status_changed.connect(self.notification_status_changed)
+        remote_tab.chat_navigation_requested.connect(
+            lambda room_key, tab=remote_tab: self.__show_chat_room(tab, room_key))
         tab_index = self.remote_systems_tab_group.addTab(remote_tab, remote_name)
         self.remote_systems_tab_group.setCurrentIndex(tab_index)
         remote_tab.select_content("Welcome")
@@ -214,16 +230,29 @@ class SystemBrowserTab(QtWidgets.QWidget):
     def button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if button is None:
             return
+        current_tab = self.remote_systems_tab_group.currentWidget()
+        if button.text() == "Notifications":
+            current_tab.clear_notification_indicator()
         # - change view displayed
-        self.remote_systems_tab_group.currentWidget().select_content(button.text())
+        current_tab.select_content(button.text())
         # - highlight the clicked button
         self.button_bar.highlight_button(button.text())
-        self.remote_systems_tab_group.currentWidget().button_bar_selected_name = button.text()
+        current_tab.button_bar_selected_name = button.text()
+
+    def __show_chat_room(self, remote_tab, room_key: str) -> None:
+        tab_index = self.remote_systems_tab_group.indexOf(remote_tab)
+        if tab_index >= 0:
+            self.remote_systems_tab_group.setCurrentIndex(tab_index)
+        remote_tab.select_content("Chat")
+        remote_tab.button_bar_selected_name = "Chat"
+        self.button_bar.highlight_button("Chat")
 
     def disconnect_button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if self.remote_systems_tab_group.currentWidget() is not None:
-            self.remotes.pop(self.remote_systems_tab_group.currentWidget().name)
-            self.remote_systems_tab_group.currentWidget().destroy_tab()
+            current_tab = self.remote_systems_tab_group.currentWidget()
+            self.remotes.pop(current_tab.name)
+            self.__notification_unread_by_session.pop(current_tab.session_id, None)
+            current_tab.destroy_tab()
             self.remote_systems_tab_group.removeTab(self.remote_systems_tab_group.currentIndex())
 
     def enable_all_buttons(self, enabled: bool) -> None:
@@ -330,13 +359,18 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
 
 
 class RemoteTab(QtWidgets.QWidget):
+    chat_navigation_requested = QtCore.pyqtSignal(str)
+    notification_status_changed = QtCore.pyqtSignal(str, bool)
+
     def __init__(self, name, session_id, client_controller: ClientController,
                  notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
-                 messaging_controller: MessagingController, remote_system=None):
+                 messaging_controller: MessagingController, chat_controller: ChatController,
+                 remote_system=None):
         super().__init__()
         self.__controller = client_controller
         self.__notif_controller = notification_controller
+        self.__chat_controller = chat_controller
         self.__name = name
         self.__session_id = session_id
         self.remote_system = remote_system
@@ -355,10 +389,69 @@ class RemoteTab(QtWidgets.QWidget):
 
         # create and store all views...
         self.welcome = WelcomeView(session_id, welcome_controller, client_controller)
-        self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
         self.access_request = AccessRequestView(session_id, access_request_controller, client_controller)
         self.messaging = MessagingView(session_id, client_controller, messaging_controller)
-        self.chat = ChatView(session_id, client_controller)
+        self.chat = ChatView(session_id, client_controller, chat_controller)
+        self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
+        self.__has_unread_notifications = False
+        self.notifications.session.notification_model.new_notifications_received.connect(
+            self.new_notifications_received)
+        self.notifications.chat_invite_join_requested.connect(self.join_chat_invite)
+        self.notifications.chat_invite_ignore_requested.connect(self.ignore_chat_invite)
+        self.__chat_controller.action_completed.connect(self.chat_action_completed)
+        self.__pending_chat_notifications = {}
+
+    @pyqtSlot()
+    def new_notifications_received(self) -> None:
+        self.__has_unread_notifications = True
+        self.notification_status_changed.emit(self.__session_id, self.__has_unread_notifications)
+
+    def clear_notification_indicator(self) -> None:
+        self.__has_unread_notifications = False
+        self.notification_status_changed.emit(self.__session_id, self.__has_unread_notifications)
+
+    @pyqtSlot(str, str, str)
+    def join_chat_invite(self, session_id: str, room_key: str, notification_id: str) -> None:
+        if session_id != self.__session_id:
+            return
+        self.__pending_chat_notifications[("JOIN_ROOM", room_key)] = notification_id
+        try:
+            self.__chat_controller.join_room(session_id, room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.__pending_chat_notifications.pop(("JOIN_ROOM", room_key), None)
+            self.notifications.notifications_dash.enable_chat_invite_actions()
+            QtWidgets.QMessageBox.warning(self, "Chat invitation", str(error))
+
+    @pyqtSlot(str, str, str)
+    def ignore_chat_invite(self, session_id: str, room_key: str, notification_id: str) -> None:
+        if session_id != self.__session_id:
+            return
+        self.__pending_chat_notifications[("IGNORE_ROOM_INVITE", room_key)] = notification_id
+        try:
+            self.__chat_controller.ignore_room_invite(session_id, room_key)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.__pending_chat_notifications.pop(("IGNORE_ROOM_INVITE", room_key), None)
+            self.notifications.notifications_dash.enable_chat_invite_actions()
+            QtWidgets.QMessageBox.warning(self, "Chat invitation", str(error))
+
+    @pyqtSlot(str, str, str, str, str)
+    def chat_action_completed(self, session_id: str, action: str, room_key: str,
+                              response_code: str, error_message: str) -> None:
+        if session_id != self.__session_id:
+            return
+        notification_id = self.__pending_chat_notifications.pop((action, room_key), None)
+        if notification_id is not None and response_code == "OK":
+            session = SessionFactory.instance().get_session(session_id)
+            if session is not None:
+                user_id = session.user_id
+                self.__notif_controller.delete_notifications(session_id, notification_id, user_id)
+                self.__notif_controller.request_notifications(session_id, user_id)
+        elif notification_id is not None:
+            self.notifications.notifications_dash.enable_chat_invite_actions()
+        if action == "JOIN_ROOM" and response_code == "OK":
+            self.chat_navigation_requested.emit(room_key)
+        elif action in {"JOIN_ROOM", "IGNORE_ROOM_INVITE"} and response_code not in {"", "OK"}:
+            QtWidgets.QMessageBox.warning(self, "Chat invitation", error_message or response_code)
 
     def select_content(self, label: str) -> None:
         self.welcome.setVisible(False)
@@ -387,9 +480,12 @@ class RemoteTab(QtWidgets.QWidget):
             case "Notifications":
                 self.layout().addWidget(self.notifications)
                 self.notifications.setVisible(True)
+                self.__notif_controller.request_notifications(
+                    self.__session_id, self.notifications.session.user_id)
             case "Chat":
                 self.layout().addWidget(self.chat)
                 self.chat.setVisible(True)
+                self.messaging.refresh_recipient_users()
             case "Welcome":
                 self.layout().addWidget(self.welcome)
                 self.welcome.setVisible(True)
@@ -411,6 +507,10 @@ class RemoteTab(QtWidgets.QWidget):
     @property
     def session_id(self) -> str:
         return self.__session_id
+
+    @property
+    def has_unread_notifications(self) -> bool:
+        return self.__has_unread_notifications
 
     @property
     def name(self) -> str:
