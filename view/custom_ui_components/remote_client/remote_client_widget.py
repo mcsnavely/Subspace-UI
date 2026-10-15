@@ -21,7 +21,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
-                 messaging_controller: MessagingController, chat_controller: ChatController):
+                 messaging_controller: MessagingController, chat_controller: ChatController,
+                 administrator_session_id=None):
         super().__init__()
         self.__systems_model = RemoteSystemsModel()
         self.__controller = client_controller
@@ -96,6 +97,9 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
                                                self.__access_request_controller, self.__welcome_controller,
                                                self.__messaging_controller, self.__chat_controller)
+        if administrator_session_id is not None:
+            self.system_browser.add_new_connection(
+                "Administrator", administrator_session_id, is_administrator=True)
 
         self.tab_widget.setCurrentIndex(0)
         side_layout.addWidget(self.tab_widget)

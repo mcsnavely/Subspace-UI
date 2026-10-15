@@ -53,7 +53,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
         # wait for the new connection to be added
-        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) > 0)
+        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 2)
 
         remote_tab = widget.client_window.system_browser.remote_systems_tab_group.currentWidget()
         assert widget.client_window.tab_widget.currentWidget() is widget.client_window.system_browser
@@ -70,8 +70,9 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         # wait for the connection to be removed
-        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 0)
-        assert widget.client_window.system_browser.remote_systems_tab_group.count() == 0
+        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 1)
+        assert widget.client_window.system_browser.remote_systems_tab_group.count() == 1
+        assert widget.client_window.system_browser.remote_systems_tab_group.tabText(0) == "Administrator"
         assert not remote_tab.connection_status_banner.isVisible()
 
     def test_request_access_disabled_when_credentials_saved(self, qtbot: QtBot, server_good_logon: MockServer,
@@ -82,7 +83,38 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         assert widget.client_window.system_browser.button_bar.get_button("Request Access").isEnabled() is False
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 0)
+        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 1)
+
+    def test_administrator_and_remote_controls_and_sessions_stay_separate(
+            self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        browser = widget.client_window.system_browser
+        tabs = browser.remote_systems_tab_group
+        remote = tabs.currentWidget()
+        administrator = tabs.widget(0)
+        remote_session = SessionFactory.instance().get_session(remote.session_id)
+        assert remote_session is not context.get_local_session()
+        assert remote.messaging.session is remote_session
+        assert administrator.messaging.session is context.get_local_session()
+
+        # An unsaved/guest remote must still allow registration.
+        remote.remote_system = None
+        browser.tab_changed()
+        assert browser.button_bar.get_button("Request Access").isEnabled()
+        assert browser.button_bar.get_button("Disconnect").isEnabled()
+        tabs.setCurrentWidget(administrator)
+        assert not browser.button_bar.get_button("Request Access").isEnabled()
+        assert not browser.button_bar.get_button("Disconnect").isEnabled()
+        tabs.setCurrentWidget(remote)
+        assert browser.button_bar.get_button("Request Access").isEnabled()
+        assert browser.button_bar.get_button("Disconnect").isEnabled()
+        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+        assert tabs.count() == 1
+        assert tabs.currentWidget() is administrator
+        assert not browser.button_bar.get_button("Request Access").isEnabled()
+        assert not browser.button_bar.get_button("Disconnect").isEnabled()
+        assert SessionFactory.instance().get_session(remote.session_id) is None
+        assert context.get_local_session().network_status_model.connected
 
     def test_welcome_get_welcome_assets(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):
@@ -105,4 +137,4 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         # wait for the connection to be removed
-        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 0)
+        qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 1)

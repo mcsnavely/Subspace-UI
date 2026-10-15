@@ -74,3 +74,26 @@ class TestChatView(BaseServerTestWithUi):
         view.refresh_room_members()
         assert member_requests == ["lobby"]
         view.hide()
+
+    def test_room_creator_name_is_yellow(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        chat_controller = context.get_controller("chat_controller")
+        monkeypatch.setattr(chat_controller, "refresh_rooms", lambda *_: None)
+        monkeypatch.setattr(chat_controller, "get_room_messages", lambda *_: None)
+        monkeypatch.setattr(chat_controller, "get_room_members", lambda *_: None)
+
+        session.chat_model.created_rooms = [{"id": 1, "roomName": "lobby"}]
+        session.chat_model.set_members_for_room("lobby", [
+            {"userId": session.user_id, "userName": "creator", "status": "ONLINE"},
+            {"userId": 7, "userName": "member", "status": "ONLINE"},
+        ])
+        view = ChatView(session.id, context.get_controller("client_controller"), chat_controller)
+        qtbot.addWidget(view)
+        view.select_room("lobby")
+
+        creator = next(view.members_list.item(index) for index in range(view.members_list.count())
+                       if view.members_list.item(index).text() == "creator")
+        member = next(view.members_list.item(index) for index in range(view.members_list.count())
+                      if view.members_list.item(index).text() == "member")
+        assert creator.foreground().color() == ChatView.CREATOR_MEMBER_COLOR
+        assert member.foreground().color() != ChatView.CREATOR_MEMBER_COLOR

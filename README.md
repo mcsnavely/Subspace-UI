@@ -64,6 +64,9 @@ Or individually:
 * pip3 install pipreqs
 
 ## Tips
+* The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
+  It reuses the main window's session and supports the normal client features, but does not allow user registration
+  (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.
 * The read-only message display shows the author's name under `From:` and other recipients under `To:`.
   Names update when the user list arrives; unknown users are displayed as `User <id>`.
   `Reply` opens a new message addressed to the original author, with each original body line prefixed by `>>`.

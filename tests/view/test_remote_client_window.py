@@ -62,6 +62,48 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.update_system_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
 
+    def test_administrator_tab_reuses_startup_session_and_blocks_restricted_actions(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        browser = widget.client_window.system_browser
+        tabs = browser.remote_systems_tab_group
+        session = context.get_local_session()
+        administrator = tabs.widget(0)
+
+        assert tabs.count() == 1
+        assert tabs.tabText(0) == "Administrator"
+        assert administrator.session_id == session.id
+        assert administrator.is_administrator
+        assert set(SessionFactory.instance().all_sessions) == {session.id}
+        for view in (administrator.welcome, administrator.messaging, administrator.chat,
+                     administrator.notifications):
+            assert view.session is session
+
+        widget.client_window.tab_widget.setCurrentWidget(browser)
+        for label in ("Disconnect", "Request Access"):
+            button = browser.button_bar.get_button(label)
+            assert not button.isEnabled()
+            qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        browser.disconnect_button_clicked_listener(browser.button_bar.get_button("Disconnect"))
+        administrator.destroy_tab()
+        administrator.select_content("Request Access")
+        assert not administrator.access_request.isEnabled()
+        assert not administrator.access_request.isVisible()
+        assert administrator.welcome.isVisible()
+        assert tabs.count() == 1
+        assert SessionFactory.instance().get_session(session.id) is session
+        assert session.network_status_model.connected
+        for label in ("Welcome", "Messaging", "Chat", "Notifications"):
+            assert browser.button_bar.get_button(label).isEnabled()
+
+        qtbot.mouseClick(browser.button_bar.get_button("Notifications"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(
+            matcher=MessageMatcherBuilder(False).having("targetAction", "GET_NOTIFICATIONS_FOR_USER").build())) > 0)
+        widget.client_window.close()
+        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.LeftButton)
+        assert tabs.count() == 1
+        assert tabs.widget(0) is administrator
+
     def test_systems_sidebar_collapses_and_restores_tab_space(
             self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)

@@ -30,6 +30,7 @@ class ChatRoomItem(QListWidgetItem):
 class ChatView(BaseView):
     POLL_INTERVAL_MS = 3000
     MEMBER_REFRESH_INTERVAL_MS = 30000
+    CREATOR_MEMBER_COLOR = QColor(Qt.yellow)
     OFFLINE_MEMBER_COLOR = QColor(Qt.darkGray)
 
     def __init__(self, session_id: str, client_controller: ClientController,
@@ -209,6 +210,10 @@ class ChatView(BaseView):
         self.members_list.clear()
         if self.__active_room_key is None:
             return
+        created_room_keys = {
+            str(room.get("roomName", "")) for room in self.__chat_model.created_rooms
+        }
+        creator_user_id = str(self.session.user_id) if self.__active_room_key in created_room_keys else None
         members = self.__chat_model.members_for_room(self.__active_room_key)
         for member in sorted(members, key=lambda entry: (
                 str(entry.get("status", "")).upper() != "ONLINE",
@@ -220,7 +225,9 @@ class ChatView(BaseView):
             item.setData(Qt.UserRole, user_id)
             item.setFlags(Qt.ItemIsEnabled)
             item.setToolTip("Online" if online else "Offline")
-            if not online:
+            if user_id == creator_user_id:
+                item.setForeground(self.CREATOR_MEMBER_COLOR)
+            elif not online:
                 item.setForeground(self.OFFLINE_MEMBER_COLOR)
             self.members_list.addItem(item)
 
