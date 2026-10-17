@@ -17,6 +17,7 @@ from view.custom_ui_components.remote_client.views.chat_view import ChatView
 from view.custom_ui_components.remote_client.views.messaging_view import MessagingView
 from view.custom_ui_components.remote_client.views.notification_view import NotificationView
 from view.custom_ui_components.remote_client.views.welcome_view import WelcomeView
+from view.custom_ui_components.remote_client.views.user_list_view import UserListView
 
 """
 This component will contain all the remote system controls and sessions.  Each session will get its own tab.
@@ -173,13 +174,14 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.layout().addWidget(self.remote_systems_tab_group)
 
         self.button_bar = ButtonBar(True, "Disconnect", "Welcome", "Request Access", "Messaging", "Chat",
-                                    "Notifications")
+                                    "Notifications", "List All Users")
         self.button_bar.add_listener("Disconnect", self.disconnect_button_clicked_listener)
         self.button_bar.add_listener("Welcome", self.button_clicked_listener)
         self.button_bar.add_listener("Request Access", self.button_clicked_listener)
         self.button_bar.add_listener("Messaging", self.button_clicked_listener)
         self.button_bar.add_listener("Chat", self.button_clicked_listener)
         self.button_bar.add_listener("Notifications", self.button_clicked_listener)
+        self.button_bar.add_listener("List All Users", self.button_clicked_listener)
         self.layout().addWidget(self.button_bar)
 
         self.enable_all_buttons(False)
@@ -401,6 +403,7 @@ class RemoteTab(QtWidgets.QWidget):
         self.messaging = MessagingView(session_id, client_controller, messaging_controller)
         self.chat = ChatView(session_id, client_controller, chat_controller)
         self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
+        self.user_list = UserListView(session_id, client_controller)
         self.__has_unread_notifications = False
         self.notifications.session.notification_model.new_notifications_received.connect(
             self.new_notifications_received)
@@ -479,7 +482,14 @@ class RemoteTab(QtWidgets.QWidget):
         self.chat.setVisible(False)
         self.layout().removeWidget(self.chat)
 
+        self.user_list.setVisible(False)
+        self.layout().removeWidget(self.user_list)
+
         match label:
+            case "List All Users":
+                self.layout().addWidget(self.user_list)
+                self.user_list.setVisible(True)
+                self.user_list.refresh()
             case "Request Access":
                 self.layout().addWidget(self.access_request)
                 self.access_request.setVisible(True)

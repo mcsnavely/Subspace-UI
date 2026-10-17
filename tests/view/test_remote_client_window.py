@@ -127,6 +127,34 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: client_window.tab_widget.width() < collapsed_tab_width)
         assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.LeftArrow
 
+    def test_list_all_users_opens_selected_session_view_and_refreshes(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        browser = widget.client_window.system_browser
+        widget.client_window.tab_widget.setCurrentWidget(browser)
+        remote_tab = browser.remote_systems_tab_group.currentWidget()
+        button = browser.button_bar.get_button("List All Users")
+        assert button.isEnabled()
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        matcher = MessageMatcherBuilder(False).having("targetAction", "GET_ALL_USERS_WITH_STATUS").build()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 1)
+        assert remote_tab.user_list.isVisible()
+        assert remote_tab.welcome.isHidden()
+        assert remote_tab.button_bar_selected_name == "List All Users"
+        server_good_logon.send_to_client(self.create_response_message(
+            request_id=remote_tab.session_id, target_action="GET_ALL_USERS_WITH_STATUS",
+            payload=json.dumps([{
+                "id": 8, "username": "Test User", "status": "ONLINE",
+                "lastConnectionDate": "2026-10-17T13:00:00Z", "lastIpAddress": "127.0.0.1",
+            }])))
+        qtbot.waitUntil(lambda: remote_tab.user_list.users_table.rowCount() == 1)
+        assert remote_tab.user_list.users_table.item(0, 0).text() == "Test User"
+        assert remote_tab.user_list.users_table.item(0, 0).font().bold()
+        qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.LeftButton)
+        assert remote_tab.user_list.isHidden()
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 2)
+
     def test_failed_connection_shows_close_only_error(self, qtbot, server_good_logon, widget, main_window,
                                                       context, monkeypatch):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)

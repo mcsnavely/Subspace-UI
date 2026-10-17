@@ -1,10 +1,19 @@
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
+from controller.services.session.session_factory import SessionFactory
 
 
 class ClientService(BaseService):
     def __init__(self, network):
         super().__init__(network)
+
+    def request_all_users_with_status(self, session_id: str) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot list users for an inactive session")
+        message = MessageCreator.create_socket_message(
+            session_id, "AdminComponent", "GET_ALL_USERS_WITH_STATUS", "")
+        session.network.send_bytes(message)
 
     def request_all_remote_systems(self) -> None:
         get_systems_message = \

@@ -64,6 +64,9 @@ Or individually:
 * pip3 install pipreqs
 
 ## Tips
+* In the Remote Client's System Browser, **List All Users** opens the selected system's user list and requests
+  `GET_ALL_USERS_WITH_STATUS` from `AdminComponent`. It shows username, last connection date, and last IP.
+  Online usernames are bold yellow; opening the list again refreshes it. Dates are displayed as returned by the server.
 * The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
   It reuses the main window's session and supports the normal client features, but does not allow user registration
   (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.

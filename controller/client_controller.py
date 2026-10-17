@@ -1,5 +1,7 @@
 import json
 
+from PyQt5.QtCore import QObject, pyqtSignal
+
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
@@ -8,15 +10,19 @@ from model.system_search_model import SystemSearchModel
 from utils.utilities import decode_and_parse
 
 
-class ClientController:
+class ClientController(QObject):
+    user_list_received = pyqtSignal(str, list)
+    user_list_failed = pyqtSignal(str, str)
 
     def __init__(self, client_service, use_encryption, message_container):
+        super().__init__()
         self.__client_service = client_service
         self.__use_encryption = use_encryption
         self.__message_container = message_container
 
         self.__remote_systems_model = RemoteSystemsModel()
         self.__search_model = SystemSearchModel()
+        self.__user_list_sessions = set()
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -67,6 +73,42 @@ class ClientController:
 
     def clone(self):
         return ClientController(self.__client_service, self.__use_encryption, self.__message_container)
+
+    def register_user_list_session(self, session) -> None:
+        if session.id in self.__user_list_sessions:
+            return
+        self.__user_list_sessions.add(session.id)
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_ALL_USERS_WITH_STATUS")
+            .build(),
+            lambda response: self.received_users_with_status(session.id, response))
+
+    def get_all_users_with_status(self, session_id: str) -> None:
+        self.__client_service.request_all_users_with_status(session_id)
+
+    def received_users_with_status(self, session_id: str, response) -> None:
+        try:
+            response = json.loads(response)
+            if not isinstance(response, dict):
+                raise ValueError("Invalid user list response")
+            if response.get("responseCode") != "OK":
+                self.user_list_failed.emit(
+                    session_id, response.get("errorMessage") or response.get("responseCode") or "Request failed")
+                return
+            users = decode_and_parse(response["payload"])
+            if not isinstance(users, list) or any(
+                    not isinstance(user, dict)
+                    or not isinstance(user.get("username"), str)
+                    or user.get("status") not in ("ONLINE", "OFFLINE")
+                    or any(user.get(field) is not None and not isinstance(user[field], str)
+                           for field in ("lastConnectionDate", "lastIpAddress"))
+                    for user in users):
+                raise ValueError("Invalid user status list")
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.user_list_failed.emit(session_id, "Unable to read user list: {0}".format(error))
+            return
+        self.user_list_received.emit(session_id, users)
 
     def connect_to_remote(self, address, port, user_id, user_name, password, connected_callback=None,
                           failed_callback=None) -> str:
@@ -157,4 +199,3 @@ class ClientController:
     @property
     def search_model(self) -> SystemSearchModel:
         return self.__search_model
-
