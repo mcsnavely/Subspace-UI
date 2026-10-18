@@ -1,7 +1,14 @@
+import pytest
+
 from config import load_config
 
 
-def test_load_config_reads_connection_and_status_properties(tmp_path):
+@pytest.mark.parametrize("appearance,expected_scheme", [
+    ("", "light"),
+    ("\n[appearance]\ncolor_scheme = brown\n", "brown"),
+    ("\n[appearance]\ncolor_scheme = colorful\n", "colorful"),
+])
+def test_load_config_reads_connection_and_status_properties(tmp_path, appearance, expected_scheme):
     config_path = tmp_path / "application.properties"
     config_path.write_text(
         "[connection]\n"
@@ -13,7 +20,7 @@ def test_load_config_reads_connection_and_status_properties(tmp_path):
         "password = secret\n"
         "\n"
         "[system_status]\n"
-        "refresh_interval_seconds = 30\n",
+        "refresh_interval_seconds = 30\n" + appearance,
         encoding="utf-8")
 
     config = load_config(config_path)
@@ -25,3 +32,4 @@ def test_load_config_reads_connection_and_status_properties(tmp_path):
     assert config.user_name == "Test User"
     assert config.password == "secret"
     assert config.system_status_refresh_interval_seconds == 30
+    assert config.color_scheme == expected_scheme

@@ -19,17 +19,16 @@ class TestMainControlBar(BaseServerTestWithUi):
 
         button_bar.highlight_button("Welcome")
         button_bar.set_notification_unread(True)
-        assert "color : yellow" in notifications_button.styleSheet()
-        assert "background-color : yellow" not in notifications_button.styleSheet()
-        assert "background-color : gray" in notifications_button.styleSheet()
+        assert "color: yellow" in notifications_button.styleSheet()
+        assert "background-color:" not in notifications_button.styleSheet()
 
         button_bar.highlight_button("Notifications")
-        assert "color : yellow" in notifications_button.styleSheet()
-        assert "background-color : darkblue" in notifications_button.styleSheet()
+        assert "color: yellow" in notifications_button.styleSheet()
+        assert "background-color: palette(highlight)" in notifications_button.styleSheet()
 
         button_bar.set_notification_unread(False)
-        assert "darkblue" in notifications_button.styleSheet()
-        assert "color : yellow" not in notifications_button.styleSheet()
+        assert "background-color: palette(highlight)" in notifications_button.styleSheet()
+        assert "color: yellow" not in notifications_button.styleSheet()
 
     def test_compact_controls_and_application_log(self, qtbot, widget, main_window):
         main_layout = widget.centralwidget.layout()

@@ -8,3 +8,6 @@ password = your_password
 
 [system_status]
 refresh_interval_seconds = 15
+
+[appearance]
+color_scheme = brown

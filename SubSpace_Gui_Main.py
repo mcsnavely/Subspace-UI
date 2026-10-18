@@ -2,6 +2,8 @@ import sys
 
 from PyQt5 import QtCore, QtWidgets
 from application_context import ApplicationContext
+from config import load_config
+from utils.color_scheme import apply_color_scheme
 from utils.window_placement import WindowPlacementManager
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
@@ -23,7 +25,9 @@ class QtLogStream(QtCore.QObject):
 # make this an executable stand-alone
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
-    context = ApplicationContext()
+    config = load_config()
+    apply_color_scheme(app, config.color_scheme)
+    context = ApplicationContext(config=config)
     window_placement = WindowPlacementManager(app)
     MainWindow = QtWidgets.QMainWindow()
 

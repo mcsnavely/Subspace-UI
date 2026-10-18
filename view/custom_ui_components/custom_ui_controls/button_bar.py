@@ -25,7 +25,6 @@ class ButtonBar(QtWidgets.QWidget):
         button = QtWidgets.QPushButton(parent)
         button.setText(text)
         button.setEnabled(enabled)
-        button.setStyleSheet("QPushButton{background-color : gray;}")
         return button
 
     def set_state(self, enabled: bool, *button_labels: str) -> QtWidgets.QWidget:
@@ -36,10 +35,12 @@ class ButtonBar(QtWidgets.QWidget):
     def highlight_button(self, button_label: str | None) -> None:
         self.__highlighted_button = button_label
         for label, button in self.buttons.items():
-            background_color = "darkblue" if button.text() == button_label else "gray"
-            text_color = " color : yellow;" if label == "Notifications" and self.__notification_unread else ""
-            button.setStyleSheet(
-                "QPushButton{background-color : " + background_color + ";" + text_color + "}")
+            colors = ""
+            if label == button_label:
+                colors = "background-color: palette(highlight); color: palette(highlighted-text);"
+            if label == "Notifications" and self.__notification_unread:
+                colors += "color: yellow;"
+            button.setStyleSheet("QPushButton{" + colors + "}" if colors else "")
 
     def set_notification_unread(self, unread: bool) -> None:
         self.__notification_unread = unread

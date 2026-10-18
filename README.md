@@ -64,6 +64,24 @@ Or individually:
 * pip3 install pipreqs
 
 ## Tips
+* Select the application's color scheme in `application.properties`:
+  ```ini
+  [appearance]
+  color_scheme = brown
+  ```
+  Available schemes are `brown`, `dark`, `light`, `colorful`, and `aurora` (midnight blue with northern-lights
+  greens, teal, violet, and pink). The value is the base filename of a
+  `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change.
+  Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
+  selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme.
+  An omitted appearance setting uses `light`; missing files and invalid colors produce explicit startup errors.
+  Status indicators, including yellow unsaved changes and unread notifications, keep their existing colors.
+* Admin's **Role Authorization** tab (between System and Properties) loads request-to-role permission mappings
+  when selected. Edit Component, Action, and Role Fieldname directly, or use **Add Row** and **Delete Row**.
+  IDs are managed automatically. Unsaved values appear yellow; **Save Changes** applies edits and deletions,
+  restoring normal text color only after the server confirms each save. Errors retain unsaved changes for correction
+  and retry. Switching tabs preserves unsaved edits rather than replacing them with refreshed data.
+  Rows are grouped alphabetically by Component, then ordered by Action, when loaded and after saving.
 * In the Remote Client's System Browser, **List All Users** opens the selected system's user list and requests
   `GET_ALL_USERS_WITH_STATUS` from `AdminComponent`. It shows username, last connection date, and last IP.
   Online usernames are bold yellow; opening the list again refreshes it. Dates are displayed as returned by the server.

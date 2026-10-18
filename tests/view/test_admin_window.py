@@ -81,7 +81,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(0, 2).text() == "Electric Gypsy"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(1, 2).text() == "De-Centralize!"
@@ -92,7 +92,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
@@ -115,7 +115,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_button,
@@ -138,7 +138,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -168,7 +168,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_props_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
-                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=1)
+                                               payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -190,7 +190,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         TestAdminWindow.check_plugin(row=0, id="15",
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
@@ -199,7 +199,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_name(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 1)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
@@ -226,7 +226,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_key(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 3)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
@@ -255,7 +255,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_version(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 2)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
@@ -284,7 +284,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_modify_description(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
@@ -312,7 +312,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_delete_button.isEnabled() == False
 
@@ -342,7 +342,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled() == True
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
@@ -382,7 +382,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_plugins_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=2)
+                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
         assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled()
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
@@ -407,7 +407,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert not widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.isVisible()
 
     def test_users_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
         assert widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI"
@@ -421,7 +421,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert widget.admin_window.tab_widget.currentWidget().assigned_roles_list.item(0).text() == "9: SuperAdminRole"
 
     def test_users_delete(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
 
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_user_button,
@@ -442,7 +442,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload["properties"][0]["id"] == 23
 
     def test_users_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
         widget.admin_window.tab_widget.currentWidget().first_name_text.clear()
@@ -494,7 +494,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["assignedRoleIds"][0] == "9"
 
     def test_users_modify_remove_role(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
         assert widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI"
@@ -545,7 +545,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(payload_value["assignedRoleIds"]) == 0
 
     def test_users_add(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
         qtbot.waitUntil(lambda: widget.admin_window.tab_widget.currentWidget().first_name_text.toPlainText() == "AdminGUI")
@@ -597,7 +597,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["assignedRoleIds"][0] == "9"
 
     def test_roles_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
         qApp.processEvents()
@@ -625,7 +625,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.item(0).text() == "15: Super Chat"
 
     def test_roles_delete(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_role_button,
@@ -646,7 +646,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload["properties"][0]["name"] == "Registered User"
 
     def test_roles_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "9: Super Admin")
 
         assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "SuperAdminRole"
@@ -749,7 +749,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["accessiblePlugins"][0] == "15"
 
     def test_roles_modify_remove_plugin(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
         TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().accessible_plugins_list, 0)
@@ -796,7 +796,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(payload_value["accessiblePlugins"]) == 0
 
     def test_roles_add(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
         assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "Registered User"
@@ -868,7 +868,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["accessiblePlugins"][0] == "15"
 
     def test_roles_plugins_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
         assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
@@ -883,7 +883,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.item(0).text() == "16: Operation Overkill ]["
 
     def test_roles_plugins_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "9: Super Admin")
 
         TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, ["15: Super Chat"])
@@ -897,7 +897,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
 
     def test_users_roles_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
         TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
@@ -913,7 +913,7 @@ class TestAdminWindow(BaseServerTestWithUi):
                                        ["9: SuperAdminRole", "28: Guest", "29: Registered User", "30: Banned User"])
 
     def test_users_roles_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=3)
+        TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
         TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,

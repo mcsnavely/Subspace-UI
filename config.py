@@ -15,6 +15,7 @@ class AppConfig:
     user_name: str
     password: str
     system_status_refresh_interval_seconds: int
+    color_scheme: str = "light"
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -34,4 +35,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         user_name=parser.get("connection", "user_name"),
         password=parser.get("connection", "password"),
         system_status_refresh_interval_seconds=refresh_interval,
+        color_scheme=parser.get("appearance", "color_scheme", fallback="light").strip(),
     )

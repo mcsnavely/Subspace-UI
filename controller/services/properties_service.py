@@ -10,6 +10,11 @@ class PropertiesService(BaseService):
     def __init__(self, network):
         super().__init__(network)
 
+    def send_role_field_mappings(self, request_id, action, mappings=None):
+        payload = "" if mappings is None else json.dumps({"roleFieldMappings": mappings})
+        message = MessageCreator.create_socket_message(request_id, "AdminComponent", action, payload)
+        self._local_network.send_bytes(message)
+
     def send_add_role(self, new_role):
         payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
                   '"id":0,"name":"' + new_role.name + '","groupId":5,"groupName":"","value":"' + \
@@ -158,4 +163,3 @@ class PropertiesService(BaseService):
         get_property_message = \
             MessageCreator.create_socket_message(group_name, "AdminComponent", "GET_GROUP_PROPERTIES", payload)
         self._local_network.send_bytes(get_property_message)
-

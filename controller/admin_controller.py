@@ -1,6 +1,8 @@
 import base64
 import json
 
+from PyQt5.QtCore import QObject, pyqtSignal
+
 from controller.data_transfer_objects.plugin_model import PluginBuilder
 from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties
 from controller.data_transfer_objects.user_model import UserBuilder
@@ -12,17 +14,26 @@ from model.properties_model import PropertiesModel
 from model.roles_model import RolesModel
 from model.system_properties_model import SystemPropertiesModel
 from model.users_model import UsersModel
-from utils.utilities import decode_and_parse
+from utils.utilities import decode, decode_and_parse
 
 
-class AdminController:
+class AdminController(QObject):
+    role_field_mappings_response = pyqtSignal(str, str, bool, object)
+
     def __init__(self, prop_service: PropertiesService):
+        super().__init__()
         self.__prop_service = prop_service
         self.__system_props_model = SystemPropertiesModel()
         self.__properties_model = PropertiesModel()
         self.__plugins_model = PluginsModel()
         self.__users_model = UsersModel()
         self.__roles_model = RolesModel()
+
+        for action in ("GET_ALL_ROLE_FIELD_MAPPINGS", "CREATE_ROLE_FIELD_MAPPINGS",
+                       "UPDATE_ROLE_FIELD_MAPPINGS", "DELETE_ROLE_FIELD_MAPPINGS"):
+            self.__prop_service.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(),
+                self.received_role_field_mappings_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -182,6 +193,39 @@ class AdminController:
             if properties_list[i]["name"] == property_name:
                 return properties_list[i]["id"], properties_list[i]["value"]
         return None
+
+    def request_role_field_mappings(self, request_id, action, mappings=None):
+        try:
+            self.__prop_service.send_role_field_mappings(request_id, action, mappings)
+        except OSError as error:
+            self.role_field_mappings_response.emit(request_id, action, False, str(error))
+
+    def received_role_field_mappings_response(self, response):
+        response = json.loads(response)
+        request_id = response["requestId"]
+        action = response["targetAction"]
+        try:
+            if response.get("responseCode") != "OK":
+                self.role_field_mappings_response.emit(
+                    request_id, action, False,
+                    response.get("errorMessage") or decode(response.get("payload"))
+                    or response.get("responseCode", "Request failed"))
+                return
+            if action == "DELETE_ROLE_FIELD_MAPPINGS":
+                self.role_field_mappings_response.emit(request_id, action, True, None)
+                return
+            mappings = decode_and_parse(response["payload"])
+            if not isinstance(mappings, list) or any(
+                    not isinstance(mapping, dict)
+                    or type(mapping.get("id")) is not int or mapping["id"] <= 0
+                    or any(not isinstance(mapping.get(field), str)
+                           for field in ("component", "action", "fieldName"))
+                    for mapping in mappings):
+                raise ValueError("Invalid role field mappings returned by the server")
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.role_field_mappings_response.emit(request_id, action, False, str(error))
+            return
+        self.role_field_mappings_response.emit(request_id, action, True, mappings)
 
     @staticmethod
     def extract_system_property_model(payload) -> SystemProperties:
