@@ -2,7 +2,18 @@ import select
 import struct
 from unittest import mock
 
-from controller.services.messaging.Protocol import Protocol
+from controller.services.messaging.Protocol import Phase, Protocol
+
+
+def test_reset_client_connection_clears_previous_handshake_state():
+    protocol = Protocol(use_encryption=False)
+    protocol._opts.phase = Phase.SHARED_SECRET
+    protocol._opts.remote_public_key = object()
+    protocol._opts.shared_secret = "previous-secret"
+    protocol.reset_client_connection()
+    assert protocol._opts.phase == Phase.KEY_EXCHANGE_SERVER
+    assert protocol._opts.remote_public_key is None
+    assert protocol._opts.shared_secret is None
 
 
 def test_recv_all_survives_blocking_io_error_mid_message(monkeypatch):

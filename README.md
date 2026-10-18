@@ -64,6 +64,9 @@ Or individually:
 * pip3 install pipreqs
 
 ## Tips
+* Main-window connection failures are shown in the status bar and application log without closing the app.
+  This includes refused connections, timeouts, handshake errors, and rejected logins. Check the server and
+  connection settings, then click **Connect** to retry.
 * Select the application's color scheme in `application.properties`:
   ```ini
   [appearance]

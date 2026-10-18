@@ -94,6 +94,11 @@ class Protocol:
                                                              "\"" + user_id + "\", \"password\": \"" + password + "\" }")
         self.send_all(socket, login_message)
 
+    def reset_client_connection(self):
+        self._opts.phase = Phase.KEY_EXCHANGE_SERVER
+        self._opts.remote_public_key = None
+        self._opts.shared_secret = None
+
     def connect_as_client(self, socket):
         if not self._opts.use_encryption:
             self._opts.phase = Phase.COMPLETE
@@ -107,7 +112,7 @@ class Protocol:
                 return False
             else:
                 self._opts.phase = Phase.COMPLETE
-                raise Exception("there was a problem with the server's public key")
+                raise ValueError("there was a problem with the server's public key")
 
         elif self._opts.phase == Phase.KEY_EXCHANGE_CLIENT:
             self.send_all(socket, self._opts.public_key.public_bytes(
@@ -124,7 +129,7 @@ class Protocol:
             cipher = PKCS1_v1_5.new(key)
             secret = cipher.decrypt(encrypted_secret_bytes, sentinel)
             if secret == sentinel:
-                raise Exception("secret decryption failed")
+                raise ValueError("secret decryption failed")
             self._opts.shared_secret = secret.decode("utf-8")
             self._opts.phase = Phase.COMPLETE
             return True

@@ -3,6 +3,7 @@ from time import sleep
 from PyQt5 import QtCore, QtWidgets, QtGui
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout
 
+from controller.services.messaging.Protocol import ProtocolFramingError
 from utils.utilities import decode_and_parse
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
@@ -149,6 +150,7 @@ class UiMainWindow(QtCore.QObject):
         QtCore.QMetaObject.connectSlotsByName(main_window)
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
         self.__controller.system_status_model.system_status_model_changed.connect(self.system_status_change)
+        self.__session.remote_system_connection_failed.connect(self.connection_failed)
 
     @QtCore.pyqtSlot(str)
     def append_log_text(self, text):
@@ -214,7 +216,18 @@ class UiMainWindow(QtCore.QObject):
             self.__notif_controller.receive_events(self.__session.id, payload_dict)
 
     def connect_on_click(self):
-        self.__controller.connect_to_subspace()
+        try:
+            self.__controller.connect_to_subspace()
+        except (OSError, ValueError, TypeError, ProtocolFramingError) as error:
+            self.connection_failed(str(error))
+
+    @QtCore.pyqtSlot(str)
+    def connection_failed(self, error):
+        self.__session.disconnect()
+        self.connected_status_change()
+        message = "Connection failed: {}. Check the server and connection settings, then retry.".format(error)
+        self.statusbar.showMessage(message)
+        self.append_log_text(message + "\n")
 
     def client_on_click(self):
         if self.client_window is None:

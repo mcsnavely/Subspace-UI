@@ -47,16 +47,20 @@ class RemoteSession(QObject):
         self.__topics_model = TopicsModel()
         self.__users_model = UsersModel()
 
-    def connect(self):
-        self.__network.connect(self.__address, self.__port)
-
-        # Always register listeners before sending requests to avoid racing fast responses.
         self.__network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_AVAILABLE_SERVICES")
             .having("responseCode", "OK")
             .build(),
             self.process_get_available_services_results)
+
+        self.__network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "LOGON")
+            .build(), self.received_logon_response)
+
+    def connect(self):
+        self.__network.connect(self.__address, self.__port)
 
         # skip logon if no password, but still retrieve available services and set to connected.
         if self.__password is None or len(self.__password) == 0:
@@ -68,11 +72,6 @@ class RemoteSession(QObject):
             threading.Thread(target=self.delayed_connection_emit).start()
 
         else:
-            self.__network.add_message_listener(
-                MessageMatcherBuilder(False)
-                .having("targetAction", "LOGON")
-                .build(), self.received_logon_response)
-
             self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
 
     def delayed_connection_emit(self):

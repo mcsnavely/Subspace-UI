@@ -1,17 +1,78 @@
 from io import StringIO
 import json
+from unittest.mock import Mock
+
+import pytest
 
 from PyQt5 import QtGui, QtWidgets
 from pytestqt.qt_compat import qt_api
 
 from SubSpace_Gui_Main import QtLogStream
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.messaging.Protocol import ProtocolFramingError
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 
 
 class TestMainControlBar(BaseServerTestWithUi):
+
+    @pytest.mark.parametrize("error", [
+        ConnectionRefusedError("Connection refused"),
+        TimeoutError("Connection timed out"),
+        OSError("Host not found"),
+        ValueError("Invalid server public key"),
+        TypeError("Server closed during handshake"),
+        ProtocolFramingError("Invalid handshake frame"),
+    ])
+    def test_connection_failure_keeps_window_open(self, qtbot, widget, main_window, context, monkeypatch, error):
+        qtbot.addWidget(main_window)
+        main_window.show()
+        monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace",
+                            Mock(side_effect=error))
+        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.LeftButton)
+        assert main_window.isVisible()
+        assert widget.connect_button.isEnabled()
+        assert not widget.admin_button.isEnabled()
+        assert not widget.client_button.isEnabled()
+        assert not widget.shutdown_button.isEnabled()
+        assert not widget.notification_button.isEnabled()
+        assert not widget.system_status_refresh_timer.isActive()
+        assert not context.get_local_session().network.is_ready()
+        assert str(error) in widget.statusbar.currentMessage()
+        assert str(error) in widget.application_log.toPlainText()
+
+    def test_refused_connection_can_retry_successfully(self, qtbot, widget, main_window, context, request):
+        qtbot.addWidget(main_window)
+        main_window.show()
+        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.LeftButton)
+        assert "Connection failed:" in widget.statusbar.currentMessage()
+        assert widget.connect_button.isEnabled()
+        assert not context.get_local_session().network.is_ready()
+        request.getfixturevalue("server_good_logon")
+        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: context.get_local_session().network_status_model.connected)
+        qtbot.waitUntil(lambda: not widget.connect_button.isEnabled())
+        assert main_window.isVisible()
+        assert widget.admin_button.isEnabled()
+        assert widget.system_status_refresh_timer.isActive()
+
+    def test_rejected_login_keeps_window_open(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        server_good_logon.matcher_response = [
+            (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
+             self.create_response_message(target_action="LOGON", response_code="BAD_REQUEST",
+                                          error_message="Invalid credentials"))
+        ]
+        qtbot.addWidget(main_window)
+        main_window.show()
+        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: "Connection failed:" in widget.statusbar.currentMessage())
+        assert main_window.isVisible()
+        assert widget.connect_button.isEnabled()
+        assert "Invalid credentials" in widget.application_log.toPlainText()
+        assert not context.get_local_session().network.is_ready()
+        assert not widget.system_status_refresh_timer.isActive()
 
     def test_client_notification_button_stays_yellow_for_unread_notifications(self):
         button_bar = ButtonBar(True, "Welcome", "Notifications")

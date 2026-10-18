@@ -13,6 +13,7 @@ class NetworkService(BaseTcpService):
         self._socket_monitor = SocketMonitor(self._protocol, self._socket)
 
     def connect(self, address, port):
+        self._protocol.reset_client_connection()
         super().connect(address, port)
         self._socket_monitor.set_socket(self._socket)
         self._socket_monitor.listen()
@@ -36,5 +37,4 @@ class NetworkService(BaseTcpService):
 
     def add_message_listener(self, matcher: MessageMatcher, listener_callback: typing.Callable[[any], any], is_transient: bool = False):
         self._socket_monitor.add_listener(matcher, listener_callback, is_transient)
-
 
