@@ -1,4 +1,5 @@
 from PyQt5.QtCore import pyqtSignal
+from PyQt5.QtWidgets import QVBoxLayout
 
 from controller.client_controller import ClientController
 from controller.notification_controller import NotificationController
@@ -20,3 +21,6 @@ class NotificationView(BaseView):
             session_id, notif_controller, self, show_chat_actions=True)
         self.notifications_dash.chat_invite_join_requested.connect(self.chat_invite_join_requested)
         self.notifications_dash.chat_invite_ignore_requested.connect(self.chat_invite_ignore_requested)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.notifications_dash)

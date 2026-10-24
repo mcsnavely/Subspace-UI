@@ -7,6 +7,7 @@ import pytest
 from PyQt5 import QtCore, QtWidgets
 
 from controller.admin_controller import AdminController
+from utils.color_scheme import status_color
 from controller.services.properties_service import PropertiesService
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.tabs.role_authorization_tab_widget import RoleAuthorizationTab
@@ -115,12 +116,12 @@ def test_sort_after_save_preserves_ids_and_does_not_move_rows_mid_save(admin):
 
 
 @pytest.mark.parametrize("column", range(3))
-def test_edits_yellow_until_success_and_revert_restores_color(admin, column):
+def test_edits_use_attention_color_until_success_and_revert_restores_color(admin, column):
     tab, network = load(admin)
     item = tab.table_widget.item(0, column)
     original = item.text()
     item.setText(original + "Changed")
-    assert item.foreground().color().name() == "#ffff00"
+    assert item.foreground().color().name() == status_color("attention").name()
     item.setText(original)
     assert item.foreground().style() == QtCore.Qt.NoBrush
     assert not tab.has_changes()
@@ -129,7 +130,7 @@ def test_edits_yellow_until_success_and_revert_restores_color(admin, column):
     assert network.messages[-1]["targetAction"] == tab.UPDATE
     updated = dict(MAPPING, **{tab.FIELDS[column]: item.text()})
     assert network.last_payload() == {"roleFieldMappings": [updated]}
-    assert item.foreground().color().name() == "#ffff00"
+    assert item.foreground().color().name() == status_color("attention").name()
     assert not tab.table_widget.isEnabled()
     network.respond([updated])
     assert item.foreground().style() == QtCore.Qt.NoBrush
@@ -161,7 +162,7 @@ def test_create_assigns_hidden_id_and_later_update_uses_it(admin):
     values = ['Component "quoted"', "ACTION", "editProps"]
     for column, value in enumerate(values):
         tab.table_widget.item(0, column).setText(value)
-        assert tab.table_widget.item(0, column).foreground().color().name() == "#ffff00"
+        assert tab.table_widget.item(0, column).foreground().color().name() == status_color("attention").name()
     tab.save_changes()
     created = dict(id=0, **dict(zip(tab.FIELDS, values)))
     assert network.messages[-1]["targetAction"] == tab.CREATE
@@ -204,14 +205,14 @@ def test_delete_unsaved_row_needs_no_server_request(admin):
 
 @pytest.mark.parametrize("payload,encoded", [
     ("Permission denied", True), ("Permission denied", False), (["Invalid fieldName"], True)])
-def test_failed_save_retains_yellow_edits_and_shows_error(admin, payload, encoded):
+def test_failed_save_retains_attention_color_and_shows_error(admin, payload, encoded):
     tab, network = load(admin)
     item = tab.table_widget.item(0, 2)
     item.setText("invalid")
     tab.save_changes()
     network.respond(payload, code="BAD_REQUEST", encoded=encoded)
     assert item.text() == "invalid"
-    assert item.foreground().color().name() == "#ffff00"
+    assert item.foreground().color().name() == status_color("attention").name()
     assert "Request failed:" in tab.status_label.text()
     assert (payload if isinstance(payload, str) else payload[0]) in tab.status_label.text()
     assert tab.save_button.isEnabled()
@@ -229,7 +230,7 @@ def test_partial_save_failure_does_not_repeat_successful_changes(admin):
     assert network.last_payload()["roleFieldMappings"][0]["id"] == 18
     network.respond("Rejected", code="BAD_REQUEST")
     assert tab.table_widget.item(0, 2).foreground().style() == QtCore.Qt.NoBrush
-    assert tab.table_widget.item(1, 2).foreground().color().name() == "#ffff00"
+    assert tab.table_widget.item(1, 2).foreground().color().name() == status_color("attention").name()
     tab.save_changes()
     assert network.last_payload()["roleFieldMappings"][0]["id"] == 18
 
@@ -328,7 +329,7 @@ def test_invalid_save_response_retains_dirty_state(admin, payload):
     tab.save_changes()
     network.respond(payload)
     assert "Invalid save response" in tab.status_label.text()
-    assert tab.table_widget.item(0, 2).foreground().color().name() == "#ffff00"
+    assert tab.table_widget.item(0, 2).foreground().color().name() == status_color("attention").name()
     assert tab.has_changes()
 
 

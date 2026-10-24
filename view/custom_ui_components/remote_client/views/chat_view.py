@@ -9,28 +9,32 @@ from PyQt5.QtWidgets import (
 )
 
 from controller.chat_controller import ChatController
+from utils.color_scheme import status_color
 from controller.client_controller import ClientController
 from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
 class ChatRoomItem(QListWidgetItem):
-    def __init__(self, room: dict, created: bool, joined: bool):
-        super().__init__(room["roomName"])
-        self.room_key = str(room["roomName"])
+    def __init__(self, room: dict, created: bool, joined: bool, duplicate_name: bool = False):
+        owner = room.get("ownerName") or "User {}".format(room.get("createdByUserId", "?"))
+        title = "{} ({}; #{})".format(room["roomName"], owner, room["id"]) if duplicate_name else room["roomName"]
+        super().__init__(title)
+        self.room_key = str(room["id"])
         self.created = created
         self.joined = joined
         self.setData(Qt.UserRole, self.room_key)
+        detail = "Room #{} | Owner: {} ({})".format(room["id"], owner, room.get("createdByUserId", "?"))
         if created and not joined:
-            self.setToolTip("Created by you; you have left this room")
+            detail += "\nCreated by you; you have left this room"
         elif created:
-            self.setToolTip("Created by you")
+            detail += "\nCreated by you"
+        self.setToolTip(detail)
 
 
 class ChatView(BaseView):
     POLL_INTERVAL_MS = 3000
     MEMBER_REFRESH_INTERVAL_MS = 30000
-    CREATOR_MEMBER_COLOR = QColor(Qt.yellow)
     OFFLINE_MEMBER_COLOR = QColor(Qt.darkGray)
 
     def __init__(self, session_id: str, client_controller: ClientController,
@@ -73,15 +77,27 @@ class ChatView(BaseView):
         room_actions_layout.addStretch()
 
         content_layout = QHBoxLayout()
-        main_layout.addLayout(content_layout, 1)
+        main_layout.addLayout(content_layout)
+        room_panel = QVBoxLayout()
+        content_layout.addLayout(room_panel, 1)
+        room_panel.addWidget(QLabel("Rooms"))
         self.rooms_list = QListWidget(self)
-        self.rooms_list.setMaximumWidth(260)
+        self.rooms_list.setFixedHeight(100)
         self.rooms_list.setSelectionMode(QListWidget.SingleSelection)
         self.rooms_list.currentItemChanged.connect(self.room_selection_changed)
-        content_layout.addWidget(self.rooms_list)
+        room_panel.addWidget(self.rooms_list)
+
+        member_panel = QVBoxLayout()
+        content_layout.addLayout(member_panel, 1)
+        member_panel.addWidget(QLabel("Members"))
+        self.members_list = QListWidget(self)
+        self.members_list.setFixedHeight(100)
+        self.members_list.setSelectionMode(QListWidget.NoSelection)
+        self.members_list.setFocusPolicy(Qt.NoFocus)
+        member_panel.addWidget(self.members_list)
 
         message_panel = QVBoxLayout()
-        content_layout.addLayout(message_panel, 1)
+        main_layout.addLayout(message_panel, 1)
         self.active_room_label = QLabel("Select a chat room")
         message_panel.addWidget(self.active_room_label)
         self.messages_list = QListWidget(self)
@@ -98,15 +114,6 @@ class ChatView(BaseView):
         self.send_button = QPushButton("Send", self)
         self.send_button.clicked.connect(self.send_message)
         compose_layout.addWidget(self.send_button)
-
-        member_panel = QVBoxLayout()
-        content_layout.addLayout(member_panel)
-        member_panel.addWidget(QLabel("Members"))
-        self.members_list = QListWidget(self)
-        self.members_list.setMaximumWidth(200)
-        self.members_list.setSelectionMode(QListWidget.NoSelection)
-        self.members_list.setFocusPolicy(Qt.NoFocus)
-        member_panel.addWidget(self.members_list, 1)
 
         self.status_label = QLabel(self)
         self.status_label.setWordWrap(True)
@@ -137,33 +144,38 @@ class ChatView(BaseView):
         self.rooms_list.clear()
         rooms = {}
         for room in self.__chat_model.created_rooms:
-            room_key = str(room.get("roomName", ""))
+            room_key = str(room["id"])
             if room_key:
                 rooms[room_key] = (room, True, room_key in {
-                    str(joined.get("roomName", "")) for joined in self.__chat_model.joined_rooms
+                    str(joined["id"]) for joined in self.__chat_model.joined_rooms
                 })
         for room in self.__chat_model.joined_rooms:
-            room_key = str(room.get("roomName", ""))
+            room_key = str(room["id"])
             if room_key and room_key not in rooms:
                 rooms[room_key] = (room, False, True)
 
-        for room_key, (room, created, joined) in sorted(rooms.items(), key=lambda entry: entry[0].casefold()):
-            item = ChatRoomItem(room, created, joined)
+        names = [room["roomName"] for room, _, _ in rooms.values()]
+        for room_key, (room, created, joined) in sorted(
+                rooms.items(), key=lambda entry: (entry[1][0]["roomName"].casefold(), int(entry[0]))):
+            item = ChatRoomItem(room, created, joined, names.count(room["roomName"]) > 1)
             self.rooms_list.addItem(item)
             if room_key == current_key or room_key == self.__pending_select_room:
                 self.rooms_list.setCurrentItem(item)
         self.rooms_list.blockSignals(False)
         if current_key is not None:
             self.__active_room_created = any(
-                str(room.get("roomName", "")) == current_key for room in self.__chat_model.created_rooms)
+                str(room["id"]) == current_key for room in self.__chat_model.created_rooms)
             self.__active_room_joined = any(
-                str(room.get("roomName", "")) == current_key for room in self.__chat_model.joined_rooms)
+                str(room["id"]) == current_key for room in self.__chat_model.joined_rooms)
 
-        if self.__pending_select_room is not None:
+        if self.__pending_select_room in rooms:
             pending = self.__pending_select_room
             self.__pending_select_room = None
             self.select_room(pending)
         elif current_key is not None:
+            current = self.rooms_list.currentItem()
+            if current is not None:
+                self.active_room_label.setText(current.text())
             self.__render_messages()
             self.__render_members()
         self.__update_controls()
@@ -183,10 +195,10 @@ class ChatView(BaseView):
         if item is not None and self.rooms_list.currentItem() is not item:
             self.rooms_list.setCurrentItem(item)
         self.__active_room_created = any(
-            str(room.get("roomName", "")) == room_key for room in self.__chat_model.created_rooms)
+            str(room["id"]) == room_key for room in self.__chat_model.created_rooms)
         self.__active_room_joined = any(
-            str(room.get("roomName", "")) == room_key for room in self.__chat_model.joined_rooms)
-        self.active_room_label.setText(room_key)
+            str(room["id"]) == room_key for room in self.__chat_model.joined_rooms)
+        self.active_room_label.setText(item.text() if item is not None else "Room #{}".format(room_key))
         self.status_label.clear()
         self.__render_messages()
         self.__render_members()
@@ -211,7 +223,7 @@ class ChatView(BaseView):
         if self.__active_room_key is None:
             return
         created_room_keys = {
-            str(room.get("roomName", "")) for room in self.__chat_model.created_rooms
+            str(room["id"]) for room in self.__chat_model.created_rooms
         }
         creator_user_id = str(self.session.user_id) if self.__active_room_key in created_room_keys else None
         members = self.__chat_model.members_for_room(self.__active_room_key)
@@ -226,7 +238,7 @@ class ChatView(BaseView):
             item.setFlags(Qt.ItemIsEnabled)
             item.setToolTip("Online" if online else "Offline")
             if user_id == creator_user_id:
-                item.setForeground(self.CREATOR_MEMBER_COLOR)
+                item.setForeground(status_color("attention"))
             elif not online:
                 item.setForeground(self.OFFLINE_MEMBER_COLOR)
             self.members_list.addItem(item)
@@ -265,11 +277,10 @@ class ChatView(BaseView):
         room_key = room_key.strip()
         if not accepted or not room_key:
             return
-        if any(str(room.get("roomName", "")).casefold() == room_key.casefold()
-               for room in self.__chat_model.created_rooms + self.__chat_model.joined_rooms):
-            self.status_label.setText("You already have a room with that name.")
+        if any(str(room.get("roomName", "")) == room_key
+               for room in self.__chat_model.created_rooms):
+            self.status_label.setText("You already own a room with that name.")
             return
-        self.__pending_select_room = room_key
         try:
             self.__chat_controller.start_room(self._session_id, room_key)
         except (OSError, RuntimeError, ValueError) as error:
@@ -278,7 +289,8 @@ class ChatView(BaseView):
 
     @pyqtSlot()
     def join_room(self):
-        room_key, accepted = QtWidgets.QInputDialog.getText(self, "Join chat room", "Room name:")
+        room_key, accepted = QtWidgets.QInputDialog.getText(
+            self, "Join chat room", "Room ID (shown in room details or your invitation):")
         room_key = room_key.strip()
         if not accepted or not room_key:
             return
@@ -299,7 +311,7 @@ class ChatView(BaseView):
             return
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("Invite users to {0}".format(self.__active_room_key))
+        dialog.setWindowTitle("Invite users to {0}".format(self.active_room_label.text()))
         layout = QVBoxLayout(dialog)
         user_list = QListWidget(dialog)
         user_list.setSelectionMode(QListWidget.MultiSelection)
@@ -332,7 +344,7 @@ class ChatView(BaseView):
         if self.__active_room_key is None:
             return
         answer = QMessageBox.question(
-            self, "Leave chat room", "Leave {0}?".format(self.__active_room_key),
+            self, "Leave chat room", "Leave {0}?".format(self.active_room_label.text()),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
             try:
@@ -346,7 +358,7 @@ class ChatView(BaseView):
             return
         answer = QMessageBox.question(
             self, "Delete chat room",
-            "Permanently delete {0} and all of its messages?".format(self.__active_room_key),
+            "Permanently delete {0} and all of its messages?".format(self.active_room_label.text()),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
             try:
@@ -393,7 +405,6 @@ class ChatView(BaseView):
                 self.__pending_select_room = room_key
             elif action == "JOIN_ROOM":
                 self.__pending_select_room = room_key
-                self.select_room(room_key)
             elif action in {"LEAVE_ROOM", "DELETE_ROOM"} and room_key == self.__active_room_key:
                 self.__active_room_key = None
                 self.__active_room_joined = False
@@ -413,7 +424,18 @@ class ChatView(BaseView):
         elif action == "GET_ROOM_MEMBERS":
             return
         elif response_code not in {"", "NOT_FOUND"}:
-            self.status_label.setText(error_message or "Chat request failed: {0}".format(response_code))
+            if action in {"START_ROOM", "JOIN_ROOM"}:
+                if self.__pending_select_room == room_key:
+                    self.__pending_select_room = None
+            if action == "START_ROOM" and response_code == "BAD_REQUEST" and error_message in {"", "BAD_REQUEST"}:
+                message = "Could not create room '{}': you may already own a room with that name. Choose another name.".format(
+                    room_key)
+            elif response_code == "NOT_AUTHORIZED" and error_message in {"", "NOT_AUTHORIZED"}:
+                message = "Not authorized for '{}'. You must have permission and join the room before sending.".format(
+                    room_key)
+            else:
+                message = error_message or "Chat request failed: {0}".format(response_code)
+            self.status_label.setText(message)
 
     def showEvent(self, event):
         super().showEvent(event)

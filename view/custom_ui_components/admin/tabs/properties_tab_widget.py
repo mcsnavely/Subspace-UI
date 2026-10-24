@@ -18,8 +18,6 @@ class PropertiesTab(QtWidgets.QWidget):
 
         table_widget = QtWidgets.QTableWidget(self)
         self.table_widget = table_widget
-        table_widget.setGeometry(QtCore.QRect(10, 30, 941, 911))
-        table_widget.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustToContents)
         table_widget.setProperty("showDropIndicator", False)
         table_widget.setDragDropOverwriteMode(False)
         table_widget.setColumnCount(3)
@@ -32,7 +30,6 @@ class PropertiesTab(QtWidgets.QWidget):
         table_widget.setSortingEnabled(True)
 
         horizontal_layout_widget = QtWidgets.QWidget(self)
-        horizontal_layout_widget.setGeometry(QtCore.QRect(10, 960, 321, 61))
         horizontal_layout_widget.setObjectName("horizontalLayoutWidget")
 
         horizontal_layout = QtWidgets.QHBoxLayout(horizontal_layout_widget)
@@ -53,6 +50,12 @@ class PropertiesTab(QtWidgets.QWidget):
         delete_button.clicked.connect(self.delete_property)
         delete_button.setEnabled(False)
         horizontal_layout.addWidget(delete_button)
+        horizontal_layout.addStretch()
+
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(table_widget, 1)
+        layout.addWidget(horizontal_layout_widget)
+        table_widget.horizontalHeader().setStretchLastSection(True)
 
         tab_widget.addTab(self, "Properties")
 

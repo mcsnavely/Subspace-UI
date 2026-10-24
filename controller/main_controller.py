@@ -2,7 +2,6 @@ import json
 
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
-from controller.services.session.session_factory import SessionFactory
 from model.system_status_model import SystemStatusModel
 from utils.utilities import decode_and_parse
 
@@ -26,17 +25,15 @@ class MainController:
     def request_system_status(self):
         message = MessageCreator.create_socket_message(
             "system_status", "AdminComponent", "GET_SYSTEM_STATUS", "")
-        self.__local_session.network.send_bytes(message)
+        try:
+            self.__local_session.network.send_bytes(message)
+        except OSError as error:
+            print("System status refresh failed; restart the UI to reconnect: {}".format(error))
+            self.__local_session.network_status_model.connected = False
 
     def received_system_status(self, response):
         response = json.loads(response)
         self.__system_status_model.contents = decode_and_parse(response["payload"])
-
-    def shutdown(self):
-        try:
-            self.__local_session.network.send_bytes(MessageCreator.get_shutdown_message())
-        finally:
-            SessionFactory.instance().destroy()
 
     @property
     def network_status_model(self):
@@ -45,4 +42,3 @@ class MainController:
     @property
     def system_status_model(self):
         return self.__system_status_model
-

@@ -32,6 +32,7 @@ if __name__ == "__main__":
     MainWindow = QtWidgets.QMainWindow()
 
     ui = UiMainWindow(MainWindow, context, context.message_container)
+    ui.dashboard_edges.remember_state()
     original_stdout = sys.stdout
     original_stderr = sys.stderr
     stdout_stream = QtLogStream(original_stdout, MainWindow)
@@ -41,9 +42,11 @@ if __name__ == "__main__":
     sys.stdout = stdout_stream
     sys.stderr = stderr_stream
     try:
-        MainWindow.show()
+        ui.start()
         exit_code = app.exec_()
     finally:
+        ui.startup_progress.worker.wait()
+        context.close()
         sys.stdout = original_stdout
         sys.stderr = original_stderr
     sys.exit(exit_code)

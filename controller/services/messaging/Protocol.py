@@ -151,9 +151,20 @@ class Protocol:
                 message = data[1] + data[0] + data[2]
                 message = base64.b64encode(message)
 
-            socket.sendall(struct.pack(">1I", len(message)) + message)
-        except OSError as e:
-            print(e)
+            frame = memoryview(struct.pack(">1I", len(message)) + message)
+            last_progress = time.monotonic()
+            while frame:
+                try:
+                    sent = socket.send(frame)
+                except (BlockingIOError, InterruptedError):
+                    if time.monotonic() - last_progress > PARTIAL_MESSAGE_TIMEOUT_SECONDS:
+                        raise TimeoutError("Timed out sending message; the connection must be reopened")
+                    select.select([], [socket], [], 0.1)
+                    continue
+                if sent == 0:
+                    raise ConnectionError("Connection closed while sending message")
+                frame = frame[sent:]
+                last_progress = time.monotonic()
         finally:
             self.__send_lock.release()
 

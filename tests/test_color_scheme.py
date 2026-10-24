@@ -3,8 +3,11 @@ from configparser import NoOptionError
 import pytest
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from utils.color_scheme import PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, load_color_scheme
+from utils.color_scheme import PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, load_color_scheme, status_color
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
+from tools.network_message_container import MessageWrapper
+from view.custom_ui_components.network_messages.network_message_viewer import MessageListItem
+from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
 @pytest.fixture
@@ -12,14 +15,16 @@ def themed_app(qapp):
     style = qapp.style().objectName()
     palette = QtGui.QPalette(qapp.palette())
     stylesheet = qapp.styleSheet()
+    status_colors = qapp.property("statusColors")
     yield qapp
     qapp.setStyle(style)
     qapp.setPalette(palette)
     qapp.setStyleSheet(stylesheet)
+    qapp.setProperty("statusColors", status_colors)
 
 
-@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora"])
-def test_schemes_apply_application_wide_and_preserve_status_colors(themed_app, qtbot, name):
+@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+def test_schemes_apply_application_wide_and_use_status_colors(themed_app, qtbot, name):
     colors = load_color_scheme(name)
     apply_color_scheme(themed_app, name)
     palette = themed_app.palette()
@@ -34,9 +39,9 @@ def test_schemes_apply_application_wide_and_preserve_status_colors(themed_app, q
     assert editor.palette().color(QtGui.QPalette.Base) == colors["base"]
     table = QtWidgets.QTableWidget(1, 1, dialog)
     item = QtWidgets.QTableWidgetItem("Unsaved edit")
-    item.setForeground(QtCore.Qt.yellow)
+    item.setForeground(status_color("attention"))
     table.setItem(0, 0, item)
-    assert item.foreground().color() == QtGui.QColor("yellow")
+    assert item.foreground().color() == colors["attention"]
     item.setForeground(QtGui.QBrush())
     assert table.palette().color(QtGui.QPalette.Text) == colors["text"]
 
@@ -48,10 +53,20 @@ def test_schemes_apply_application_wide_and_preserve_status_colors(themed_app, q
     bar.set_notification_unread(True)
     button.ensurePolished()
     assert button.palette().color(QtGui.QPalette.Button) == colors["highlight"]
-    assert button.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor("yellow")
+    assert button.palette().color(QtGui.QPalette.ButtonText) == colors["attention_selected"]
+    bar.highlight_button("Welcome")
+    button.ensurePolished()
+    assert button.palette().color(QtGui.QPalette.ButtonText) == colors["attention"]
+    bar.highlight_button("Notifications")
     bar.set_notification_unread(False)
     button.ensurePolished()
     assert button.palette().color(QtGui.QPalette.ButtonText) == colors["highlighted_text"]
+    incoming = MessageListItem(MessageWrapper("Server", '{"targetAction":"GET"}', True))
+    outgoing = MessageListItem(MessageWrapper("Server", '{"targetAction":"GET"}', False))
+    assert incoming.foreground().color() == colors["attention"]
+    assert outgoing.foreground().color() == colors["outgoing"]
+    assert incoming.foreground() != outgoing.foreground()
+    assert incoming.is_incoming and outgoing.is_outgoing
 
 
 @pytest.mark.parametrize("name", ["../dark", "/tmp/dark", "dark.properties", "", "dark/light"])
@@ -81,3 +96,111 @@ def test_incomplete_scheme_raises_explicit_error(tmp_path):
 def test_scheme_paths_do_not_depend_on_working_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert load_color_scheme("dark")["window"].name() == "#20252e"
+
+
+@pytest.mark.parametrize("foreground,background", [
+    ("window_text", "window"),
+    ("text", "base"),
+    ("text", "alternate_base"),
+    ("button_text", "button"),
+    ("highlighted_text", "highlight"),
+    ("tooltip_text", "tooltip_base"),
+    ("link", "base"),
+    ("link_visited", "base"),
+    ("disabled_text", "window"),
+    ("disabled_text", "base"),
+    ("disabled_text", "button"),
+])
+def test_earthy_text_contrast(foreground, background):
+    colors = load_color_scheme("earthy")
+    minimum = 3 if foreground == "disabled_text" else 4.5
+    assert contrast_ratio(colors[foreground], colors[background]) >= minimum
+
+
+def contrast_ratio(first, second):
+    def luminance(color):
+        channels = (color.redF(), color.greenF(), color.blueF())
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+@pytest.mark.parametrize("foreground,background", [
+    ("attention", "window"),
+    ("attention", "base"),
+    ("attention", "alternate_base"),
+    ("attention", "button"),
+    ("attention_selected", "highlight"),
+    ("outgoing", "base"),
+    ("outgoing", "alternate_base"),
+])
+def test_status_colors_are_readable_in_every_scheme(name, foreground, background):
+    colors = load_color_scheme(name)
+    assert contrast_ratio(colors[foreground], colors[background]) >= 4.5
+
+
+def test_unknown_status_color_is_rejected():
+    with pytest.raises(ValueError, match="Unknown status color"):
+        status_color("unknown")
+
+
+@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot, name):
+    colors = load_color_scheme(name)
+    apply_color_scheme(themed_app, name)
+    shades = []
+    for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
+        panel = UiMainWindow.create_panel("Panel", panel_name)
+        qtbot.addWidget(panel)
+        background = panel.palette().color(QtGui.QPalette.Window)
+        shades.append(background.name())
+        assert panel.autoFillBackground()
+        assert background != colors["window"]
+        assert contrast_ratio(colors["window_text"], background) >= 4.5
+        assert contrast_ratio(colors["attention"], background) >= 4.5
+        assert panel.palette().color(QtGui.QPalette.Base) == colors["base"]
+        child = QtWidgets.QWidget(panel)
+        child.setGeometry(10, 30, 80, 40)
+        panel.show()
+        child.ensurePolished()
+        image = child.grab().toImage()
+        assert image.pixelColor(40, 20) == background
+        editor = QtWidgets.QLineEdit(child)
+        editor.ensurePolished()
+        assert editor.palette().color(QtGui.QPalette.Base) == colors["base"]
+    assert len(set(shades)) == 4
+
+
+@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, name):
+    colors = load_color_scheme(name)
+    apply_color_scheme(themed_app, name)
+    for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
+        panel = UiMainWindow.create_panel("Dashboard Title", panel_name)
+        qtbot.addWidget(panel)
+        content = QtWidgets.QLabel("Normal content", panel)
+        panel.layout().addWidget(content)
+        panel.resize(420, 180)
+        panel.show()
+        panel.ensurePolished()
+        title = panel.title_bar
+        title.ensurePolished()
+        background = panel.palette().color(QtGui.QPalette.Window)
+        title_background = title.palette().color(QtGui.QPalette.Window)
+        foreground = title.palette().color(QtGui.QPalette.WindowText)
+        assert title_background.lightnessF() < background.lightnessF()
+        assert contrast_ratio(foreground, title_background) >= 4.5
+        assert title.font().weight() > content.font().weight()
+        assert title.font().pointSize() == content.font().pointSize()
+        assert panel.title() == title.text()
+        assert title.width() == panel.width() - 2
+        assert content.geometry().top() > title.geometry().bottom()
+        image = panel.grab().toImage()
+        assert image.pixelColor(panel.width() - 15, title.height() // 2) == title_background
+        assert image.pixelColor(panel.width() - 15, panel.height() - 15) == background
+        panel.resize(600, 180)
+        QtWidgets.QApplication.processEvents()
+        assert title.width() == panel.width() - 2

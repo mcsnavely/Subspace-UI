@@ -1,9 +1,11 @@
 import socket
 
-from PyQt5.QtCore import QObject
+from PyQt5.QtCore import QObject, pyqtSignal
 
 
 class BaseTcpService(QObject):
+
+    connection_progress = pyqtSignal(int)
 
     def __init__(self, protocol):
         super().__init__()
@@ -13,15 +15,18 @@ class BaseTcpService(QObject):
         self._socket_monitor = None
 
     def connect(self, address, port):
+        self.connection_progress.emit(10)
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         print("Socket successfully created")
 
         self._socket.settimeout(5)
         self._socket.connect((address, port))
+        self.connection_progress.emit(35)
         print("Socket successfully connected")
         self._ready = True
         self._handshake()
+        self.connection_progress.emit(70)
 
     def _handshake(self):
         done = False

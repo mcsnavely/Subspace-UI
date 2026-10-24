@@ -157,10 +157,6 @@ class BaseServerTestWithUi:
     def connect_and_login(qtbot, main_window, widget, context):
         qtbot.addWidget(main_window)
         main_window.show()
-        qtbot.mouseClick(widget.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.waitSignal(context.get_controller("main_controller").network_status_model.network_status_model_changed)
-        qApp.processEvents()
-        #sleep(0.1)
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
 
     @staticmethod
@@ -175,12 +171,13 @@ class BaseServerTestWithUi:
     @staticmethod
     def setup_server_and_login(server, qtbot, main_window, widget, context, action="", request_id="", response_code="OK",
                                payload="", navigate_to_tab=None):
+        logon_responses = server.matcher_response
+        BaseServerTestWithUi.setup_matcher_response(server, request_id=request_id, action=action, payload=payload,
+                                                   response_code=response_code)
+        server.matcher_response = logon_responses + server.matcher_response
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
-        BaseServerTestWithUi.setup_matcher_response(server, request_id=request_id, action=action, payload=payload,
-                                                    response_code=response_code)
-
-        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        widget.admin_on_click()
         qApp.processEvents()
         if request_id:
             qtbot.waitUntil(lambda: BaseServerTestWithUi.__received_response(context, request_id))
@@ -200,8 +197,6 @@ class BaseServerTestWithUi:
 
     @staticmethod
     def setup_server_and_all_listeners(server, qtbot, main_window, widget, context, tab_index=None):
-        BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
-
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("requestId", "system").having("targetAction",
                                                                                "GET_GROUP_PROPERTIES").build(),
@@ -231,9 +226,10 @@ class BaseServerTestWithUi:
              BaseServerTestWithUi.create_response_message(
                  request_id="users", target_action="GET_GROUP_PROPERTIES", payload=USERS_RESPONSE, response_code="OK")),
         ]
-        server.matcher_response = matcher_response_list
+        server.matcher_response = server.matcher_response + matcher_response_list
+        BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
-        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        widget.admin_on_click()
         qApp.processEvents()
         qtbot.waitUntil(lambda: BaseServerTestWithUi.__admin_tabs_loaded(widget.admin_window))
 

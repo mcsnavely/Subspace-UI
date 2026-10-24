@@ -2,14 +2,6 @@ import base64
 
 
 class MessageCreator:
-    shutdown_message = b'{"originalRequestId":"","requestId":"test_1","originator":"TEST","originatorType":0,' \
-                       b'"targetType":0,"targetKey":"AdminComponent","targetAction":"SHUTDOWN",' \
-                       b'"payloadType":0,"payload":""}'
-
-    @staticmethod
-    def get_shutdown_message() -> bytes:
-        return MessageCreator.shutdown_message
-
     @staticmethod
     def create_get_available_services_message(session_id, user_id) -> bytes:
         payload = '{"userId":"'+user_id+'"}'
@@ -48,5 +40,4 @@ class MessageCreator:
                target_key.encode("utf-8") + \
                b'","targetAction":"' + target_action.encode("utf-8") + \
                b'","payloadType":0,"payload":"' + base64_bytes + b'"}'
-
 

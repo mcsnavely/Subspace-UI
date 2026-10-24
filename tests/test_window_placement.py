@@ -179,3 +179,66 @@ def test_placements_are_not_changed_after_application_quit_starts(qtbot, qapp, m
     window.hide()
 
     assert manager.saved_placement(window) == (saved, False)
+
+
+def splitter_window(qtbot, orientation):
+    window = PlacedWindow()
+    qtbot.addWidget(window)
+    window.setObjectName("MainWindow")
+    window.resize(600, 400)
+    layout = QtWidgets.QVBoxLayout(window)
+    splitter = QtWidgets.QSplitter(orientation)
+    splitter.setObjectName("dashboard_splitter")
+    splitter.setProperty("rememberPosition", True)
+    splitter.setChildrenCollapsible(False)
+    splitter.addWidget(QtWidgets.QLabel("First panel"))
+    splitter.addWidget(QtWidgets.QLabel("Second panel"))
+    layout.addWidget(splitter)
+    return window, splitter
+
+
+@pytest.mark.parametrize("orientation", [QtCore.Qt.Horizontal, QtCore.Qt.Vertical])
+def test_splitter_drag_is_persisted_and_restored_for_new_window(qtbot, settings, manager, orientation):
+    window, splitter = splitter_window(qtbot, orientation)
+    window.show()
+    splitter.moveSplitter(140, 1)
+    expected = splitter.sizes()
+    disk_settings = QtCore.QSettings(settings.fileName(), QtCore.QSettings.IniFormat)
+    assert disk_settings.value("SplitterPositions/MainWindow/dashboard_splitter") == splitter.saveState()
+    window.close()
+
+    restored_window, restored_splitter = splitter_window(qtbot, orientation)
+    restored_window.show()
+    assert restored_splitter.sizes() == expected
+    assert not restored_splitter.childrenCollapsible()
+    restored_window.hide()
+    restored_window.show()
+    assert restored_splitter.sizes() == expected
+
+
+def test_unmarked_splitter_does_not_save_positions(qtbot, settings, manager):
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    splitter.setProperty("rememberPosition", False)
+    window.show()
+    splitter.moveSplitter(140, 1)
+    assert not settings.contains("SplitterPositions/MainWindow/dashboard_splitter")
+
+
+@pytest.mark.parametrize("state", ["invalid", QtCore.QByteArray(b"invalid")])
+def test_invalid_splitter_state_reports_error_and_keeps_defaults(qtbot, settings, manager, capsys, state):
+    settings.setValue("SplitterPositions/MainWindow/dashboard_splitter", state)
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    window.show()
+    assert "Unable to restore splitter position" in capsys.readouterr().out
+    assert all(size > 0 for size in splitter.sizes())
+
+
+def test_splitter_positions_are_not_overwritten_during_shutdown(qtbot, settings, manager):
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    window.show()
+    splitter.moveSplitter(140, 1)
+    key = "SplitterPositions/MainWindow/dashboard_splitter"
+    saved = settings.value(key)
+    manager.save_all_visible()
+    splitter.moveSplitter(220, 1)
+    assert settings.value(key) == saved

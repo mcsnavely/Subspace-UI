@@ -1,6 +1,7 @@
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem
+from utils.color_scheme import status_color
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
@@ -52,13 +53,13 @@ class SearchTab(QtWidgets.QWidget):
         search_input = AutoClearingLineInput(initial_text="Search For")
         self.search_input = search_input
         search_input.setMaxLength(128)
-        search_input.setMinimumSize(500, 40)
+        search_input.setMinimumSize(180, 30)
         search_input_layout.addWidget(search_input)
         search_input.textChanged.connect(self.search_text_changed)
 
         results_list = QListWidget()
         self.results_list = results_list
-        results_list.setMinimumSize(500, 300)
+        results_list.setMinimumSize(180, 120)
         results_layout.addWidget(results_list)
 
         self.search_button = create_button(self, "Search", False)
@@ -121,7 +122,7 @@ class SearchResultListItem(QListWidgetItem):
         if len(matching_ip) > 0:
             self.__matching_ip = matching_ip
 
-        self.setForeground(QtCore.Qt.yellow)
+        self.setForeground(status_color("attention"))
         self.setText("[ {0} ]  [ {1} ]  [ {2} ]".format(self.__responding_system_ip, self.responding_system_name,
                                                         self.__matching_ip))
 
@@ -174,7 +175,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.layout().addWidget(self.remote_systems_tab_group)
 
         self.button_bar = ButtonBar(True, "Disconnect", "Welcome", "Request Access", "Messaging", "Chat",
-                                    "Notifications", "List All Users")
+                                    "Notifications", "List All Users", columns=3)
         self.button_bar.add_listener("Disconnect", self.disconnect_button_clicked_listener)
         self.button_bar.add_listener("Welcome", self.button_clicked_listener)
         self.button_bar.add_listener("Request Access", self.button_clicked_listener)
@@ -274,7 +275,7 @@ Each remote session established will have a corresponding instance of RemoteTab.
 
 
 class ConnectionStatusBanner(QtWidgets.QFrame):
-    TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss"
+    TIMESTAMP_FORMAT = "yy-MM-dd HH:mm"
 
     def __init__(self, system_key, settings=None, parent=None):
         super().__init__(parent)
@@ -290,39 +291,39 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
         self.__elapsed_timer = QtCore.QElapsedTimer()
         self.__elapsed_timer.start()
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 4, 8, 4)
+        layout = QtWidgets.QGridLayout(self)
+        layout.setContentsMargins(6, 3, 6, 3)
+        layout.setHorizontalSpacing(8)
+        layout.setVerticalSpacing(2)
+        layout.setColumnStretch(0, 1)
         self.connection_start_label = QtWidgets.QLabel(self)
         self.connection_start_label.setObjectName("connection_start_timestamp")
-        layout.addWidget(self.connection_start_label)
+        layout.addWidget(self.connection_start_label, 0, 0)
 
         self.connection_duration_label = QtWidgets.QLabel(self)
         self.connection_duration_label.setObjectName("connection_duration")
-        layout.addWidget(self.connection_duration_label)
+        layout.addWidget(self.connection_duration_label, 0, 1)
 
         self.last_connection_label = QtWidgets.QLabel(self)
         self.last_connection_label.setObjectName("last_connection_timestamp")
-        layout.addWidget(self.last_connection_label)
+        layout.addWidget(self.last_connection_label, 1, 0)
 
         self.last_connection_duration_label = QtWidgets.QLabel(self)
         self.last_connection_duration_label.setObjectName("last_connection_duration")
-        layout.addWidget(self.last_connection_duration_label)
-        layout.addStretch()
-
-        self.reset_button = create_button(self, "Reset", True)
-        self.reset_button.setObjectName("reset_connection_stats_button")
-        self.reset_button.clicked.connect(self.reset_stats)
-        layout.addWidget(self.reset_button)
+        layout.addWidget(self.last_connection_duration_label, 1, 1)
+        for label in (self.connection_start_label, self.last_connection_label):
+            label.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
 
         self.__load_last_connection()
         self.connection_start_label.setText(
             "Connected: {0}".format(self.__connection_started_at.toString(self.TIMESTAMP_FORMAT)))
+        self.connection_start_label.setToolTip(
+            "Connected: " + self.__connection_started_at.toString("yyyy-MM-dd HH:mm:ss"))
         self.__update_duration()
 
         self.__duration_timer = QtCore.QTimer(self)
         self.__duration_timer.timeout.connect(self.__update_duration)
         self.__duration_timer.start(1000)
-        self.setMaximumHeight(self.sizeHint().height() + 4)
 
     def __load_last_connection(self):
         stored_timestamp = self.__settings.value(self.__start_timestamp_key, "", type=str)
@@ -331,14 +332,18 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
             display_value = last_connection.toLocalTime().toString(self.TIMESTAMP_FORMAT)
         else:
             display_value = "Never"
-        self.last_connection_label.setText("Last connection: {0}".format(display_value))
+        self.last_connection_label.setText("Previous: {0}".format(display_value))
+        self.last_connection_label.setToolTip(
+            "Last connection: " + (last_connection.toLocalTime().toString("yyyy-MM-dd HH:mm:ss")
+                                   if last_connection.isValid() else "Never"))
 
         duration_seconds = self.__settings.value(self.__duration_key, -1, type=int)
         if duration_seconds >= 0:
             duration_value = self.__format_duration(duration_seconds)
         else:
             duration_value = "Never"
-        self.last_connection_duration_label.setText("Last duration: {0}".format(duration_value))
+        self.last_connection_duration_label.setText(duration_value)
+        self.last_connection_duration_label.setToolTip("Last duration: " + duration_value)
 
     @staticmethod
     def __format_duration(total_seconds):
@@ -349,14 +354,9 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
     @pyqtSlot()
     def __update_duration(self):
         total_seconds = self.__elapsed_timer.elapsed() // 1000
-        self.connection_duration_label.setText("Duration: {0}".format(self.__format_duration(total_seconds)))
-
-    @pyqtSlot()
-    def reset_stats(self):
-        self.__settings.remove(self.__settings_group)
-        self.__settings.sync()
-        self.last_connection_label.setText("Last connection: Never")
-        self.last_connection_duration_label.setText("Last duration: Never")
+        duration = self.__format_duration(total_seconds)
+        self.connection_duration_label.setText(duration)
+        self.connection_duration_label.setToolTip("Current duration: " + duration)
 
     def stop(self):
         self.__duration_timer.stop()

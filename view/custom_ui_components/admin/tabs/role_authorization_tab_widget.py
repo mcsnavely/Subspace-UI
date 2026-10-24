@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from PyQt5 import QtCore, QtGui, QtWidgets
+from utils.color_scheme import status_color
 
 
 class RoleAuthorizationTab(QtWidgets.QWidget):
@@ -93,7 +94,7 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         for column, field in enumerate(self.FIELDS):
             item = self.table_widget.item(row, column)
             changed = original is None or item.text() != original[field]
-            item.setForeground(QtGui.QBrush(QtGui.QColor("yellow")) if changed else QtGui.QBrush())
+            item.setForeground(QtGui.QBrush(status_color("attention")) if changed else QtGui.QBrush())
         del blocker
 
     def sort_rows(self):

@@ -43,7 +43,7 @@ class AccessRequestView(BaseView):
         self.reset_button.clicked.connect(self.reset)
 
         session.registration_form_model.registration_status_changed.connect(self.received_response)
-        self.setMinimumSize(1024, 200)
+        self.setMinimumSize(200, 200)
 
     def registration_form_received(self):
         session = SessionFactory.instance().get_session(self._session_id)

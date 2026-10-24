@@ -23,25 +23,63 @@ class FieldViewTab(QtWidgets.QWidget):
     def __init__(self, tab_widget):
         super().__init__()
         self.is_accepting_user_input = False
-        self.setObjectName("raw_tab")
+        self.setObjectName("fields_tab")
         self._decode = True
         self._wrapped_message = None
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self)
+        layout.addWidget(splitter)
 
         fields_table = QtWidgets.QTableWidget(self)
         self.fields_table = fields_table
         fields_table.setWordWrap(True)
         fields_table.setSortingEnabled(True)
-        fields_table.setGeometry(QtCore.QRect(5, 5, 900, 700))
+        fields_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        fields_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        fields_table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        fields_table.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollPerPixel)
+        fields_table.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollPerPixel)
         fields_table.setColumnCount(2)
         fields_table.setHorizontalHeaderLabels(["Name", "Value"])
         fields_table.setRowCount(0)
+        fields_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        fields_table.horizontalHeader().setStretchLastSection(True)
+        fields_table.verticalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        fields_table.horizontalHeader().sectionResized.connect(self.resize_field_rows)
+        fields_table.currentCellChanged.connect(self.show_field_value)
+        splitter.addWidget(fields_table)
+
+        detail = QtWidgets.QWidget()
+        detail_layout = QtWidgets.QVBoxLayout(detail)
+        detail_layout.setContentsMargins(0, 0, 0, 0)
+        self.field_label = QtWidgets.QLabel("Select a field to view its full value")
+        self.field_label.setTextFormat(QtCore.Qt.PlainText)
+        detail_layout.addWidget(self.field_label)
+        self.field_value = QtWidgets.QPlainTextEdit()
+        self.field_value.setReadOnly(True)
+        self.field_value.setLineWrapMode(QtWidgets.QPlainTextEdit.WidgetWidth)
+        detail_layout.addWidget(self.field_value)
+        splitter.addWidget(detail)
+        splitter.setChildrenCollapsible(False)
+        splitter.setSizes([450, 200])
 
         tab_widget.addTab(self, "Fields")
+
+    def clear(self):
+        self._wrapped_message = None
+        self.fields_table.setRowCount(0)
+        self.field_value.clear()
+        self.field_label.setText("Select a field to view its full value")
 
     def try_parse_message(self, wrapped_message):
         if wrapped_message.raw_message is None:
             return
 
+        self.field_value.clear()
+        self.field_label.setText("Select a field to view its full value")
+        self.fields_table.setSortingEnabled(False)
+        self.fields_table.clearContents()
         if wrapped_message.parsed_message is None:
             self._wrapped_message = None
             self.fields_table.setRowCount(0)
@@ -51,7 +89,6 @@ class FieldViewTab(QtWidgets.QWidget):
             self.fields_table.setRowCount(len(msg_dict))
             row = 0
             for key, value in msg_dict.items():
-                self.fields_table.setRowHeight(row, 15)
                 self.fields_table.setItem(row, 0, QTableWidgetItem(str(key)))
 
                 try:
@@ -66,7 +103,27 @@ class FieldViewTab(QtWidgets.QWidget):
 
             self._wrapped_message = wrapped_message
 
-        self.fields_table.resizeColumnsToContents()
+        self.fields_table.setSortingEnabled(True)
+        self.fields_table.setColumnWidth(0, 180)
+        self.resize_field_rows()
+        if self.fields_table.rowCount():
+            self.fields_table.setCurrentCell(0, 1)
+            self.show_field_value()
+
+    def resize_field_rows(self, *_):
+        self.fields_table.resizeRowsToContents()
+        # Keep very large payloads from consuming the entire table; the detail pane has no content limit.
+        for row in range(self.fields_table.rowCount()):
+            if self.fields_table.rowHeight(row) > 180:
+                self.fields_table.setRowHeight(row, 180)
+
+    def show_field_value(self, *_):
+        row = self.fields_table.currentRow()
+        name = self.fields_table.item(row, 0)
+        value = self.fields_table.item(row, 1)
+        if name is not None and value is not None:
+            self.field_label.setText(name.text())
+            self.field_value.setPlainText(value.text())
 
     @property
     def decode_fields(self):
@@ -78,4 +135,3 @@ class FieldViewTab(QtWidgets.QWidget):
             self._decode = value
             if self._wrapped_message is not None:
                 self.try_parse_message(self._wrapped_message)
-

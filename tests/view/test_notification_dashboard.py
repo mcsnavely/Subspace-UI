@@ -2,6 +2,7 @@ import base64
 import json
 from time import sleep
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from PyQt5 import QtGui
 from PyQt5.QtTest import QSignalSpy
@@ -11,12 +12,31 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import NOTIFICATION_EVENT_2, NOTIFICATION_EVENT_3
 from utils.utilities import decode_and_parse
+from utils.color_scheme import status_color
 from view.custom_ui_components.notifications.notification_widget import NotificationsDash
 
-YELLOW = "#ffff00"
 
 
 class TestNotificationWidget(BaseServerTestWithUi):
+
+    def test_hidden_dashboard_does_not_mark_notifications_read(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("notification_controller")
+        mark = Mock()
+        monkeypatch.setattr(controller, "mark_notification", mark)
+        monkeypatch.setattr(controller, "request_notifications", Mock())
+        dash = NotificationsDash(session.id, controller)
+        qtbot.addWidget(dash)
+        session.notification_model.contents = [
+            SimpleNamespace(id=1, subject="Unread", unread=True, message="Notification body")]
+        dash.notification_change()
+        assert not dash.isVisible()
+        mark.assert_not_called()
+
+        dash.show()
+        qt_api.QtWidgets.QApplication.processEvents()
+        mark.assert_called_once_with(session.id, 1, session.user_id, False)
+        assert dash.text_area.toPlainText() == "Notification body"
 
     def test_chat_invitation_exposes_join_and_ignore_actions(self, qtbot, context):
         session = context.get_local_session()
@@ -43,12 +63,12 @@ class TestNotificationWidget(BaseServerTestWithUi):
         assert dash.ignore_chat_invite_button.isVisible()
         qtbot.mouseClick(dash.join_chat_room_button, qt_api.QtCore.Qt.LeftButton)
         assert len(join_spy) == 1
-        assert join_spy[0] == [session.id, "General", "15"]
+        assert join_spy[0] == [session.id, "12", "15"]
 
         dash.enable_chat_invite_actions()
         qtbot.mouseClick(dash.ignore_chat_invite_button, qt_api.QtCore.Qt.LeftButton)
         assert len(ignore_spy) == 1
-        assert ignore_spy[0] == [session.id, "General", "15"]
+        assert ignore_spy[0] == [session.id, "12", "15"]
 
     @staticmethod
     def wait_for_notif_list_count(qtbot, widget, context, expected_count):
@@ -64,10 +84,10 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
 
         sleep(1)
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 3)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list,
                                               ["* Test Subject", "* Request for Access", "* Request for Access"])
@@ -85,8 +105,8 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 3)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list,
                                               ["* Test Subject", "* Request for Access", "* Request for Access"])
@@ -126,9 +146,9 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
 
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Request for Access"])
 
@@ -158,9 +178,9 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
 
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Request for Access"])
 
@@ -186,9 +206,9 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
 
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Request for Access"])
 
@@ -217,9 +237,9 @@ class TestNotificationWidget(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_3, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_button.palette().color(QtGui.QPalette.ButtonText).name() == YELLOW)  # yellow
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
 
-        qtbot.mouseClick(widget.notification_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         TestNotificationWidget.wait_for_notif_list_count(qtbot, widget, context, 2)
         TestNotificationWidget.verify_listbox(widget.notif_window.notif_list, ["Test Subject", "* Request for Access"])
 

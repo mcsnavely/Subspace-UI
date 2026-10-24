@@ -6,6 +6,7 @@ import pytest
 from PyQt5 import QtCore
 
 from controller.client_controller import ClientController
+from utils.color_scheme import status_color
 from view.custom_ui_components.remote_client.views.user_list_view import UserListView
 
 
@@ -48,9 +49,9 @@ def test_user_list_request_and_online_styling(user_list):
     assert [table.item(0, column).text() for column in range(3)] == [
         "Online User", "2026-10-17T13:00:00Z", "127.0.0.1:700"]
     assert table.item(0, 0).font().bold()
-    assert table.item(0, 0).foreground().color() == QtCore.Qt.yellow
+    assert table.item(0, 0).foreground().color() == status_color("attention")
     assert not table.item(1, 0).font().bold()
-    assert table.item(1, 0).foreground().color() != QtCore.Qt.yellow
+    assert table.item(1, 0).foreground().color() != status_color("attention")
     assert table.item(1, 1).text() == "2026-10-16T12:00:00Z"
     assert table.item(1, 2).text() == "192.0.2.2"
     assert table.item(2, 1).text() == "Never"
@@ -62,7 +63,7 @@ def test_user_list_request_and_online_styling(user_list):
     ]))
     assert table.rowCount() == 1
     assert not table.item(0, 0).font().bold()
-    assert table.item(0, 0).foreground().color() != QtCore.Qt.yellow
+    assert table.item(0, 0).foreground().color() != status_color("attention")
 
 
 def test_user_list_empty_and_session_isolation(user_list):

@@ -77,14 +77,14 @@ class ChatController(QObject):
         if not invitee_user_ids:
             raise ValueError("Select at least one user to invite")
         self.__send(session_id, "INVITE_TO_ROOM", {
-            "roomKey": room_key,
+            **self.__room_identity(room_key),
             "fromUserId": self.__user_id_for(session_id),
             "inviteeUserIds": [int(user_id) for user_id in invitee_user_ids],
         })
 
     def send_message(self, session_id: str, room_key: str, message: str) -> None:
         self.__send(session_id, "SEND_MESSAGE", {
-            "roomKey": room_key,
+            **self.__room_identity(room_key),
             "fromUserId": self.__user_id_for(session_id),
             "message": message,
         })
@@ -94,7 +94,7 @@ class ChatController(QObject):
 
     def get_messages(self, session_id: str, room_key: str, since_epoch_ms: int) -> None:
         self.__send(session_id, "GET_MESSAGES", {
-            "roomKey": room_key,
+            **self.__room_identity(room_key),
             "fromUserId": self.__user_id_for(session_id),
             "sinceEpochMs": int(since_epoch_ms),
         })
@@ -104,13 +104,14 @@ class ChatController(QObject):
 
     def __send_room_action(self, session_id: str, action: str, room_key: str) -> None:
         self.__send(session_id, action, {
-            "roomKey": room_key,
+            **self.__room_identity(room_key),
             "fromUserId": self.__user_id_for(session_id),
         })
 
     def __send(self, session_id: str, action: str, payload: dict) -> None:
         request_id = str(uuid4())
-        self.__pending_requests[request_id] = (session_id, action, payload.get("roomKey", ""))
+        self.__pending_requests[request_id] = (
+            session_id, action, str(payload.get("roomId", payload.get("roomKey", ""))))
         try:
             self.__chat_service.send_action(session_id, request_id, action, payload)
         except (OSError, RuntimeError, ValueError):
@@ -146,6 +147,13 @@ class ChatController(QObject):
             elif action == "GET_ROOM_MEMBERS":
                 session.chat_model.set_members_for_room(room_key, payload if isinstance(payload, list) else [])
             elif action in {"START_ROOM", "JOIN_ROOM", "LEAVE_ROOM", "DELETE_ROOM"}:
+                if action == "START_ROOM":
+                    if not isinstance(payload, dict) or not payload.get("id"):
+                        self.action_completed.emit(
+                            session_id, requested_action, room_key, "BAD_RESPONSE",
+                            "Server did not return the new room ID. Update the server and refresh rooms.")
+                        return
+                    room_key = str(payload["id"])
                 self.refresh_rooms(session_id)
             elif action == "SEND_MESSAGE":
                 self.get_room_messages(session_id, room_key)
@@ -179,3 +187,13 @@ class ChatController(QObject):
         if session is None:
             raise RuntimeError("Cannot send chat request for an inactive session")
         return self.__user_id(session)
+
+    @staticmethod
+    def __room_identity(room_key: str) -> dict:
+        try:
+            room_id = int(room_key)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Select a room or enter its numeric Room ID, not its name") from error
+        if room_id <= 0:
+            raise ValueError("Room ID must be a positive number")
+        return {"roomId": room_id}

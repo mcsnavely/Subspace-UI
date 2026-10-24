@@ -3,11 +3,12 @@ from typing import Callable
 
 from PyQt5 import QtWidgets
 from PyQt5.QtWidgets import QHBoxLayout, QWidget
+from utils.color_scheme import status_color
 
 
 class ButtonBar(QtWidgets.QWidget):
 
-    def __init__(self, enabled: bool, *button_labels: str) -> None:
+    def __init__(self, enabled: bool, *button_labels: str, columns: int = 0) -> None:
         super().__init__()
         self.buttons: typing.Dict[str, QtWidgets.QPushButton] = {}
         self.__highlighted_button = None
@@ -16,9 +17,12 @@ class ButtonBar(QtWidgets.QWidget):
         for label in button_labels:
             self.buttons[label] = ButtonBar.__create_button(self, label, enabled)
 
-        self.setLayout(QHBoxLayout())
-        for label, button in self.buttons.items():
-            self.layout().addWidget(button)
+        self.setLayout(QtWidgets.QGridLayout() if columns else QHBoxLayout())
+        for index, button in enumerate(self.buttons.values()):
+            if columns:
+                self.layout().addWidget(button, index // columns, index % columns)
+            else:
+                self.layout().addWidget(button)
 
     @staticmethod
     def __create_button(parent: QWidget | None, text: str, enabled: bool) -> QtWidgets.QPushButton:
@@ -39,7 +43,8 @@ class ButtonBar(QtWidgets.QWidget):
             if label == button_label:
                 colors = "background-color: palette(highlight); color: palette(highlighted-text);"
             if label == "Notifications" and self.__notification_unread:
-                colors += "color: yellow;"
+                role = "attention_selected" if label == button_label else "attention"
+                colors += "color: {};".format(status_color(role).name())
             button.setStyleSheet("QPushButton{" + colors + "}" if colors else "")
 
     def set_notification_unread(self, unread: bool) -> None:

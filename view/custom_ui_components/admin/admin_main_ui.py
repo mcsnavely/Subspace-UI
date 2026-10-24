@@ -18,13 +18,20 @@ class UiAdminWindow(QWidget):
 
         self.setObjectName("AdminWindow")
         self.setWindowTitle("Admin")
-        self.resize(989, 1124)
+        self.resize(640, 650)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
 
         self.centralwidget = QtWidgets.QWidget(self)
         self.centralwidget.setObjectName("centralwidget")
+        layout.addWidget(self.centralwidget)
+        content_layout = QtWidgets.QVBoxLayout(self.centralwidget)
+        content_layout.setContentsMargins(0, 0, 0, 0)
 
         self.tab_widget = QtWidgets.QTabWidget(self.centralwidget)
-        self.tab_widget.setGeometry(QtCore.QRect(10, 20, 971, 1071))
+        content_layout.addWidget(self.tab_widget)
+        self.tab_widget.setUsesScrollButtons(True)
+        self.tab_widget.setElideMode(QtCore.Qt.ElideRight)
         self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
         self.tab_widget.setTabPosition(QtWidgets.QTabWidget.North)
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)

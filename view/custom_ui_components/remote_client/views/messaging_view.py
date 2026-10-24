@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QCheckBox, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit, QWidget
+from PyQt5.QtWidgets import QCheckBox, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit, QWidget, QSplitter, QToolButton, QGridLayout
 from PyQt5.QtCore import pyqtSlot, Qt
 
 from controller.client_controller import ClientController
@@ -38,51 +38,99 @@ class MessagingView(BaseView):
         session.users_model.user_model_changed.connect(self.recipient_users_changed)
 
         main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(4, 4, 4, 4)
+        main_layout.setSpacing(4)
         self.setLayout(main_layout)
 
-        top_row_layout = QHBoxLayout()
-        main_layout.addLayout(top_row_layout)
+        self.navigation_toggle = QToolButton(self)
+        self.navigation_toggle.setText("Topics / Threads / Messages")
+        self.navigation_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.navigation_toggle.setArrowType(Qt.DownArrow)
+        self.navigation_toggle.setToolTip("Collapse message navigation")
+        self.navigation_toggle.setAccessibleName("Collapse message navigation")
+        self.navigation_toggle.clicked.connect(self.toggle_navigation)
+        main_layout.addWidget(self.navigation_toggle)
 
-        topics_label = QLabel("Discussion Topics")
+        self.content_splitter = QSplitter(Qt.Vertical, self)
+        self.navigation_splitter = QSplitter(Qt.Horizontal, self.content_splitter)
+        self.thread_messages_splitter = QSplitter(Qt.Vertical)
+        for splitter in (self.content_splitter, self.navigation_splitter, self.thread_messages_splitter):
+            splitter.setChildrenCollapsible(False)
+            splitter.setHandleWidth(5)
+        main_layout.addWidget(self.content_splitter, 1)
+        self.topics_panel = QWidget()
+        self.navigation_splitter.addWidget(self.topics_panel)
+        self.navigation_splitter.addWidget(self.thread_messages_splitter)
 
-        new_topic_button = QPushButton("New Topic")
+        topics_label = QLabel("Topics")
+
+        new_topic_button = QPushButton("New")
+        new_topic_button.setToolTip("New topic")
+        new_topic_button.setAccessibleName("New topic")
         new_topic_button.clicked.connect(self.add_topic_dialog.show)
-        self.edit_topic_button = QPushButton("Edit Topic")
+        self.edit_topic_button = QPushButton("Edit")
+        self.edit_topic_button.setToolTip("Edit selected topic")
+        self.edit_topic_button.setAccessibleName("Edit topic")
         self.edit_topic_button.setEnabled(False)
         self.edit_topic_button.clicked.connect(self.open_edit_topic_dialog)
-        self.remove_topic_button = QPushButton("Remove Topic")
+        self.remove_topic_button = QPushButton("Remove")
+        self.remove_topic_button.setToolTip("Remove selected topic")
+        self.remove_topic_button.setAccessibleName("Remove topic")
         self.remove_topic_button.setEnabled(False)
         self.remove_topic_button.clicked.connect(self.remove_topic)
         topics_button_layout = QHBoxLayout()
+        topics_button_layout.setSpacing(3)
         topics_button_layout.addWidget(new_topic_button)
         topics_button_layout.addWidget(self.edit_topic_button)
         topics_button_layout.addWidget(self.remove_topic_button)
 
-        discussion_vlayout = QVBoxLayout()
+        discussion_vlayout = QVBoxLayout(self.topics_panel)
+        discussion_vlayout.setContentsMargins(0, 0, 0, 0)
+        discussion_vlayout.setSpacing(3)
         discussion_vlayout.addWidget(topics_label)
         discussion_vlayout.addWidget(self.topics_list)
         discussion_vlayout.addLayout(topics_button_layout)
-        top_row_layout.addLayout(discussion_vlayout)
 
-        threads_vlayout = QVBoxLayout()
+        self.threads_panel = QWidget()
+        threads_vlayout = QVBoxLayout(self.threads_panel)
+        threads_vlayout.setContentsMargins(0, 0, 0, 0)
+        threads_vlayout.setSpacing(3)
         threads_vlayout.addWidget(QLabel("Threads"))
         self.threads_tree = QTreeWidget(self)
         self.threads_tree.setHeaderHidden(True)
+        self.threads_tree.setUniformRowHeights(True)
+        self.threads_tree.setIndentation(12)
+        self.threads_tree.setTextElideMode(Qt.ElideRight)
         self.threads_tree.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.threads_tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.threads_tree.itemSelectionChanged.connect(self.thread_selection_changed)
         threads_vlayout.addWidget(self.threads_tree)
-        threads_vlayout.addWidget(QLabel("Messages"))
+        self.messages_panel = QWidget()
+        messages_layout = QVBoxLayout(self.messages_panel)
+        messages_layout.setContentsMargins(0, 0, 0, 0)
+        messages_layout.setSpacing(3)
+        messages_layout.addWidget(QLabel("Messages"))
         self.messages_list = QListWidget(self)
         self.messages_list.setSelectionMode(QListWidget.SingleSelection)
         self.messages_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.messages_list.itemSelectionChanged.connect(self.message_selection_changed)
-        threads_vlayout.addWidget(self.messages_list)
-        top_row_layout.addLayout(threads_vlayout)
+        messages_layout.addWidget(self.messages_list)
+        self.thread_messages_splitter.addWidget(self.threads_panel)
+        self.thread_messages_splitter.addWidget(self.messages_panel)
+        for listing in (self.topics_list, self.threads_tree, self.messages_list):
+            listing.setMinimumSize(100, 40)
+            listing.setTextElideMode(Qt.ElideRight)
+        self.topics_list.setUniformItemSizes(True)
+        self.messages_list.setUniformItemSizes(True)
 
-        bottom_row_layout = QVBoxLayout()
-        message_content_button_row = QHBoxLayout()
+        self.reader_panel = QWidget()
+        self.content_splitter.addWidget(self.reader_panel)
+        bottom_row_layout = QVBoxLayout(self.reader_panel)
+        bottom_row_layout.setContentsMargins(0, 0, 0, 0)
+        bottom_row_layout.setSpacing(4)
+        message_content_button_row = QGridLayout()
+        message_content_button_row.setSpacing(3)
 
         message_content = QTextEdit(self)
         self.message_author_row = QWidget(self)
@@ -112,7 +160,7 @@ class MessagingView(BaseView):
         self.message_private.clicked.connect(
             lambda: self.message_private.setChecked(self._is_private(self._selected_message())))
         self.message_content = message_content
-        message_content.setMinimumHeight(300)
+        message_content.setMinimumHeight(96)
         message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -137,10 +185,10 @@ class MessagingView(BaseView):
         self.delete_message_button = self.remove_message_button
         self._pending_delete_index = None
 
-        message_content_button_row.addWidget(self.new_message_button)
-        message_content_button_row.addWidget(self.reply_message_button)
-        message_content_button_row.addWidget(self.edit_message_button)
-        message_content_button_row.addWidget(self.remove_message_button)
+        message_content_button_row.addWidget(self.new_message_button, 0, 0)
+        message_content_button_row.addWidget(self.reply_message_button, 0, 1)
+        message_content_button_row.addWidget(self.edit_message_button, 1, 0)
+        message_content_button_row.addWidget(self.remove_message_button, 1, 1)
 
         bottom_row_layout.addWidget(self.message_author_row)
         bottom_row_layout.addWidget(self.message_recipients_row)
@@ -150,10 +198,23 @@ class MessagingView(BaseView):
         title_row_layout.addWidget(self.message_title)
         title_row_layout.addWidget(self.message_private)
         bottom_row_layout.addWidget(self.message_title_row)
-        bottom_row_layout.addWidget(message_content)
+        bottom_row_layout.addWidget(message_content, 1)
         bottom_row_layout.addLayout(message_content_button_row)
 
-        main_layout.addLayout(bottom_row_layout)
+        self.navigation_splitter.setSizes([180, 260])
+        self.thread_messages_splitter.setSizes([80, 80])
+        self.content_splitter.setSizes([180, 280])
+        self.content_splitter.setStretchFactor(0, 1)
+        self.content_splitter.setStretchFactor(1, 2)
+
+    @pyqtSlot()
+    def toggle_navigation(self):
+        show = self.navigation_splitter.isHidden()
+        self.navigation_splitter.setVisible(show)
+        self.navigation_toggle.setArrowType(Qt.DownArrow if show else Qt.RightArrow)
+        action = "Collapse message navigation" if show else "Expand message navigation"
+        self.navigation_toggle.setToolTip(action)
+        self.navigation_toggle.setAccessibleName(action)
 
     @pyqtSlot()
     def topics_changed(self):
@@ -161,6 +222,7 @@ class MessagingView(BaseView):
         topics = sorted(self.session.topics_model.contents, key=lambda topic: topic.name.casefold())
         for topic in topics:
             item = QListWidgetItem(topic.name)
+            item.setToolTip(topic.name)
             item.setData(Qt.UserRole, topic.id)
             self.topics_list.addItem(item)
         self.topic_selection_changed()
@@ -201,6 +263,7 @@ class MessagingView(BaseView):
         target_tree_item = None
         for thread_name, messages in thread_messages.items():
             item = QTreeWidgetItem([thread_name])
+            item.setToolTip(0, thread_name)
             item.setData(0, Qt.UserRole, messages)
             self.threads_tree.addTopLevelItem(item)
             if current_thread_name is not None and thread_name == current_thread_name:
@@ -246,6 +309,7 @@ class MessagingView(BaseView):
             return
         for message in selected_items[0].data(0, Qt.UserRole) or []:
             item = QListWidgetItem(message.get("title", ""))
+            item.setToolTip(message.get("title", ""))
             item.setData(Qt.UserRole, message)
             self.messages_list.addItem(item)
         if self.messages_list.count() > 0:

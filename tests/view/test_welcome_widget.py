@@ -19,11 +19,11 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 
         # create server and login
         TestWelcomeWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
         widget.skip_network_timer = True
 
         # open the client dialog widget
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        widget.client_on_click()
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
 
         # send remote server llist response from server to client
@@ -41,7 +41,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         assert widget.client_window.systems_list.count() == 3
 
         # click the "client" button to open the remote client dialog
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        widget.client_on_click()
         qApp.processEvents()
         assert widget.client_window.isVisible()
 
@@ -60,7 +60,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         assert remote_tab.button_bar_selected_name == "Welcome"
         assert remote_tab.welcome.isVisible()
         assert remote_tab.connection_status_banner.isVisible()
-        assert remote_tab.connection_status_banner.connection_duration_label.text() == "Duration: 00:00:00"
+        assert remote_tab.connection_status_banner.connection_duration_label.text() == "00:00:00"
 
     def test_welcome_show(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):

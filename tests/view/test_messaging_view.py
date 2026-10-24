@@ -63,9 +63,59 @@ def test_message_containers_support_overflow_and_body_is_taller(qtbot, monkeypat
     assert view.threads_tree.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
     assert view.messages_list.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
     assert view.messages_list.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
-    assert view.message_content.minimumHeight() >= 300
+    assert view.message_content.minimumHeight() == 96
     assert view.message_content.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
     assert view.message_content.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+
+
+@pytest.mark.parametrize("size", [(440, 520), (760, 700)])
+def test_navigation_resizes_and_collapses_without_losing_selection(qtbot, monkeypatch, size):
+    session = Mock()
+    session.user_id = "8"
+    session.users_model.contents = []
+    session.topics_model.contents = [Topic("General Chat", "42")]
+    session.messages_model.contents = [
+        {"id": 101, "title": "A message", "body": "Message body", "authorUserId": "8",
+         "thread": {"id": 7, "name": "A thread"}},
+    ]
+    monkeypatch.setattr(SessionFactory.instance(), "get_session", lambda _session_id: session)
+    controller = Mock()
+    view = MessagingView("session-1", Mock(), controller)
+    qtbot.addWidget(view)
+    view.resize(*size)
+    view.show()
+    view.topics_changed()
+    view.topics_list.setCurrentRow(0)
+    view.messages_changed()
+    qtbot.waitUntil(lambda: view.message_content.toPlainText() == "Message body")
+    assert (view.width(), view.height()) == size
+    for listing in (view.topics_list, view.threads_tree, view.messages_list):
+        assert listing.isVisible()
+        assert listing.height() >= 40
+        assert listing.width() >= 100
+    for splitter in (view.content_splitter, view.navigation_splitter, view.thread_messages_splitter):
+        before = splitter.sizes()
+        splitter.setSizes([before[0] + 15, before[1] - 15])
+        assert splitter.sizes() != before
+
+    navigation_sizes = view.navigation_splitter.sizes()
+    thread_sizes = view.thread_messages_splitter.sizes()
+    body_height = view.message_content.height()
+    requests = controller.get_messages_by_topic.call_count
+    qtbot.mouseClick(view.navigation_toggle, Qt.LeftButton)
+    qtbot.waitUntil(lambda: view.message_content.height() > body_height)
+    assert view.navigation_splitter.isHidden()
+    assert view.navigation_toggle.arrowType() == Qt.RightArrow
+    qtbot.mouseClick(view.navigation_toggle, Qt.LeftButton)
+    qtbot.waitUntil(lambda: view.navigation_splitter.isVisible())
+    qtbot.waitUntil(lambda: all(size > 0 for size in view.thread_messages_splitter.sizes()))
+    assert view.navigation_splitter.sizes() == navigation_sizes
+    assert view.thread_messages_splitter.sizes() == thread_sizes
+    assert view.topics_list.currentItem().data(Qt.UserRole) == "42"
+    assert view.threads_tree.currentItem().text(0) == "A thread"
+    assert view.messages_list.currentItem().data(Qt.UserRole)["id"] == 101
+    assert view.message_content.toPlainText() == "Message body"
+    assert controller.get_messages_by_topic.call_count == requests
 
 
 def test_remove_topic_uses_selected_topic_id(qtbot, monkeypatch):
@@ -889,7 +939,7 @@ def test_recipients_display_shows_selected_message_recipient_names(qtbot, monkey
     assert view.message_recipients.text() == "Alice, Bob"
     assert view.message_recipients.isReadOnly()
     assert not view.message_recipients_row.isHidden()
-    layout = view.layout().itemAt(1).layout()
+    layout = view.reader_panel.layout()
     assert layout.indexOf(view.message_recipients_row) < layout.indexOf(view.message_title_row)
 
 
@@ -906,7 +956,7 @@ def test_author_display_separates_sender_from_recipients(qtbot, monkeypatch):
     assert not view.message_author_row.isHidden()
     assert view.message_author_row.layout().itemAt(0).widget().text() == "From:"
     assert view.message_recipients.text() == "Bob, Alice"
-    layout = view.layout().itemAt(1).layout()
+    layout = view.reader_panel.layout()
     assert layout.indexOf(view.message_author_row) < layout.indexOf(view.message_recipients_row)
 
 
@@ -984,7 +1034,7 @@ def test_private_display_reflects_selected_message(qtbot, monkeypatch):
 
     assert view.message_private.isChecked()
     assert view.message_private.testAttribute(Qt.WA_TransparentForMouseEvents)
-    layout = view.layout().itemAt(1).layout()
+    layout = view.reader_panel.layout()
     assert layout.indexOf(view.message_recipients_row) < layout.indexOf(view.message_title_row)
 
     qtbot.mouseClick(view.message_private, Qt.LeftButton)

@@ -1,15 +1,87 @@
 import base64
 import json
+import os
+from unittest.mock import Mock
 
+import pytest
+
+from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
+from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 
 
 class TestAdminWindow(BaseServerTestWithUi):
+    def test_user_role_lists_are_compact_dynamic_and_scrollable(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {}
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UsersTab(tabs, controller)
+        tabs.resize(580, 760)
+        tabs.show()
+        qtbot.waitExposed(tabs)
+        assigned, available = tab.assigned_roles_list, tab.unassigned_roles_list
+        initial_height = available.height()
+        assert initial_height < 120
+        available.addItems([f"{index}: Role {index}" for index in range(4)])
+        qtbot.waitUntil(lambda: available.height() > initial_height)
+        expanded_height = available.height()
+        available.addItems([f"{index}: Role {index}" for index in range(4, 40)])
+        qtbot.waitUntil(lambda: available.verticalScrollBar().maximum() > 0)
+        assert available.height() == expanded_height
+        assert assigned.height() == expanded_height
+        assert expanded_height < 120
+        available.setCurrentRow(39)
+        tab.assign_role_button.click()
+        assert assigned.item(0).text() == "39: Role 39"
+        assert available.count() == 39
+        assigned.setCurrentRow(0)
+        tab.unassign_role_button.click()
+        assert assigned.count() == 0
+        assert available.count() == 40
+        width = available.width()
+        tabs.resize(780, 760)
+        qtbot.waitUntil(lambda: available.width() > width)
+        assert abs(assigned.width() - available.width()) <= 1
+        available.clear()
+        qtbot.waitUntil(lambda: available.height() == initial_height)
+
+    def test_user_password_hash_wraps_without_changing_submitted_value(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {}
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UsersTab(tabs, controller)
+        password_hash = "abcdef0123456789" * 8
+        tab.password_hash_label.setPlainText(password_hash)
+        tab.first_name_text.setPlainText("Test")
+        tab.last_name_text.setPlainText("User")
+        tabs.resize(580, 820)
+        tabs.show()
+        qtbot.waitExposed(tabs)
+        label = tab.password_hash_label
+        qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() > 1)
+        assert label.wordWrapMode() == QtGui.QTextOption.WrapAnywhere
+        assert label.toPlainText() == password_hash
+        assert label.isReadOnly()
+        assert label.height() < 70
+        assert label.horizontalScrollBar().maximum() == 0
+        scroll = tab.findChild(QtWidgets.QScrollArea)
+        assert scroll.horizontalScrollBar().maximum() == 0
+        narrow_rows = label.document().firstBlock().layout().lineCount()
+        tabs.resize(850, 820)
+        qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() < narrow_rows)
+        cursor = label.textCursor()
+        cursor.select(QtGui.QTextCursor.Document)
+        assert cursor.selectedText() == password_hash
+        tab.update_user()
+        assert controller.update_user.call_args.args[0].passwordHash == password_hash
+
     @staticmethod
     def check_plugin(id=None, name=None, version=None, key=None, description=None, row=0, table_widget=None):
         if id is not None:
@@ -34,7 +106,7 @@ class TestAdminWindow(BaseServerTestWithUi):
     def test_admin_show(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.connect_and_login(qtbot, main_window, widget, context)
 
-        qtbot.mouseClick(widget.admin_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        widget.admin_on_click()
         qtbot.waitExposed(widget.admin_window)
         assert widget.admin_window is not None
 
@@ -77,6 +149,82 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert "new description" in update_payload["properties"][1]["value"]
         assert "TRS-80" in update_payload["properties"][2]["value"]
         assert "bare root" in update_payload["properties"][3]["value"]
+
+    def test_large_image_save_waits_for_ack_and_retains_images_on_rejection(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.setup_server_and_login(
+            server_good_logon, qtbot, main_window, widget, context,
+            request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+        tab = widget.admin_window.tab_widget.currentWidget()
+        pixels = os.urandom(512 * 512 * 4)
+        image = QtGui.QImage(pixels, 512, 512, QtGui.QImage.Format_RGB32).copy()
+        pixmap = QtGui.QPixmap.fromImage(image)
+        tab.system_banner_view.ddi.set_image(pixmap)
+        tab.owner_avatar_view.ddi.set_image(pixmap)
+        encoded = tab.system_banner_view.image_to_base64()
+        assert len(encoded) > 500_000
+        controller = context.get_controller("admin_controller")
+        refreshed = Mock(wraps=controller.get_system_properties)
+        controller.get_system_properties = refreshed
+        tab.system_info_submit_button.click()
+        matcher = MessageMatcherBuilder(False).having("requestId", "upd_sys_prop_1").build()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 1)
+        message = json.loads(server_good_logon.get_received_messages(matcher=matcher)[0])
+        properties = json.loads(base64.b64decode(message["payload"]))["properties"]
+        assert {prop["name"]: prop["value"] for prop in properties} == {
+            "SystemBanner": encoded, "OwnerAvatar": encoded}
+        assert not tab.system_info_submit_button.isEnabled()
+        refreshed.assert_not_called()
+        server_good_logon.send_to_client(self.create_response_message(
+            request_id="upd_sys_prop_1", target_action="SET_PROPERTIES_BY_ID",
+            response_code="BAD_REQUEST", error_message="Upload rejected"))
+        qtbot.waitUntil(lambda: "Upload rejected" in tab.save_status.text())
+        assert tab.system_info_submit_button.isEnabled()
+        assert tab.system_banner_view.image_to_base64() == encoded
+        assert tab.owner_avatar_view.image_to_base64() == encoded
+        refreshed.assert_not_called()
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 2)
+        server_good_logon.send_to_client(self.create_response_message(
+            request_id="upd_sys_prop_1", target_action="SET_PROPERTIES_BY_ID", response_code="OK"))
+        qtbot.waitUntil(lambda: refreshed.call_count == 1)
+        assert tab.save_status.text() == "System properties saved."
+
+    @pytest.mark.parametrize("failure", ["socket", "encoding", "timeout"])
+    def test_image_save_failure_is_retryable(
+            self, qtbot, server_good_logon, widget, main_window, context, monkeypatch, failure):
+        self.setup_server_and_login(
+            server_good_logon, qtbot, main_window, widget, context,
+            request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+        tab = widget.admin_window.tab_widget.currentWidget()
+        tab.system_name_edit.setPlainText("Unsaved name")
+        controller = context.get_controller("admin_controller")
+        send = Mock(side_effect=OSError("Bad file descriptor")) if failure == "socket" else Mock(return_value=True)
+        monkeypatch.setattr(controller, "update_system_properties", send)
+        if failure == "encoding":
+            monkeypatch.setattr(tab.system_banner_view, "image_to_base64",
+                                Mock(side_effect=ValueError("Unable to encode PNG")))
+        tab.system_info_submit_button.click()
+        if failure == "timeout":
+            tab.save_timer.timeout.emit()
+        assert "Save failed:" in tab.save_status.text()
+        assert tab.system_info_submit_button.isEnabled()
+        assert tab.is_accepting_user_input
+        assert tab.system_name_edit.toPlainText() == "Unsaved name"
+
+    def test_unchanged_system_properties_remain_editable(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.setup_server_and_login(
+            server_good_logon, qtbot, main_window, widget, context,
+            request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+        tab = widget.admin_window.tab_widget.currentWidget()
+        tab.system_info_submit_button.click()
+        assert tab.save_status.text() == "No changes to save."
+        assert tab.system_info_submit_button.isEnabled()
+        assert tab.is_accepting_user_input
+        tab.system_name_edit.setPlainText("Next edit")
+        tab.system_info_submit_button.click()
+        assert tab.save_status.text() == "Saving..."
 
     def test_props_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -451,6 +599,12 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().first_name_text, "Ben")
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().last_name_text, "Dover")
 
+        user_tab = widget.admin_window.tab_widget.currentWidget()
+        initial_flags = {
+            "excludeFromLookup": user_tab.exclude_from_lookup_checkbox.isChecked(),
+            "blackListed": user_tab.black_listed_checkbox.isChecked(),
+            "banned": user_tab.banned_checkbox.isChecked(),
+        }
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().exclude_from_lookup_checkbox,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().black_listed_checkbox,
@@ -488,9 +642,8 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["ipAddress"] == ""
         assert payload_value["firstLogIn"] == ""
         assert payload_value["lastLogIn"] == ""
-        assert not payload_value["excludeFromLookup"]
-        assert payload_value["banned"]
-        assert payload_value["blackListed"]
+        for field, initial in initial_flags.items():
+            assert payload_value[field] == (not initial)
         assert payload_value["assignedRoleIds"][0] == "9"
 
     def test_users_modify_remove_role(self, qtbot, server_good_logon, widget, main_window, context):
@@ -926,4 +1079,3 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.wait(100)
 
         assert len(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list) == 0
-

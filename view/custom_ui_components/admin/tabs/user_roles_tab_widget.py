@@ -1,4 +1,4 @@
-from PyQt5 import QtWidgets, QtCore
+from PyQt5 import QtWidgets
 from PyQt5.QtCore import pyqtSlot
 
 from PyQt5.QtWidgets import QListWidgetItem
@@ -22,12 +22,10 @@ class UserRolesTab(QtWidgets.QWidget):
 
         role_selection_box = QtWidgets.QComboBox(self)
         self.role_selection_box = role_selection_box
-        role_selection_box.setGeometry(QtCore.QRect(20, 80, 461, 22))
         role_selection_box.setObjectName("role_selection_box")
         role_selection_box.currentIndexChanged.connect(self.role_selection_changed)
 
         horizontal_layout_widget_2 = QtWidgets.QWidget(self)
-        horizontal_layout_widget_2.setGeometry(QtCore.QRect(500, 70, 411, 41))
         horizontal_layout_widget_2.setObjectName("horizontalLayoutWidget_2")
 
         horizontal_layout_2 = QtWidgets.QHBoxLayout(horizontal_layout_widget_2)
@@ -56,178 +54,197 @@ class UserRolesTab(QtWidgets.QWidget):
         delete_role_button.clicked.connect(self.delete_role)
 
         role_group_box = QtWidgets.QGroupBox(self)
-        role_group_box.setGeometry(QtCore.QRect(20, 150, 921, 811))
         role_group_box.setObjectName("role_group_box")
         role_group_box.setTitle("Role")
 
         role_name_label = QtWidgets.QLabel(role_group_box)
-        role_name_label.setGeometry(QtCore.QRect(40, 50, 60, 16))
         role_name_label.setObjectName("role_name_label")
         role_name_label.setText("Name: ")
 
         role_enabled_label = QtWidgets.QLabel(role_group_box)
-        role_enabled_label.setGeometry(QtCore.QRect(40, 80, 60, 16))
         role_enabled_label.setObjectName("role_enabled_label")
         role_enabled_label.setText("Enabled: ")
 
         role_access_modifiers_label = QtWidgets.QLabel(role_group_box)
-        role_access_modifiers_label.setGeometry(QtCore.QRect(40, 170, 121, 16))
         role_access_modifiers_label.setObjectName("role_access_modifiers_label")
         role_access_modifiers_label.setText("Access Modifiers: ")
 
         date_created_label = QtWidgets.QLabel(role_group_box)
-        date_created_label.setGeometry(QtCore.QRect(40, 110, 91, 16))
         date_created_label.setObjectName("date_created_label")
         date_created_label.setText("Date Created:")
 
         role_enabled_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.role_enabled_checkbox = role_enabled_checkbox
-        role_enabled_checkbox.setGeometry(QtCore.QRect(180, 80, 31, 21))
         role_enabled_checkbox.setText("")
         role_enabled_checkbox.setObjectName("role_enabled_checkbox")
 
         role_name_text = QtWidgets.QPlainTextEdit(role_group_box)
         self.role_name_text = role_name_text
-        role_name_text.setGeometry(QtCore.QRect(180, 40, 441, 31))
         role_name_text.setObjectName("role_name_text")
 
         date_created_value_label = QtWidgets.QLabel(role_group_box)
         self.date_created_value_label = date_created_value_label
-        date_created_value_label.setGeometry(QtCore.QRect(180, 110, 231, 16))
         date_created_value_label.setObjectName("date_created_value_label")
         date_created_value_label.setText("Never")
 
         access_all_plugins_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.access_all_plugins_checkbox = access_all_plugins_checkbox
-        access_all_plugins_checkbox.setGeometry(QtCore.QRect(700, 200, 171, 21))
         access_all_plugins_checkbox.setObjectName("access_all_plugins_checkbox")
         access_all_plugins_checkbox.setText("Access All Plug-Ins")
 
         subscribe_feeds_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.subscribe_feeds_checkbox = subscribe_feeds_checkbox
-        subscribe_feeds_checkbox.setGeometry(QtCore.QRect(520, 220, 171, 21))
         subscribe_feeds_checkbox.setObjectName("subscribe_feeds_checkbox")
         subscribe_feeds_checkbox.setText("Feeds Subscribe")
 
         limit_daily_connections_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.limit_daily_connections_checkbox = limit_daily_connections_checkbox
-        limit_daily_connections_checkbox.setGeometry(QtCore.QRect(40, 390, 171, 21))
         limit_daily_connections_checkbox.setObjectName("limit_daily_connections_checkbox")
         limit_daily_connections_checkbox.setText("Limit Daily Connections")
 
         limit_connection_time_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.limit_connection_time_checkbox = limit_connection_time_checkbox
-        limit_connection_time_checkbox.setGeometry(QtCore.QRect(40, 350, 171, 21))
         limit_connection_time_checkbox.setObjectName("limit_connection_time_checkbox")
         limit_connection_time_checkbox.setText("Limit Connection Time")
 
         connect_remotely_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.connect_remotely_checkbox = connect_remotely_checkbox
-        connect_remotely_checkbox.setGeometry(QtCore.QRect(700, 220, 141, 21))
         connect_remotely_checkbox.setObjectName("connect_remotely_checkbox")
         connect_remotely_checkbox.setText("Connect Remotely")
 
         edit_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.edit_properties_checkbox = edit_properties_checkbox
-        edit_properties_checkbox.setGeometry(QtCore.QRect(220, 220, 191, 21))
         edit_properties_checkbox.setObjectName("edit_properties_checkbox")
         edit_properties_checkbox.setText("Edit Properties")
 
         user_lookup_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.user_lookup_checkbox = user_lookup_checkbox
-        user_lookup_checkbox.setGeometry(QtCore.QRect(520, 280, 141, 21))
         user_lookup_checkbox.setObjectName("user_lookup_checkbox")
         user_lookup_checkbox.setText("User Lookup")
 
         post_messages_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.post_messages_checkbox = post_messages_checkbox
-        post_messages_checkbox.setGeometry(QtCore.QRect(520, 260, 151, 21))
         post_messages_checkbox.setObjectName("post_messages_checkbox")
         post_messages_checkbox.setText("Post Messages")
 
         super_admin_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.super_admin_checkbox = super_admin_checkbox
-        super_admin_checkbox.setGeometry(QtCore.QRect(40, 200, 151, 21))
         super_admin_checkbox.setObjectName("super_admin_checkbox")
         super_admin_checkbox.setText("Is Super Admin")
 
         max_daily_connections_label = QtWidgets.QLabel(role_group_box)
-        max_daily_connections_label.setGeometry(QtCore.QRect(240, 390, 151, 16))
         max_daily_connections_label.setObjectName("max_daily_connections_label")
         max_daily_connections_label.setText("Max Daily Connections: ")
 
         time_per_connection_label = QtWidgets.QLabel(role_group_box)
-        time_per_connection_label.setGeometry(QtCore.QRect(240, 350, 181, 16))
         time_per_connection_label.setObjectName("time_per_connection_label")
         time_per_connection_label.setText("Time Limit Per Connection: ")
 
         minutes_per_connection_text = QtWidgets.QPlainTextEdit(role_group_box)
         self.minutes_per_connection_text = minutes_per_connection_text
-        minutes_per_connection_text.setGeometry(QtCore.QRect(430, 340, 101, 31))
         minutes_per_connection_text.setObjectName("minutes_per_connection_text")
 
         daily_connections_text = QtWidgets.QPlainTextEdit(role_group_box)
         self.daily_connections_text = daily_connections_text
-        daily_connections_text.setGeometry(QtCore.QRect(430, 380, 101, 31))
         daily_connections_text.setObjectName("daily_connections_text")
 
         accessible_plugins_list = QtWidgets.QListWidget(role_group_box)
         self.accessible_plugins_list = accessible_plugins_list
-        accessible_plugins_list.setGeometry(QtCore.QRect(40, 460, 341, 321))
         accessible_plugins_list.setObjectName("accessible_plugins_list")
 
         unaccessible_plugins_list = QtWidgets.QListWidget(role_group_box)
         self.unaccessible_plugins_list = unaccessible_plugins_list
-        unaccessible_plugins_list.setGeometry(QtCore.QRect(540, 460, 341, 321))
         unaccessible_plugins_list.setObjectName("unaccessible_plugins_list")
 
         access_plugin_add_button = ListItemMoverButton(role_group_box, self.unaccessible_plugins_list,
                                                        self.accessible_plugins_list)
         self.access_plugin_add_button = access_plugin_add_button
-        access_plugin_add_button.setGeometry(QtCore.QRect(400, 560, 119, 26))
         access_plugin_add_button.setObjectName("access_plugin_add_button")
         access_plugin_add_button.setText("<<")
 
         access_plugin_remove_button = ListItemMoverButton(role_group_box, self.accessible_plugins_list,
                                                           self.unaccessible_plugins_list)
         self.access_plugin_remove_button = access_plugin_remove_button
-        access_plugin_remove_button.setGeometry(QtCore.QRect(400, 590, 119, 26))
         access_plugin_remove_button.setObjectName("access_plugin_remove_button")
         access_plugin_remove_button.setText(">>")
 
         minutes_label = QtWidgets.QLabel(role_group_box)
-        minutes_label.setGeometry(QtCore.QRect(540, 350, 60, 16))
         minutes_label.setObjectName("minutes_label")
         minutes_label.setText("minutes")
 
-        line = QtWidgets.QFrame(role_group_box)
-        line.setGeometry(QtCore.QRect(420, 200, 20, 121))
-        line.setFrameShape(QtWidgets.QFrame.VLine)
-        line.setFrameShadow(QtWidgets.QFrame.Sunken)
-        line.setObjectName("line")
-
         accessible_plugins_label = QtWidgets.QLabel(role_group_box)
-        accessible_plugins_label.setGeometry(QtCore.QRect(40, 430, 141, 16))
         accessible_plugins_label.setObjectName("accessible_plugins_label")
         accessible_plugins_label.setText("Accessible Plug-Ins: ")
 
         view_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.view_properties_checkbox = view_properties_checkbox
-        view_properties_checkbox.setGeometry(QtCore.QRect(220, 200, 141, 21))
         view_properties_checkbox.setObjectName("view_properties_checkbox")
         view_properties_checkbox.setText("View Properties")
 
         view_messages_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.view_messages_checkbox = view_messages_checkbox
-        view_messages_checkbox.setGeometry(QtCore.QRect(520, 240, 141, 21))
         view_messages_checkbox.setObjectName("view_messages_checkbox")
         view_messages_checkbox.setText("View Messages")
 
         view_feeds_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.view_feeds_checkbox = view_feeds_checkbox
-        view_feeds_checkbox.setGeometry(QtCore.QRect(520, 200, 141, 21))
         view_feeds_checkbox.setObjectName("view_feeds_checkbox")
         view_feeds_checkbox.setText("View Feeds")
+
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(role_selection_box)
+        layout.addWidget(horizontal_layout_widget_2)
+        horizontal_layout_2.addStretch()
+        scroll = QtWidgets.QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setWidget(role_group_box)
+        layout.addWidget(scroll, 1)
+        group_layout = QtWidgets.QVBoxLayout(role_group_box)
+        form = QtWidgets.QFormLayout()
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form.addRow(role_name_label, role_name_text)
+        form.addRow(role_enabled_label, role_enabled_checkbox)
+        role_enabled_checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+        form.addRow(date_created_label, date_created_value_label)
+        role_name_text.setFixedHeight(36)
+        group_layout.addLayout(form)
+        group_layout.addWidget(role_access_modifiers_label)
+        permissions = QtWidgets.QGridLayout()
+        for index, checkbox in enumerate((
+                super_admin_checkbox, access_all_plugins_checkbox,
+                view_properties_checkbox, edit_properties_checkbox,
+                view_feeds_checkbox, subscribe_feeds_checkbox,
+                view_messages_checkbox, post_messages_checkbox,
+                user_lookup_checkbox, connect_remotely_checkbox)):
+            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+            permissions.addWidget(checkbox, index // 2, index % 2)
+        group_layout.addLayout(permissions)
+        limits = QtWidgets.QFormLayout()
+        for checkbox in (limit_connection_time_checkbox, limit_daily_connections_checkbox):
+            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+        limits.addRow(limit_connection_time_checkbox)
+        time_limit = QtWidgets.QHBoxLayout()
+        time_limit.addWidget(minutes_per_connection_text)
+        time_limit.addWidget(minutes_label)
+        limits.addRow(time_per_connection_label, time_limit)
+        limits.addRow(limit_daily_connections_checkbox)
+        limits.addRow(max_daily_connections_label, daily_connections_text)
+        for field in (minutes_per_connection_text, daily_connections_text):
+            field.setFixedHeight(36)
+        group_layout.addLayout(limits)
+        plugins = QtWidgets.QGridLayout()
+        plugins.addWidget(accessible_plugins_label, 0, 0)
+        plugins.addWidget(QtWidgets.QLabel("Available Plug-Ins:", role_group_box), 0, 2)
+        plugins.addWidget(accessible_plugins_list, 1, 0)
+        plugins.addWidget(unaccessible_plugins_list, 1, 2)
+        movers = QtWidgets.QVBoxLayout()
+        movers.addWidget(access_plugin_add_button)
+        movers.addWidget(access_plugin_remove_button)
+        plugins.addLayout(movers, 1, 1)
+        for plugin_list in (accessible_plugins_list, unaccessible_plugins_list):
+            plugin_list.setMinimumSize(100, 120)
+        group_layout.addLayout(plugins)
 
         self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
         self.__controller.get_roles()

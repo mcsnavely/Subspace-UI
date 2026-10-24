@@ -1,3 +1,5 @@
+import json
+
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.session.session_factory import SessionFactory
@@ -7,6 +9,23 @@ class NotificationService(BaseService):
 
     def __init__(self, network):
         super().__init__(network)
+
+    def send_notification(self, session_id, request_id, recipients, subject, message):
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot send a notification for an inactive session")
+        payload = json.dumps({
+            "id": 0, "fromUserId": int(session.user_id), "toUserId": recipients[0],
+            "additionalRecipients": recipients[1:], "subject": subject, "message": message, "unread": True})
+        session.network.send_bytes(MessageCreator.create_socket_message(
+            request_id, "NotificationComponent", "CREATE_NOTIFICATION", payload))
+
+    def request_recipients(self, session_id, request_id):
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot load recipients for an inactive session")
+        session.network.send_bytes(MessageCreator.create_socket_message(
+            request_id, "AdminComponent", "GET_ALL_USERS_WITH_STATUS", ""))
 
     def send_mark_notification(self, session_id: str, notif_id, to_user_id: str, unread: bool) -> None:
         if unread:
@@ -49,5 +68,4 @@ class NotificationService(BaseService):
             action = "REGISTRATION_REJECTED"
         form_message = MessageCreator.create_socket_message("submit_access_request", "AdminComponent", action, payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(form_message)
-
 

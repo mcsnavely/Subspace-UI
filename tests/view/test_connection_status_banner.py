@@ -1,9 +1,9 @@
-from PyQt5 import QtCore
+from PyQt5 import QtCore, QtWidgets
 
 from view.custom_ui_components.remote_client.remote_client_content_container import ConnectionStatusBanner
 
 
-def test_connection_status_banner_loads_and_resets_local_history(qtbot, tmp_path):
+def test_connection_status_banner_compact_history_without_reset(qtbot, tmp_path):
     settings = QtCore.QSettings(str(tmp_path / "connection-stats.ini"), QtCore.QSettings.IniFormat)
     settings_key = "connectionStats/addressBook-7/lastConnectionStartedAt"
     duration_key = "connectionStats/addressBook-7/lastConnectionDurationSeconds"
@@ -13,25 +13,26 @@ def test_connection_status_banner_loads_and_resets_local_history(qtbot, tmp_path
 
     banner = ConnectionStatusBanner("addressBook-7", settings=settings)
     qtbot.addWidget(banner)
+    banner.resize(320, banner.sizeHint().height())
     banner.show()
 
     assert banner.connection_start_label.text().startswith("Connected: ")
-    assert banner.connection_duration_label.text() == "Duration: 00:00:00"
-    assert banner.last_connection_label.text() == "Last connection: 2026-09-19 14:30:05"
-    assert banner.last_connection_duration_label.text() == "Last duration: 01:02:03"
-    assert banner.maximumHeight() < 80
+    assert banner.connection_duration_label.text() == "00:00:00"
+    assert banner.last_connection_label.text() == "Previous: 26-09-19 14:30"
+    assert banner.last_connection_label.toolTip() == "Last connection: 2026-09-19 14:30:05"
+    assert banner.last_connection_duration_label.text() == "01:02:03"
+    assert banner.height() <= 52
+    assert not banner.findChildren(QtWidgets.QPushButton)
+    assert banner.connection_start_label.y() == banner.connection_duration_label.y()
+    assert banner.last_connection_label.y() == banner.last_connection_duration_label.y()
+    assert banner.last_connection_label.y() > banner.connection_start_label.y()
     assert settings.value(settings_key, "", type=str) == previous_connection.toString(QtCore.Qt.ISODate)
 
     qtbot.waitUntil(
-        lambda: banner.connection_duration_label.text() == "Duration: 00:00:01",
+        lambda: banner.connection_duration_label.text() == "00:00:01",
         timeout=2500)
 
-    qtbot.mouseClick(banner.reset_button, QtCore.Qt.LeftButton)
-
-    assert banner.last_connection_label.text() == "Last connection: Never"
-    assert banner.last_connection_duration_label.text() == "Last duration: Never"
-    assert not settings.contains(settings_key)
-    assert not settings.contains(duration_key)
+    assert settings.value(duration_key, type=int) == 3723
 
 
 def test_connection_status_banner_saves_duration_when_stopped(qtbot, tmp_path):
@@ -41,7 +42,7 @@ def test_connection_status_banner_saves_duration_when_stopped(qtbot, tmp_path):
     banner = ConnectionStatusBanner("addressBook-8", settings=settings)
     qtbot.addWidget(banner)
 
-    qtbot.waitUntil(lambda: banner.connection_duration_label.text() == "Duration: 00:00:01", timeout=2500)
+    qtbot.waitUntil(lambda: banner.connection_duration_label.text() == "00:00:01", timeout=2500)
     banner.stop()
 
     assert settings.contains(timestamp_key)

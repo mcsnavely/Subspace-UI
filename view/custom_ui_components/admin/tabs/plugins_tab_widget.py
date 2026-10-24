@@ -21,7 +21,6 @@ class PluginsTab(QtWidgets.QWidget):
         plugins_table_widget.setSortingEnabled(True)
         plugins_table_widget.itemChanged.connect(self.plugin_cell_modified)
         plugins_table_widget.itemSelectionChanged.connect(self.plugin_item_selection_change)
-        plugins_table_widget.setGeometry(QtCore.QRect(15, 31, 921, 651))
         plugins_table_widget.setObjectName("plugins_table_widget")
         plugins_table_widget.setColumnCount(5)
         plugins_table_widget.setHorizontalHeaderLabels(["Id", "Name", "Version", "Key", "Description"])
@@ -29,18 +28,25 @@ class PluginsTab(QtWidgets.QWidget):
 
         plugin_add_button = QtWidgets.QPushButton(self)
         self.plugin_add_button = plugin_add_button
-        plugin_add_button.setGeometry(QtCore.QRect(10, 700, 81, 26))
         plugin_add_button.setObjectName("plugin_add_button")
         plugin_add_button.setText("Add")
         plugin_add_button.clicked.connect(self.add_plugin)
 
         plugin_delete_button = QtWidgets.QPushButton(self)
         self.plugin_delete_button = plugin_delete_button
-        plugin_delete_button.setGeometry(QtCore.QRect(97, 700, 81, 26))
         plugin_delete_button.setObjectName("plugin_delete_button")
         plugin_delete_button.setText("Delete")
         plugin_delete_button.setEnabled(False)
         plugin_delete_button.clicked.connect(self.delete_plugin)
+
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(plugins_table_widget, 1)
+        buttons = QtWidgets.QHBoxLayout()
+        buttons.addWidget(plugin_add_button)
+        buttons.addWidget(plugin_delete_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+        plugins_table_widget.horizontalHeader().setStretchLastSection(True)
 
         tab_widget.addTab(self, "Plug-ins")
 

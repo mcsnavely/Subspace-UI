@@ -35,8 +35,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.connection_error_dialog = None
         self.remote_connection_failed.connect(self.show_connection_error)
 
-        self.setMinimumSize(1390, 1000)
-        self.setMaximumSize(1390, 1000)
+        self.resize(760, 650)
         self.setWindowTitle("Remote Client")
 
         self.add_system_dialog = AddSystemDialog()
@@ -45,6 +44,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.update_system_dialog = None
 
         dash_layout = QHBoxLayout()
+        dash_layout.setContentsMargins(4, 4, 4, 4)
+        dash_layout.setSpacing(4)
         self.setLayout(dash_layout)
         self.systems_sidebar = QtWidgets.QWidget(self)
         self.systems_sidebar.setObjectName("systems_sidebar")
@@ -66,6 +67,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.systems_list = QListWidget()
         self.systems_list.setMinimumSize(100, 50)
         self.systems_list.setMaximumSize(200, 800)
+        self.systems_sidebar.setMaximumWidth(140)
         dash_sidebar_layout.addWidget(self.systems_list)
 
         self.connect_button = create_button(self.systems_sidebar, "Connect", True)
@@ -84,10 +86,14 @@ class RemoteClientWindow(QtWidgets.QWidget):
         dash_sidebar_layout.addWidget(self.update_system_button)
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
+        for button in (self.connect_button, self.add_system_button,
+                       self.delete_system_button, self.update_system_button):
+            button.setMinimumSize(110, 30)
+
         self.enable_system_related_buttons(False)
 
         self.tab_widget = QtWidgets.QTabWidget()
-        self.tab_widget.setGeometry(QtCore.QRect(10, 20, 971, 1071))
+        self.tab_widget.setUsesScrollButtons(True)
         self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
         self.tab_widget.setTabPosition(QtWidgets.QTabWidget.South)
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)

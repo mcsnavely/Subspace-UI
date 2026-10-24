@@ -1,5 +1,6 @@
 import select
 import struct
+import pytest
 from unittest import mock
 
 from controller.services.messaging.Protocol import Phase, Protocol
@@ -146,5 +147,81 @@ def test_send_all_releases_lock_when_socket_is_disconnected():
     server.close()
     client.close()
 
-    protocol.send_all(client, b"first")
-    protocol.send_all(client, b"second")  # would deadlock if the first call leaked the lock
+    with pytest.raises(OSError):
+        protocol.send_all(client, b"first")
+    with pytest.raises(OSError):
+        protocol.send_all(client, b"second")  # would deadlock if the first call leaked the lock
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_large_nonblocking_send_preserves_frames_under_backpressure(encrypted):
+    import socket
+    import threading
+    import time
+
+    sender = Protocol(use_encryption=encrypted)
+    receiver = Protocol(use_encryption=encrypted)
+    if encrypted:
+        sender._opts.shared_secret = receiver._opts.shared_secret = "0123456789abcdef"
+    client, server = _nonblocking_pair()
+    client.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+    server.setblocking(False)
+    payload = bytes(range(256)) * 8192
+    received, errors = [], []
+
+    def read():
+        try:
+            time.sleep(0.1)
+            for _ in range(2):
+                while not select.select([server], [], [], 1)[0]:
+                    pass
+                received.append(receiver.recv_all(server))
+        except Exception as error:
+            errors.append(error)
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        sender.send_all(client, payload)
+        sender.send_all(client, b"next frame")
+        reader.join(timeout=10)
+        assert not reader.is_alive()
+        assert not errors
+        assert received == [payload, b"next frame"]
+    finally:
+        client.close()
+        server.close()
+
+
+def test_send_resumes_after_partial_write_and_would_block(monkeypatch):
+    written = bytearray()
+    attempts = iter([2, BlockingIOError(), InterruptedError(), 3, 100])
+    sock = mock.Mock()
+
+    def send(data):
+        attempt = next(attempts)
+        if isinstance(attempt, Exception):
+            raise attempt
+        count = min(attempt, len(data))
+        written.extend(data[:count])
+        return count
+
+    sock.send.side_effect = send
+    monkeypatch.setattr(select, "select", lambda *args: ([], [sock], []))
+    Protocol().send_all(sock, b"payload")
+    assert written == struct.pack(">1I", 7) + b"payload"
+
+
+def test_send_timeout_closes_network_and_reports_failure(monkeypatch):
+    from controller.services.network_service import NetworkService
+    import controller.services.messaging.Protocol as protocol_module
+
+    monkeypatch.setattr(protocol_module, "PARTIAL_MESSAGE_TIMEOUT_SECONDS", -1)
+    network = NetworkService(Protocol())
+    network._socket = mock.Mock()
+    network._socket.send.side_effect = BlockingIOError()
+    network._ready = True
+    with pytest.raises(TimeoutError):
+        network.send_bytes(b"payload")
+    assert not network.is_ready()
+    network._socket.close.assert_called_once()

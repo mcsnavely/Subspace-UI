@@ -22,7 +22,10 @@ class WelcomeWidget(QtWidgets.QWidget):
         # content should be sent as HTML vv
         self.remote_content_window = QTextEdit(self)
         self.remote_content_window.setReadOnly(True)
-        self.remote_content_window.setMinimumSize(1100, 600)  # REMOTE CONTENT GOES IN NYAH!  Welcome stuff, that is.
+        self.remote_content_window.setMinimumSize(200, 120)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.remote_content_window)
 
         session = SessionFactory.instance().get_session(session_id)
         welcome_controller.register_session(session)
@@ -45,4 +48,3 @@ class WelcomeWidget(QtWidgets.QWidget):
 
     def showEvent(self, event):
         self.__welcome_controller.get_all_welcome_assets(self.__session_id)
-

@@ -1,3 +1,5 @@
+from weakref import WeakSet
+
 from PyQt5 import QtCore, QtWidgets
 
 
@@ -6,10 +8,12 @@ class WindowPlacementManager(QtCore.QObject):
     Remembers the placement of every top-level window and restores it the next time the window is shown.
     Installed once as an application-wide event filter so no individual window needs to opt in.  A saved
     placement that no longer fits on any connected screen (e.g. resolution changed, monitor removed) is
-    replaced by centering the window on the primary screen.
+    replaced by centering the window on the primary screen. Named splitters with rememberPosition enabled
+    also restore their saved divider positions when first shown.
     """
 
     SETTINGS_GROUP = "WindowPlacement"
+    SPLITTER_SETTINGS_GROUP = "SplitterPositions"
     __TRACKED_WINDOW_TYPES = (QtCore.Qt.Window, QtCore.Qt.Dialog)
 
     def __init__(self, app: QtWidgets.QApplication, settings: QtCore.QSettings = None):
@@ -17,10 +21,17 @@ class WindowPlacementManager(QtCore.QObject):
         self.__app = app
         self.__settings = settings or QtCore.QSettings("SubSpace", "SubSpace-UI")
         self.__stopped = False
+        self.__tracked_splitters = WeakSet()
         app.installEventFilter(self)
         app.aboutToQuit.connect(self.save_all_visible)
 
     def eventFilter(self, watched, event):
+        if (not self.__stopped and isinstance(watched, QtWidgets.QSplitter)
+                and watched.property("rememberPosition") and watched.objectName()
+                and event.type() == QtCore.QEvent.Show and watched not in self.__tracked_splitters):
+            self.__tracked_splitters.add(watched)
+            self.restore_splitter(watched)
+            watched.splitterMoved.connect(lambda _position, _index: self.save_splitter(watched))
         if not self.__stopped and isinstance(watched, QtWidgets.QWidget) and self.__is_tracked(watched):
             event_type = event.type()
             if event_type == QtCore.QEvent.Show and not event.spontaneous():
@@ -32,6 +43,26 @@ class WindowPlacementManager(QtCore.QObject):
                 if not event.spontaneous():
                     self.save(watched)
         return False
+
+    def __splitter_key(self, splitter):
+        return "{}/{}/{}".format(
+            self.SPLITTER_SETTINGS_GROUP, self.window_key(splitter.window()), splitter.objectName())
+
+    def save_splitter(self, splitter):
+        if self.__stopped:
+            return
+        self.__settings.setValue(self.__splitter_key(splitter), splitter.saveState())
+        self.__settings.sync()
+
+    def restore_splitter(self, splitter):
+        state = self.__settings.value(self.__splitter_key(splitter))
+        if state is None:
+            return False
+        if not isinstance(state, QtCore.QByteArray) or not splitter.restoreState(state):
+            print("Unable to restore splitter position for {}; using the default layout.".format(
+                splitter.objectName()))
+            return False
+        return True
 
     @staticmethod
     def window_key(window: QtWidgets.QWidget) -> str:

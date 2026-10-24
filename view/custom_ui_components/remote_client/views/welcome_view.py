@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QTextEdit
+from PyQt5.QtWidgets import QVBoxLayout
 
 from controller.client_controller import ClientController
 from controller.welcome_controller import WelcomeController
@@ -11,3 +11,6 @@ class WelcomeView(BaseView):
         super().__init__(session_id, client_controller)
 
         self.welcome_view = WelcomeWidget(session_id, welcome_controller, self)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.welcome_view)

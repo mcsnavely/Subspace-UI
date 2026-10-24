@@ -19,6 +19,7 @@ from utils.utilities import decode, decode_and_parse
 
 class AdminController(QObject):
     role_field_mappings_response = pyqtSignal(str, str, bool, object)
+    system_properties_save_completed = pyqtSignal(bool, str)
 
     def __init__(self, prop_service: PropertiesService):
         super().__init__()
@@ -74,7 +75,6 @@ class AdminController(QObject):
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "upd_sys_prop_1")
-            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_system_properties_when_updated)
@@ -241,7 +241,14 @@ class AdminController(QObject):
             .build()
 
     def get_system_properties_when_updated(self, resp):
-        self.get_system_properties()
+        response = json.loads(resp)
+        success = response.get("responseCode") == "OK"
+        error = "" if success else (
+            response.get("errorMessage") or decode(response.get("payload"))
+            or response.get("responseCode", "Request failed"))
+        self.system_properties_save_completed.emit(success, error)
+        if success:
+            self.get_system_properties()
 
     def get_system_properties(self):
         self.__prop_service.request_properties_by_group("system")

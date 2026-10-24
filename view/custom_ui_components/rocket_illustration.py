@@ -8,13 +8,14 @@ class RocketIllustrationWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(220, 320)
+        self.setFixedSize(55, 80)
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        painter.scale(self.width() / 220, self.height() / 320)
 
-        cx = self.width() / 2
+        cx = 110
 
         # exhaust flame
         flame = QPolygonF([

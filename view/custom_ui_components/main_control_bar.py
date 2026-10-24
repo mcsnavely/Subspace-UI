@@ -1,16 +1,18 @@
-from time import sleep
-
-from PyQt5 import QtCore, QtWidgets, QtGui
+from PyQt5 import QtCore, QtWidgets, QtGui, sip
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from controller.services.messaging.Protocol import ProtocolFramingError
 from utils.utilities import decode_and_parse
+from utils.color_scheme import status_color, dashboard_panel_color
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
 from view.custom_ui_components.notifications.notification_widget import NotificationsDash
 from view.custom_ui_components.remote_client.remote_client_widget import RemoteClientWindow
 from view.custom_ui_components.rocket_illustration import RocketIllustrationWidget
+from view.custom_ui_components.startup_progress import StartupProgress
+from view.custom_ui_components.dashboard_edges import DashboardEdges
+from view.custom_ui_components.dashboard_panel import DashboardPanel
 
 
 class UiMainWindow(QtCore.QObject):
@@ -37,73 +39,104 @@ class UiMainWindow(QtCore.QObject):
         self.message_viewer = None
 
         main_window.setObjectName("MainWindow")
-        main_window.setFixedSize(900, 360)
+        main_window.setMinimumSize(1100, 720)
+        available = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        main_window.resize(min(1440, available.width()), min(940, available.height()))
         main_window.setWindowOpacity(1.0)
-        main_window.setWindowTitle("Sub-Space")
+        main_window.setWindowTitle("Sub-Space Dashboard")
 
         self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
-        main_layout = QHBoxLayout()
+        main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(8, 8, 8, 8)
         self.centralwidget.setLayout(main_layout)
 
-        button_layout = QVBoxLayout()
-        button_layout.setAlignment(QtCore.Qt.AlignTop)
-        button_layout.setSpacing(4)
-        main_layout.addLayout(button_layout)
+        self.dashboard_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self.centralwidget)
+        self.overview_splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        self.workspace_splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        for name, splitter in (("dashboard_splitter", self.dashboard_splitter),
+                               ("overview_splitter", self.overview_splitter),
+                               ("workspace_splitter", self.workspace_splitter)):
+            splitter.setObjectName(name)
+            splitter.setProperty("rememberPosition", True)
+            splitter.setChildrenCollapsible(False)
+            splitter.setHandleWidth(6)
+            splitter.setStyleSheet("""
+                QSplitter#%s::handle { background: palette(dark); }
+                QSplitter#%s::handle:hover { background: palette(mid); }
+            """ % (name, name))
+        self.dashboard_splitter.addWidget(self.overview_splitter)
+        self.dashboard_splitter.addWidget(self.workspace_splitter)
+        dashboard_layout = QHBoxLayout()
+        dashboard_layout.setSpacing(3)
+        dashboard_layout.addWidget(self.dashboard_splitter, 1)
+        main_layout.addLayout(dashboard_layout, 1)
 
-        self.shutdown_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.shutdown_button)
-        self.shutdown_button.setObjectName("shutdown_button")
-        self.shutdown_button.clicked.connect(self.shutdown_on_click)
-        self.shutdown_button.setText("Shutdown")
+        self.main_panel = self.create_panel("Main / System Status", "main_panel")
+        self.notifications_panel = self.create_panel("Notifications", "notifications_panel")
+        self.client_panel = self.create_panel("Client", "client_panel")
+        self.admin_panel = self.create_panel("Admin", "admin_panel")
+        self.client_panel.setMinimumHeight(150)
+        self.admin_panel.setMinimumHeight(150)
+        self.overview_splitter.addWidget(self.main_panel)
+        self.overview_splitter.addWidget(self.notifications_panel)
+        self.workspace_splitter.addWidget(self.client_panel)
+        self.workspace_splitter.addWidget(self.admin_panel)
+        self.overview_splitter.setSizes([480, 920])
+        self.workspace_splitter.setSizes([700, 700])
+        self.dashboard_splitter.setSizes([250, 650])
+        self.dashboard_edges = DashboardEdges(
+            dashboard_layout, self.dashboard_splitter,
+            (self.overview_splitter, self.workspace_splitter),
+            (self.main_panel, self.notifications_panel, self.client_panel, self.admin_panel))
 
-        self.connect_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.connect_button)
-        self.connect_button.setObjectName("connect_button")
-        self.connect_button.clicked.connect(self.connect_on_click)
-        self.connect_button.setText("Connect")
+        controls_layout = QHBoxLayout()
+        self.main_panel.layout().addLayout(controls_layout)
 
-        self.client_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.client_button)
-        self.client_button.setObjectName("client_button")
-        self.client_button.clicked.connect(self.client_on_click)
-        self.client_button.setText("Client")
-
-        self.admin_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.admin_button)
-        self.admin_button.setObjectName("admin_button")
-        self.admin_button.clicked.connect(self.admin_on_click)
-        self.admin_button.setText("Admin")
-
-        self.notification_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.notification_button)
-        self.notification_button.setObjectName("notification_button")
-        self.notification_button.clicked.connect(self.notif_on_click)
-        self.notification_button.setText("Notifications")
+        notification_header = QHBoxLayout()
+        self.notification_indicator = QtWidgets.QLabel(self.notifications_panel)
+        notification_header.addWidget(self.notification_indicator)
+        notification_header.addStretch()
+        self.refresh_notifications_button = QtWidgets.QPushButton("Refresh", self.notifications_panel)
+        self.refresh_notifications_button.setObjectName("refresh_notifications_button")
+        self.refresh_notifications_button.clicked.connect(self.notif_on_click)
+        notification_header.addWidget(self.refresh_notifications_button)
+        self.notifications_panel.layout().addLayout(notification_header)
         self.__notification_default_color = None
 
-        self.notif_window = NotificationsDash(self.__session.id, self.__notif_controller)
+        self.notif_window = NotificationsDash(
+            self.__session.id, self.__notif_controller, self.notifications_panel)
+        self.notifications_panel.layout().addWidget(self.notif_window)
+        self.notif_window.notif_list.itemClicked.connect(self.clear_notification_indicator)
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
-        button_layout.addWidget(self.messages_button)
+        controls_layout.addWidget(self.messages_button)
+        controls_layout.addStretch()
         self.messages_button.setText("Network Messages")
+        self.messages_button.setFixedSize(self.messages_button.sizeHint())
         self.messages_button.clicked.connect(self.messages_on_click)
 
         content_layout = QVBoxLayout()
         content_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addLayout(content_layout, 1)
+        self.main_panel.layout().addLayout(content_layout, 1)
 
-        self.system_status_panel = QtWidgets.QGroupBox("System Status", self.centralwidget)
+        self.system_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.system_status_panel.setObjectName("system_status_panel")
         self.system_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
-        status_layout = QtWidgets.QFormLayout(self.system_status_panel)
+        status_layout = QtWidgets.QGridLayout(self.system_status_panel)
         status_layout.setContentsMargins(8, 6, 8, 6)
         self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
-        status_layout.addRow("Connected users", self.connected_users_value)
-        status_layout.addRow("Logged-in users", self.logged_in_users_value)
-        status_layout.addRow("Not logged-in users", self.not_logged_in_users_value)
+        for column, (title, value) in enumerate((
+                ("Connected", self.connected_users_value),
+                ("Logged in", self.logged_in_users_value),
+                ("Not logged in", self.not_logged_in_users_value))):
+            label = QtWidgets.QLabel(title, self.system_status_panel)
+            metric = QHBoxLayout()
+            metric.addWidget(label)
+            metric.addWidget(value)
+            status_layout.addLayout(metric, 0, column)
         self.system_status_panel.hide()
         content_layout.addWidget(self.system_status_panel)
 
@@ -124,11 +157,20 @@ class UiMainWindow(QtCore.QObject):
         self.application_log.setReadOnly(True)
         self.application_log.document().setMaximumBlockCount(1000)
         self.application_log.setPlaceholderText("Application log")
-        self.application_log.setMinimumWidth(360)
+        self.application_log.setMinimumSize(200, 50)
         content_layout.addWidget(self.application_log, 1)
 
         self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
-        main_layout.addWidget(self.rocket_illustration)
+        controls_layout.addWidget(self.rocket_illustration)
+
+        self.client_placeholder = QtWidgets.QLabel("Connect to load the client.", self.client_panel)
+        self.admin_placeholder = QtWidgets.QLabel("Connect to load administration.", self.admin_panel)
+        for panel, placeholder in ((self.client_panel, self.client_placeholder),
+                                   (self.admin_panel, self.admin_placeholder)):
+            placeholder.setAlignment(QtCore.Qt.AlignCenter)
+            panel.layout().addWidget(placeholder)
+        for panel in (self.client_panel, self.admin_panel, self.notifications_panel):
+            panel.setEnabled(False)
 
         main_window.setCentralWidget(self.centralwidget)
 
@@ -136,12 +178,6 @@ class UiMainWindow(QtCore.QObject):
         self.statusbar.setObjectName("statusbar")
         self.statusbar.showMessage("Phase: not connected")
         main_window.setStatusBar(self.statusbar)
-
-        self.connect_button.setEnabled(True)
-        self.shutdown_button.setEnabled(False)
-        self.client_button.setEnabled(False)
-        self.admin_button.setEnabled(False)
-        self.notification_button.setEnabled(False)
 
         self.system_status_refresh_timer = QtCore.QTimer(self)
         self.system_status_refresh_timer.setInterval(context.system_status_refresh_interval_ms)
@@ -151,6 +187,65 @@ class UiMainWindow(QtCore.QObject):
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
         self.__controller.system_status_model.system_status_model_changed.connect(self.system_status_change)
         self.__session.remote_system_connection_failed.connect(self.connection_failed)
+        self.update_main_panel_size()
+        self.startup_connection_timer = QtCore.QTimer(self)
+        self.startup_connection_timer.setSingleShot(True)
+        self.startup_connection_timer.timeout.connect(self.connect_to_server)
+        main_window.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if watched is self.parent() and event.type() == QtCore.QEvent.Show:
+            watched.removeEventFilter(self)
+            self.startup_connection_timer.start(0)
+        return False
+
+    def start(self):
+        if hasattr(self, "startup_progress"):
+            return
+        self.parent().removeEventFilter(self)
+        self.startup_connection_timer.stop()
+        self.startup_progress = StartupProgress(self.parent(), self, self.__context)
+        self.startup_progress.show()
+
+    @staticmethod
+    def create_panel(title, name):
+        background = dashboard_panel_color(
+            QtWidgets.QApplication.palette().color(QtGui.QPalette.Window), name)
+        title_background = background.darker(115)
+        foreground = QtWidgets.QApplication.palette().color(QtGui.QPalette.WindowText)
+        panel = DashboardPanel(title, name, title_background, foreground)
+        palette = panel.palette()
+        palette.setColor(QtGui.QPalette.Window, background)
+        panel.setPalette(palette)
+        panel.setAutoFillBackground(True)
+        panel.setStyleSheet("""
+            QGroupBox#%s {
+                border: 1px solid palette(mid);
+                margin-top: 0;
+            }
+            QGroupBox#%s, QGroupBox#%s QGroupBox,
+            QGroupBox#%s QWidget[class="QWidget"], QGroupBox#%s QScrollArea,
+            QGroupBox#%s QStackedWidget, QGroupBox#%s QTabWidget::pane,
+            QGroupBox#%s QWidget[dashboardSurface="true"] {
+                background-color: %s;
+            }
+        """ % (name, name, name, name, name, name, name, name, background.name()))
+        panel.setMinimumWidth(280)
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, panel.title_bar.height() + 8, 8, 8)
+        layout.setSpacing(6)
+        return panel
+
+    @staticmethod
+    def embed_panel(panel, widget, placeholder):
+        panel.layout().removeWidget(placeholder)
+        placeholder.hide()
+        scroll = QtWidgets.QScrollArea(panel)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        widget.setProperty("dashboardSurface", True)
+        scroll.setWidget(widget)
+        panel.layout().addWidget(scroll)
 
     @QtCore.pyqtSlot(str)
     def append_log_text(self, text):
@@ -167,6 +262,13 @@ class UiMainWindow(QtCore.QObject):
         self.log_toggle_button.setArrowType(QtCore.Qt.DownArrow if should_show else QtCore.Qt.RightArrow)
         self.log_toggle_button.setToolTip(
             "Collapse application log" if should_show else "Expand application log")
+        self.update_main_panel_size()
+
+    def update_main_panel_size(self):
+        self.main_panel.layout().activate()
+        self.main_panel.setMinimumHeight(self.main_panel.minimumSizeHint().height())
+        self.overview_splitter.refresh()
+        self.dashboard_splitter.refresh()
 
     @QtCore.pyqtSlot()
     def system_status_change(self):
@@ -175,30 +277,26 @@ class UiMainWindow(QtCore.QObject):
         self.logged_in_users_value.setText(str(status.get("loggedInUsers", 0)))
         self.not_logged_in_users_value.setText(str(status.get("notLoggedInUsers", 0)))
         self.system_status_panel.show()
+        self.update_main_panel_size()
 
     def connected_status_change(self, _=None):
         # During teardown, delayed network-state signals can arrive after widgets are deleted.
-        try:
-            if self.__controller.network_status_model.connected:
-                self.statusbar.showMessage("Phase: connected")
-                self.connect_button.setEnabled(False)
-                self.client_button.setEnabled(True)
-                self.shutdown_button.setEnabled(True)
-                self.admin_button.setEnabled(True)
-                self.notification_button.setEnabled(True)
-                self.__controller.request_system_status()
-                self.system_status_refresh_timer.start()
-            else:
-                self.statusbar.showMessage("Phase: not connected")
-                self.system_status_refresh_timer.stop()
-                self.connect_button.setEnabled(True)
-                self.client_button.setEnabled(False)
-                self.shutdown_button.setEnabled(False)
-                self.admin_button.setEnabled(False)
-                self.notification_button.setEnabled(False)
-                self.system_status_panel.hide()
-        except RuntimeError:
+        if sip.isdeleted(self.statusbar):
             return
+        connected = self.__controller.network_status_model.connected
+        self.statusbar.showMessage("Phase: connected" if connected else "Phase: not connected")
+        for panel in (self.client_panel, self.admin_panel, self.notifications_panel):
+            panel.setEnabled(connected)
+        if connected:
+            self.client_on_click()
+            self.admin_on_click()
+            self.__notif_controller.request_notifications(self.__session.id, self.__session.user_id)
+            self.__controller.request_system_status()
+            self.system_status_refresh_timer.start()
+        else:
+            self.system_status_refresh_timer.stop()
+            self.system_status_panel.hide()
+            self.update_main_panel_size()
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:
@@ -207,15 +305,15 @@ class UiMainWindow(QtCore.QObject):
             if len(notifications_container["notifications"]) == 0:
                 return
 
-            if not self.notif_window.isVisible():
-                palette = QtGui.QPalette(self.notification_button.palette())
-                if self.__notification_default_color is None:
-                    self.__notification_default_color = palette.color(QtGui.QPalette.ButtonText)
-                palette.setColor(QtGui.QPalette.ButtonText, QtGui.QColor("yellow"))
-                self.notification_button.setPalette(palette)
+            palette = QtGui.QPalette(self.notification_indicator.palette())
+            if self.__notification_default_color is None:
+                self.__notification_default_color = palette.color(QtGui.QPalette.WindowText)
+            palette.setColor(QtGui.QPalette.WindowText, status_color("attention"))
+            self.notification_indicator.setPalette(palette)
+            self.notification_indicator.setText("New notifications")
             self.__notif_controller.receive_events(self.__session.id, payload_dict)
 
-    def connect_on_click(self):
+    def connect_to_server(self):
         try:
             self.__controller.connect_to_subspace()
         except (OSError, ValueError, TypeError, ProtocolFramingError) as error:
@@ -225,7 +323,7 @@ class UiMainWindow(QtCore.QObject):
     def connection_failed(self, error):
         self.__session.disconnect()
         self.connected_status_change()
-        message = "Connection failed: {}. Check the server and connection settings, then retry.".format(error)
+        message = "Connection failed: {}. Check the server and connection settings, then restart the UI.".format(error)
         self.statusbar.showMessage(message)
         self.append_log_text(message + "\n")
 
@@ -235,33 +333,33 @@ class UiMainWindow(QtCore.QObject):
                                                     self.__access_request_controller, self.__welcome_controller,
                                                     self.__messaging_controller, self.__chat_controller,
                                                     administrator_session_id=self.__session.id)
+            self.embed_panel(self.client_panel, self.client_window, self.client_placeholder)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
+        self.client_window.tab_widget.setFocus()
 
     def admin_on_click(self):
         if self.admin_window is None:
             self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"),
                                               WelcomeEditWindow(self.__session.id, self.__welcome_controller))
+            self.embed_panel(self.admin_panel, self.admin_window, self.admin_placeholder)
         self.admin_window.show()
+        self.admin_window.tab_widget.setFocus()
+
+    def clear_notification_indicator(self, _=None):
+        if self.__notification_default_color is not None:
+            palette = QtGui.QPalette(self.notification_indicator.palette())
+            palette.setColor(QtGui.QPalette.WindowText, self.__notification_default_color)
+            self.notification_indicator.setPalette(palette)
+        self.notification_indicator.clear()
 
     def notif_on_click(self):
-        if self.notif_window is None:
-            self.notif_window = NotificationsDash(self.__session.id, self.__notif_controller)
-        if self.__notification_default_color is not None:
-            palette = QtGui.QPalette(self.notification_button.palette())
-            palette.setColor(QtGui.QPalette.ButtonText, self.__notification_default_color)
-            self.notification_button.setPalette(palette)
-        self.__notif_controller.request_notifications(self.__session.id, "8")
+        self.clear_notification_indicator()
+        self.__notif_controller.request_notifications(self.__session.id, self.__session.user_id)
         self.notif_window.show()
+        self.notif_window.notif_list.setFocus()
 
     def messages_on_click(self):
         if self.message_viewer is None:
             self.message_viewer = NetworkMessageViewer(self.__message_container, skip_timer=self.skip_network_timer)
         self.message_viewer.show()
-
-    def shutdown_on_click(self):
-        self.__controller.shutdown()
-        if self.admin_window is not None:
-            self.admin_window.close()
-        sleep(1)
-        QtWidgets.qApp.quit()

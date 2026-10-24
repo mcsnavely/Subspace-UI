@@ -27,10 +27,10 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     # initialize the ui to where we have selected Client, and have received known systems...
     def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
         widget.skip_network_timer = True
 
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        widget.client_on_click()
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
@@ -100,7 +100,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(
             matcher=MessageMatcherBuilder(False).having("targetAction", "GET_NOTIFICATIONS_FOR_USER").build())) > 0)
         widget.client_window.close()
-        qtbot.mouseClick(widget.client_button, qt_api.QtCore.Qt.LeftButton)
+        widget.client_on_click()
         assert tabs.count() == 1
         assert tabs.widget(0) is administrator
 
@@ -114,11 +114,11 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.LeftButton)
         qtbot.waitUntil(lambda: client_window.systems_sidebar.isHidden())
         qtbot.waitUntil(lambda: client_window.tab_widget.width() > expanded_tab_width)
-        assert client_window.systems_list.isHidden()
-        assert client_window.connect_button.isHidden()
-        assert client_window.add_system_button.isHidden()
-        assert client_window.delete_system_button.isHidden()
-        assert client_window.update_system_button.isHidden()
+        assert not client_window.systems_list.isVisible()
+        assert not client_window.connect_button.isVisible()
+        assert not client_window.add_system_button.isVisible()
+        assert not client_window.delete_system_button.isVisible()
+        assert not client_window.update_system_button.isVisible()
         assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.RightArrow
 
         collapsed_tab_width = client_window.tab_widget.width()
@@ -407,7 +407,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
     def test_get_available_services(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_button.isEnabled())
+        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
         widget.skip_network_timer = True
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(

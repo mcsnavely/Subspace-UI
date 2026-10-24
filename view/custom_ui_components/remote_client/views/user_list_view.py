@@ -1,4 +1,5 @@
 from PyQt5 import QtCore, QtWidgets
+from utils.color_scheme import status_color
 
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
@@ -43,7 +44,7 @@ class UserListView(BaseView):
                 font = username.font()
                 font.setBold(True)
                 username.setFont(font)
-                username.setForeground(QtCore.Qt.yellow)
+                username.setForeground(status_color("attention"))
             self.users_table.setItem(row, 0, username)
             self.users_table.setItem(
                 row, 1, QtWidgets.QTableWidgetItem(user.get("lastConnectionDate") or "Never"))

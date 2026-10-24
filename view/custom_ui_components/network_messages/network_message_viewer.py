@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
     QListWidget, QCheckBox, QLineEdit, QFileDialog
 
 from tools.filter.message_filter import SearchFilter
+from utils.color_scheme import status_color
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.network_messages.message_viewer_field_tab import FieldViewTab
 from view.custom_ui_components.network_messages.message_viewer_raw_tab import RawViewTab
@@ -16,10 +17,10 @@ class MessageListItem(QListWidgetItem):
         super().__init__()
         self._wrapped_message = wrapped_message
         direction = " -> "
-        self.setForeground(QtCore.Qt.yellow)
+        self.setForeground(status_color("attention"))
         if not wrapped_message.is_incoming:
             direction = " <- "
-            self.setForeground(QtCore.Qt.green)
+            self.setForeground(status_color("outgoing"))
 
         action = "[Action Missing]"
         if wrapped_message.parsed_message is not None and "targetAction" in wrapped_message.parsed_message:
@@ -225,28 +226,25 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         else:
             wrapped_messages = self.__container.get_messages()
 
-        self.message_list.clear()
-        self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
-        self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).fields_table.setRowCount(0)
-        if wrapped_messages is None or len(wrapped_messages) == 0:
-            return
-
-        if wrapped_messages is not None:
-            for wrapped_message in wrapped_messages:
+        selected = self.message_list.currentItem()
+        selected_id = selected.id if selected is not None else None
+        with QtCore.QSignalBlocker(self.message_list):
+            self.message_list.clear()
+            for wrapped_message in wrapped_messages or []:
                 if self.incoming_checkbox.isChecked() and not wrapped_message.is_incoming:
                     continue
                 elif self.outgoing_checkbox.isChecked() and wrapped_message.is_incoming:
                     continue
                 self.message_list.addItem(MessageListItem(wrapped_message))
 
-        if self.last_selected_id is not None:
-            id_found = False
-            for i in range(0, self.message_list.count()):
-                if self.message_list.item(i).id == self.last_selected_id:
-                    self.message_list.setCurrentRow(i)
-                    id_found = True
-            if not id_found:
-                self.message_list.setCurrentRow(0)
+            if self.last_selected_id is not None:
+                row = next((i for i in range(self.message_list.count())
+                            if self.message_list.item(i).id == self.last_selected_id), 0)
+                self.message_list.setCurrentRow(row)
+        current = self.message_list.currentItem()
+        current_id = current.id if current is not None else None
+        if current_id != selected_id or current is None:
+            self.message_selection_changed()
         self.total_count_label.setText("Total: {0}".format(len(self.message_list), self))
 
     def message_selection_changed(self):
@@ -257,9 +255,9 @@ class NetworkMessageViewer(QtWidgets.QWidget):
             self.export_button.setEnabled(False)
 
         if self.message_list is None or len(self.message_list) == 0 or self.message_list.currentItem() is None:
+            self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.clear()
+            self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).clear()
             return
 
         self.tab_widget.widget(NetworkMessageViewer.RAW_TAB).text_area.setPlainText(self.message_list.currentItem().message)
         self.tab_widget.widget(NetworkMessageViewer.FIELDS_TAB).try_parse_message(self.message_list.currentItem().wrapped_message)
-
-
