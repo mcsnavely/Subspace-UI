@@ -163,6 +163,21 @@ Or individually:
   **Also ban these users from logging on again**; banned users are rejected at logon. Only super admins are
   authorized; other users see an error. You cannot force yourself offline. The list refreshes afterwards.
   Requires SubSpace Server 0.22.3 or later.
+* Welcome content can use `{{PropertyName}}` placeholders (case-sensitive; `{{ Name }}` with spaces is allowed)
+  for any name on the **System Properties** or **Properties** tabs; on a clash the System Properties value wins.
+  The server substitutes them in the welcome sent to clients, and unknown placeholders are left unchanged.
+  **Edit Welcome** edits the raw templates (`GET_ALL_WELCOME_TEMPLATES`), shows a substituted preview, and lists
+  the available placeholders with their values; double-click one to insert it at the cursor.
+  Placeholders whose value is a base64 image (PNG, JPEG, GIF, BMP or WebP, raw or as a `data:` URI) are shown
+  as `[PNG image, N KB]`. When Content Type is **HTMLContent**, double-clicking one inserts an inline
+  `<img src="data:image/png;base64,{{OwnerAvatar}}" alt="OwnerAvatar"/>` tag; the placeholder stays in the
+  template, so the server sends the current image. Add `width`/`height` attributes to scale it. For other
+  content types the plain `{{Name}}` token is inserted. The preview decodes each image once and caches it.
+  Placeholder values are cached on both sides: the server clears its cache only when the `system` or
+  `properties` group changes, and the client re-requests `GET_WELCOME_PLACEHOLDERS` only after a successful
+  edit on those tabs (edits made by other admin clients appear the next time this client reconnects).
+  Requires SubSpace Server 0.25.0 or later. Against an older server the editor falls back to the live welcome
+  entries so they remain editable, and the placeholder list reports that a newer server is required.
 * The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
   It reuses the main window's session and supports the normal client features, but does not allow user registration
   (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.

@@ -9,6 +9,16 @@ from controller.services.welcome_service import WelcomeService
 from utils.utilities import decode_and_parse, decode
 
 
+# Request ids the admin property screens use for edits to the "properties" and "system" groups; an OK response
+# to any of these means the cached {{placeholder}} values may be stale.
+PLACEHOLDER_PROPERTY_EDITS = (
+    ("add_prop", "CREATE_NAMED_PROPERTIES"),
+    ("chg_prop", "SET_PROPERTIES_BY_ID"),
+    ("del_prop_1", "DELETE_NAMED_PROPERTIES"),
+    ("upd_sys_prop_1", "SET_PROPERTIES_BY_ID"),
+)
+
+
 class WelcomeController:
 
     """
@@ -17,9 +27,17 @@ class WelcomeController:
     """
     def __init__(self, welcome_service: WelcomeService):
         self.welcome_service = welcome_service
+        # Sessions whose server predates GET_ALL_WELCOME_TEMPLATES: the editor falls back to the live entries.
+        self.__template_fallback_sessions: set[str] = set()
+        self.__registered_networks: list[NetworkService] = []
         self.__register_listeners(welcome_service.network)  # add listeners to the default network connection
 
     def __register_listeners(self, network: NetworkService) -> None:
+        # Registering twice on one connection (e.g. the local session's welcome view) would handle every
+        # welcome response twice.
+        if any(registered is network for registered in self.__registered_networks):
+            return
+        self.__registered_networks.append(network)
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_ALL_WELCOME_ENTRIES")
@@ -31,6 +49,27 @@ class WelcomeController:
             .having("targetAction", "GET_WELCOME_ENTRY")
             .build(),
             self.received_asset_response)
+
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_ALL_WELCOME_TEMPLATES")
+            .build(),
+            self.received_template_response)
+
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_WELCOME_PLACEHOLDERS")
+            .build(),
+            self.received_placeholder_response)
+
+        for request_id, action in PLACEHOLDER_PROPERTY_EDITS:
+            network.add_message_listener(
+                MessageMatcherBuilder(False)
+                .having("requestId", request_id)
+                .having("responseCode", "OK")
+                .having("targetAction", action)
+                .build(),
+                lambda _resp, net=network: self.placeholder_properties_changed(net))
 
         network.add_message_listener(
             MessageMatcherBuilder(False)
@@ -64,6 +103,30 @@ class WelcomeController:
     def get_all_welcome_assets(self, session_id: str) -> None:
         self.welcome_service.get_all_welcome_assets(session_id)
 
+    def get_all_welcome_templates(self, session_id: str) -> None:
+        self.welcome_service.get_all_welcome_templates(session_id)
+
+    def get_welcome_placeholders(self, session_id: str, force: bool = False) -> None:
+        """Request placeholder values only when not already cached (or when forced)."""
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
+        if force or not session.welcome_placeholder_model.loaded:
+            self.welcome_service.get_welcome_placeholders(session_id)
+
+    def placeholder_properties_changed(self, network: NetworkService) -> None:
+        """A properties/system property edit succeeded: drop cached values and refresh what is in use."""
+        for session_id, session in list(SessionFactory.instance().all_sessions.items()):
+            if session.network is not network:
+                continue
+            placeholders = session.welcome_placeholder_model
+            was_loaded = placeholders.loaded
+            placeholders.invalidate()
+            if was_loaded:
+                self.get_welcome_placeholders(session_id, force=True)
+            if session.welcome_asset_model.contents:
+                self.get_all_welcome_assets(session_id)
+
     def get_welcome_asset(self, session_id: str, id_: str, sequence: str) -> None:
         self.welcome_service.get_single_welcome_asset(session_id, id_, sequence)
 
@@ -77,37 +140,65 @@ class WelcomeController:
         self.welcome_service.delete_single_welcome_asset(session_id, id_)
 
     def get_welcome_assets_when_updated(self, resp):
-        print("GET get welcome assets WHEN UPDATED controller")
         resp = resp.decode("utf-8")
         resp = json.loads(resp)
         self.get_all_welcome_assets(resp["requestId"])
+        self.get_all_welcome_templates(resp["requestId"])
 
     # This can be called from multiple sessions.  All models must be placed into each remote_session object.  When updated,
     # retrieve the session by id, and set the model.
     # [{"Id":1,"Sequence":1,"ContentType":1,"Content":"Electric Gypsy"},{"Id":2,"Sequence":2,"ContentType":1,"Content":"System Info"}]
     def received_asset_response(self, resp) -> None:
-        print("received welcome response: " + str(resp))
+        resp = json.loads(resp)
+        session = SessionFactory.instance().get_session(resp["requestId"])
+        if session is not None:
+            assets = self.__parse_assets(resp)
+            session.welcome_asset_model.contents = assets
+            if resp["requestId"] in self.__template_fallback_sessions:
+                session.welcome_template_model.contents = list(assets)
+
+    def received_template_response(self, resp) -> None:
         resp = json.loads(resp)
         session_id = resp["requestId"]
         session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
+        if resp.get("responseCode") != "OK":
+            print(f"GET_ALL_WELCOME_TEMPLATES failed ({resp.get('responseCode')}); "
+                  f"falling back to GET_ALL_WELCOME_ENTRIES. Server 0.25.0+ is required for placeholders.")
+            self.__template_fallback_sessions.add(session_id)
+            self.get_all_welcome_assets(session_id)
+            return
+        self.__template_fallback_sessions.discard(session_id)
+        session.welcome_template_model.contents = self.__parse_assets(resp)
 
-        payload = decode_and_parse(resp["payload"])
+    def received_placeholder_response(self, resp) -> None:
+        resp = json.loads(resp)
+        session = SessionFactory.instance().get_session(resp["requestId"])
+        if session is None:
+            return
+        payload = decode_and_parse(resp.get("payload")) if resp.get("responseCode") == "OK" else None
+        if not isinstance(payload, dict):
+            print(f"GET_WELCOME_PLACEHOLDERS failed ({resp.get('responseCode')}); server 0.25.0+ is required.")
+            session.welcome_placeholder_model.set_unavailable()
+            return
+        session.welcome_placeholder_model.contents = {str(k): "" if v is None else str(v) for k, v in payload.items()}
+
+    @staticmethod
+    def __parse_assets(resp) -> list:
+        payload = decode_and_parse(resp["payload"]) if resp.get("responseCode", "OK") == "OK" else None
+        if not isinstance(payload, list):
+            payload = None
         welcome_assets = []
-        print(f"decoded and parsed payload: {payload}")
         if payload is not None:
-            print(f"payload length: {len(payload)}")
             for i in range(len(payload)):
-                print(f"payload {i}: {payload[i]}")
                 asset = ((WelcomeAssetBuilder()
                     .with_id(str(payload[i]["id"]))
                     .with_sequence(payload[i]["sequence"])
                     .with_content_type(payload[i]["contentType"])
                     .with_content(decode(payload[i]["content"])))
                     .build())
-                print(f"asset number {i} built")
                 welcome_assets.append(asset)
-            print(f"Welcome assets size: {len(welcome_assets)}")
-            session.welcome_asset_model.contents = welcome_assets
-        else:
-            session.welcome_asset_model.contents = []
+            print(f"Received {len(welcome_assets)} welcome asset(s) for {resp['targetAction']}")
+        return welcome_assets
 

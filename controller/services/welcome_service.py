@@ -14,6 +14,14 @@ class WelcomeService(BaseService):
             MessageCreator.create_socket_message(session_id, "WelcomeComponent", "GET_ALL_WELCOME_ENTRIES", payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(get_all_welcome_assets_message)
 
+    def get_all_welcome_templates(self, session_id: str) -> None:
+        message = MessageCreator.create_socket_message(session_id, "WelcomeComponent", "GET_ALL_WELCOME_TEMPLATES", "")
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
+
+    def get_welcome_placeholders(self, session_id: str) -> None:
+        message = MessageCreator.create_socket_message(session_id, "WelcomeComponent", "GET_WELCOME_PLACEHOLDERS", "")
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
+
     def get_single_welcome_asset(self, session_id: str, id_: str, sequence: str) -> None:
         payload = '{"id": %s, "sequence": %s}' % (id_, sequence)
 

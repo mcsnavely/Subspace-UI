@@ -247,8 +247,22 @@ class UiMainWindow(QtCore.QObject):
         scroll.setWidget(widget)
         panel.layout().addWidget(scroll)
 
+    MAX_LOG_LINE_CHARS = 2000
+
+    @staticmethod
+    def truncate_log_text(text: str, limit: int = MAX_LOG_LINE_CHARS) -> str:
+        # QPlainTextEdit layout cost grows super-linearly with line length; a single
+        # 600 KB line (e.g. a printed base64 payload) freezes the GUI for several seconds.
+        if len(text) <= limit:
+            return text
+        lines = text.split("\n")
+        return "\n".join(line if len(line) <= limit
+                         else f"{line[:limit]}... [{len(line) - limit:,} more characters truncated]"
+                         for line in lines)
+
     @QtCore.pyqtSlot(str)
     def append_log_text(self, text):
+        text = self.truncate_log_text(text)
         cursor = self.application_log.textCursor()
         cursor.movePosition(QtGui.QTextCursor.End)
         cursor.insertText(text)

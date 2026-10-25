@@ -18,6 +18,7 @@ from model.registration_form_model import RegistrationFormModel
 from model.topics_model import TopicsModel
 from model.users_model import UsersModel
 from model.welcome_asset_model import WelcomeAssetModel
+from model.welcome_placeholder_model import WelcomePlaceholderModel
 from utils.utilities import decode, decode_and_parse
 
 
@@ -41,6 +42,8 @@ class RemoteSession(QObject):
         self.__available_services_model = AvailableServicesModel()
         self.__chat_model = ChatModel()
         self.__welcome_model = WelcomeAssetModel()
+        self.__welcome_template_model = WelcomeAssetModel()
+        self.__welcome_placeholder_model = WelcomePlaceholderModel()
         self.__notification_model = NotificationModel()
         self.__messages_model = MessagesModel()
         self.__registration_form_model = RegistrationFormModel()
@@ -119,6 +122,8 @@ class RemoteSession(QObject):
         self.__available_services_model.contents = {}
         self.__chat_model.clear()
         self.__welcome_model.contents = []
+        self.__welcome_template_model.contents = []
+        self.__welcome_placeholder_model.clear()
         self.__notification_model.contents = []
         self.__messages_model.contents = {}
         self.__registration_form_model.contents = {}
@@ -156,6 +161,15 @@ class RemoteSession(QObject):
     @property
     def welcome_asset_model(self) -> WelcomeAssetModel:
         return self.__welcome_model
+
+    @property
+    def welcome_template_model(self) -> WelcomeAssetModel:
+        """Raw (unsubstituted) welcome entries, used only by the welcome editor."""
+        return self.__welcome_template_model
+
+    @property
+    def welcome_placeholder_model(self) -> WelcomePlaceholderModel:
+        return self.__welcome_placeholder_model
 
     @property
     def notification_model(self) -> NotificationModel:
