@@ -1,3 +1,5 @@
+import json
+
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.session.session_factory import SessionFactory
@@ -13,6 +15,15 @@ class ClientService(BaseService):
             raise RuntimeError("Cannot list users for an inactive session")
         message = MessageCreator.create_socket_message(
             session_id, "AdminComponent", "GET_ALL_USERS_WITH_STATUS", "")
+        session.network.send_bytes(message)
+
+    def request_disconnect_users(self, session_id: str, user_ids, ban: bool) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot disconnect users for an inactive session")
+        payload = json.dumps({"userIds": [int(user_id) for user_id in user_ids], "ban": bool(ban)})
+        message = MessageCreator.create_socket_message(
+            session_id, "AdminComponent", "DISCONNECT_USERS", payload)
         session.network.send_bytes(message)
 
     def request_all_remote_systems(self) -> None:

@@ -1,9 +1,25 @@
+import base64
+import json
 import select
 import struct
 import pytest
 from unittest import mock
 
 from controller.services.messaging.Protocol import Phase, Protocol
+
+
+@pytest.mark.parametrize("password", ["plain text password", 'quotes" slash\\ newline\n', "caf\u00e9"])
+def test_logon_sends_original_plain_text_password(password):
+    protocol = Protocol(use_encryption=False)
+    protocol.send_all = mock.Mock()
+    sock = mock.Mock()
+
+    protocol.login_to_subspace(sock, "7", "Test User", password, "logon-test")
+
+    message = json.loads(protocol.send_all.call_args.args[1])
+    payload = json.loads(base64.b64decode(message["payload"]))
+    assert message["targetAction"] == "LOGON"
+    assert payload == {"username": "Test User", "userId": "7", "password": password}
 
 
 def test_reset_client_connection_clears_previous_handshake_state():

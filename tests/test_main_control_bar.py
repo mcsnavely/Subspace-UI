@@ -454,8 +454,8 @@ class TestMainControlBar(BaseServerTestWithUi):
         tabs = widget.admin_window.tab_widget
         for index, action_name, field_name in (
                 (0, "system_info_submit_button", "owner_name_edit"),
-                (4, "submit_button", "unassigned_roles_list"),
-                (5, "submit_role_button", "unaccessible_plugins_list")):
+                (4, "submit_button", "assigned_roles_list"),
+                (5, "submit_role_button", "accessible_plugins_list")):
             tabs.setCurrentIndex(index)
             qt_api.QtWidgets.QApplication.processEvents()
             tab = tabs.currentWidget()

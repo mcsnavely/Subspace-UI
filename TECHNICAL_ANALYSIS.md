@@ -85,7 +85,7 @@
 │          │                                   │                       │
 │          └───────────────────────────────────┘                      │
 │                   TCP Socket Connection                             │
-│                   SubSpace Server (127.0.0.1:700)                   │
+│                   SubSpace Server (127.0.0.1:1776)                  │
 │                                                                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -102,7 +102,7 @@
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │ 1. Create ApplicationContext(use_encryption=True)        │  │
 │  │    ├─ Initialize SessionFactory                          │  │
-│  │    ├─ Create session (host=127.0.0.1, port=700)         │  │
+│  │    ├─ Create session (host=127.0.0.1, port=1776)        │  │
 │  │    ├─ Initialize all Services                            │  │
 │  │    └─ Initialize all Controllers                         │  │
 │  │                                                            │  │
@@ -140,7 +140,7 @@ MainController.connect_to_subspace()
           ▼
 LocalSession.connect()
           │
-          ├─ TCP Socket Connect (127.0.0.1:700)
+          ├─ TCP Socket Connect (127.0.0.1:1776)
           │
           ├─ BaseTcpService Handshake
           │
@@ -522,7 +522,7 @@ UiMainWindow
 
 ```python
 # application_context.py
-# Constructor: ApplicationContext(use_encryption=False, host="127.0.0.1", port=700)
+# Constructor: ApplicationContext(use_encryption=False, host="127.0.0.1", port=1776)
 # host and port are now overridable via constructor params, but credentials are still hard-coded:
 session_id = SessionFactory.instance().create_session(
     address=host,                   # overridable via constructor ✅
@@ -808,7 +808,7 @@ Recommended Configuration:
     ────────────
     server:
       host: 127.0.0.1
-      port: 700
+      port: 1776
     
     auth:
       user_id: 8

@@ -3,11 +3,11 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore
+from PyQt5 import QtCore, QtWidgets
 
 from controller.client_controller import ClientController
 from utils.color_scheme import status_color
-from view.custom_ui_components.remote_client.views.user_list_view import UserListView
+from view.custom_ui_components.remote_client.views.user_list_view import ForceOfflineDialog, UserListView
 
 
 @pytest.fixture
@@ -96,7 +96,89 @@ def test_user_list_server_and_transport_errors(user_list):
 def test_user_list_listener_registered_once_and_handles_response(user_list):
     view, controller, _, session = user_list
     controller.register_user_list_session(session)
-    session.network.add_message_listener.assert_called_once()
-    callback = session.network.add_message_listener.call_args.args[1]
-    callback(response([]))
+    assert session.network.add_message_listener.call_count == 2
+    list_callback, disconnect_callback = [
+        call.args[1] for call in session.network.add_message_listener.call_args_list]
+    list_callback(response([]))
     assert view.status_label.text() == "No users found"
+    disconnect_callback(response({"disconnected": [], "banned": [], "notFound": [3]}))
+    assert view.status_label.text() == "Forced 0 user(s) offline, 1 not found"
+
+
+def load_mixed_users(controller, session):
+    controller.received_users_with_status(session.id, response([
+        {"id": 7, "username": "Online User", "status": "ONLINE"},
+        {"id": 8, "username": "Offline User", "status": "OFFLINE"},
+        {"id": 9, "username": "Other Online", "status": "ONLINE"},
+    ]))
+
+
+def select_rows(view, *rows):
+    view.users_table.clearSelection()
+    for row in rows:
+        view.users_table.selectionModel().select(
+            view.users_table.model().index(row, 0),
+            QtCore.QItemSelectionModel.Select | QtCore.QItemSelectionModel.Rows)
+
+
+def test_force_offline_button_only_enabled_for_online_selection(user_list):
+    view, controller, _, session = user_list
+    load_mixed_users(controller, session)
+    assert not view.force_offline_button.isEnabled()
+    select_rows(view, 1)
+    assert not view.force_offline_button.isEnabled()
+    select_rows(view, 0, 1, 2)
+    assert view.force_offline_button.isEnabled()
+    assert view.selected_online_users() == [(7, "Online User"), (9, "Other Online")]
+
+
+@pytest.mark.parametrize("ban", [False, True])
+def test_force_offline_confirms_and_sends_request(user_list, monkeypatch, ban):
+    view, controller, service, session = user_list
+    load_mixed_users(controller, session)
+    select_rows(view, 0, 1, 2)
+    shown = {}
+
+    def accept(dialog):
+        shown["users"] = [dialog.users_list.item(i).text() for i in range(dialog.users_list.count())]
+        dialog.ban_checkbox.setChecked(ban)
+        return QtWidgets.QDialog.Accepted
+
+    monkeypatch.setattr(ForceOfflineDialog, "exec_", accept)
+    view.force_offline_button.click()
+    assert shown["users"] == ["Online User", "Other Online"]
+    service.request_disconnect_users.assert_called_once_with(session.id, [7, 9], ban)
+
+
+def test_force_offline_cancel_sends_nothing(user_list, monkeypatch):
+    view, controller, service, session = user_list
+    load_mixed_users(controller, session)
+    select_rows(view, 0)
+    monkeypatch.setattr(ForceOfflineDialog, "exec_", lambda dialog: QtWidgets.QDialog.Rejected)
+    view.force_offline_button.click()
+    service.request_disconnect_users.assert_not_called()
+
+
+def test_force_offline_result_refreshes_and_reports(user_list):
+    view, controller, service, session = user_list
+    controller.received_disconnect_users(
+        session.id, response({"disconnected": [7], "banned": [7], "notFound": []}))
+    service.request_all_users_with_status.assert_called_once_with(session.id)
+    assert view.status_label.text() == "Forced 1 user(s) offline, banned 1"
+    controller.received_users_with_status(session.id, response([
+        {"id": 7, "username": "Online User", "status": "OFFLINE"}]))
+    assert view.status_label.text() == "Forced 1 user(s) offline, banned 1 - 1 users"
+
+
+def test_force_offline_errors_keep_table(user_list):
+    view, controller, service, session = user_list
+    load_mixed_users(controller, session)
+    controller.received_disconnect_users(session.id, json.dumps(
+        {"responseCode": "NOT_AUTHORIZED", "payload": ""}).encode())
+    assert view.status_label.text() == \
+        "Unable to force users offline: Only super admins can force users offline"
+    controller.received_disconnect_users(session.id, json.dumps(
+        {"responseCode": "BAD_REQUEST", "payload": "You cannot force yourself offline"}).encode())
+    assert view.status_label.text() == "Unable to force users offline: You cannot force yourself offline"
+    assert view.users_table.rowCount() == 3
+    service.request_all_users_with_status.assert_not_called()

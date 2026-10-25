@@ -155,11 +155,11 @@ class TestMyFeature(BaseServerTestWithUi):
 
 ### ApplicationContext
 ```python
-# Default — connects to 127.0.0.1:700
+# Default — connects to 127.0.0.1:1776
 context = ApplicationContext(use_encryption=True)
 
 # Custom host/port
-context = ApplicationContext(use_encryption=True, host="192.168.1.10", port=700)
+context = ApplicationContext(use_encryption=True, host="192.168.1.10", port=1776)
 
 context.get_service("network_service")
 context.get_controller("main_controller")
@@ -266,7 +266,7 @@ Tests:           test_*.py
 
 **Hard-Coded (Should Be Externalized)**
 - Server address: `127.0.0.1` (application_context.py default — now overridable via `host=` param)
-- Server port: `700` (application_context.py default — now overridable via `port=` param)
+- Server port: `1776` (application_context.py default — now overridable via `port=` param)
 - Credentials: `user_id="8"`, `password="letmein"` (application_context.py — still hard-coded)
 - Window size: `900x74` (main_control_bar.py)
 
@@ -319,7 +319,7 @@ qtbot.waitUntil(lambda: condition_true)
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `ConnectionRefusedError` | Server not running | Start SubSpace server on 127.0.0.1:700 |
+| `ConnectionRefusedError` | Server not running | Start SubSpace server on 127.0.0.1:1776 |
 | `json.JSONDecodeError` | Invalid JSON received | Check message format, ensure double quotes |
 | `AttributeError: 'NoneType' object` | Listener not registered | Check MessageMatcher pattern matches |
 | `RuntimeError: no running event loop` | PyQt5 context issue | Ensure QApplication initialized |

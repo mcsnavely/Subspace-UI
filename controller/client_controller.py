@@ -13,6 +13,8 @@ from utils.utilities import decode_and_parse
 class ClientController(QObject):
     user_list_received = pyqtSignal(str, list)
     user_list_failed = pyqtSignal(str, str)
+    users_disconnected = pyqtSignal(str, dict)
+    users_disconnect_failed = pyqtSignal(str, str)
 
     def __init__(self, client_service, use_encryption, message_container):
         super().__init__()
@@ -83,6 +85,11 @@ class ClientController(QObject):
             .having("targetAction", "GET_ALL_USERS_WITH_STATUS")
             .build(),
             lambda response: self.received_users_with_status(session.id, response))
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "DISCONNECT_USERS")
+            .build(),
+            lambda response: self.received_disconnect_users(session.id, response))
 
     def get_all_users_with_status(self, session_id: str) -> None:
         self.__client_service.request_all_users_with_status(session_id)
@@ -109,6 +116,31 @@ class ClientController(QObject):
             self.user_list_failed.emit(session_id, "Unable to read user list: {0}".format(error))
             return
         self.user_list_received.emit(session_id, users)
+
+    def force_users_offline(self, session_id: str, user_ids, ban: bool = False) -> None:
+        self.__client_service.request_disconnect_users(session_id, user_ids, ban)
+
+    def received_disconnect_users(self, session_id: str, response) -> None:
+        try:
+            response = json.loads(response)
+            if not isinstance(response, dict):
+                raise ValueError("Invalid disconnect response")
+            if response.get("responseCode") != "OK":
+                message = response.get("errorMessage") or response.get("payload") or response.get("responseCode")
+                if response.get("responseCode") == "NOT_AUTHORIZED":
+                    message = "Only super admins can force users offline"
+                self.users_disconnect_failed.emit(session_id, str(message or "Request failed"))
+                return
+            result = decode_and_parse(response["payload"])
+            if not isinstance(result, dict):
+                raise ValueError("Invalid disconnect result")
+            result = {key: [int(user_id) for user_id in (result.get(key) or [])]
+                      for key in ("disconnected", "banned", "notFound")}
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.users_disconnect_failed.emit(session_id, "Unable to read disconnect result: {0}".format(error))
+            return
+        self.users_disconnected.emit(session_id, result)
+        self.get_all_users_with_status(session_id)
 
     def connect_to_remote(self, address, port, user_id, user_name, password, connected_callback=None,
                           failed_callback=None) -> str:

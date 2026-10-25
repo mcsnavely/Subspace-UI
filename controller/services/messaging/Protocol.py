@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import select
 import struct
@@ -90,8 +91,11 @@ class Protocol:
 
     def login_to_subspace(self, socket, user_id, user_name, password, req_id):
         login_message = MessageCreator.create_socket_message(req_id, "ConnectionHandler", "LOGON",
-                                                             "{ \"username\": \"" + user_name + "\", \"userId\": "
-                                                             "\"" + user_id + "\", \"password\": \"" + password + "\" }")
+                                                             json.dumps({
+                                                                 "username": user_name,
+                                                                 "userId": user_id,
+                                                                 "password": password,
+                                                             }))
         self.send_all(socket, login_message)
 
     def reset_client_connection(self):

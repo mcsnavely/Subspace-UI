@@ -74,12 +74,11 @@ class UserBuilder:
     def reset(self):
         self.__init__()
 
-    def _hash(self, clear_password):
-        h = hashlib.sha256()
-        h.update(clear_password)
-        hash_bytes = h.digest()
-        encoded_bytes = base64.b64encode(hash_bytes)
-        return encoded_bytes.decode("utf-8")
+    @staticmethod
+    def hash_password(clear_password):
+        # The server base64-encodes the hexadecimal digest, not the raw digest bytes.
+        hash_text = hashlib.sha256(clear_password.encode("utf-8")).hexdigest()
+        return base64.b64encode(hash_text.encode("ascii")).decode("ascii")
 
     def build(self):
         user = User()
@@ -87,9 +86,6 @@ class UserBuilder:
         user.firstName = self.__first_name
         user.lastName = self.__last_name
 
-        # Do this only if a clear password was entered via ui --vv
-        # if len(self.__password) > 0:
-        #     user.PasswordHash = self._hash(self.__password.encode("utf-8"))
         user.passwordHash = self.__password
 
         user.ipAddress = self.__ip_address

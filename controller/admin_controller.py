@@ -359,7 +359,7 @@ class AdminController(QObject):
                     .build()
 
                 users.append(user)
-            self.__users_model.contents = users
+        self.__users_model.contents = users
 
     def add_user(self, new_user):
         self.__prop_service.send_add_user(new_user)
@@ -410,7 +410,7 @@ class AdminController(QObject):
                     .build()
 
                 roles[role.id] = role
-            self.__roles_model.contents = roles
+        self.__roles_model.contents = roles
 
     def add_role(self, new_role):
         self.__prop_service.send_add_role(new_role)

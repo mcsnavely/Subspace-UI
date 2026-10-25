@@ -99,10 +99,19 @@ Or individually:
   Client connection statistics use two compact rows for the current
   and previous connection, with durations alongside them; hover over timestamps for full date/time details.
   Connection history is retained automatically and has no Reset button.
-* Admin's **Users** tab keeps the Assigned and Available Roles lists at matching, compact heights:
-  they grow from two to four rows as roles are added, share the available width, and scroll for longer lists.
+* Admin's read-only **Users** tab shows only the user's Assigned Roles in an immutable list.
+  The list grows from two to four rows and scrolls for longer lists. Available roles and assignment controls
+  appear only in the **New User** and **Edit User** dialogs.
   The read-only password hash wraps across two visible lines with scrolling and copying available; wrapping
   does not alter the hash sent when updating a user.
+  **New User** and **Edit User** accept a normal password in a masked field; leave it blank on edit to keep
+  the existing password. New passwords are saved as base64-encoded SHA-256 hexadecimal text, matching the
+  server's logon verifier. Log on with the original password, not the displayed hash.
+  Passwords saved with the earlier raw-digest encoding must be re-entered and saved using **Edit User**.
+* Admin's **User Roles** tab is read-only. It selects the first role by default, keeps the last selected
+  role across refreshes, and falls back to the first role if that role no longer exists. Accessible plug-ins
+  appear as an immutable list; use **New Role** or **Edit Role** to change role settings and plug-in access
+  in a popup dialog.
 * Client Messaging has draggable dividers between Topics and the Threads/Messages lists, between Threads and
   Messages, and between navigation and the message reader. Use **Topics / Threads / Messages** to collapse
   navigation for more reading space; expanding it preserves the current selections.
@@ -122,8 +131,8 @@ Or individually:
   [appearance]
   color_scheme = brown
   ```
-  Available schemes are `brown`, `dark`, `light`, `colorful`, `aurora` (midnight blue with northern-lights
-  greens, teal, violet, and pink), and `earthy` (light tan and parchment backgrounds, dark brown text, olive and moss greens, and
+  Available schemes are `brown`, `dark`, `light`, `colorful`, `aurora` (high-contrast near-black navy
+  inspired by the popular IntelliJ/Sublime Text Aurora themes, with bright cyan, violet, mint, and coral-pink accents), and `earthy` (light tan and parchment backgrounds, dark brown text, olive and moss greens, and
   bronze/pewter accents). The value is the base filename of a
   `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change.
   Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
@@ -149,6 +158,11 @@ Or individually:
   `GET_ALL_USERS_WITH_STATUS` from `AdminComponent`. It shows username, last connection date, and last IP.
   Online usernames are bold with the theme's attention accent; opening the list again refreshes it.
   Dates are displayed as returned by the server.
+  Select one or more online users (Ctrl/Cmd/Shift-click) and press **Force Offline...** to disconnect them
+  immediately via `DISCONNECT_USERS`. The confirmation dialog lists the users and offers
+  **Also ban these users from logging on again**; banned users are rejected at logon. Only super admins are
+  authorized; other users see an error. You cannot force yourself offline. The list refreshes afterwards.
+  Requires SubSpace Server 0.22.3 or later.
 * The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
   It reuses the main window's session and supports the normal client features, but does not allow user registration
   (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.

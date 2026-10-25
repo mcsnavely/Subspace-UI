@@ -72,10 +72,10 @@ The `ApplicationContext` class serves as a central dependency injection containe
 ```python
 context = ApplicationContext(use_encryption=True)
 # or with custom host/port:
-context = ApplicationContext(use_encryption=True, host="127.0.0.1", port=700)
+context = ApplicationContext(use_encryption=True, host="127.0.0.1", port=1776)
 ```
 
-**Constructor signature**: `ApplicationContext(use_encryption=False, host="127.0.0.1", port=700)`
+**Constructor signature**: `ApplicationContext(use_encryption=False, host="127.0.0.1", port=1776)`
 
 **Responsibilities**:
 - Instantiates all services and controllers
@@ -538,7 +538,7 @@ Installs dependencies and runs all test suites sequentially.
 
 ```python
 session_id = SessionFactory.instance().create_session(
-    "127.0.0.1", 700, "8", "AdminGUI User", 
+    "127.0.0.1", 1776, "8", "AdminGUI User", 
     "letmein",  # ← Hard-coded password
     use_encryption, self.__message_container
 )

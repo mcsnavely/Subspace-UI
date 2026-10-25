@@ -4,6 +4,40 @@ from utils.color_scheme import status_color
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
+USER_ID_ROLE = QtCore.Qt.UserRole
+ONLINE_ROLE = QtCore.Qt.UserRole + 1
+
+
+class ForceOfflineDialog(QtWidgets.QDialog):
+    def __init__(self, usernames, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Force Users Offline")
+        layout = QtWidgets.QVBoxLayout(self)
+        prompt = QtWidgets.QLabel(
+            "Disconnect the following user(s) immediately?" if len(usernames) > 1
+            else "Disconnect the following user immediately?", self)
+        layout.addWidget(prompt)
+        self.users_list = QtWidgets.QListWidget(self)
+        self.users_list.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
+        self.users_list.setFocusPolicy(QtCore.Qt.NoFocus)
+        for username in usernames:
+            item = QtWidgets.QListWidgetItem(username)
+            item.setFlags(QtCore.Qt.ItemIsEnabled)
+            self.users_list.addItem(item)
+        layout.addWidget(self.users_list)
+        self.ban_checkbox = QtWidgets.QCheckBox("Also ban these users from logging on again", self)
+        layout.addWidget(self.ban_checkbox)
+        self.button_box = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel, self)
+        self.button_box.button(QtWidgets.QDialogButtonBox.Ok).setText("Force Offline")
+        self.button_box.accepted.connect(self.accept)
+        self.button_box.rejected.connect(self.reject)
+        layout.addWidget(self.button_box)
+
+    def ban_selected(self) -> bool:
+        return self.ban_checkbox.isChecked()
+
+
 class UserListView(BaseView):
     def __init__(self, session_id, client_controller):
         super().__init__(session_id, client_controller)
@@ -16,12 +50,25 @@ class UserListView(BaseView):
         self.users_table.setHorizontalHeaderLabels(["Username", "Last connection", "Last IP"])
         self.users_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.users_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         self.users_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         self.users_table.verticalHeader().hide()
         layout.addWidget(self.users_table)
+        button_layout = QtWidgets.QHBoxLayout()
+        button_layout.addStretch()
+        self.force_offline_button = QtWidgets.QPushButton("Force Offline...", self)
+        self.force_offline_button.setToolTip("Super admins only: disconnect the selected online users")
+        self.force_offline_button.setEnabled(False)
+        self.force_offline_button.clicked.connect(self.force_selected_offline)
+        button_layout.addWidget(self.force_offline_button)
+        layout.addLayout(button_layout)
+        self._pending_result_message = None
+        self.users_table.itemSelectionChanged.connect(self.update_force_offline_button)
         client_controller.register_user_list_session(self.session)
         client_controller.user_list_received.connect(self.show_users)
         client_controller.user_list_failed.connect(self.show_error)
+        client_controller.users_disconnected.connect(self.show_disconnect_result)
+        client_controller.users_disconnect_failed.connect(self.show_disconnect_error)
 
     def refresh(self):
         self.users_table.setRowCount(0)
@@ -39,6 +86,8 @@ class UserListView(BaseView):
         for row, user in enumerate(users):
             username = QtWidgets.QTableWidgetItem(user["username"])
             online = user["status"] == "ONLINE"
+            username.setData(USER_ID_ROLE, user.get("id"))
+            username.setData(ONLINE_ROLE, online)
             username.setToolTip("Online" if online else "Offline")
             if online:
                 font = username.font()
@@ -50,7 +99,12 @@ class UserListView(BaseView):
                 row, 1, QtWidgets.QTableWidgetItem(user.get("lastConnectionDate") or "Never"))
             self.users_table.setItem(
                 row, 2, QtWidgets.QTableWidgetItem(user.get("lastIpAddress") or "Unknown"))
-        self.status_label.setText("{0} users".format(len(users)) if users else "No users found")
+        status = "{0} users".format(len(users)) if users else "No users found"
+        if self._pending_result_message:
+            status = "{0} - {1}".format(self._pending_result_message, status)
+            self._pending_result_message = None
+        self.status_label.setText(status)
+        self.update_force_offline_button()
 
     @QtCore.pyqtSlot(str, str)
     def show_error(self, session_id, message):
@@ -58,3 +112,53 @@ class UserListView(BaseView):
             return
         self.users_table.setRowCount(0)
         self.status_label.setText("Unable to load users: {0}".format(message))
+        self.update_force_offline_button()
+
+    def selected_online_users(self):
+        users = []
+        rows = sorted({index.row() for index in self.users_table.selectionModel().selectedRows()})
+        for row in rows:
+            item = self.users_table.item(row, 0)
+            if item is None or not item.data(ONLINE_ROLE):
+                continue
+            user_id = item.data(USER_ID_ROLE)
+            if user_id is None:
+                continue
+            users.append((int(user_id), item.text()))
+        return users
+
+    def update_force_offline_button(self):
+        self.force_offline_button.setEnabled(bool(self.selected_online_users()))
+
+    def force_selected_offline(self):
+        users = self.selected_online_users()
+        if not users:
+            return
+        dialog = ForceOfflineDialog([username for _, username in users], self)
+        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+            return
+        try:
+            self._client_controller.force_users_offline(
+                self._session_id, [user_id for user_id, _ in users], dialog.ban_selected())
+        except (OSError, RuntimeError, ValueError) as error:
+            self.show_disconnect_error(self._session_id, str(error))
+            return
+        self.status_label.setText("Forcing {0} user(s) offline...".format(len(users)))
+
+    @QtCore.pyqtSlot(str, dict)
+    def show_disconnect_result(self, session_id, result):
+        if session_id != self._session_id:
+            return
+        message = "Forced {0} user(s) offline".format(len(result.get("disconnected", [])))
+        if result.get("banned"):
+            message += ", banned {0}".format(len(result["banned"]))
+        if result.get("notFound"):
+            message += ", {0} not found".format(len(result["notFound"]))
+        self._pending_result_message = message
+        self.status_label.setText(message)
+
+    @QtCore.pyqtSlot(str, str)
+    def show_disconnect_error(self, session_id, message):
+        if session_id != self._session_id:
+            return
+        self.status_label.setText("Unable to force users offline: {0}".format(message))

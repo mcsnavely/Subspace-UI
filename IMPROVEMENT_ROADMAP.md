@@ -100,7 +100,7 @@ from typing import Optional
 @dataclass
 class ServerConfig:
     host: str = os.getenv("SUBSPACE_HOST", "127.0.0.1")
-    port: int = int(os.getenv("SUBSPACE_PORT", "700"))
+    port: int = int(os.getenv("SUBSPACE_PORT", "1776"))
 
 @dataclass
 class AuthConfig:
@@ -146,7 +146,7 @@ class ApplicationContext:
 ```bash
 # .env.example
 SUBSPACE_HOST=127.0.0.1
-SUBSPACE_PORT=700
+SUBSPACE_PORT=1776
 SUBSPACE_USER_ID=8
 SUBSPACE_USERNAME=AdminGUI User
 SUBSPACE_PASSWORD=your_password_here
@@ -562,7 +562,7 @@ except Exception as e:
 ```python
 # OLD
 address = "127.0.0.1"
-port = 700
+port = 1776
 
 # NEW
 from config import load_config

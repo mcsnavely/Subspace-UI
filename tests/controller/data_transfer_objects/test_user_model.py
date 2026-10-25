@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import unittest
 
 from controller.data_transfer_objects.user_model import UserBuilder
@@ -79,6 +81,20 @@ class TestUserModel(unittest.TestCase):
         self.assertEqual(user.banned, False)
         self.assertEqual(user.excludeFromLookup, False)
         self.assertEqual(user.ipAddress, "")
+
+    def test_hash_password_matches_server_base64_hex_format(self):
+        for password in ("plain text password", 'quotes" and slash\\', "caf\u00e9"):
+            with self.subTest(password=password):
+                stored_hash = UserBuilder.hash_password(password)
+                server_hash = hashlib.sha256(password.encode("utf-8")).hexdigest()
+                self.assertEqual(base64.b64decode(stored_hash).decode("ascii"), server_hash)
+                self.assertEqual(len(stored_hash), 88)
+
+    def test_hash_password_known_server_digest(self):
+        stored_hash = UserBuilder.hash_password("abc")
+        self.assertEqual(
+            base64.b64decode(stored_hash).decode("ascii"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 
 
 if __name__ == "__main__":

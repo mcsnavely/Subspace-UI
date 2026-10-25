@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import os
 from unittest.mock import Mock
@@ -10,13 +11,93 @@ from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.data_transfer_objects.user_model import UserBuilder
+from controller.data_transfer_objects.plugin_model import PluginBuilder
+from controller.data_transfer_objects.user_role_model import RoleBuilder
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
+from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
+from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
+from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
 
 
 class TestAdminWindow(BaseServerTestWithUi):
-    def test_user_role_lists_are_compact_dynamic_and_scrollable(self, qtbot):
+    @pytest.mark.parametrize("editing", [False, True])
+    def test_user_dialog_role_buttons_are_top_aligned_between_lists(self, qtbot, editing):
+        user = UserBuilder().with_id("1").build() if editing else None
+        dialog = UserEditDialog({}, user=user)
+        qtbot.addWidget(dialog)
+        dialog.show()
+        qtbot.waitExposed(dialog)
+
+        for width, height in ((600, 500), (800, 650)):
+            dialog.resize(width, height)
+            qApp.processEvents()
+            assigned = dialog.assigned_roles_list.geometry()
+            available = dialog.unassigned_roles_list.geometry()
+            assign = dialog.assign_role_button.geometry()
+            unassign = dialog.unassign_role_button.geometry()
+            assert assigned.top() == available.top() == assign.top()
+            assert assigned.right() < assign.left() < available.left()
+            assert assigned.right() < unassign.left() < available.left()
+            button_layout = dialog.layout().itemAt(1).layout().itemAtPosition(1, 1).layout()
+            assert button_layout.spacing() == 0
+            gap = button_layout.itemAt(1).geometry().top() - \
+                button_layout.itemAt(0).geometry().bottom() - 1
+            assert 0 <= gap < button_layout.itemAt(0).geometry().height() // 2
+            assert assign.left() == unassign.left()
+
+    def test_users_tab_is_read_only_and_restores_selection_after_refresh(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {}
+        controller.users_model.contents = [
+            UserBuilder().with_id("1").with_first_name("First").with_last_name("User")
+            .with_password("stored-password-hash").build(),
+            UserBuilder().with_id("2").with_first_name("Second").with_last_name("User").build(),
+        ]
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UsersTab(tabs, controller)
+        tab.users_change()
+
+        assert tab.user_selection_box.currentIndex() == 0
+        assert tab.selected_user_id == "1"
+        assert tab.password_hash_label.toPlainText() == "stored-password-hash"
+        assert tab.first_name_text.isReadOnly()
+        assert tab.last_name_text.isReadOnly()
+        assert not tab.exclude_from_lookup_checkbox.isEnabled()
+        assert not tab.banned_checkbox.isEnabled()
+        assert not tab.black_listed_checkbox.isEnabled()
+        assert tab.findChild(QtWidgets.QListWidget, "unassigned_roles_list") is None
+        assert tab.findChild(QtWidgets.QPushButton, "assign_role_button") is None
+        assert tab.findChild(QtWidgets.QPushButton, "unassign_role_button") is None
+
+        tab.user_selection_box.setCurrentIndex(1)
+        assert tab.selected_user_id == "2"
+        controller.users_model.contents = [
+            UserBuilder().with_id("2").with_first_name("Second").with_last_name("Updated").build(),
+            UserBuilder().with_id("1").with_first_name("First").with_last_name("User").build(),
+        ]
+        tab.users_change()
+        assert tab.user_selection_box.currentIndex() == 0
+        assert tab.selected_user_id == "2"
+        assert tab.last_name_text.toPlainText() == "Updated"
+
+        controller.users_model.contents = [
+            UserBuilder().with_id("1").with_first_name("First").with_last_name("User").build(),
+        ]
+        tab.users_change()
+        assert tab.selected_user_id == "1"
+        assert tab.user_selection_box.currentIndex() == 0
+
+        controller.users_model.contents = []
+        tab.users_change()
+        assert tab.user_id_value_label.text() == ""
+        assert not tab.submit_button.isEnabled()
+        assert not tab.delete_user_button.isEnabled()
+
+    def test_assigned_roles_list_is_immutable_compact_and_scrollable(self, qtbot):
         controller = Mock()
         controller.roles_model.contents = {}
         tabs = QtWidgets.QTabWidget()
@@ -25,31 +106,29 @@ class TestAdminWindow(BaseServerTestWithUi):
         tabs.resize(580, 760)
         tabs.show()
         qtbot.waitExposed(tabs)
-        assigned, available = tab.assigned_roles_list, tab.unassigned_roles_list
-        initial_height = available.height()
+        assigned = tab.assigned_roles_list
+        initial_height = assigned.height()
         assert initial_height < 120
-        available.addItems([f"{index}: Role {index}" for index in range(4)])
-        qtbot.waitUntil(lambda: available.height() > initial_height)
-        expanded_height = available.height()
-        available.addItems([f"{index}: Role {index}" for index in range(4, 40)])
-        qtbot.waitUntil(lambda: available.verticalScrollBar().maximum() > 0)
-        assert available.height() == expanded_height
+        assigned.addItems([f"{index}: Role {index}" for index in range(4)])
+        qtbot.waitUntil(lambda: assigned.height() > initial_height)
+        expanded_height = assigned.height()
+        assigned.addItems([f"{index}: Role {index}" for index in range(4, 40)])
+        qtbot.waitUntil(lambda: assigned.verticalScrollBar().maximum() > 0)
         assert assigned.height() == expanded_height
         assert expanded_height < 120
-        available.setCurrentRow(39)
-        tab.assign_role_button.click()
-        assert assigned.item(0).text() == "39: Role 39"
-        assert available.count() == 39
-        assigned.setCurrentRow(0)
-        tab.unassign_role_button.click()
-        assert assigned.count() == 0
-        assert available.count() == 40
-        width = available.width()
+        assert assigned.selectionMode() == QtWidgets.QAbstractItemView.NoSelection
+        assert assigned.editTriggers() == QtWidgets.QAbstractItemView.NoEditTriggers
+        assert assigned.dragDropMode() == QtWidgets.QAbstractItemView.NoDragDrop
+        assigned.setFocus()
+        qtbot.keyClicks(assigned, "Changed")
+        qtbot.keyClick(assigned, qt_api.QtCore.Qt.Key_Delete)
+        assert assigned.count() == 40
+        assert assigned.item(0).text() == "0: Role 0"
+        width = assigned.width()
         tabs.resize(780, 760)
-        qtbot.waitUntil(lambda: available.width() > width)
-        assert abs(assigned.width() - available.width()) <= 1
-        available.clear()
-        qtbot.waitUntil(lambda: available.height() == initial_height)
+        qtbot.waitUntil(lambda: assigned.width() > width)
+        assigned.clear()
+        qtbot.waitUntil(lambda: assigned.height() == initial_height)
 
     def test_user_password_hash_wraps_without_changing_submitted_value(self, qtbot):
         controller = Mock()
@@ -58,12 +137,26 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.addWidget(tabs)
         tab = UsersTab(tabs, controller)
         password_hash = "abcdef0123456789" * 8
+        user = UserBuilder().with_id("7").with_first_name("Test").with_last_name("User") \
+            .with_password(password_hash).build()
+        dialog = UserEditDialog({}, user=user)
+        assert dialog.password_input.echoMode() == QtWidgets.QLineEdit.Password
+        dialog.first_name_input.setText("Updated")
+        updated_user = dialog.to_user()
+        assert updated_user.firstName == "Updated"
+        assert updated_user.passwordHash == password_hash
+        assert user.firstName == "Test"
+        dialog.password_input.setText("plain text password")
+        updated_user = dialog.to_user()
+        assert updated_user.passwordHash == UserBuilder.hash_password("plain text password")
+        assert updated_user.passwordHash != "plain text password"
         tab.password_hash_label.setPlainText(password_hash)
-        tab.first_name_text.setPlainText("Test")
-        tab.last_name_text.setPlainText("User")
         tabs.resize(580, 820)
         tabs.show()
         qtbot.waitExposed(tabs)
+        assert tab.first_name_text.isReadOnly()
+        assert tab.last_name_text.isReadOnly()
+        assert not tab.exclude_from_lookup_checkbox.isEnabled()
         label = tab.password_hash_label
         qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() > 1)
         assert label.wordWrapMode() == QtGui.QTextOption.WrapAnywhere
@@ -79,8 +172,138 @@ class TestAdminWindow(BaseServerTestWithUi):
         cursor = label.textCursor()
         cursor.select(QtGui.QTextCursor.Document)
         assert cursor.selectedText() == password_hash
-        tab.update_user()
-        assert controller.update_user.call_args.args[0].passwordHash == password_hash
+
+    @staticmethod
+    def build_role(role_id, name, plugins=None):
+        return RoleBuilder().with_id(role_id).with_name(name).enabled(True) \
+            .with_date_created("01/01/2024, 00:00:00").accessible_plugins(plugins or []).build()
+
+    def test_roles_tab_is_read_only_and_restores_selection_after_refresh(self, qtbot):
+        controller = Mock()
+        controller.plugins_model.contents = {"15": PluginBuilder().with_id("15").with_name("Super Chat").build()}
+        controller.roles_model.contents = {
+            "1": self.build_role("1", "First Role"),
+            "2": self.build_role("2", "Second Role", ["15", "99"]),
+        }
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UserRolesTab(tabs, controller)
+        tab.plugins_change()
+        tab.roles_change()
+
+        assert tab.role_selection_box.currentIndex() == 0
+        assert tab.selected_role_id == "1"
+        assert tab.role_name_text.toPlainText() == "First Role"
+        assert tab.role_name_text.isReadOnly()
+        assert tab.minutes_per_connection_text.isReadOnly()
+        assert tab.daily_connections_text.isReadOnly()
+        for checkbox in tab.findChildren(QtWidgets.QCheckBox):
+            assert not checkbox.isEnabled()
+        assert tab.findChild(QtWidgets.QListWidget, "unaccessible_plugins_list") is None
+        assert tab.submit_role_button.text() == "Edit Role"
+
+        tab.role_selection_box.setCurrentIndex(1)
+        assert tab.selected_role_id == "2"
+        TestAdminWindow.verify_listbox(tab.accessible_plugins_list, ["15: Super Chat", "99"])
+        plugins = tab.accessible_plugins_list
+        assert plugins.selectionMode() == QtWidgets.QAbstractItemView.NoSelection
+        assert plugins.editTriggers() == QtWidgets.QAbstractItemView.NoEditTriggers
+        assert plugins.dragDropMode() == QtWidgets.QAbstractItemView.NoDragDrop
+        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemIsEditable
+        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemIsSelectable
+
+        controller.roles_model.contents = {
+            "3": self.build_role("3", "Third Role"),
+            "2": self.build_role("2", "Second Updated", ["15"]),
+            "1": self.build_role("1", "First Role"),
+        }
+        tab.roles_change()
+        assert tab.role_selection_box.currentIndex() == 1
+        assert tab.selected_role_id == "2"
+        assert tab.role_name_text.toPlainText() == "Second Updated"
+
+        controller.roles_model.contents = {
+            "3": self.build_role("3", "Third Role"),
+            "1": self.build_role("1", "First Role"),
+        }
+        tab.roles_change()
+        assert tab.role_selection_box.currentIndex() == 0
+        assert tab.selected_role_id == "3"
+
+        controller.roles_model.contents = {}
+        tab.roles_change()
+        assert tab.role_name_text.toPlainText() == ""
+        assert not tab.submit_role_button.isEnabled()
+        assert not tab.delete_role_button.isEnabled()
+
+    def test_role_dialog_builds_role_and_validates_name(self, qtbot):
+        plugins = {
+            "15": PluginBuilder().with_id("15").with_name("Super Chat").build(),
+            "16": PluginBuilder().with_id("16").with_name("Operation Overkill").build(),
+        }
+        role = self.build_role("2", "Existing", ["15", "99"])
+        dialog = RoleEditDialog(plugins, role=role, existing_names={"Other"})
+        qtbot.addWidget(dialog)
+        TestAdminWindow.verify_listbox(dialog.accessible_plugins_list, ["15: Super Chat"])
+        TestAdminWindow.verify_listbox(dialog.unaccessible_plugins_list, ["16: Operation Overkill"])
+        dialog.name_input.setText("Other")
+        dialog.validate_and_accept()
+        assert dialog.result() != QtWidgets.QDialog.Accepted
+        assert "already exists" in dialog.error_label.text()
+        dialog.name_input.setText("Renamed")
+        dialog.super_admin_checkbox.setChecked(True)
+        dialog.minutes_per_connection_input.setText("30")
+        updated = dialog.to_role()
+        assert updated.id == "2"
+        assert updated.name == "Renamed"
+        assert updated.superAdmin
+        assert updated.minutesLimit == "30"
+        assert updated.accessiblePlugins == ["99", "15"]
+        assert updated.dateCreated == role.dateCreated
+        assert role.name == "Existing"
+
+        new_dialog = RoleEditDialog(plugins)
+        qtbot.addWidget(new_dialog)
+        new_dialog.validate_and_accept()
+        assert new_dialog.error_label.text() == "Name is required."
+        assert new_dialog.accessible_plugins_list.count() == 0
+        assert new_dialog.unaccessible_plugins_list.count() == 2
+
+    @pytest.mark.parametrize("editing", [False, True])
+    def test_role_dialog_plugin_buttons_are_top_aligned_between_lists(self, qtbot, editing):
+        role = self.build_role("1", "Role") if editing else None
+        dialog = RoleEditDialog({}, role=role)
+        qtbot.addWidget(dialog)
+        dialog.show()
+        qtbot.waitExposed(dialog)
+        dialog.resize(700, 650)
+        qApp.processEvents()
+        accessible = dialog.accessible_plugins_list.geometry()
+        available = dialog.unaccessible_plugins_list.geometry()
+        add = dialog.access_plugin_add_button.geometry()
+        remove = dialog.access_plugin_remove_button.geometry()
+        assert accessible.top() == available.top() == add.top()
+        assert add.top() < remove.top() <= add.bottom() + 1
+        assert accessible.right() < add.left() < available.left()
+        assert add.left() == remove.left()
+
+    @staticmethod
+    def configure_role_dialog(monkeypatch, configure):
+        def exec_dialog(dialog):
+            assert isinstance(dialog, RoleEditDialog)
+            configure(dialog)
+            return QtWidgets.QDialog.Accepted
+
+        monkeypatch.setattr(RoleEditDialog, "exec_", exec_dialog)
+
+    @staticmethod
+    def configure_user_dialog(monkeypatch, configure):
+        def exec_dialog(dialog):
+            assert isinstance(dialog, UserEditDialog)
+            configure(dialog)
+            return QtWidgets.QDialog.Accepted
+
+        monkeypatch.setattr(UserEditDialog, "exec_", exec_dialog)
 
     @staticmethod
     def check_plugin(id=None, name=None, version=None, key=None, description=None, row=0, table_widget=None):
@@ -589,15 +812,9 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload is not None
         assert payload["properties"][0]["id"] == 23
 
-    def test_users_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_users_modify_all(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
-
-        widget.admin_window.tab_widget.currentWidget().first_name_text.clear()
-        widget.admin_window.tab_widget.currentWidget().last_name_text.clear()
-
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().first_name_text, "Ben")
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().last_name_text, "Dover")
 
         user_tab = widget.admin_window.tab_widget.currentWidget()
         initial_flags = {
@@ -605,16 +822,17 @@ class TestAdminWindow(BaseServerTestWithUi):
             "blackListed": user_tab.black_listed_checkbox.isChecked(),
             "banned": user_tab.banned_checkbox.isChecked(),
         }
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().exclude_from_lookup_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().black_listed_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().banned_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        def configure(dialog):
+            dialog.first_name_input.setText("Ben")
+            dialog.last_name_input.setText("Dover")
+            dialog.password_input.setText("edited plain text")
+            dialog.exclude_from_lookup_checkbox.setChecked(not initial_flags["excludeFromLookup"])
+            dialog.black_listed_checkbox.setChecked(not initial_flags["blackListed"])
+            dialog.banned_checkbox.setChecked(not initial_flags["banned"])
+            dialog.unassigned_roles_list.setCurrentRow(0)
+            dialog.assign_role_button.click()
 
-        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().unassigned_roles_list, 0)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().assign_role_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        TestAdminWindow.configure_user_dialog(monkeypatch, configure)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -638,7 +856,10 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["id"] == "23"
         assert payload_value["firstName"] == "Ben"
         assert payload_value["lastName"] == "Dover"
-        assert payload_value["passwordHash"] == ""
+        assert payload_value["passwordHash"] == UserBuilder.hash_password("edited plain text")
+        assert base64.b64decode(payload_value["passwordHash"]).decode("ascii") == \
+            hashlib.sha256(b"edited plain text").hexdigest()
+        assert payload_value["passwordHash"] != "edited plain text"
         assert payload_value["ipAddress"] == ""
         assert payload_value["firstLogIn"] == ""
         assert payload_value["lastLogIn"] == ""
@@ -646,7 +867,7 @@ class TestAdminWindow(BaseServerTestWithUi):
             assert payload_value[field] == (not initial)
         assert payload_value["assignedRoleIds"][0] == "9"
 
-    def test_users_modify_remove_role(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_users_modify_remove_role(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
@@ -660,9 +881,11 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().assigned_roles_list) == 1
         assert widget.admin_window.tab_widget.currentWidget().assigned_roles_list.item(0).text() == "9: SuperAdminRole"
 
-        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().assigned_roles_list, 0)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().unassign_role_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        def configure(dialog):
+            dialog.assigned_roles_list.setCurrentRow(0)
+            dialog.unassign_role_button.click()
+
+        TestAdminWindow.configure_user_dialog(monkeypatch, configure)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -697,7 +920,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         # the above values were the original values... the only change is the role ids
         assert len(payload_value["assignedRoleIds"]) == 0
 
-    def test_users_add(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_users_add(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "8: AdminGUI User")
 
@@ -711,11 +934,15 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().assigned_roles_list) == 1
         assert widget.admin_window.tab_widget.currentWidget().assigned_roles_list.item(0).text() == "9: SuperAdminRole"
 
-        widget.admin_window.tab_widget.currentWidget().first_name_text.clear()
-        widget.admin_window.tab_widget.currentWidget().last_name_text.clear()
+        def configure(dialog):
+            dialog.first_name_input.setText("Johnny")
+            dialog.last_name_input.setText("Silverhand")
+            dialog.password_input.setText("new plain text")
+            dialog.exclude_from_lookup_checkbox.setChecked(True)
+            dialog.unassigned_roles_list.setCurrentRow(0)
+            dialog.assign_role_button.click()
 
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().first_name_text, "Johnny")
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().last_name_text, "Silverhand")
+        TestAdminWindow.configure_user_dialog(monkeypatch, configure)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().new_user_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -739,7 +966,10 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(payload_value["id"]) == 0
         assert payload_value["firstName"] == "Johnny"
         assert payload_value["lastName"] == "Silverhand"
-        assert payload_value["passwordHash"] == ""
+        assert payload_value["passwordHash"] == UserBuilder.hash_password("new plain text")
+        assert base64.b64decode(payload_value["passwordHash"]).decode("ascii") == \
+            hashlib.sha256(b"new plain text").hexdigest()
+        assert payload_value["passwordHash"] != "new plain text"
         assert len(payload_value["ipAddress"]) == 0
         assert len(payload_value["firstLogIn"]) == 0
         assert len(payload_value["lastLogIn"]) == 0
@@ -798,7 +1028,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload is not None
         assert payload["properties"][0]["name"] == "Registered User"
 
-    def test_roles_modify_all(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_roles_modify_all(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "9: Super Admin")
 
@@ -824,43 +1054,21 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         assert len(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list) == 0
 
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().role_enabled_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().super_admin_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().view_properties_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().edit_properties_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().view_feeds_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().subscribe_feeds_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().view_messages_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().post_messages_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().user_lookup_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().access_all_plugins_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().connect_remotely_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().limit_connection_time_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().limit_daily_connections_checkbox,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        def configure(dialog):
+            for checkbox in (dialog.enabled_checkbox, dialog.super_admin_checkbox,
+                             dialog.view_properties_checkbox, dialog.edit_properties_checkbox,
+                             dialog.view_feeds_checkbox, dialog.subscribe_feeds_checkbox,
+                             dialog.view_messages_checkbox, dialog.post_messages_checkbox,
+                             dialog.user_lookup_checkbox, dialog.access_all_plugins_checkbox,
+                             dialog.connect_remotely_checkbox, dialog.limit_connection_time_checkbox,
+                             dialog.limit_daily_connections_checkbox):
+                checkbox.setChecked(not checkbox.isChecked())
+            dialog.minutes_per_connection_input.setText("100")
+            dialog.daily_connections_input.setText("5")
+            dialog.unaccessible_plugins_list.setCurrentRow(0)
+            dialog.access_plugin_add_button.click()
 
-        widget.admin_window.tab_widget.currentWidget().minutes_per_connection_text.clear()
-        widget.admin_window.tab_widget.currentWidget().daily_connections_text.clear()
-
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().minutes_per_connection_text, "100")
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().daily_connections_text, "5")
-
-        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, 0)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().access_plugin_add_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
+        TestAdminWindow.configure_role_dialog(monkeypatch, configure)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -901,14 +1109,15 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(payload_value["accessiblePlugins"]) == 1
         assert payload_value["accessiblePlugins"][0] == "15"
 
-    def test_roles_modify_remove_plugin(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_roles_modify_remove_plugin(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        TestAdminWindow.select_list_box_item(qtbot, widget.admin_window.tab_widget.currentWidget().accessible_plugins_list, 0)
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().access_plugin_remove_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        def configure(dialog):
+            dialog.accessible_plugins_list.setCurrentRow(0)
+            dialog.access_plugin_remove_button.click()
 
+        TestAdminWindow.configure_role_dialog(monkeypatch, configure)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -948,7 +1157,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert payload_value["maxDailyConns"] == "3"
         assert len(payload_value["accessiblePlugins"]) == 0
 
-    def test_roles_add(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_roles_add(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
@@ -975,9 +1184,21 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list) == 1
         assert widget.admin_window.tab_widget.currentWidget().accessible_plugins_list.item(0).text() == "15: Super Chat"
 
-        widget.admin_window.tab_widget.currentWidget().role_name_text.clear()
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_name_text, "Backup Registered User")
+        def configure(dialog):
+            assert dialog.name_input.text() == ""
+            dialog.name_input.setText("Backup Registered User")
+            for checkbox in (dialog.enabled_checkbox, dialog.view_feeds_checkbox,
+                             dialog.subscribe_feeds_checkbox, dialog.view_messages_checkbox,
+                             dialog.post_messages_checkbox, dialog.user_lookup_checkbox,
+                             dialog.connect_remotely_checkbox, dialog.limit_connection_time_checkbox,
+                             dialog.limit_daily_connections_checkbox):
+                checkbox.setChecked(True)
+            dialog.minutes_per_connection_input.setText("60")
+            dialog.daily_connections_input.setText("3")
+            dialog.unaccessible_plugins_list.setCurrentRow(0)
+            dialog.access_plugin_add_button.click()
 
+        TestAdminWindow.configure_role_dialog(monkeypatch, configure)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().new_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
@@ -1020,11 +1241,17 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert len(payload_value["accessiblePlugins"]) == 1
         assert payload_value["accessiblePlugins"][0] == "15"
 
-    def test_roles_plugins_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_roles_plugins_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
+        available = []
+        TestAdminWindow.configure_role_dialog(
+            monkeypatch, lambda dialog: available.append(
+                [dialog.unaccessible_plugins_list.item(i).text() for i in range(dialog.unaccessible_plugins_list.count())]))
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        assert available[-1] == []
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE_2, response_code="OK"))
@@ -1032,14 +1259,15 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
 
-        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 1
-        assert widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list.item(0).text() == "16: Operation Overkill ]["
+        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
+                         qt_api.QtCore.Qt.MouseButton.LeftButton)
+        assert available[-1] == ["16: Operation Overkill ]["]
 
     def test_roles_plugins_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "9: Super Admin")
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list, ["15: Super Chat"])
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list, ["15: Super Chat"])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
@@ -1047,14 +1275,13 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
 
-        assert len(widget.admin_window.tab_widget.currentWidget().unaccessible_plugins_list) == 0
+        assert len(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list) == 0
 
     def test_users_roles_changed_add_new(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
-        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
-                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().assigned_roles_list, [])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE_2, response_code="OK"))
@@ -1062,15 +1289,18 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
 
-        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
-                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User", "30: Banned User"])
+        tab = widget.admin_window.tab_widget.currentWidget()
+        TestAdminWindow.verify_listbox(tab.assigned_roles_list, [])
+        dialog = UserEditDialog(tab.roles)
+        qtbot.addWidget(dialog)
+        TestAdminWindow.verify_listbox(dialog.unassigned_roles_list,
+                                      ["9: SuperAdminRole", "28: Guest", "29: Registered User", "30: Banned User"])
 
     def test_users_roles_changed_delete(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().user_selection_box, "23: Test User 3")
 
-        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list,
-                                       ["9: SuperAdminRole", "28: Guest", "29: Registered User"])
+        TestAdminWindow.verify_listbox(widget.admin_window.tab_widget.currentWidget().assigned_roles_list, [])
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="roles", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
@@ -1078,4 +1308,4 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         qtbot.wait(100)
 
-        assert len(widget.admin_window.tab_widget.currentWidget().unassigned_roles_list) == 0
+        assert len(widget.admin_window.tab_widget.currentWidget().assigned_roles_list) == 0

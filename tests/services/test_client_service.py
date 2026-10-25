@@ -1,3 +1,4 @@
+import base64
 import json
 from unittest.mock import Mock
 
@@ -27,3 +28,22 @@ def test_get_all_users_with_status_rejects_inactive_session(monkeypatch):
                         Mock(return_value=Mock(get_session=Mock(return_value=None))))
     with pytest.raises(RuntimeError, match="inactive session"):
         ClientService(Mock()).request_all_users_with_status("missing")
+
+
+def test_disconnect_users_sends_ids_and_ban_flag(monkeypatch):
+    remote_network = Mock()
+    factory = Mock(get_session=Mock(return_value=Mock(network=remote_network)))
+    monkeypatch.setattr("controller.services.client_service.SessionFactory.instance",
+                        Mock(return_value=factory))
+    ClientService(Mock()).request_disconnect_users("remote-session", [7, "8"], True)
+    message = json.loads(remote_network.send_bytes.call_args.args[0])
+    assert message["targetKey"] == "AdminComponent"
+    assert message["targetAction"] == "DISCONNECT_USERS"
+    assert json.loads(base64.b64decode(message["payload"])) == {"userIds": [7, 8], "ban": True}
+
+
+def test_disconnect_users_rejects_inactive_session(monkeypatch):
+    monkeypatch.setattr("controller.services.client_service.SessionFactory.instance",
+                        Mock(return_value=Mock(get_session=Mock(return_value=None))))
+    with pytest.raises(RuntimeError, match="inactive session"):
+        ClientService(Mock()).request_disconnect_users("missing", [1], False)

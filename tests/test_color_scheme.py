@@ -98,6 +98,7 @@ def test_scheme_paths_do_not_depend_on_working_directory(tmp_path, monkeypatch):
     assert load_color_scheme("dark")["window"].name() == "#20252e"
 
 
+@pytest.mark.parametrize("name", ["earthy", "aurora"])
 @pytest.mark.parametrize("foreground,background", [
     ("window_text", "window"),
     ("text", "base"),
@@ -111,8 +112,8 @@ def test_scheme_paths_do_not_depend_on_working_directory(tmp_path, monkeypatch):
     ("disabled_text", "base"),
     ("disabled_text", "button"),
 ])
-def test_earthy_text_contrast(foreground, background):
-    colors = load_color_scheme("earthy")
+def test_scheme_text_contrast(name, foreground, background):
+    colors = load_color_scheme(name)
     minimum = 3 if foreground == "disabled_text" else 4.5
     assert contrast_ratio(colors[foreground], colors[background]) >= minimum
 
