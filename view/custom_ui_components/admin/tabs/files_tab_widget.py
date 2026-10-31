@@ -1,0 +1,295 @@
+import re
+from copy import deepcopy
+
+from PyQt5 import QtCore, QtWidgets
+
+from utils.file_catalog import validate_file_configuration
+from model.file_entries_model import FileEntriesModel
+from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
+from view.custom_ui_components.admin.file_upload_review import FileUploadReview
+
+
+class FilesTab(QtWidgets.QWidget):
+    def __init__(self, tab_widget, admin_controller):
+        super().__init__()
+        self.controller = admin_controller
+        self.scanning = False
+        self.loaded = False
+        self.busy = False
+        self.saved_configuration = None
+        self.import_preview = False
+        self.request_timer = QtCore.QTimer(self)
+        self.request_timer.setSingleShot(True)
+        self.request_timer.setInterval(15000)
+        self.request_timer.timeout.connect(self.request_timed_out)
+        self.setObjectName("files_tab")
+        tab_widget.addTab(self, "Files")
+        layout = QtWidgets.QVBoxLayout(self)
+        explanation = QtWidgets.QLabel(
+            "Scan the server's filesystem (admin only). Only metadata is saved, not file contents.\n"
+            "Exclude regex matches root-relative paths using '/'; excluded directories skip their subtree.\n"
+            "Use Java regex syntax. Symbolic links and special files are not imported.", self)
+        explanation.setWordWrap(True)
+        layout.addWidget(explanation)
+
+        form = QtWidgets.QFormLayout()
+        self.root_input = QtWidgets.QLineEdit(self)
+        self.root_input.setPlaceholderText("Directory path on the server")
+        form.addRow("Server root directory:", self.root_input)
+        self.exclude_input = QtWidgets.QLineEdit(self)
+        form.addRow("Exclude regex:", self.exclude_input)
+        layout.addLayout(form)
+
+        buttons = QtWidgets.QHBoxLayout()
+        self.import_button = QtWidgets.QPushButton("Import / Replace Catalog", self)
+        self.import_button.clicked.connect(self.import_catalog)
+        self.save_button = QtWidgets.QPushButton("Submit / Save Changes", self)
+        self.save_button.clicked.connect(self.save_changes)
+        self.reload_button = QtWidgets.QPushButton("Reload", self)
+        self.reload_button.clicked.connect(self.reload)
+        for button in (self.import_button, self.save_button, self.reload_button):
+            buttons.addWidget(button)
+        layout.addLayout(buttons)
+
+        entry_buttons = QtWidgets.QHBoxLayout()
+        self.new_entry_button = QtWidgets.QPushButton("New Entry", self)
+        self.new_entry_button.clicked.connect(self.new_entry)
+        self.save_entry_button = QtWidgets.QPushButton("Save Selected Entry", self)
+        self.save_entry_button.clicked.connect(self.save_entry)
+        self.delete_entry_button = QtWidgets.QPushButton("Delete Selected Entry", self)
+        self.delete_entry_button.clicked.connect(self.delete_entry)
+        self.delete_configuration_button = QtWidgets.QPushButton("Delete Configuration", self)
+        self.delete_configuration_button.clicked.connect(self.delete_configuration)
+        for button in (self.new_entry_button, self.save_entry_button,
+                       self.delete_entry_button, self.delete_configuration_button):
+            entry_buttons.addWidget(button)
+        layout.addLayout(entry_buttons)
+
+        self.entries_model = FileEntriesModel(self)
+        self.table = QtWidgets.QTableView(self)
+        self.table.setModel(self.entries_model)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.table.selectionModel().selectionChanged.connect(self.update_entry_buttons)
+        self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setColumnWidth(0, 230)
+        self.table.setColumnWidth(1, 85)
+        self.table.setColumnWidth(2, 95)
+        layout.addWidget(self.table, 1)
+        self.status_label = QtWidgets.QLabel(self)
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+        self.upload_review = FileUploadReview(self.controller.files_network, self)
+        layout.addWidget(self.upload_review)
+        self.controller.file_configuration_received.connect(self.configuration_received)
+        self.controller.file_configuration_save_completed.connect(self.save_completed)
+        self.controller.file_directory_scan_completed.connect(self.import_completed)
+        self.reload()
+
+    def set_busy(self, busy):
+        self.busy = busy
+        for widget in (self.root_input, self.exclude_input,
+                       self.import_button, self.save_button, self.table):
+            widget.setEnabled(self.loaded and not busy)
+        self.reload_button.setEnabled(not busy)
+        self.update_entry_buttons()
+
+    def update_entry_buttons(self):
+        editable = self.loaded and not self.busy
+        enabled = editable and self.controller.has_file_configuration
+        self.new_entry_button.setEnabled(editable and (self.import_preview or enabled))
+        self.delete_configuration_button.setEnabled(enabled and not self.import_preview)
+        row = self.table.currentIndex().row()
+        selected = editable and 0 <= row < self.entries_model.rowCount()
+        persisted = selected and (self.entries_model.entries[row].get("id") or 0) > 0
+        self.save_entry_button.setEnabled(enabled and persisted and not self.import_preview)
+        self.delete_entry_button.setEnabled(selected and (self.import_preview or persisted))
+        self.delete_entry_button.setText(
+            "Remove Selected Entry" if self.import_preview else "Delete Selected Entry")
+
+    def reload(self):
+        if self.import_preview and self.loaded:
+            answer = QtWidgets.QMessageBox.question(
+                self, "Discard imported preview",
+                "Discard the imported preview and its unsaved edits, and reload the server's saved catalog?",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if answer != QtWidgets.QMessageBox.Yes:
+                return
+        self.loaded = False
+        self.set_busy(True)
+        self.status_label.setText("Loading file configuration...")
+        self.request_timer.start()
+        self.controller.get_file_configuration()
+
+    def configuration_received(self, success, error, configuration):
+        self.request_timer.stop()
+        if success:
+            self.loaded = True
+            self.saved_configuration = configuration
+            self.import_preview = False
+            self.populate(configuration)
+            self.status_label.setText("Loaded {} entries.".format(self.entries_model.rowCount()))
+        else:
+            self.status_label.setText("Could not load file configuration: " + error)
+        self.set_busy(False)
+
+    def request_timed_out(self):
+        self.controller.cancel_file_request()
+        scanning = self.scanning
+        self.scanning = False
+        self.loaded = False
+        self.status_label.setText(
+            "Server scan timed out; previous catalog retained. Reload before retrying."
+            if scanning else
+            "The server did not respond. Save status is unknown; reload before making further changes.")
+        self.set_busy(False)
+
+    def populate(self, configuration):
+        self.root_input.setText(configuration["root"])
+        self.exclude_input.setText(configuration["excludeRegex"])
+        self.entries_model.replace_entries(configuration["entries"])
+
+    def configuration(self):
+        entries = []
+        for source in self.entries_model.entries:
+            entry = dict(source)
+            if entry["type"] == "file":
+                entry["size"] = int(entry["size"])
+            entries.append(entry)
+        return validate_file_configuration({
+            "id": 1 if self.controller.has_file_configuration else 0,
+            "root": self.root_input.text(), "excludeRegex": self.exclude_input.text(), "entries": entries})
+
+    def confirm_entry_reload(self, selected_row=None):
+        try:
+            current = self.configuration()
+        except (ValueError, re.error) as error:
+            self.status_label.setText("Cannot save: " + str(error))
+            return False
+        baseline = deepcopy(self.saved_configuration)
+        if selected_row is not None and baseline is not None:
+            baseline["entries"][selected_row] = current["entries"][selected_row]
+        if current == baseline:
+            return True
+        return QtWidgets.QMessageBox.question(
+            self, "Unsaved catalog changes",
+            "This entry operation reloads the catalog and discards other unsaved changes. Continue?",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+            QtWidgets.QMessageBox.No) == QtWidgets.QMessageBox.Yes
+
+    def begin_entry_request(self):
+        self.set_busy(True)
+        self.status_label.setText("Saving file configuration...")
+        self.request_timer.start()
+
+    def new_entry(self):
+        if not self.import_preview and not self.confirm_entry_reload():
+            return
+        dialog = FileEditDialog(self)
+        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+            return
+        entry = dialog.to_entry()
+        if self.import_preview:
+            if any(existing["path"] == entry["path"] for existing in self.entries_model.entries):
+                self.status_label.setText("Cannot add entry: Path already exists: " + entry["path"])
+                return
+            self.entries_model.append_entry(entry)
+            self.update_entry_buttons()
+            return
+        self.begin_entry_request()
+        self.controller.create_file_entry(entry)
+
+    def save_entry(self):
+        row = self.table.currentIndex().row()
+        if row < 0 or not self.confirm_entry_reload(row):
+            return
+        entry = self.configuration()["entries"][row]
+        self.begin_entry_request()
+        self.controller.update_file_entry(entry)
+
+    def delete_entry(self):
+        row = self.table.currentIndex().row()
+        if row < 0:
+            return
+        if self.import_preview:
+            self.entries_model.removeRow(row)
+            self.update_entry_buttons()
+            return
+        entry_id = self.entries_model.entries[row]["id"]
+        answer = QtWidgets.QMessageBox.question(
+            self, "Delete file entry",
+            "Delete this metadata entry? Files on disk are not deleted.\n"
+            "The catalog will reload, discarding unsaved changes.",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer != QtWidgets.QMessageBox.Yes:
+            return
+        self.begin_entry_request()
+        self.controller.delete_file_entry(entry_id)
+
+    def delete_configuration(self):
+        answer = QtWidgets.QMessageBox.question(
+            self, "Delete file configuration",
+            "Delete the root settings and all catalog metadata from the server?\n"
+            "Files on disk are not deleted. Unsaved changes will be discarded.",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer != QtWidgets.QMessageBox.Yes:
+            return
+        self.begin_entry_request()
+        self.controller.delete_file_configuration()
+
+    def import_catalog(self):
+        if not self.root_input.text().strip():
+            self.status_label.setText("Cannot import: Enter a server root directory before importing.")
+            return
+        if self.entries_model.rowCount():
+            answer = QtWidgets.QMessageBox.question(
+                self, "Replace file catalog",
+                "Replace the displayed catalog and unsaved edits with a new scan?\n"
+                "The server's saved catalog is unchanged until you submit.",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if answer != QtWidgets.QMessageBox.Yes:
+                return
+        self.set_busy(True)
+        self.scanning = True
+        self.status_label.setText("Scanning server filesystem...")
+        self.request_timer.start()
+        self.controller.scan_file_directory(self.root_input.text(), self.exclude_input.text())
+
+    @QtCore.pyqtSlot(bool, str, object)
+    def import_completed(self, success, error, configuration):
+        self.request_timer.stop()
+        self.scanning = False
+        if not success:
+            self.status_label.setText("Import failed; previous catalog retained: " + error)
+            self.set_busy(False)
+            return
+        self.populate(configuration)
+        self.import_preview = True
+        self.loaded = True
+        self.status_label.setText(
+            "Imported {} entries for review. Edit paths, sizes and descriptions or remove entries, "
+            "then click Submit / Save Changes. Nothing has been saved.".format(self.entries_model.rowCount()))
+        self.set_busy(False)
+
+    def save_changes(self):
+        try:
+            configuration = self.configuration()
+        except (ValueError, re.error) as error:
+            self.status_label.setText("Cannot save: " + str(error))
+            self.set_busy(False)
+            return
+        self.set_busy(True)
+        self.status_label.setText("Saving file configuration...")
+        self.request_timer.start()
+        self.controller.save_file_configuration(configuration)
+
+    def save_completed(self, success, error):
+        self.request_timer.stop()
+        if success:
+            self.loaded = False
+            self.status_label.setText("Saved. Reloading file configuration...")
+            self.request_timer.start()
+        else:
+            self.status_label.setText("Save failed; changes are not saved: " + error)
+            self.set_busy(False)

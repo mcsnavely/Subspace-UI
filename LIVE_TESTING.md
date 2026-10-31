@@ -365,6 +365,11 @@ Tips:
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
+| `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |
+
+File statistics coverage verifies published-file totals, today's completed upload/download
+counts (including review downloads), excluded cancellations/prior dates, dashboard
+rendering, and persistence across server restart.
 
 ---
 

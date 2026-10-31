@@ -64,7 +64,7 @@ def test_tab_order_and_fetch_on_each_selection(admin):
     window, tab, network = admin
     tabs = window.tab_widget
     assert [tabs.tabText(index) for index in range(tabs.count())] == [
-        "System", "Role Authorization", "Properties", "Plug-ins", "Users", "User Roles"]
+        "System", "Role Authorization", "Properties", "Plug-ins", "Users", "User Roles", "Files"]
     assert not any(message["targetAction"] == tab.GET for message in network.messages)
     tabs.setCurrentIndex(1)
     assert network.messages[-1]["targetAction"] == tab.GET

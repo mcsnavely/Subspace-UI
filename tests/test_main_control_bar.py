@@ -494,6 +494,7 @@ class TestMainControlBar(BaseServerTestWithUi):
             target_action="GET_SYSTEM_STATUS",
             payload=json.dumps({"connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2,
                                 "totalUsers": 12, "totalMessages": 345, "totalChatRooms": 6,
+                                "totalFiles": 18, "uploadsToday": 4, "downloadsToday": 7,
                                 "databaseSizeBytes": 5 * 1024 * 1024 + 512 * 1024,
                                 "databasePath": "/srv/subspace/data/subspace_db.sqlite"}),
             response_code="OK"))
@@ -505,6 +506,17 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert widget.total_users_value.text() == "12"
         assert widget.total_messages_value.text() == "345"
         assert widget.total_chat_rooms_value.text() == "6"
+        assert widget.total_files_value.text() == "18"
+        assert widget.uploads_today_value.text() == "4"
+        assert widget.downloads_today_value.text() == "7"
+        layout = widget.system_status_panel.layout()
+        for column, values in (
+                (1, (widget.connected_users_value, widget.logged_in_users_value, widget.not_logged_in_users_value)),
+                (4, (widget.total_users_value, widget.total_messages_value,
+                     widget.total_chat_rooms_value, widget.total_files_value)),
+                (7, (widget.uploads_today_value, widget.downloads_today_value))):
+            for row, value in enumerate(values):
+                assert layout.itemAtPosition(row, column).widget() is value
         assert widget.database_size_value.text() == "5.5 MB"
         assert widget.database_path_value.text() == "/srv/subspace/data/subspace_db.sqlite"
         assert widget.database_path_value.toolTip() == "/srv/subspace/data/subspace_db.sqlite"
@@ -513,10 +525,11 @@ class TestMainControlBar(BaseServerTestWithUi):
         for value in (widget.connected_users_value, widget.logged_in_users_value,
                       widget.not_logged_in_users_value, widget.total_users_value,
                       widget.total_messages_value, widget.total_chat_rooms_value,
+                      widget.total_files_value, widget.uploads_today_value, widget.downloads_today_value,
                       widget.database_size_value, widget.database_path_value):
             assert value.isVisible()
             assert value.parentWidget().rect().contains(value.geometry())
-        # Sessions and totals share rows, so six values fit in three lines beside the rocket.
+        # Metric groups share rows beside the rocket.
         for session, total in ((widget.connected_users_value, widget.total_users_value),
                                (widget.logged_in_users_value, widget.total_messages_value),
                                (widget.not_logged_in_users_value, widget.total_chat_rooms_value)):

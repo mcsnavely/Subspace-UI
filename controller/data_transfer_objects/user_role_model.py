@@ -14,6 +14,9 @@ class RoleBuilder:
         self.__user_lookup = False
         self.__all_plugins = False
         self.__connect_remotely = False
+        self.__upload_files = False
+        self.__download_files = False
+        self.__view_files = False
         self.__limit_conn_time = False
         self.__minutes_limit = ""
         self.__limit_daily_conns = False
@@ -95,6 +98,21 @@ class RoleBuilder:
             self.__limit_conn_time = limit_conn_time
         return self
 
+    def upload_files(self, value):
+        if value is not None:
+            self.__upload_files = value
+        return self
+
+    def download_files(self, value):
+        if value is not None:
+            self.__download_files = value
+        return self
+
+    def view_files(self, value):
+        if value is not None:
+            self.__view_files = value
+        return self
+
     def minutes_limit(self, minutes_limit):
         if minutes_limit is not None:
             self.__minutes_limit = minutes_limit
@@ -133,6 +151,9 @@ class RoleBuilder:
         role.userLookup = self.__user_lookup
         role.allPlugins = self.__all_plugins
         role.connectRemotely = self.__connect_remotely
+        role.uploadFiles = self.__upload_files
+        role.downloadFiles = self.__download_files
+        role.viewFiles = self.__view_files
         role.limitConnTime = self.__limit_conn_time
         role.minutesLimit = self.__minutes_limit
         role.limitDailyConns = self.__limit_daily_conns
@@ -157,6 +178,9 @@ class Role:
         self.userLookup = False
         self.allPlugins = False
         self.connectRemotely = False
+        self.uploadFiles = False
+        self.downloadFiles = False
+        self.viewFiles = False
         self.limitConnTime = False
         self.minutesLimit = ""
         self.limitDailyConns = False

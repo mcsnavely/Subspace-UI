@@ -119,7 +119,7 @@ class UiMainWindow(QtCore.QObject):
         content_layout.setContentsMargins(0, 0, 0, 0)
         self.main_panel.layout().addLayout(content_layout, 1)
 
-        # Session counts and server totals sit in two label/value column pairs beside the rocket; the database
+        # Connections, totals, and transfers sit in three label/value column pairs; the database
         # line spans the full panel width below so the long path gets as much room as possible.
         self.system_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.system_status_panel.setObjectName("system_status_panel")
@@ -129,22 +129,29 @@ class UiMainWindow(QtCore.QObject):
         status_layout.setHorizontalSpacing(10)
         status_layout.setVerticalSpacing(2)
         status_layout.setColumnMinimumWidth(2, 14)
-        status_layout.setColumnStretch(5, 1)
+        status_layout.setColumnMinimumWidth(5, 14)
+        status_layout.setColumnStretch(8, 1)
         self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.total_users_value = QtWidgets.QLabel(self.system_status_panel)
         self.total_messages_value = QtWidgets.QLabel(self.system_status_panel)
         self.total_chat_rooms_value = QtWidgets.QLabel(self.system_status_panel)
+        self.total_files_value = QtWidgets.QLabel(self.system_status_panel)
+        self.uploads_today_value = QtWidgets.QLabel(self.system_status_panel)
+        self.downloads_today_value = QtWidgets.QLabel(self.system_status_panel)
         status_columns = (
             (("Connected", self.connected_users_value),
              ("Logged in", self.logged_in_users_value),
              ("Not logged in", self.not_logged_in_users_value)),
             (("Total users", self.total_users_value),
              ("Total messages", self.total_messages_value),
-             ("Total chat rooms", self.total_chat_rooms_value)))
+             ("Total chat rooms", self.total_chat_rooms_value),
+             ("Total files", self.total_files_value)),
+            (("Uploads today", self.uploads_today_value),
+             ("Downloads today", self.downloads_today_value)))
         status_labels = []
-        for column, metrics in zip((0, 3), status_columns):
+        for column, metrics in zip((0, 3, 6), status_columns):
             for row, (title, value) in enumerate(metrics):
                 label = QtWidgets.QLabel(title, self.system_status_panel)
                 status_labels.append(label)
@@ -359,7 +366,10 @@ class UiMainWindow(QtCore.QObject):
         unavailable = "Unavailable"
         for key, value in (("totalUsers", self.total_users_value),
                            ("totalMessages", self.total_messages_value),
-                           ("totalChatRooms", self.total_chat_rooms_value)):
+                           ("totalChatRooms", self.total_chat_rooms_value),
+                           ("totalFiles", self.total_files_value),
+                           ("uploadsToday", self.uploads_today_value),
+                           ("downloadsToday", self.downloads_today_value)):
             count = status.get(key)
             value.setText(unavailable if count is None else str(count))
         self.database_size_value.setText(format_byte_size(status.get("databaseSizeBytes")) or unavailable)

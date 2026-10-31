@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineE
 from controller.data_transfer_objects.welcome_model import WelcomeAsset
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
+from utils.byte_size import format_byte_size
 from utils.welcome_placeholders import substitute_placeholders, placeholder_token, image_mime_type, image_bytes, \
     placeholder_insert_text, replace_image_sources
 
@@ -179,8 +180,8 @@ class WelcomeEditWindow(QWidget):
             mime = image_types[name]
             if mime:
                 # Large base64 values are summarised rather than shown in full.
-                size_kb = max(1, round(len(value) * 3 / 4 / 1024))
-                value_item = QTableWidgetItem(f"[{mime.split('/')[1].upper()} image, {size_kb:,} KB]")
+                size = format_byte_size(len(image_bytes(value)))
+                value_item = QTableWidgetItem(f"[{mime.split('/')[1].upper()} image, {size}]")
                 value_item.setToolTip("Double-click while Content Type is HTMLContent to insert an inline <img>.")
             else:
                 value_item = QTableWidgetItem(value)
@@ -251,4 +252,3 @@ class WelcomeEditWindow(QWidget):
     def delete_clicked(self) -> None:
         if self.selected_asset is not None:
             self.welcome_controller.delete_welcome_asset(self.__session_id, self.selected_asset.id)
-

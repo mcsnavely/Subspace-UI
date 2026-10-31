@@ -1,0 +1,77 @@
+from PyQt5 import QtCore
+from utils.byte_size import format_byte_size
+
+
+class FileEntriesModel(QtCore.QAbstractTableModel):
+    HEADERS = ("Relative path / filename", "Type", "Size", "Description")
+    FIELDS = ("path", "type", "size", "description")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.entries = []
+
+    def rowCount(self, parent=QtCore.QModelIndex()):
+        return 0 if parent.isValid() else len(self.entries)
+
+    def columnCount(self, parent=QtCore.QModelIndex()):
+        return 0 if parent.isValid() else len(self.FIELDS)
+
+    def headerData(self, section, orientation, role=QtCore.Qt.DisplayRole):
+        if role == QtCore.Qt.DisplayRole:
+            return self.HEADERS[section] if orientation == QtCore.Qt.Horizontal else str(section + 1)
+        return None
+
+    def data(self, index, role=QtCore.Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        entry = self.entries[index.row()]
+        if role == QtCore.Qt.UserRole:
+            return entry.get("id")
+        if index.column() == 2 and role == QtCore.Qt.ToolTipRole and entry["size"] is not None:
+            return f"{entry['size']} bytes; edit in bytes."
+        if role in (QtCore.Qt.DisplayRole, QtCore.Qt.EditRole):
+            value = entry[self.FIELDS[index.column()]]
+            if index.column() == 2 and role == QtCore.Qt.DisplayRole and value is not None:
+                try:
+                    size = int(value)
+                except (ValueError, TypeError):
+                    return str(value)
+                return format_byte_size(size) or str(value)
+            return "" if value is None else str(value)
+        return None
+
+    def flags(self, index):
+        flags = super().flags(index)
+        if index.isValid() and index.column() != 1 and not (
+                index.column() == 2 and self.entries[index.row()]["type"] == "directory"):
+            flags |= QtCore.Qt.ItemIsEditable
+        return flags
+
+    def setData(self, index, value, role=QtCore.Qt.EditRole):
+        if role != QtCore.Qt.EditRole or not self.flags(index) & QtCore.Qt.ItemIsEditable:
+            return False
+        # Copy only an edited row so the saved/received snapshot remains immutable.
+        entry = dict(self.entries[index.row()])
+        entry[self.FIELDS[index.column()]] = str(value)
+        self.entries[index.row()] = entry
+        self.dataChanged.emit(index, index, [QtCore.Qt.DisplayRole, QtCore.Qt.EditRole])
+        return True
+
+    def replace_entries(self, entries):
+        self.beginResetModel()
+        self.entries = list(entries)
+        self.endResetModel()
+
+    def append_entry(self, entry):
+        row = len(self.entries)
+        self.beginInsertRows(QtCore.QModelIndex(), row, row)
+        self.entries.append(entry)
+        self.endInsertRows()
+
+    def removeRows(self, row, count, parent=QtCore.QModelIndex()):
+        if parent.isValid() or row < 0 or count <= 0 or row + count > len(self.entries):
+            return False
+        self.beginRemoveRows(parent, row, row + count - 1)
+        del self.entries[row:row + count]
+        self.endRemoveRows()
+        return True

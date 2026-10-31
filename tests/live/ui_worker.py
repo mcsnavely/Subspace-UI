@@ -624,8 +624,199 @@ class UiDriver:
                       and view.status_label.text().endswith("users"), "force-offline result and list reload")
         return view.status_label.text()
 
+    def files(self, request):
+        action = request["action"]
+        if action == "files_api":
+            from uuid import uuid4
+            from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+            from utils.utilities import decode_and_parse, decode
+            request_id = str(uuid4())
+            responses = []
+            service = self.context.get_service("files_service")
+            service.add_message_listener(
+                MessageMatcherBuilder(False).having("requestId", request_id).build(), responses.append)
+            service.send_action(request_id, request["target_action"], request.get("payload"))
+            self.wait(lambda: responses, "Files API response")
+            response = json.loads(responses[0])
+            payload = response.get("payload")
+            return {"code": response["responseCode"], "payload":
+                    decode_and_parse(payload) if response["responseCode"] == "OK" and payload else decode(payload)}
+
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = next(tabs.widget(index) for index in range(tabs.count()) if tabs.tabText(index) == "Files")
+        tabs.setCurrentWidget(tab)
+        self.wait(lambda: not tab.busy, "Files configuration load")
+        if action.startswith("files_review_"):
+            review = tab.upload_review
+            review.refresh_button.click()
+            self.wait(lambda: review.worker is None, "Files review queue")
+            if action == "files_review_settings":
+                review.staging_input.setText(request["staging"])
+                review.chunk_input.setValue(request["chunk_size"])
+                review.settings_button.click()
+            elif action in ("files_review_publish", "files_review_delete", "files_review_download"):
+                row = next(row for row, entry in enumerate(review.model.entries) if entry["id"] == request["id"])
+                review.table.selectRow(row)
+                if action == "files_review_publish":
+                    review.directory_input.setCurrentText(request["directory"])
+                    review.publish_button.click()
+                elif action == "files_review_delete":
+                    self.core.QTimer.singleShot(0, self.confirm_files)
+                    review.delete_button.click()
+                else:
+                    from types import SimpleNamespace
+                    from unittest.mock import patch
+                    with patch("view.custom_ui_components.admin.file_upload_review.load_config",
+                               lambda: SimpleNamespace(download_path=request["directory"])):
+                        review.download_button.click()
+                        self.wait(lambda: review.worker is None, "Download for admin review")
+            elif action != "files_review_list":
+                raise ValueError(action)
+            self.wait(lambda: review.worker is None, "Files review operation")
+            return {"entries": review.model.entries, "status": review.status.text(),
+                    "staging": review.staging_input.text(), "chunk_size": review.chunk_input.value()}
+        if action == "files_reload":
+            tab.reload_button.click()
+        elif action == "files_import":
+            tab.root_input.setText(request["root"])
+            tab.exclude_input.setText(request.get("exclude_regex", ""))
+            if tab.entries_model.rowCount():
+                self.core.QTimer.singleShot(0, self.confirm_files)
+            tab.import_button.click()
+        elif action == "files_save":
+            for field, value in request.get("settings", {}).items():
+                getattr(tab, field).setText(value)
+            for edit in request.get("edits", []):
+                row = next(row for row in range(tab.entries_model.rowCount())
+                           if tab.entries_model.index(row, 0).data() == edit["path"])
+                for column, key in ((0, "new_path"), (2, "size"), (3, "description")):
+                    if key in edit:
+                        tab.entries_model.setData(tab.entries_model.index(row, column), str(edit[key]))
+            tab.save_button.click()
+        elif action == "files_update_entry":
+            row = next(row for row in range(tab.entries_model.rowCount())
+                       if tab.entries_model.index(row, 0).data() == request["path"])
+            tab.table.selectRow(row)
+            tab.entries_model.setData(tab.entries_model.index(row, 3), request["description"])
+            tab.save_entry_button.click()
+        elif action == "files_new_entry":
+            from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
+            def accept():
+                dialog = next(widget for widget in self.app.topLevelWidgets()
+                              if isinstance(widget, FileEditDialog) and widget.isVisible())
+                dialog.path_input.setText(request["path"])
+                dialog.type_input.setCurrentText(request.get("type", "file"))
+                dialog.size_input.setText(str(request.get("size", 0)))
+                dialog.description_input.setPlainText(request.get("description", ""))
+                dialog.validate_and_accept()
+            self.core.QTimer.singleShot(0, accept)
+            tab.new_entry_button.click()
+        elif action == "files_delete_entry":
+            row = next(row for row in range(tab.entries_model.rowCount())
+                       if tab.entries_model.index(row, 0).data() == request["path"])
+            tab.table.selectRow(row)
+            if not tab.import_preview:
+                self.core.QTimer.singleShot(0, self.confirm_files)
+            tab.delete_entry_button.click()
+        elif action == "files_delete_configuration":
+            self.core.QTimer.singleShot(0, self.confirm_files)
+            tab.delete_configuration_button.click()
+        else:
+            raise ValueError("Unknown Files test action: " + action)
+        self.wait(lambda: not tab.busy and not tab.scanning, "Files operation and reload")
+        return {"status": tab.status_label.text(), "configuration": tab.configuration()}
+
+    def confirm_files(self):
+        dialog = next(widget for widget in self.app.topLevelWidgets()
+                      if isinstance(widget, self.widgets.QMessageBox) and widget.isVisible())
+        dialog.button(self.widgets.QMessageBox.Yes).click()
+
+    def client_files(self, request):
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from view.custom_ui_components.remote_client.views.files_view import UploadFileDialog
+        self.ui.client_on_click()
+        browser = self.ui.client_window.system_browser
+        remote = browser.remote_systems_tab_group.currentWidget()
+        if request["action"] == "client_files_finish_transfer":
+            self.file_transfer_release.set()
+            view = remote.files
+            self.wait(lambda: view.worker is None, "Concurrent client file transfer")
+            return {"entries": view.model.entries, "status": view.status.text()}
+        self.click(browser.button_bar.get_button("Files"))
+        view = remote.files
+        self.wait(lambda: view.worker is None, "Client file list")
+        action = request["action"]
+        start_only = action in ("client_files_start_upload", "client_files_start_download")
+        if start_only:
+            self.file_transfer_release = threading.Event()
+            started = threading.Event()
+            transfer_info = {}
+            original_request = view.client.request
+
+            def gated_request(target_action, payload=None):
+                result = original_request(target_action, payload)
+                if target_action in ("BEGIN_FILE_UPLOAD", "BEGIN_FILE_DOWNLOAD"):
+                    transfer_info.update(result)
+                    started.set()
+                    if not self.file_transfer_release.wait(timeout=30):
+                        raise TimeoutError("Live test did not release the started file transfer.")
+                return result
+
+        def start_transfer():
+            if action in ("client_files_upload", "client_files_start_upload"):
+                def accept(dialog):
+                    dialog.path_input.setText(request["path"])
+                    dialog.description_input.setPlainText(request.get("description", ""))
+                    return self.widgets.QDialog.Accepted
+                with patch.object(UploadFileDialog, "exec_", accept):
+                    self.click(view.upload_button)
+            elif action in ("client_files_download", "client_files_start_download"):
+                while view.current_directory != ".":
+                    view.up_button.click()
+                parent = request["path"].rpartition("/")[0]
+                for depth in range(1, len(parent.split("/")) + 1) if parent else ():
+                    directory = "/".join(parent.split("/")[:depth])
+                    if view.current_directory == directory:
+                        continue
+                    row = next(row for row, entry in enumerate(view.model.entries) if entry["path"] == directory)
+                    index = view.model.index(row, 0)
+                    view.table.scrollTo(index)
+                    self.test.QTest.mouseClick(
+                        view.table.viewport(), self.core.Qt.LeftButton, pos=view.table.visualRect(index).center())
+                    self.test.QTest.mouseDClick(
+                        view.table.viewport(), self.core.Qt.LeftButton, pos=view.table.visualRect(index).center())
+                    self.wait(lambda: view.current_directory == directory, "Client directory navigation")
+                row = next(row for row, entry in enumerate(view.model.entries) if entry["path"] == request["path"])
+                view.table.selectRow(row)
+                with patch("view.custom_ui_components.remote_client.views.files_view.load_config",
+                           lambda: SimpleNamespace(download_path=request["directory"])):
+                    self.click(view.download_button)
+            elif action != "client_files_list":
+                raise ValueError(action)
+
+        if start_only:
+            with patch.object(view.client, "request", gated_request):
+                start_transfer()
+                self.wait(lambda: started.is_set() or view.worker is None, "Server accepted concurrent transfer")
+                if not started.is_set():
+                    raise RuntimeError(view.status.text())
+            assert view.worker is not None
+            return {"transfer": transfer_info, "busy": True}
+        start_transfer()
+        self.wait(lambda: view.worker is None, "Client file transfer")
+        return {"entries": view.model.entries, "status": view.status.text(),
+                "upload_enabled": view.upload_button.isEnabled(),
+                "download_enabled": view.download_button.isEnabled()}
+
     def execute(self, request):
         action = request["action"]
+        if action.startswith("client_files_"):
+            return self.client_files(request)
+        if action.startswith("files_"):
+            return self.files(request)
         if action in {"user_list", "force_offline", "connection_state"}:
             return self.force_offline(request)
         if action.startswith("notification_"):
@@ -658,7 +849,9 @@ class UiDriver:
             return expected
         if action == "system_statistics":
             expected = request["expected"]
-            keys = ("totalUsers", "totalMessages", "totalChatRooms", "databaseSizeBytes", "databasePath")
+            file_keys = ("totalFiles", "uploadsToday", "downloadsToday")
+            keys = ("totalUsers", "totalMessages", "totalChatRooms", "databaseSizeBytes", "databasePath") + tuple(
+                key for key in file_keys if key in expected)
             controller = self.context.get_controller("main_controller")
             controller.request_system_status()
 
@@ -668,6 +861,10 @@ class UiDriver:
 
             def rendered():
                 return {
+                    **{key: value.text() for key, value in (
+                        ("totalFiles", self.ui.total_files_value),
+                        ("uploadsToday", self.ui.uploads_today_value),
+                        ("downloadsToday", self.ui.downloads_today_value)) if key in expected},
                     "totalUsers": self.ui.total_users_value.text(),
                     "totalMessages": self.ui.total_messages_value.text(),
                     "totalChatRooms": self.ui.total_chat_rooms_value.text(),
@@ -680,7 +877,9 @@ class UiDriver:
                       f"server statistics {expected}")
             current = statistics()
             self.wait(lambda: rendered()["totalMessages"] == str(current["totalMessages"])
-                      and rendered()["databasePath"] == current["databasePath"], "rendered statistics")
+                      and rendered()["databasePath"] == current["databasePath"]
+                      and all(rendered()[key] == str(current[key]) for key in file_keys if key in expected),
+                      "rendered statistics")
             return {"statistics": statistics(), "rendered": rendered()}
         if action == "hide_chat":
             browser = self.ui.client_window.system_browser

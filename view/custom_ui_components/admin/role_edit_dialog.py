@@ -20,6 +20,9 @@ class RoleEditDialog(QtWidgets.QDialog):
         ("postMessages", "post_messages_checkbox", "Post Messages"),
         ("userLookup", "user_lookup_checkbox", "User Lookup"),
         ("connectRemotely", "connect_remotely_checkbox", "Connect Remotely"),
+        ("uploadFiles", "upload_files_checkbox", "Upload Files"),
+        ("downloadFiles", "download_files_checkbox", "Download Files"),
+        ("viewFiles", "view_files_checkbox", "View Files"),
     )
 
     def __init__(self, plugins, role=None, existing_names=None, parent=None):

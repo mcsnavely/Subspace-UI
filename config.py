@@ -17,6 +17,7 @@ class AppConfig:
     system_status_refresh_interval_seconds: int
     color_scheme: str = "light"
     message_poll_interval_seconds: int = 300
+    download_path: str = ""
 
     def __post_init__(self):
         if type(self.message_poll_interval_seconds) is not int or not 1 <= self.message_poll_interval_seconds <= 2147483:
@@ -42,4 +43,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         system_status_refresh_interval_seconds=refresh_interval,
         color_scheme=parser.get("appearance", "color_scheme", fallback="light").strip(),
         message_poll_interval_seconds=parser.getint("messaging", "poll_interval_seconds", fallback=300),
+        download_path=parser.get("files", "download_path", fallback=""),
     )

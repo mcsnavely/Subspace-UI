@@ -129,6 +129,108 @@ and dashboard screenshots for diagnosis, subject to pytest's normal temporary-di
 retention. Treat these logs/databases as local test data, not files to commit.
 
 ## Setup
+
+### Admin file configuration
+
+**Admin > Files** catalogs files on the connected server's filesystem (admin only).
+Enter a directory path on the server and an optional Java exclude regex,
+then click **Import / Replace Catalog**. The UI asks the server to scan and saves
+root-relative paths/filenames, entry types, and file sizes in bytes; it never reads
+or uploads file contents. The root directory is recorded as `.`. Regex matching
+uses `/`-separated relative paths; excluding a directory excludes its whole subtree.
+Symbolic links and special files are skipped. Scan errors leave the previous
+catalog unchanged.
+
+Importing loads an **unsaved preview**. Edit paths/filenames, file sizes, and optional
+file/directory descriptions, remove unwanted rows with **Remove Selected Entry**,
+or add metadata with **New Entry**. None of these preview operations writes to the
+server. Click **Submit / Save Changes** when review is complete to save the catalog.
+Importing again replaces the displayed preview after confirmation, not the server's
+saved catalog. **Reload** retrieves the saved configuration and asks before discarding
+an imported preview. Save/load failures are shown on the tab and failed saves retain
+the preview. The model-backed table renders visible rows without constructing a
+widget item for every imported cell.
+Metadata is saved in the server's dedicated `FileConfiguration` and `FileEntry`
+database tables through `FileComponent` (server 0.31.0+), not in admin properties.
+The scan uses the server process's filesystem permissions. Absolute paths are
+recommended; relative paths resolve from the server process's working directory.
+No local directory picker or client filesystem scan is used. Scanning returns
+metadata without changing the database; saving requires an explicit submission
+after the admin reviews the preview.
+**New Entry**, **Save Selected Entry**, and **Delete Selected Entry** use individual
+entry CRUD messages. **Delete Configuration** removes the settings and entire
+catalog. These operations never create, modify, or delete filesystem content.
+For an already-saved catalog (not an imported preview), individual entry operations
+reload the catalog; unsaved changes elsewhere require confirmation before being
+discarded. **Submit / Save Changes** saves the whole catalog atomically; submitting
+a re-import replaces all previous rows.
+
+### Client files and upload review
+
+Click **Files** in the Client window to fetch the complete published metadata list
+(relative filename/path, type, byte size, and description). **View Files** controls
+listing, **Download Files** controls downloading one selected file at a time, and
+**Upload Files** controls uploading a local file with an optional description.
+Only the current directory's immediate children are displayed. Double-click a
+directory to open it and use **Up** to return to its parent; the current path appears
+above the list. Refresh preserves the current directory if it still exists,
+otherwise returns to the root. Missing parent metadata is represented by navigation-only
+directories so manually entered nested files remain accessible.
+The server enforces these permissions on every request/chunk, not just the UI buttons.
+**Super Admin** permits all file operations regardless of the individual file
+permission checkboxes. Transfer ownership and filesystem validation still apply.
+File sizes are displayed using the most appropriate unit (B, KB, MB, GB, TB, PB;
+1,024-based), while metadata and admin size editors retain exact byte counts.
+Main / System Notes also shows server-derived **Total files**, **Uploads today**,
+and **Downloads today**, organized into three columns: connections, totals, and
+file transfers. Total files counts published file metadata, not directories
+or pending uploads. Daily counts include successful completions (including admin
+review downloads), use the server's local calendar date, and survive server restarts.
+Cancelled, incomplete, and server-failed transfers do not count. A download is
+counted when the server successfully serves its final chunk, independently of
+subsequent client-side saving.
+
+Set `[files] download_path` in `application.properties` to an existing local download
+directory. Blank disables downloading. Completed downloads preserve the original
+basename and content; existing local filenames are never overwritten. Transfers
+run in worker threads, write bounded chunks directly to disk, and verify byte counts
+and SHA-256 checksums before completion. Cancellation/failure removes partial local
+downloads. Transfer settings are snapshotted when a transfer starts.
+
+In **Admin > Files**, use **Load Settings / Review Queue** to load the server's
+transfer settings and pending uploads. Configure an existing writable **Upload
+staging directory** separate from the published root and a **Chunk size** between
+1,024 and 1,048,576 bytes (default 65,536). Uploads are disabled until staging is set.
+Completed uploads and descriptions persist in the server database but are invisible
+to ordinary users until reviewed. Select an upload and use **Approve / Move to
+Directory** to publish it into an existing root-relative directory; publication
+adds its metadata to the downloadable catalog. Filename/catalog conflicts are
+rejected without overwriting anything. **Download for Review** lets admins inspect
+the original content locally without publishing it (uses the same local download
+path setting). Files are never automatically opened. **Delete Uploaded File** removes both the
+staged file and its pending metadata after confirmation. Reload the catalog after
+publication; submitting a full catalog draft still replaces the complete saved list.
+
+Existing server databases also need `migrate_file_transfers.sql` (see the server
+documentation) to install the new tables and permission/service mappings.
+
+For an existing server database, stop and back up the server, apply
+`src/main/resources/script/migrate_file_configuration.sql` from the server checkout,
+and restart the updated server. Do not recreate or reload an existing database.
+The migration adds the dedicated tables and authorization mappings without touching
+existing data. The earlier experimental `FileConfiguration` admin property is no
+longer used; re-import the server root to populate the new tables.
+If the Files migration was already applied for 0.30.0, run it again to add the
+admin-only `SCAN_FILE_DIRECTORY` mapping; it is safe to repeat.
+
+**Admin > User Roles > New Role / Edit Role** includes **Upload Files**,
+**Download Files**, and **View Files** permissions. They persist as `uploadFiles`,
+`downloadFiles`, and `viewFiles` in the existing role properties; older roles
+default to denying these permissions. Catalog listing requires `ViewFiles`;
+configuration and metadata modifications require `SuperAdmin` through the server's
+normal authorization flow. Upload/download permission flags are recognized by the
+server's role model; binary file transfer itself is not implemented here.
+
 Use a project virtual environment rather than installing into Homebrew's system-managed Python:
 
 ```bash

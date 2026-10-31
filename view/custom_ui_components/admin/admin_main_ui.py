@@ -2,6 +2,7 @@ from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtWidgets import QWidget
 
 from controller.admin_controller import AdminController
+from view.custom_ui_components.admin.tabs.files_tab_widget import FilesTab
 from view.custom_ui_components.admin.tabs.plugins_tab_widget import PluginsTab
 from view.custom_ui_components.admin.tabs.properties_tab_widget import PropertiesTab
 from view.custom_ui_components.admin.tabs.role_authorization_tab_widget import RoleAuthorizationTab
@@ -43,6 +44,7 @@ class UiAdminWindow(QWidget):
         PluginsTab(self.tab_widget, admin_controller)
         UsersTab(self.tab_widget, admin_controller)
         UserRolesTab(self.tab_widget, admin_controller)
+        FilesTab(self.tab_widget, admin_controller)
 
         self.tab_widget.setCurrentIndex(0)
         QtCore.QMetaObject.connectSlotsByName(self)

@@ -12,6 +12,7 @@ from controller.services.chat_service import ChatService
 from controller.services.messaging_service import MessagingService
 from controller.services.notification_service import NotificationService
 from controller.services.properties_service import PropertiesService
+from controller.services.files_service import FilesService
 from controller.services.session.session_factory import SessionFactory
 from controller.services.welcome_service import WelcomeService
 from controller.welcome_controller import WelcomeController
@@ -46,6 +47,7 @@ class ApplicationContext:
 
         local_network = local_session.network
         properties_service = PropertiesService(local_network)
+        files_service = FilesService(local_network)
         notif_service = NotificationService(local_network)
         access_request_service = AccessRequestService(local_network)
         client_service = ClientService(local_network)
@@ -55,7 +57,7 @@ class ApplicationContext:
 
         self.__controllers["main_controller"] = MainController(local_session)
         self.__controllers["event_controller"] = EventController(local_network)
-        self.__controllers["admin_controller"] = AdminController(properties_service)
+        self.__controllers["admin_controller"] = AdminController(properties_service, files_service)
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
         self.__controllers["client_controller"] = ClientController(client_service, use_encryption, self.__message_container)
@@ -66,6 +68,7 @@ class ApplicationContext:
 
         self.__services["network_service"] = local_network
         self.__services["properties_service"] = properties_service
+        self.__services["files_service"] = files_service
         self.__services["notification_service"] = notif_service
         self.__services["access_request_service"] = access_request_service
         self.__services["client_service"] = client_service

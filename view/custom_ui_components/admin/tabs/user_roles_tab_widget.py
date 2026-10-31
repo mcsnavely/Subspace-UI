@@ -178,6 +178,14 @@ class UserRolesTab(QtWidgets.QWidget):
         view_feeds_checkbox.setObjectName("view_feeds_checkbox")
         view_feeds_checkbox.setText("View Feeds")
 
+        for attribute, text in (
+                ("upload_files_checkbox", "Upload Files"),
+                ("download_files_checkbox", "Download Files"),
+                ("view_files_checkbox", "View Files")):
+            checkbox = QtWidgets.QCheckBox(text, role_group_box)
+            checkbox.setObjectName(attribute)
+            setattr(self, attribute, checkbox)
+
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(role_selection_box)
         layout.addWidget(horizontal_layout_widget_2)
@@ -203,7 +211,8 @@ class UserRolesTab(QtWidgets.QWidget):
                 view_properties_checkbox, edit_properties_checkbox,
                 view_feeds_checkbox, subscribe_feeds_checkbox,
                 view_messages_checkbox, post_messages_checkbox,
-                user_lookup_checkbox, connect_remotely_checkbox)):
+                user_lookup_checkbox, connect_remotely_checkbox,
+                self.upload_files_checkbox, self.download_files_checkbox, self.view_files_checkbox)):
             checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
             permissions.addWidget(checkbox, index // 2, index % 2)
         group_layout.addLayout(permissions)
@@ -231,6 +240,7 @@ class UserRolesTab(QtWidgets.QWidget):
                          view_properties_checkbox, edit_properties_checkbox, view_feeds_checkbox,
                          subscribe_feeds_checkbox, view_messages_checkbox, post_messages_checkbox,
                          user_lookup_checkbox, connect_remotely_checkbox,
+                         self.upload_files_checkbox, self.download_files_checkbox, self.view_files_checkbox,
                          limit_connection_time_checkbox, limit_daily_connections_checkbox):
             checkbox.setEnabled(False)
 
@@ -289,6 +299,9 @@ class UserRolesTab(QtWidgets.QWidget):
         self.user_lookup_checkbox.setChecked(False)
         self.access_all_plugins_checkbox.setChecked(False)
         self.connect_remotely_checkbox.setChecked(False)
+        self.upload_files_checkbox.setChecked(False)
+        self.download_files_checkbox.setChecked(False)
+        self.view_files_checkbox.setChecked(False)
 
         self.limit_connection_time_checkbox.setChecked(False)
         self.minutes_per_connection_text.clear()
@@ -327,6 +340,9 @@ class UserRolesTab(QtWidgets.QWidget):
         self.user_lookup_checkbox.setChecked(bool(selected_role.userLookup))
         self.access_all_plugins_checkbox.setChecked(bool(selected_role.allPlugins))
         self.connect_remotely_checkbox.setChecked(bool(selected_role.connectRemotely))
+        self.upload_files_checkbox.setChecked(bool(selected_role.uploadFiles))
+        self.download_files_checkbox.setChecked(bool(selected_role.downloadFiles))
+        self.view_files_checkbox.setChecked(bool(selected_role.viewFiles))
 
         self.limit_connection_time_checkbox.setChecked(bool(selected_role.limitConnTime))
         self.minutes_per_connection_text.setPlainText(selected_role.minutesLimit)

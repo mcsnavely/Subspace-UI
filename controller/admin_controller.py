@@ -1,5 +1,7 @@
 import base64
 import json
+import re
+from uuid import uuid4
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -9,26 +11,38 @@ from controller.data_transfer_objects.user_model import UserBuilder
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.properties_service import PropertiesService
+from controller.services.files_service import FilesService
 from model.plugins_model import PluginsModel
 from model.properties_model import PropertiesModel
 from model.roles_model import RolesModel
 from model.system_properties_model import SystemPropertiesModel
 from model.users_model import UsersModel
 from utils.utilities import decode, decode_and_parse
+from utils.file_catalog import validate_file_configuration
 
 
 class AdminController(QObject):
     role_field_mappings_response = pyqtSignal(str, str, bool, object)
     system_properties_save_completed = pyqtSignal(bool, str)
+    file_configuration_received = pyqtSignal(bool, str, object)
+    file_configuration_save_completed = pyqtSignal(bool, str)
+    file_directory_scan_completed = pyqtSignal(bool, str, object)
 
-    def __init__(self, prop_service: PropertiesService):
+    def __init__(self, prop_service: PropertiesService, files_service=None):
         super().__init__()
         self.__prop_service = prop_service
+        self.__files_service = files_service or FilesService(prop_service.network)
         self.__system_props_model = SystemPropertiesModel()
         self.__properties_model = PropertiesModel()
         self.__plugins_model = PluginsModel()
         self.__users_model = UsersModel()
         self.__roles_model = RolesModel()
+        self.__file_configuration_id = None
+        self.__pending_file_request = None
+        for action in FilesService.ACTIONS:
+            self.__files_service.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(),
+                self.received_file_response)
 
         for action in ("GET_ALL_ROLE_FIELD_MAPPINGS", "CREATE_ROLE_FIELD_MAPPINGS",
                        "UPDATE_ROLE_FIELD_MAPPINGS", "DELETE_ROLE_FIELD_MAPPINGS"):
@@ -199,6 +213,115 @@ class AdminController(QObject):
             self.__prop_service.send_role_field_mappings(request_id, action, mappings)
         except OSError as error:
             self.role_field_mappings_response.emit(request_id, action, False, str(error))
+
+    def get_file_configuration(self):
+        self.send_file_request("GET_FILE_CONFIGURATION")
+
+    def scan_file_directory(self, root, exclude_regex):
+        self.send_file_request("SCAN_FILE_DIRECTORY", {"root": root, "excludeRegex": exclude_regex})
+
+    @property
+    def has_file_configuration(self):
+        return self.__file_configuration_id is not None
+
+    @property
+    def files_network(self):
+        return self.__files_service.network
+
+    def cancel_file_request(self):
+        self.__pending_file_request = None
+
+    def send_file_request(self, action, payload=None):
+        request_id = str(uuid4())
+        self.__pending_file_request = (request_id, action)
+        try:
+            self.__files_service.send_action(request_id, action, payload)
+        except OSError as error:
+            self.__pending_file_request = None
+            if action == "GET_FILE_CONFIGURATION":
+                self.file_configuration_received.emit(False, str(error), None)
+            elif action == "SCAN_FILE_DIRECTORY":
+                self.file_directory_scan_completed.emit(False, str(error), None)
+            else:
+                self.file_configuration_save_completed.emit(False, str(error))
+
+    def received_file_response(self, response):
+        response = json.loads(response)
+        if self.__pending_file_request != (response.get("requestId"), response.get("targetAction")):
+            return
+        self.__pending_file_request = None
+        if response["targetAction"] == "GET_FILE_CONFIGURATION":
+            self.received_file_configuration(response)
+        elif response["targetAction"] == "SCAN_FILE_DIRECTORY":
+            self.received_file_directory_scan(response)
+        else:
+            self.received_file_configuration_save(response)
+
+    def received_file_directory_scan(self, response):
+        try:
+            if response.get("responseCode") != "OK":
+                raise ValueError(response.get("errorMessage") or decode(response.get("payload"))
+                                 or response.get("responseCode", "Scan failed"))
+            configuration = validate_file_configuration(decode_and_parse(response["payload"]))
+            if configuration.get("id") != 0 or any(
+                    type(entry.get("id")) is not int or entry["id"] != 0
+                    for entry in configuration["entries"]):
+                raise ValueError("Invalid scanned file metadata ids.")
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.file_directory_scan_completed.emit(False, str(error), None)
+            return
+        self.file_directory_scan_completed.emit(True, "", configuration)
+
+    def received_file_configuration(self, response):
+        try:
+            if response.get("responseCode") == "NOT_FOUND":
+                self.__file_configuration_id = None
+                self.file_configuration_received.emit(
+                    True, "", {"id": 0, "root": "", "excludeRegex": "", "entries": []})
+                return
+            if response.get("responseCode") != "OK":
+                raise ValueError(response.get("errorMessage") or decode(response.get("payload"))
+                                 or response.get("responseCode", "Request failed"))
+            configuration = validate_file_configuration(decode_and_parse(response["payload"]))
+            if type(configuration.get("id")) is not int or configuration["id"] != 1:
+                raise ValueError("Invalid file configuration id.")
+            if any(type(entry.get("id")) is not int or entry["id"] <= 0
+                   for entry in configuration["entries"]):
+                raise ValueError("Invalid file entry id.")
+        except (ValueError, TypeError, KeyError, UnicodeError, re.error) as error:
+            self.file_configuration_received.emit(False, str(error), None)
+            return
+        self.__file_configuration_id = configuration["id"]
+        self.file_configuration_received.emit(True, "", configuration)
+
+    def save_file_configuration(self, configuration):
+        try:
+            validate_file_configuration(configuration)
+        except (ValueError, re.error) as error:
+            self.file_configuration_save_completed.emit(False, str(error))
+            return
+        action = "UPDATE_FILE_CONFIGURATION" if self.has_file_configuration else "CREATE_FILE_CONFIGURATION"
+        self.send_file_request(action, {"configuration": configuration})
+
+    def delete_file_configuration(self):
+        self.send_file_request("DELETE_FILE_CONFIGURATION")
+
+    def create_file_entry(self, entry):
+        self.send_file_request("CREATE_FILE_ENTRY", {"entry": entry})
+
+    def update_file_entry(self, entry):
+        self.send_file_request("UPDATE_FILE_ENTRY", {"entry": entry})
+
+    def delete_file_entry(self, entry_id):
+        self.send_file_request("DELETE_FILE_ENTRY", {"id": entry_id})
+
+    def received_file_configuration_save(self, response):
+        success = response.get("responseCode") == "OK"
+        error = "" if success else (response.get("errorMessage") or decode(response.get("payload"))
+                                    or response.get("responseCode", "Request failed"))
+        self.file_configuration_save_completed.emit(success, error)
+        if success:
+            self.get_file_configuration()
 
     def received_role_field_mappings_response(self, response):
         response = json.loads(response)
@@ -402,6 +525,9 @@ class AdminController(QObject):
                     .user_lookup(role_data.get("userLookup")) \
                     .all_plugins(role_data.get("allPlugins")) \
                     .connect_remotely(role_data.get("connectRemotely")) \
+                    .upload_files(role_data.get("uploadFiles")) \
+                    .download_files(role_data.get("downloadFiles")) \
+                    .view_files(role_data.get("viewFiles")) \
                     .limit_conn_time(role_data.get("limitConnTime")) \
                     .minutes_limit(role_data.get("minutesLimit")) \
                     .limit_daily_conns(role_data.get("limitDailyConns")) \

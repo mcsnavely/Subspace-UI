@@ -1,0 +1,157 @@
+from PyQt5 import QtCore, QtWidgets
+
+from controller.services.file_transfer_client import FileTransferClient, transfer_file
+from config import load_config
+from model.file_entries_model import FileEntriesModel
+from view.custom_ui_components.remote_client.views.files_view import FileTask
+
+
+class FileUploadReview(QtWidgets.QGroupBox):
+    published = QtCore.pyqtSignal()
+
+    def __init__(self, network, parent=None):
+        super().__init__("Transfer settings and uploaded files awaiting review", parent)
+        self.client = FileTransferClient(network)
+        self.worker = None
+        layout = QtWidgets.QVBoxLayout(self)
+        form = QtWidgets.QFormLayout()
+        self.staging_input = QtWidgets.QLineEdit(self)
+        self.staging_input.setPlaceholderText("Existing server directory outside the published root")
+        self.chunk_input = QtWidgets.QSpinBox(self)
+        self.chunk_input.setRange(1024, 1048576)
+        self.chunk_input.setValue(65536)
+        form.addRow("Upload staging directory:", self.staging_input)
+        form.addRow("Chunk size (bytes):", self.chunk_input)
+        layout.addLayout(form)
+        self.model = FileEntriesModel(self)
+        self.table = QtWidgets.QTableView(self)
+        self.table.setModel(self.model)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(self.table)
+        self.directory_input = QtWidgets.QComboBox(self)
+        self.directory_input.setEditable(True)
+        self.directory_input.addItem(".")
+        form = QtWidgets.QFormLayout()
+        form.addRow("Publish into directory (relative to saved root):", self.directory_input)
+        layout.addLayout(form)
+        row = QtWidgets.QHBoxLayout()
+        self.refresh_button = QtWidgets.QPushButton("Load Settings / Review Queue", self)
+        self.settings_button = QtWidgets.QPushButton("Save Transfer Settings", self)
+        self.publish_button = QtWidgets.QPushButton("Approve / Move to Directory", self)
+        self.download_button = QtWidgets.QPushButton("Download for Review", self)
+        self.delete_button = QtWidgets.QPushButton("Delete Uploaded File", self)
+        for button in (self.refresh_button, self.settings_button, self.download_button,
+                       self.publish_button, self.delete_button):
+            row.addWidget(button)
+        layout.addLayout(row)
+        self.status = QtWidgets.QLabel(self)
+        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        self.refresh_button.clicked.connect(self.refresh)
+        self.settings_button.clicked.connect(self.save_settings)
+        self.publish_button.clicked.connect(self.publish)
+        self.download_button.clicked.connect(self.download)
+        self.delete_button.clicked.connect(self.delete)
+        self.table.selectionModel().selectionChanged.connect(self.update_buttons)
+        QtWidgets.QApplication.instance().aboutToQuit.connect(self.shutdown)
+        self.update_buttons()
+
+    def update_buttons(self):
+        busy = self.worker is not None
+        selected = self.table.currentIndex().isValid()
+        self.refresh_button.setEnabled(not busy)
+        self.settings_button.setEnabled(not busy)
+        self.publish_button.setEnabled(not busy and selected)
+        self.delete_button.setEnabled(not busy and selected)
+        self.download_button.setEnabled(not busy and selected)
+        for widget in (self.table, self.directory_input, self.staging_input, self.chunk_input):
+            widget.setEnabled(not busy)
+
+    def start(self, operation, success):
+        if self.worker is not None:
+            return
+        self.worker = FileTask(lambda task: operation(), self)
+        self.worker.succeeded.connect(success)
+        self.worker.failed.connect(lambda error: self.status.setText("File review operation failed: " + error))
+        self.worker.finished.connect(self.finished)
+        self.status.setText("Waiting for server...")
+        self.update_buttons()
+        self.worker.start()
+
+    def finished(self):
+        self.worker.deleteLater()
+        self.worker = None
+        self.update_buttons()
+
+    def refresh(self):
+        self.start(lambda: (self.client.request("GET_FILE_TRANSFER_SETTINGS"),
+                           self.client.request("GET_PENDING_UPLOADS"),
+                           self.client.request("GET_FILE_ENTRIES")), self.show_queue)
+
+    def show_queue(self, result):
+        settings, uploads, entries = result
+        self.staging_input.setText(settings["stagingRoot"])
+        self.chunk_input.setValue(settings["chunkSize"])
+        self.model.replace_entries([{"id": item["id"], "path": item["name"], "type": "file",
+                                     "size": item["size"], "description": item["description"]} for item in uploads])
+        self.directory_input.clear()
+        self.directory_input.addItems([entry["path"] for entry in entries if entry["type"] == "directory"] or ["."])
+        self.status.setText(f"{len(uploads)} uploads awaiting review. Unreviewed files are not downloadable.")
+
+    def save_settings(self):
+        payload = {"stagingRoot": self.staging_input.text(), "chunkSize": self.chunk_input.value()}
+        self.start(lambda: self.client.request("UPDATE_FILE_TRANSFER_SETTINGS", payload),
+                   lambda result: self.status.setText("Transfer settings saved."))
+
+    def publish(self):
+        row = self.table.currentIndex().row()
+        if row < 0:
+            return
+        payload = {"id": self.model.entries[row]["id"], "directory": self.directory_input.currentText()}
+        self.start(lambda: self.client.request("PUBLISH_FILE_UPLOAD", payload), self.published_entry)
+
+    def published_entry(self, result):
+        self.remove_selected()
+        self.status.setText("Published " + result["path"] + ". Reload the Files catalog to see the new entry.")
+        self.published.emit()
+
+    def download(self):
+        row = self.table.currentIndex().row()
+        if row < 0:
+            return
+        entry_id = self.model.entries[row]["id"]
+        def operation():
+            path = load_config().download_path
+            if not path.strip():
+                raise ValueError("Set files.download_path in application.properties before downloading for review.")
+            return transfer_file(self.client, False, path, entry_id, "", self.worker.cancelled,
+                                 self.worker.progress.emit, "BEGIN_UPLOAD_REVIEW_DOWNLOAD")
+        self.start(operation, self.status.setText)
+
+    def delete(self):
+        row = self.table.currentIndex().row()
+        if row < 0:
+            return
+        if QtWidgets.QMessageBox.question(self, "Delete uploaded file",
+                "Permanently delete this staged file and its pending metadata?",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+                QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
+            return
+        payload = {"id": self.model.entries[row]["id"]}
+        self.start(lambda: self.client.request("DELETE_FILE_UPLOAD", payload), self.deleted_entry)
+
+    def remove_selected(self):
+        self.model.removeRow(self.table.currentIndex().row())
+
+    def deleted_entry(self, result):
+        self.remove_selected()
+        self.status.setText("Uploaded file and metadata deleted.")
+
+    def shutdown(self):
+        if self.worker is not None:
+            self.worker.cancelled.set()
+            self.worker.wait()
