@@ -11,6 +11,42 @@ from view.custom_ui_components.remote_client.views.chat_view import ChatView
 
 
 class TestChatView(BaseServerTestWithUi):
+    def test_push_reads_only_visible_room_and_never_polls(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        mark_read = Mock()
+        polls = Mock()
+        monkeypatch.setattr(controller, "mark_room_read", mark_read)
+        monkeypatch.setattr(controller, "get_messages", polls)
+        session.chat_model.push_enabled = True
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "live"}]
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.show()
+        view.chat_model_changed()
+        view.select_room("1")
+        first = {"id": 1, "roomId": 1, "fromUserId": 8, "message": "first", "createdAtEpochMs": 1}
+        second = {**first, "id": 2, "message": "second", "createdAtEpochMs": 2}
+        session.chat_model.append_messages_for_room("1", [first])
+        qtbot.waitUntil(lambda: mark_read.call_count == 1)
+        mark_read.assert_called_with(session.id, "1", 1)
+        view.chat_action_completed(session.id, "MARK_ROOM_READ", "1", "OK", "")
+        view.hide()
+        session.chat_model.append_messages_for_room("1", [second])
+        qtbot.wait(350)
+        assert mark_read.call_count == 1
+        view.show()
+        qtbot.waitUntil(lambda: mark_read.call_count == 2)
+        mark_read.assert_called_with(session.id, "1", 2)
+        view.chat_action_completed(session.id, "MARK_ROOM_READ", "1", "OK", "")
+        session.chat_model.append_messages_for_room("1", [second])
+        qtbot.wait(350)
+        assert mark_read.call_count == 2
+        view.poll_active_room()
+        polls.assert_not_called()
+
     def test_same_name_rooms_show_owners_and_keep_operations_isolated(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
         controller = context.get_controller("chat_controller")

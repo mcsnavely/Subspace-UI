@@ -12,6 +12,7 @@ class ChatModel(QObject):
         self.__joined_rooms = []
         self.__messages_by_room = {}
         self.__members_by_room = {}
+        self.push_enabled = False
 
     @property
     def created_rooms(self) -> list:
@@ -57,6 +58,7 @@ class ChatModel(QObject):
         self.chat_model_changed.emit()
 
     def clear(self) -> None:
+        self.push_enabled = False
         self.__created_rooms = []
         self.__joined_rooms = []
         self.__messages_by_room = {}

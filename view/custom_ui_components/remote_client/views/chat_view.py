@@ -48,10 +48,13 @@ class ChatView(BaseView):
         self.__pending_select_room = None
         self.__poll_pending = False
         self.__pending_message_text = None
+        self.__read_positions = {}
+        self.__read_pending = {}
 
         self.__chat_controller.register_session(self.session)
         self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.QueuedConnection)
         self.__chat_controller.action_completed.connect(self.chat_action_completed)
+        self.__chat_controller.push_mode_changed.connect(self.push_mode_changed)
         self.session.users_model.user_model_changed.connect(self.__render_messages)
 
         main_layout = QVBoxLayout(self)
@@ -125,6 +128,10 @@ class ChatView(BaseView):
         self.__member_refresh_timer = QtCore.QTimer(self)
         self.__member_refresh_timer.setInterval(self.MEMBER_REFRESH_INTERVAL_MS)
         self.__member_refresh_timer.timeout.connect(self.refresh_room_members)
+        self.__read_timer = QtCore.QTimer(self)
+        self.__read_timer.setSingleShot(True)
+        self.__read_timer.setInterval(250)
+        self.__read_timer.timeout.connect(self.mark_displayed_messages_read)
         self.__update_controls()
         try:
             self.__chat_controller.refresh_rooms(self._session_id)
@@ -263,6 +270,40 @@ class ChatView(BaseView):
             item.setData(Qt.UserRole, str(message.get("id", "")))
             self.messages_list.addItem(item)
         self.messages_list.scrollToBottom()
+        if self.isVisible() and self.__chat_model.push_enabled:
+            self.__read_timer.start()
+
+    @pyqtSlot(str, bool)
+    def push_mode_changed(self, session_id, enabled):
+        if session_id != self._session_id:
+            return
+        if enabled:
+            self.__poll_timer.stop()
+            if self.__active_room_key is not None:
+                self.__chat_controller.get_room_messages(self._session_id, self.__active_room_key)
+            self.__read_timer.start()
+        elif self.isVisible():
+            self.__poll_timer.start()
+
+    @pyqtSlot()
+    def mark_displayed_messages_read(self):
+        room = self.__active_room_key
+        if not self.isVisible() or not self.__active_room_joined or not self.__chat_model.push_enabled:
+            return
+        messages = self.__chat_model.messages_for_room(room)
+        latest = max((int(message["id"]) for message in messages), default=0)
+        if latest <= self.__read_positions.get(room, 0) or room in self.__read_pending:
+            return
+        self.__read_pending[room] = latest
+        def timed_out():
+            if self.__read_pending.get(room) == latest:
+                self.status_label.setText("Timed out confirming chat read position; restart the UI to retry.")
+        QtCore.QTimer.singleShot(10000, timed_out)
+        try:
+            self.__chat_controller.mark_room_read(self._session_id, room, latest)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.__read_pending.pop(room, None)
+            self.status_label.setText(str(error))
 
     def __update_controls(self):
         self.leave_room_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
@@ -382,7 +423,7 @@ class ChatView(BaseView):
 
     @pyqtSlot()
     def poll_active_room(self):
-        if self.__active_room_key is None or not self.__active_room_joined or self.__poll_pending:
+        if self.__chat_model.push_enabled or self.__active_room_key is None or not self.__active_room_joined or self.__poll_pending:
             return
         messages = self.__chat_model.messages_for_room(self.__active_room_key)
         since_epoch_ms = max((int(message.get("createdAtEpochMs", 0)) for message in messages), default=0)
@@ -397,6 +438,13 @@ class ChatView(BaseView):
                               response_code: str, error_message: str):
         if session_id != self._session_id:
             return
+        if action == "GET_CHAT_CAPABILITIES":
+            return
+        if action == "MARK_ROOM_READ":
+            position = self.__read_pending.pop(room_key, None)
+            if response_code == "OK" and position is not None:
+                self.__read_positions[room_key] = position
+                self.__read_timer.start()
         if action == "GET_MESSAGES":
             self.__poll_pending = False
         if response_code == "OK":
@@ -439,12 +487,16 @@ class ChatView(BaseView):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.__poll_timer.start()
+        if not self.__chat_model.push_enabled:
+            self.__poll_timer.start()
+        else:
+            self.__read_timer.start()
         self.__member_refresh_timer.start()
         self.__refresh_rooms()
         self.refresh_room_members()
 
     def hideEvent(self, event):
         self.__poll_timer.stop()
+        self.__read_timer.stop()
         self.__member_refresh_timer.stop()
         super().hideEvent(event)

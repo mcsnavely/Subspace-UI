@@ -32,6 +32,43 @@ to generate a file containing all dependencies:
 pipreqs --force ./
 ```
 
+## Live multi-client tests
+
+The opt-in suite starts a real SubSpace server and three independent Qt UI processes.
+It verifies concurrent login, exact connection counts displayed in each dashboard, room
+creation/invitation/join through the chat controls, and messages from every user rendered
+in all three clients. It also checks that closing one client leaves the server and peers running.
+No mock server is used.
+Against a push-capable server it also asserts that message polling is absent,
+hidden-room delivery does not mark messages read, and reconnecting recovers offline messages.
+Chat invitation scenarios verify automatic online notification delivery, owner/room
+metadata, Join and Ignore through Client Notifications, recipient-specific notification
+removal, membership changes, and offline invitation delivery on login followed by
+joining and retrieving room history.
+
+With Java 19+ and both projects' dependencies available:
+
+```bash
+./.venv/bin/python -m pytest tests/live --live \
+  --live-server-project /path/to/SubSpace-Server --live-build -v -s
+```
+
+Omit `--live-build` to reuse the newest executable jar in the backend's `build/libs`,
+or supply `--live-server-jar /path/to/server.jar` instead of a project path.
+Add `--live-visible` to watch the automated windows; otherwise Qt uses its offscreen
+platform. Encryption is enabled by default; `--live-no-encryption` tests plaintext transport.
+Ordinary test runs skip this suite.
+
+Every run creates a new SQLite database using the selected jar's bundled initialization
+scripts, generates three disposable logins, and starts the server on an ephemeral port.
+The test users have the seeded super-admin role so permission restrictions do not obscure
+transport/UI failures; this is not an authorization test. Your live database and local UI
+configuration are never read or modified. Each client also has isolated Qt settings.
+Server and client processes are stopped automatically, including on failure.
+The pytest temporary directory (printed with `-s`) retains the database, server/client logs,
+and dashboard screenshots for diagnosis, subject to pytest's normal temporary-directory
+retention. Treat these logs/databases as local test data, not files to commit.
+
 ## Setup
 Use a project virtual environment rather than installing into Homebrew's system-managed Python:
 
@@ -64,6 +101,16 @@ Or individually:
 * pip3 install pipreqs
 
 ## Tips
+* With server 0.26.0+ and the chat-push permission migration applied, live chat uses
+  pushed messages over the existing encrypted/plain TCP connection instead of
+  three-second message polling. All joined rooms receive messages, even while another
+  panel is displayed. Messages are deduplicated by ID; room entry/reconnect fetches
+  missed history, and read positions advance only while displaying that room.
+  Older servers, denied capability checks, and capability timeouts explicitly fall back
+  to polling. Room-member status still refreshes periodically.
+  Existing server databases require the server project's
+  `src/main/resources/script/migrate_chat_push_permissions.sql`; back up and migrate
+  while the server is stopped, then restart both server and UI.
 * **New Notification** is available in both the dashboard Notifications panel and the Client Notifications tab.
   Search and check one or more registered recipients (online or offline), enter a subject and message, then
   send. Success is shown only after server confirmation. Rejected or timed-out sends retain the draft; a
