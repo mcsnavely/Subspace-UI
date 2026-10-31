@@ -153,7 +153,10 @@ class LiveClient:
     def close(self):
         try:
             if self.process.is_alive():
-                self.command("shutdown")
+                try:
+                    self.command("shutdown")
+                except (BrokenPipeError, EOFError, RuntimeError):
+                    pass  # The client already exited, e.g. after a rejected logon.
                 self.process.join(10)
         finally:
             if self.process.is_alive():

@@ -102,9 +102,13 @@ class SendNotificationDialog(QtWidgets.QDialog):
             self.status.setText(("Unable to send: " if sending else "Unable to load users: ") + error)
             return
         if sending:
-            self.status.setText("Notification sent. Offline recipients will receive it when they log in.")
             self.subject.clear()
             self.message.clear()
+            self.search.clear()
+            for row in range(self.recipients.count()):
+                self.recipients.item(row).setCheckState(QtCore.Qt.Unchecked)
+            self.status.setText("Notification sent. Offline recipients will receive it when they log in.")
+            self.accept()
         else:
             checked = {self.recipients.item(row).data(QtCore.Qt.UserRole)
                        for row in range(self.recipients.count())

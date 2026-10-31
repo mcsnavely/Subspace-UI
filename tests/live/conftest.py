@@ -34,7 +34,17 @@ class LiveCluster:
 
 
 @pytest.fixture
-def live_cluster(request, tmp_path):
+def live_database_seed():
+    return lambda database, users: None
+
+
+@pytest.fixture
+def live_message_poll_interval():
+    return 300
+
+
+@pytest.fixture
+def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interval):
     options = request.config
     project_option = options.getoption("--live-server-project")
     jar_option = options.getoption("--live-server-jar")
@@ -47,6 +57,7 @@ def live_cluster(request, tmp_path):
         subprocess.run([str(project / "gradlew"), "bootJar"], cwd=project, check=True, timeout=300)
     jar = Path(jar_option).expanduser().resolve() if jar_option else discover_server_jar(project)
     users = seed_database(jar, tmp_path / "subspace_db.sqlite")
+    live_database_seed(tmp_path / "subspace_db.sqlite", users)
     encrypted = not options.getoption("--live-no-encryption")
     server = LiveServer(jar, tmp_path, encrypted)
     print(f"\nLive run logs, screenshots, and isolated database: {tmp_path}", flush=True)
@@ -58,6 +69,7 @@ def live_cluster(request, tmp_path):
             config = {
                 **user, "host": "127.0.0.1", "port": server.port, "use_encryption": encrypted,
                 "system_status_refresh_interval_seconds": 1, "color_scheme": "light",
+                "message_poll_interval_seconds": live_message_poll_interval,
             }
             client = LiveClient(config, tmp_path / f"client-{number}",
                                 options.getoption("--live-visible"))

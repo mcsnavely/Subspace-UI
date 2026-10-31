@@ -118,6 +118,20 @@ Comprehensive developer documentation for SubSpace UI application.
 
 ---
 
+### 5. **LIVE_TESTING.md**
+**Live Multi-Client Testing Guide** | Mermaid diagrams
+
+**Contents**:
+- How pytest, the real SubSpace-Server jar and several spawned Qt UI clients fit together
+- Fixture lifecycle, client worker command loop and command groups
+- Live-client configuration compared with `application.properties`
+- Database seeding, timeouts, artifacts and debugging failures
+- Test inventory and how to write a new live test
+
+**Best For**: Running, debugging or extending end-to-end tests
+
+---
+
 ## 🎯 How to Use This Documentation
 
 ### For New Developers

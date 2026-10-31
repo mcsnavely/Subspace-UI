@@ -9,6 +9,22 @@ class MessagingService(BaseService):
     def __init__(self, network):
         super().__init__(network)
 
+    def get_unread_message_ids(self, session_id, request_id):
+        message = MessageCreator.create_socket_message(
+            request_id, "MessageBoardComponent", "GET_UNREAD_MESSAGE_IDS", "")
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
+
+    def mark_message_read(self, session_id, request_id, message_id):
+        message = MessageCreator.create_socket_message(
+            request_id, "MessageBoardComponent", "MARK_MESSAGE_READ",
+            json.dumps({"messageId": int(message_id)}, separators=(",", ":")))
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
+
+    def get_unread_addressed_message_ids(self, session_id, request_id):
+        message = MessageCreator.create_socket_message(
+            request_id, "MessageBoardComponent", "GET_UNREAD_ADDRESSED_MESSAGE_IDS", "")
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
+
     def get_all_message_topics(self, session_id: str) -> None:
         payload = ""
         get_all_topics = \
@@ -101,5 +117,3 @@ class MessagingService(BaseService):
 
     def remove_message(self, session_id: str, topic_id: str, message_id: str) -> None:
         self.delete_message(session_id, topic_id, message_id)
-
-

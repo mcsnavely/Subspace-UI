@@ -19,7 +19,7 @@ from model.topics_model import TopicsModel
 from model.users_model import UsersModel
 from model.welcome_asset_model import WelcomeAssetModel
 from model.welcome_placeholder_model import WelcomePlaceholderModel
-from utils.utilities import decode, decode_and_parse
+from utils.utilities import decode, decode_and_parse, decode_error_text
 
 
 class RemoteSession(QObject):
@@ -92,8 +92,9 @@ class RemoteSession(QObject):
         else:
             error_message = "Unable to connect to {0}:{1} -- response code is {2}".format(
                 self.__address, self.__port, resp["responseCode"])
-            if resp.get("errorMessage"):
-                error_message += "\n" + resp["errorMessage"]
+            reason = resp.get("errorMessage") or decode_error_text(resp.get("payload"))
+            if reason:
+                error_message += "\n" + reason
             print(error_message)
             self.remote_system_connection_failed.emit(error_message)
 
@@ -125,7 +126,9 @@ class RemoteSession(QObject):
         self.__welcome_template_model.contents = []
         self.__welcome_placeholder_model.clear()
         self.__notification_model.contents = []
+        self.__notification_model.dismiss_temporary_alert()
         self.__messages_model.contents = {}
+        self.__messages_model.unread_by_topic = None
         self.__registration_form_model.contents = {}
         self.__topics_model.contents = {}
         self.__users_model.contents = None

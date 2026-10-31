@@ -49,6 +49,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def test_get_all_remote_systems(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
         assert widget.client_window.systems_list.count() == 3
+        assert widget.client_window.tab_widget.currentWidget() is widget.client_window.system_browser
 
         assert widget.client_window.connect_button.isEnabled() is False
         assert widget.client_window.delete_system_button.isEnabled() is False

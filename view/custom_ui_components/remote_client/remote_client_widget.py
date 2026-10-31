@@ -107,7 +107,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
             self.system_browser.add_new_connection(
                 "Administrator", administrator_session_id, is_administrator=True)
 
-        self.tab_widget.setCurrentIndex(0)
+        self.tab_widget.setCurrentWidget(self.system_browser)
         side_layout.addWidget(self.tab_widget)
 
         self.__controller.remote_systems_model.remote_systems_model_changed.connect(self.remote_systems_change)

@@ -1,4 +1,6 @@
 import json
+from uuid import uuid4
+from PyQt5.QtCore import QObject, QTimer, pyqtSignal, Qt
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging_service import MessagingService
@@ -8,16 +10,184 @@ from controller.services.session.session_factory import SessionFactory
 from controller.data_transfer_objects.messaging_model_dto import TopicBuilder
 from utils.utilities import decode_and_parse
 
-class MessagingController:
+class MessagingController(QObject):
+    read_tracking_error = pyqtSignal(str, str)
+    read_confirmed = pyqtSignal(str, str)
+    read_response_received = pyqtSignal(object)
+    unread_refresh_requested = pyqtSignal(str)
+    read_session_disconnected = pyqtSignal(str)
+    poll_connection_changed = pyqtSignal(str)
+    addressed_poll_completed = pyqtSignal(str, int)
 
     """
     Initializes the MessagingController.  There is no need to also call register_session with the same network as the
     passed service object(s).  These will get the listeners by default.
     """
-    def __init__(self, messaging_service: MessagingService):
+    def __init__(self, messaging_service: MessagingService, poll_interval_seconds=300):
+        super().__init__()
         self.messaging_service = messaging_service
         self.__last_topic_id = {}
+        self.__registered_read_sessions = set()
+        self.__read_requests = {}
+        self.__read_versions = {}
+        if type(poll_interval_seconds) is not int or not 1 <= poll_interval_seconds <= 2147483:
+            raise ValueError("Message poll interval must be between 1 and 2147483 seconds")
+        self.__poll_interval_ms = poll_interval_seconds * 1000
+        self.__poll_timers = {}
+        self.__last_addressed_counts = {}
+        self.read_response_received.connect(self.__apply_read_response, Qt.QueuedConnection)
+        self.unread_refresh_requested.connect(self.get_unread_message_ids, Qt.QueuedConnection)
+        self.read_session_disconnected.connect(self.__cancel_session_reads, Qt.QueuedConnection)
+        self.poll_connection_changed.connect(self.__update_poll_connection, Qt.QueuedConnection)
         self.__register_listeners(messaging_service.network)  # add listeners to the default network connection
+
+    def get_unread_message_ids(self, session_id):
+        if any(pending[0] == session_id and pending[1] == "GET_UNREAD_MESSAGE_IDS"
+               for pending in self.__read_requests.values()):
+            return
+        self.__send_read_request(session_id, "GET_UNREAD_MESSAGE_IDS", None)
+
+    def mark_message_read(self, session_id, message_id):
+        if any(pending[:3] == (session_id, "MARK_MESSAGE_READ", str(message_id))
+               for pending in self.__read_requests.values()):
+            return
+        self.__send_read_request(session_id, "MARK_MESSAGE_READ", str(message_id))
+
+    def poll_addressed_messages(self, session_id):
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None or session.network_status_model.connected is not True or not session.user_id:
+            return
+        action = "GET_UNREAD_ADDRESSED_MESSAGE_IDS"
+        if any(pending[0] == session_id and pending[1] == action
+               for pending in self.__read_requests.values()):
+            return
+        self.__send_read_request(session_id, action, None)
+
+    def __update_poll_connection(self, session_id):
+        session = SessionFactory.instance().get_session(session_id)
+        timer = self.__poll_timers.get(session_id)
+        if timer is None:
+            return
+        if session is not None and session.network_status_model.connected is True and session.user_id:
+            if not timer.isActive():
+                timer.start(self.__poll_interval_ms)
+        else:
+            timer.stop()
+            self.__cancel_session_reads(session_id)
+
+    def stop_polling(self):
+        for timer in self.__poll_timers.values():
+            timer.stop()
+        for session_id in list(self.__poll_timers):
+            self.__cancel_session_reads(session_id)
+
+    def __send_read_request(self, session_id, action, message_id):
+        request_id = str(uuid4())
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: self.__read_timed_out(request_id))
+        self.__read_requests[request_id] = (
+            session_id, action, message_id, self.__read_versions.get(session_id, 0), timer)
+        timer.start(10000)
+        try:
+            if action == "MARK_MESSAGE_READ":
+                self.messaging_service.mark_message_read(session_id, request_id, message_id)
+            elif action == "GET_UNREAD_ADDRESSED_MESSAGE_IDS":
+                self.messaging_service.get_unread_addressed_message_ids(session_id, request_id)
+            else:
+                self.messaging_service.get_unread_message_ids(session_id, request_id)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.__read_requests.pop(request_id)
+            timer.stop()
+            timer.deleteLater()
+            self.read_tracking_error.emit(session_id, str(error))
+
+    def __read_timed_out(self, request_id):
+        pending = self.__read_requests.pop(request_id, None)
+        if pending is not None:
+            pending[4].deleteLater()
+            self.read_tracking_error.emit(
+                pending[0], "Timed out confirming message read state; restart or refresh to retry.")
+
+    def __cancel_session_reads(self, session_id):
+        for request_id, pending in list(self.__read_requests.items()):
+            if pending[0] == session_id:
+                self.__read_requests.pop(request_id)
+                pending[4].stop()
+                pending[4].deleteLater()
+        self.__read_versions.pop(session_id, None)
+
+    def __apply_read_response(self, response):
+        pending = self.__read_requests.pop(response.get("requestId"), None)
+        if pending is None:
+            return
+        session_id, action, message_id, version, timer = pending
+        timer.stop()
+        timer.deleteLater()
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
+        if response.get("responseCode") != "OK":
+            self.read_tracking_error.emit(session_id, response.get("errorMessage") or
+                                          "Read tracking failed: " + response.get("responseCode", "BAD_RESPONSE"))
+            return
+        if action == "GET_UNREAD_ADDRESSED_MESSAGE_IDS":
+            if session.network_status_model.connected is not True or version != self.__read_versions.get(session_id, 0):
+                return
+            try:
+                ids = decode_and_parse(response.get("payload", ""))
+                if not isinstance(ids, list) or any(type(entry) is not int or entry <= 0 for entry in ids) \
+                        or len(set(ids)) != len(ids):
+                    raise ValueError("Invalid addressed-message snapshot returned by server")
+            except (ValueError, TypeError, UnicodeError) as error:
+                self.read_tracking_error.emit(session_id, str(error))
+                return
+            count = len(ids)
+            previous_count = self.__last_addressed_counts.get(session_id, 0)
+            self.__last_addressed_counts[session_id] = count
+            if count > previous_count:
+                session.notification_model.show_addressed_message_alert(count)
+            elif count == 0 and session.notification_model.temporary_alert is not None:
+                session.notification_model.dismiss_temporary_alert()
+            elif count < previous_count and session.notification_model.temporary_alert is not None:
+                session.notification_model.show_addressed_message_alert(count, notify=False)
+            self.addressed_poll_completed.emit(session_id, count)
+            return
+        if action == "MARK_MESSAGE_READ":
+            self.__read_versions[session_id] = self.__read_versions.get(session_id, 0) + 1
+            unread = session.messages_model.unread_by_topic
+            if isinstance(unread, dict):
+                session.messages_model.unread_by_topic = {
+                    topic: [entry for entry in entries if str(entry) != message_id]
+                    for topic, entries in unread.items()}
+            self.read_confirmed.emit(session_id, message_id)
+            self.get_unread_message_ids(session_id)
+            return
+        if version != self.__read_versions.get(session_id, 0):
+            self.get_unread_message_ids(session_id)
+            return
+        try:
+            unread = decode_and_parse(response.get("payload", ""))
+            if not isinstance(unread, dict) or any(
+                    not topic.isdigit() or int(topic) <= 0 or not isinstance(ids, list) or any(
+                        type(entry) is not int or entry <= 0 for entry in ids)
+                    for topic, ids in unread.items()):
+                raise ValueError("Invalid unread-message snapshot returned by server")
+        except (ValueError, TypeError, UnicodeError) as error:
+            self.read_tracking_error.emit(session_id, str(error))
+            return
+        session.messages_model.unread_by_topic = unread
+
+    def __receive_read_response(self, session_id, raw_response):
+        try:
+            response = json.loads(raw_response.decode("utf-8") if isinstance(raw_response, bytes)
+                                  else raw_response)
+            if not isinstance(response, dict):
+                raise ValueError("Invalid read-tracking response")
+        except (ValueError, TypeError, UnicodeError) as error:
+            self.read_tracking_error.emit(session_id, str(error))
+            return
+        self.read_response_received.emit(response)
 
     def __register_listeners(self, network: NetworkService) -> None:
         network.add_message_listener(
@@ -83,6 +253,20 @@ class MessagingController:
         print("-=[ Adding welcome_controller listeners to session ", session.id, " ]=-")
         self.__register_listeners(session.network)
         self.get_all_topics(session.id)
+        if session.id not in self.__registered_read_sessions:
+            self.__registered_read_sessions.add(session.id)
+            session.network_status_model.network_status_model_changed.connect(
+                lambda _, session_id=session.id: self.poll_connection_changed.emit(session_id))
+            timer = QTimer(self)
+            timer.timeout.connect(lambda session_id=session.id: self.poll_addressed_messages(session_id))
+            self.__poll_timers[session.id] = timer
+            for action in ("GET_UNREAD_MESSAGE_IDS", "MARK_MESSAGE_READ", "GET_UNREAD_ADDRESSED_MESSAGE_IDS"):
+                session.network.add_message_listener(
+                    MessageMatcherBuilder(False).having("targetAction", action).build(),
+                    lambda response, session_id=session.id:
+                        self.__receive_read_response(session_id, response))
+        self.__update_poll_connection(session.id)
+        self.get_unread_message_ids(session.id)
 
     def get_topics_when_updated(self, resp):
         print("GET topics WHEN UPDATED controller")
@@ -157,6 +341,7 @@ class MessagingController:
         self.__refresh_messages_after_change(json.loads(resp)["requestId"])
 
     def __refresh_messages_after_change(self, session_id: str) -> None:
+        self.unread_refresh_requested.emit(session_id)
         topic_id = self.__last_topic_id.get(session_id)
         if topic_id:
             self.get_messages_by_topic(session_id, topic_id)
@@ -168,6 +353,7 @@ class MessagingController:
         resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
         session = SessionFactory.instance().get_session(resp["requestId"])
         session.messages_model.contents = decode_and_parse(resp["payload"]) or []
+        self.unread_refresh_requested.emit(resp["requestId"])
 
     def received_all_users(self, resp) -> None:
         resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
@@ -201,4 +387,4 @@ class MessagingController:
             session.topics_model.contents = topics
         else:
             session.topics_model.contents = []
-
+        self.unread_refresh_requested.emit(resp["requestId"])

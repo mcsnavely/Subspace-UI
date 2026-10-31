@@ -1,4 +1,5 @@
 import base64
+import binascii
 import json
 import re
 from datetime import datetime
@@ -31,6 +32,17 @@ def decode(value) -> str:
         decoded_value = base64.b64decode(decoded_value)
         decoded_value = decoded_value.decode("utf-8")
     return decoded_value
+
+
+def decode_error_text(payload):
+    """Server error payloads are usually base64 text; keep the raw value when it is not."""
+    if not isinstance(payload, str) or not payload:
+        return payload
+    try:
+        text = base64.b64decode(payload, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return payload
+    return text if text.isprintable() else payload
 
 
 def decode_and_parse(value:str) -> Any:

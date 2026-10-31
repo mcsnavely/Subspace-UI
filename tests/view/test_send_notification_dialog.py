@@ -65,13 +65,24 @@ class TestSendNotificationDialog(BaseServerTestWithUi):
         assert dialog.message.toPlainText() == message
         assert "Permission denied" in dialog.status.text()
         assert dialog.send_button.isEnabled()
+        assert dialog.isVisible()
         dialog.send_button.click()
         retry = json.loads(send.call_args.args[0])
         assert retry["requestId"] != request["requestId"]
         self.respond(controller, retry["requestId"])
+        assert not dialog.isVisible()
         assert dialog.subject.text() == ""
         assert dialog.message.toPlainText() == ""
-        assert "Notification sent" in dialog.status.text()
+        assert all(dialog.recipients.item(row).checkState() == QtCore.Qt.Unchecked
+                   for row in range(dialog.recipients.count()))
+        calls = send.call_count
+        dash.compose_button.click()
+        assert dash.compose_dialog is dialog
+        assert dialog.isVisible()
+        assert send.call_count == calls + 1
+        reload = json.loads(send.call_args.args[0])
+        assert reload["targetAction"] == "GET_ALL_USERS_WITH_STATUS"
+        assert dialog.status.text() == "Loading users..."
 
     def test_compose_validation_timeout_and_recipient_reload(self, qtbot, context, monkeypatch):
         session = context.get_local_session()

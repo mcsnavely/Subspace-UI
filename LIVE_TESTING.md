@@ -1,0 +1,394 @@
+# Live Multi-Client Testing
+
+Live tests start a **real SubSpace-Server jar** and several **real SubSpace UI windows**,
+each in its own process, against a throwaway database. The tests then drive the UIs the way
+a user would (clicking buttons, filling dialogs, reading labels) and check the results in the
+UIs, the server's responses and the database.
+
+They are opt-in. Without `--live`, everything under `tests/live/` is skipped, so the normal
+unit-test run is unaffected.
+
+* [Quick start](#quick-start)
+* [Architecture](#architecture)
+* [Test lifecycle](#test-lifecycle)
+* [Client worker startup and command loop](#client-worker-startup-and-command-loop)
+* [Configuration: live clients vs. application.properties](#configuration-live-clients-vs-applicationproperties)
+* [Database seeding](#database-seeding)
+* [Example scenario: forcing users offline](#example-scenario-forcing-users-offline)
+* [Waiting and timeouts](#waiting-and-timeouts)
+* [Artifacts and debugging failures](#artifacts-and-debugging-failures)
+* [Test inventory](#test-inventory)
+* [Writing a new live test](#writing-a-new-live-test)
+
+---
+
+## Quick start
+
+Prerequisites: Java 19+, the UI virtualenv (`.venv`), and a checkout of SubSpace-Server.
+
+```bash
+# Build the server jar first, then run every live test
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live --live \
+  --live-server-project /path/to/SubSpace-Server --live-build -v -s
+
+# Reuse the newest jar already in build/libs and run one file
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_force_offline.py --live \
+  --live-server-project /path/to/SubSpace-Server -q -s
+```
+
+| Option | Effect |
+|---|---|
+| `--live` | Enables the live tests (they are skipped otherwise). |
+| `--live-server-project PATH` | SubSpace-Server Gradle project. The newest non-`-plain` jar in `build/libs` is used. |
+| `--live-server-jar PATH` | Use this exact executable jar instead of searching the project. |
+| `--live-build` | Run `./gradlew bootJar` before testing (requires `--live-server-project`). |
+| `--live-visible` | Show the Qt windows so you can watch. By default they render offscreen. |
+| `--live-no-encryption` | Run the server and clients with plaintext transport (encryption is on by default). |
+
+`-s` lets you see the line that prints each test's working directory (logs, screenshots and
+database).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph PY["pytest process"]
+        T["test_*.py<br/>(scenario)"]
+        F["live_cluster fixture<br/>tests/live/conftest.py"]
+        H["harness.py<br/>LiveServer / LiveClient"]
+        T --> F --> H
+    end
+
+    subgraph SRV["Java process"]
+        S["SubSpace-Server jar<br/>(random free port)"]
+    end
+
+    subgraph C1["client-1 process (spawn)"]
+        W1["ui_worker.run_client<br/>UiDriver + real Qt UI<br/>(Live.1)"]
+    end
+    subgraph C2["client-2 process (spawn)"]
+        W2["ui_worker.run_client<br/>UiDriver + real Qt UI<br/>(Live.2)"]
+    end
+    subgraph C3["client-3 process (spawn)"]
+        W3["ui_worker.run_client<br/>UiDriver + real Qt UI<br/>(Live.3)"]
+    end
+
+    DB[("tmp/subspace_db.sqlite<br/>(disposable)")]
+
+    H -- "subprocess: java -jar<br/>SPRING_APPLICATION_JSON" --> S
+    H <-- "multiprocessing Pipe<br/>{action, ...} / {ok, result|error}" --> W1
+    H <-- "Pipe" --> W2
+    H <-- "Pipe" --> W3
+    W1 <-- "SubSpace protocol (TCP,<br/>encrypted by default)" --> S
+    W2 <-- "TCP" --> S
+    W3 <-- "TCP" --> S
+    S --- DB
+    H -. "seed before start /<br/>inspect during test" .-> DB
+```
+
+Three channels are involved:
+
+1. **Server control.** `LiveServer` starts `java -jar <server.jar>` with
+   `SPRING_APPLICATION_JSON`. This points the datasource at the temp database and sets the
+   port, encryption and log level. It then waits until the port accepts connections.
+2. **Test → UI control.** Each `LiveClient` is a separate `multiprocessing` *spawn* process
+   (Qt needs its own process and main thread) connected by a `Pipe`. The test sends
+   `{"action": ..., **params}` and receives `{"ok": True, "result": ...}` or
+   `{"ok": False, "error": traceback}`.
+3. **UI → server.** The real application stack (`ApplicationContext`, controllers,
+   `NetworkService`) talks to the server exactly as it does in production.
+
+Tests can also open the temporary SQLite file directly to seed data or check stored state,
+for example whether a user is banned.
+
+| File | Responsibility |
+|---|---|
+| [tests/live/conftest.py](tests/live/conftest.py) | Command-line options, skip-unless-`--live`, the `live_cluster` fixture and the overridable `live_database_seed` / `live_message_poll_interval` fixtures. |
+| [tests/live/harness.py](tests/live/harness.py) | `discover_server_jar`, `seed_database`, `LiveServer`, `LiveClient`. |
+| [tests/live/ui_worker.py](tests/live/ui_worker.py) | `run_client` (child-process entry point) and `UiDriver`, which turns commands into real widget interactions. |
+| `tests/live/test_*.py` | Scenarios. |
+
+---
+
+## Test lifecycle
+
+What `live_cluster` does for each test:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as pytest
+    participant F as live_cluster
+    participant G as Gradle (optional)
+    participant D as tmp_path DB
+    participant S as LiveServer (java)
+    participant C as LiveClient ×3
+    participant T as test body
+
+    P->>F: request fixture
+    opt --live-build
+        F->>G: ./gradlew bootJar
+    end
+    F->>F: choose jar (--live-server-jar or newest in build/libs)
+    F->>D: seed_database(jar): run init_db_create/load.sql from the jar,<br/>replace users with Live.1..Live.3 (random passwords)
+    F->>D: live_database_seed(db, users) (per-test hook)
+    F->>S: start() on a free port, wait for TCP accept
+    loop for each user (all launched before any is awaited)
+        F->>C: spawn ui_worker.run_client(config)
+    end
+    F->>C: ready() for each client
+    C-->>F: {user_id, connected: true, pid}
+    F->>F: assert all connected, unique pids, ids match seed order
+    F->>T: yield LiveCluster(clients, users, server, directory)
+    T->>C: command(action, ...) ... (scenario)
+    T-->>F: test finishes (pass or fail)
+    F->>C: screenshot (each live client) → dashboard.png
+    F->>C: close(): "shutdown" → join → terminate → kill
+    F->>S: close(): terminate → kill, close server.log
+    F->>F: assert every client and the server exited
+```
+
+Notes:
+
+* **All clients are spawned before any login is awaited**, so the logins happen at the same
+  time, the way they would with real users.
+* Cleanup uses an `ExitStack`, so the server and every client are stopped even when setup
+  or the test fails. A client that already exited (for example after a rejected logon) is
+  handled.
+* Each test gets a **fresh** `tmp_path`, database, server and clients. Tests do not share
+  state.
+
+---
+
+## Client worker startup and command loop
+
+`ui_worker.run_client` runs inside each spawned process:
+
+```mermaid
+flowchart TD
+    A([spawned process]) --> B["redirect stdout/stderr → client.log<br/>QT_QPA_PLATFORM=offscreen unless --live-visible"]
+    B --> C["QSettings → client-N/settings (isolated)<br/>QApplication, AppConfig(**config), color scheme"]
+    C --> D["ApplicationContext + UiMainWindow.start()"]
+    D --> E{"window visible and<br/>local session connected?"}
+    E -- no --> X["send {ok: false, error}<br/>(e.g. 'User is banned')"] --> Z
+    E -- yes --> F["wait for Client window;<br/>assert System Browser is the default tab"]
+    F --> G["send ready {user_id, connected, pid}"]
+    G --> H["QTimer every 25 ms: dispatch()"]
+    H --> I{"pipe has a request?"}
+    I -- no --> H
+    I -- yes --> J["UiDriver.execute(request)<br/>(runs on the Qt main thread)"]
+    J --> K{"raised?"}
+    K -- no --> L["send {ok: true, result}"] --> H
+    K -- yes --> M["print traceback, save failure.png,<br/>send {ok: false, error}"] --> H
+    J -- "action = shutdown" --> N["app.quit()"] --> Z
+    Z(["wait for startup worker, context.close(),<br/>close pipe, exit"])
+```
+
+Commands run on the Qt main thread between event-loop iterations. A driver method can click
+a widget and then `wait(...)` with `QTest.qWait`, which keeps Qt processing events while the
+UI talks to the server.
+
+### Command groups handled by `UiDriver.execute`
+
+| Group | Actions | What it exercises |
+|---|---|---|
+| Lifecycle | `shutdown`, `screenshot` | Quit cleanly and save `dashboard.png`. |
+| System status | `status`, `system_statistics` | Main window counts and database statistics from `GET_SYSTEM_STATUS`. |
+| Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling` | Pushed chat delivery, room membership, read state, no polling. |
+| Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
+| User notifications | `notification_*` | Compose, send, reply, mark read or unread, delete. |
+| Addressed-message polling | `addressed_*` | The configurable poll, its alerts, and stopping while offline. |
+| Message board | `board_*` | Unread bolding of messages, threads and topics, and the From/To header lines. |
+| User administration | `user_list`, `force_offline`, `connection_state` | Client → List All Users, Force Offline… (with optional ban), and the dashboard's connection state. |
+
+Most actions take an `expected` value and wait until the UI shows it, so the test does not
+race the network.
+
+---
+
+## Configuration: live clients vs. application.properties
+
+**Live clients never read [application.properties](application.properties).** The fixture
+builds an `AppConfig` for each client directly. Your local connection details, credentials,
+refresh intervals and color scheme are not used, and the server you normally connect to
+(e.g. `127.0.0.1:1776`) is never contacted.
+
+| `application.properties` | `AppConfig` field | Value in live tests |
+|---|---|---|
+| `[connection] host` | `host` | `127.0.0.1` |
+| `[connection] port` | `port` | The `LiveServer`'s random free port |
+| `[connection] use_encryption` | `use_encryption` | `true`, or `false` with `--live-no-encryption` |
+| `[connection] user_id` / `user_name` / `password` | `user_id` / `user_name` / `password` | Seeded `Live N` user with a random password |
+| `[system_status] refresh_interval_seconds` | `system_status_refresh_interval_seconds` | `1` (detects disconnects and count changes quickly) |
+| `[messaging] poll_interval_seconds` | `message_poll_interval_seconds` | `300` by default; override the `live_message_poll_interval` fixture (e.g. `1`) |
+| `[appearance] color_scheme` | `color_scheme` | `light` |
+
+Server-side settings go through `SPRING_APPLICATION_JSON`: `spring.datasource.url` (temp
+SQLite), `server.port`, `useEncryption` and `logging.level.root=info`. Your server's own
+database is never touched.
+
+---
+
+## Database seeding
+
+```mermaid
+flowchart LR
+    J["server jar<br/>BOOT-INF/classes/script/<br/>init_db_create.sql<br/>init_db_load.sql"] --> A["create schema<br/>+ default data"]
+    A --> B["find the single<br/>superAdmin role"]
+    B --> C["delete bundled users"]
+    C --> D["insert Live.1..Live.3<br/>(hashed random passwords,<br/>super-admin role)"]
+    D --> E["live_database_seed hook<br/>(per test file)"]
+    E --> F[("subspace_db.sqlite")]
+```
+
+* The schema and seed data come **from the jar under test**, so the database always matches
+  that server version.
+* `seed_database` refuses to overwrite an existing database.
+* User Property names are `Live.1`..`Live.3` (what the user list shows). The UI's
+  `user_name` is `Live 1`..`Live 3`.
+* A test file can override `live_database_seed` to add topics, threads, messages or roles,
+  or to change role assignments. For example, `test_force_offline.py` adds a non-super-admin
+  `live-member` role for one test. Rows are stored the way the server stores them
+  (base64-encoded JSON for Property values).
+
+---
+
+## Example scenario: forcing users offline
+
+`test_forced_offline_with_ban_blocks_logon_and_self_force_is_rejected`, simplified:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as test
+    participant A as client-1 (Live.1, admin)
+    participant B as client-2 / client-3
+    participant S as server
+    participant D as DB
+
+    T->>A: force_offline(usernames=[Live.1], expect_error)
+    A->>S: DISCONNECT_USERS [self]
+    S-->>A: BAD_REQUEST (base64 "You cannot force yourself offline")
+    A-->>T: "Unable to force users offline: You cannot force yourself offline"
+
+    T->>A: force_offline([Live.2, Live.3], ban=True)
+    Note over A: select rows → Force Offline… → tick ban → OK
+    A->>S: DISCONNECT_USERS [Live.2, Live.3], ban
+    S->>D: mark both users banned
+    S--xB: close their TCP connections
+    S-->>A: OK → reload list
+    A-->>T: "Forced 2 user(s) offline, banned 2 - 3 users"
+
+    T->>B: connection_state(connected=False)
+    Note over B: next 1 s status refresh fails →<br/>"Phase: not connected", panels disabled
+    B-->>T: disconnected state
+    T->>D: banned flags set? (direct SQLite read)
+
+    T->>T: relaunch Live.2 as a new LiveClient
+    T-->>S: LOGON
+    S-->>T: BAD_REQUEST "User is banned"
+    Note over T: ready() raises RuntimeError("…User is banned")
+```
+
+This pattern recurs in other scenarios:
+
+* **Act through the UI**, then **assert in three places**: the acting client's UI, the other
+  clients' UIs (via `status`, `user_list`, `connection_state`) and the database.
+* **Relaunch** a user by creating a new `LiveClient` with the same user and server port in
+  a new directory (e.g. `client-2-banned`). Use this to test reconnecting, offline delivery
+  and logon rejection.
+
+---
+
+## Waiting and timeouts
+
+| Where | Timeout | Behavior |
+|---|---|---|
+| `LiveServer.start` | 60 s | Polls the port every 100 ms. Fails if the JVM exits or the port never opens. |
+| `LiveClient.receive` | 40 s | Waits for a reply on the pipe. A timeout points to `client.log`. |
+| `UiDriver.wait` | 20 s (default) | Polls a condition every 25 ms with `QTest.qWait` so Qt keeps running. The error includes the dashboard status-bar text. |
+| `LiveClient.close` / `stop_process` | 10 s per step | Graceful `shutdown`, then terminate, then kill. |
+
+Tests wait for an **expected state**. They never sleep for a fixed time.
+
+---
+
+## Artifacts and debugging failures
+
+Each test prints its directory (when run with `-s`):
+
+```text
+<tmp_path>/
+├── subspace_db.sqlite      # disposable database after the run
+├── server.log              # full server output (requests, authorization decisions, errors)
+├── client-1/
+│   ├── client.log          # UI stdout/stderr and worker tracebacks
+│   ├── dashboard.png       # screenshot taken at teardown (or by the "screenshot" action)
+│   ├── failure.png         # screenshot from the moment a command raised
+│   └── settings/           # isolated QSettings
+├── client-2/ ...
+├── client-3/ ...
+└── client-2-banned/ ...    # extra directories created by relaunches
+```
+
+```mermaid
+flowchart TD
+    F["live test failed"] --> Q{"error type"}
+    Q -- "TimeoutError: UI client did not respond" --> L1["client-N/client.log<br/>(crash or hang in the worker)"]
+    Q -- "RuntimeError with traceback" --> L2["traceback → failing driver step;<br/>client-N/failure.png"]
+    Q -- "Timed out waiting for ...; dashboard: ..." --> L3["status-bar text in the message;<br/>server.log for the request/response"]
+    Q -- "Server exited / did not listen" --> L4["server.log (port, jar, Java version)"]
+    L3 --> L5["server.log: grep the targetAction,<br/>e.g. 'AuthorizationService … evaluated role'"]
+```
+
+Tips:
+
+* Rerun with `--live-visible` to watch the windows.
+* `server.log` records authorization decisions (`evaluated role … field … -> true/false`),
+  which explains `NOT_AUTHORIZED` responses.
+* Server error text usually arrives base64-encoded in `payload`. The UI decodes it with
+  `utils.utilities.decode_error_text`, so expect plain text in status messages.
+
+---
+
+## Test inventory
+
+| File | Scenarios |
+|---|---|
+| `test_multi_client_chat.py` | Three users log in at once and exchange pushed chat messages without polling. |
+| `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
+| `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
+| `test_message_headers.py` | From and To lines in the Messages tab for single, multiple and "Everyone" recipients. |
+| `test_addressed_message_notifications.py` | Configurable addressed-message poll (1 s), alerts only when the count increases, stops while offline. |
+| `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
+| `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
+| `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
+
+---
+
+## Writing a new live test
+
+```mermaid
+flowchart LR
+    A["Need data?<br/>override live_database_seed"] --> B["Need a UI step?<br/>add an action to UiDriver.execute"]
+    B --> C["Write test_*.py using<br/>live_cluster.clients / users"]
+    C --> D["Assert in the UI (expected=…),<br/>on other clients and in the DB"]
+    D --> E["Run with --live -s;<br/>inspect artifacts"]
+```
+
+1. **Seed data** (optional): override `live_database_seed` in the test module, or
+   `live_message_poll_interval` if your scenario depends on the poll.
+2. **Add driver actions** in [tests/live/ui_worker.py](tests/live/ui_worker.py):
+   * Interact through widgets (`self.click(button)`, select rows, fill fields), not by
+     calling controllers directly. The goal is to test what a user does.
+   * Pass an `expected` value and `self.wait(...)` until the UI shows it. Return plain,
+     picklable data.
+   * For modal dialogs, schedule the dialog interaction with `QTimer.singleShot` before
+     clicking the button that opens it.
+3. **Write the scenario** with `live_cluster.clients` (in seed order `Live.1..Live.3`),
+   `live_cluster.users` (`user_id`, `user_name`, `password`), `live_cluster.server.port`
+   and `live_cluster.directory`.
+4. **Run it** with `--live -s` and check the screenshots and logs. Keep each test
+   independent; the cluster is rebuilt for every test.

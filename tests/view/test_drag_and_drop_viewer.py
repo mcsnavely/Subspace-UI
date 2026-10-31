@@ -61,3 +61,25 @@ def test_blank_server_image_clears_old_preview(qtbot):
     viewer.ddi.set_image(pixmap)
     viewer.base64_to_image(" ")
     assert viewer.image_to_base64() == ""
+
+
+@pytest.mark.parametrize("dimensions", [(2000, 500), (500, 2000), (20, 20)])
+def test_preview_fits_resizing_display_without_changing_saved_image(qtbot, dimensions):
+    from PyQt5.QtWidgets import QLabel
+    viewer = DragAndDropViewer(None)
+    qtbot.addWidget(viewer)
+    source = QtGui.QPixmap(*dimensions)
+    source.fill(QtGui.QColor("blue"))
+    viewer.ddi.set_image(source)
+    original = viewer.image_to_base64()
+    viewer.show()
+    for width, height in [(300, 120), (170, 210), (400, 160)]:
+        viewer.resize(width, height)
+        qtbot.waitUntil(lambda: viewer.ddi.size() == viewer.viewport().size())
+        preview = QLabel.pixmap(viewer.ddi)
+        target = viewer.ddi.contentsRect().size()
+        expected = source.size().scaled(target, QtCore.Qt.KeepAspectRatio)
+        assert preview.size() == expected
+        assert preview.width() <= target.width()
+        assert preview.height() <= target.height()
+        assert viewer.image_to_base64() == original

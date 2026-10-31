@@ -97,6 +97,35 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert not tab.submit_button.isEnabled()
         assert not tab.delete_user_button.isEnabled()
 
+    def test_user_info_values_use_one_line_and_align_with_labels(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {}
+        user = UserBuilder().with_id("12").with_first_name("First").with_last_name("User").build()
+        user.ipAddress = "2001:0db8:85a3:0000:0000:8a2e:0370:7334"
+        user.firstLogIn = user.lastLogIn = "1761920000"
+        controller.users_model.contents = [user]
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UsersTab(tabs, controller)
+        tabs.addTab(tab, "Users")
+        tab.users_change()
+        tabs.resize(700, 700)
+        tabs.show()
+        qtbot.waitExposed(tabs)
+        form = tab.user_id_value_label.parentWidget().layout().itemAt(0).layout()
+        for value in (tab.user_id_value_label, tab.ip_address_value_label,
+                      tab.first_log_in_value_label, tab.last_log_in_value_label):
+            label = form.labelForField(value)
+            assert value.text()
+            assert not value.wordWrap()
+            assert value.size() == value.sizeHint()
+            assert value.height() == value.fontMetrics().height() or value.height() == label.height()
+            assert value.geometry().top() == label.geometry().top()
+            assert value.geometry().center().y() == label.geometry().center().y()
+        tab.user_id_value_label.setText("123456789")
+        qApp.processEvents()
+        assert tab.user_id_value_label.size() == tab.user_id_value_label.sizeHint()
+
     def test_assigned_roles_list_is_immutable_compact_and_scrollable(self, qtbot):
         controller = Mock()
         controller.roles_model.contents = {}
@@ -235,6 +264,42 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert tab.role_name_text.toPlainText() == ""
         assert not tab.submit_role_button.isEnabled()
         assert not tab.delete_role_button.isEnabled()
+
+    def test_read_only_user_and_role_checkboxes_stay_visible_next_to_labels(self, qtbot, qapp):
+        from utils.button_visibility import install_button_visibility
+        visibility = install_button_visibility(qapp)
+        try:
+            self._verify_read_only_checkboxes_visible(qtbot)
+        finally:
+            qapp.removeEventFilter(visibility)
+            del qapp._enabled_button_visibility
+
+    def _verify_read_only_checkboxes_visible(self, qtbot):
+        controller = Mock()
+        controller.plugins_model.contents = {}
+        controller.roles_model.contents = {"1": self.build_role("1", "First Role")}
+        controller.users_model.contents = [
+            UserBuilder().with_id("1").with_first_name("First").with_last_name("User").build()]
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        users = UsersTab(tabs, controller)
+        roles = UserRolesTab(tabs, controller)
+        tabs.addTab(users, "Users")
+        tabs.addTab(roles, "User Roles")
+        users.users_change()
+        roles.roles_change()
+        tabs.show()
+        for tab in (users, roles):
+            tabs.setCurrentWidget(tab)
+            qtbot.wait(10)
+            checkboxes = tab.findChildren(QtWidgets.QCheckBox)
+            assert checkboxes
+            for checkbox in checkboxes:
+                assert not checkbox.isEnabled()
+                assert checkbox.isVisible(), checkbox.objectName()
+        tabs.setCurrentWidget(users)
+        users.banned_checkbox.setChecked(True)
+        assert users.banned_checkbox.isVisible()
 
     def test_role_dialog_builds_role_and_validates_name(self, qtbot):
         plugins = {

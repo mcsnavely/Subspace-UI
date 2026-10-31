@@ -1,6 +1,6 @@
 import base64
 
-from PyQt5 import QtGui, QtCore
+from PyQt5 import QtGui, QtCore, QtWidgets
 from PyQt5.QtCore import Qt, QByteArray, QBuffer, QIODevice
 from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QLabel, QScrollArea, QMessageBox
@@ -11,6 +11,9 @@ class DragAndDropViewer(QScrollArea):
         super().__init__(parent)
         self.setAcceptDrops(True)
         self.ddi = DragAndDropImage(self)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setWidget(self.ddi)
         self.image_error_dialog = None
 
@@ -36,10 +39,6 @@ class DragAndDropViewer(QScrollArea):
         decoded_string = base64.b64decode(base64_string)
         qimg = QtGui.QImage.fromData(decoded_string)
         self.ddi.set_image(QtGui.QPixmap.fromImage(qimg))
-
-    def setGeometry(self, a0: QtCore.QRect) -> None:
-        QScrollArea.setGeometry(self, a0)
-        self.ddi.setGeometry(a0)
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() or e.mimeData().hasImage():
@@ -78,11 +77,22 @@ class DragAndDropImage(QLabel):
         self.setAcceptDrops(True)
         self.file_path = None
         self.pixmap = None
+        self.setAlignment(Qt.AlignCenter)
+        self.setMinimumSize(1, 1)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
 
     def set_image(self, pixmap):
         self.pixmap = pixmap
-        self.setPixmap(pixmap)
-        self.resize(pixmap.width(), pixmap.height())
+        self._update_preview()
+
+    def _update_preview(self):
+        if self.pixmap is not None:
+            self.setPixmap(self.pixmap.scaled(
+                self.contentsRect().size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_preview()
 
     def get_file_path(self):
         return self.file_path

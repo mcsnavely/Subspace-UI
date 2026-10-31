@@ -33,3 +33,27 @@ def test_load_config_reads_connection_and_status_properties(tmp_path, appearance
     assert config.password == "secret"
     assert config.system_status_refresh_interval_seconds == 30
     assert config.color_scheme == expected_scheme
+    assert config.message_poll_interval_seconds == 300
+
+
+@pytest.mark.parametrize("interval", [1, 300, 600])
+def test_message_poll_interval_is_configurable(tmp_path, interval):
+    path = tmp_path / "application.properties"
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[messaging]\npoll_interval_seconds={}\n".format(interval))
+    assert load_config(path).message_poll_interval_seconds == interval
+
+
+@pytest.mark.parametrize("interval", [0, -1, 2147484, "invalid"])
+def test_invalid_message_poll_interval_fails_explicitly(tmp_path, interval):
+    path = tmp_path / "application.properties"
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[messaging]\npoll_interval_seconds={}\n".format(interval))
+    with pytest.raises(ValueError):
+        load_config(path)

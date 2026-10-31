@@ -40,6 +40,7 @@ def run_client(connection, config_values, directory, visible):
             if not context.get_local_session().network_status_model.connected:
                 raise RuntimeError(ui.statusbar.currentMessage())
             driver.wait(lambda: ui.client_window is not None, "Client dashboard")
+            assert ui.client_window.tab_widget.currentWidget() is ui.client_window.system_browser
             connection.send({"ok": True, "result": {
                 "user_id": config.user_id, "connected": True, "pid": os.getpid()}})
 
@@ -91,6 +92,24 @@ class UiDriver:
         context.get_local_session().notification_model.new_notifications_received.connect(
             self.notification_event_received)
         self.requests = []
+        self.addressed_polls = []
+        self.addressed_requests = []
+        self.message_alerts = 0
+        self.message_errors = []
+        session = context.get_local_session()
+        messaging = context.get_controller("messaging_controller")
+        messaging.addressed_poll_completed.connect(
+            lambda session_id, count: self.addressed_polls.append((time.monotonic(), count)))
+        messaging.read_tracking_error.connect(lambda session_id, error: self.message_errors.append(error))
+        session.notification_model.new_notifications_received.connect(self.record_message_alert)
+        message_service = context.get_service("messaging_service")
+        poll_messages = message_service.get_unread_addressed_message_ids
+
+        def record_poll(session_id, request_id):
+            self.addressed_requests.append(time.monotonic())
+            return poll_messages(session_id, request_id)
+
+        message_service.get_unread_addressed_message_ids = record_poll
         service = context.get_service("chat_service")
         send_action = service.send_action
 
@@ -101,6 +120,177 @@ class UiDriver:
         service.send_action = record
         context.get_controller("chat_controller").action_completed.connect(
             lambda *arguments: self.completed.append(arguments))
+
+    def record_message_alert(self):
+        if self.context.get_local_session().notification_model.temporary_alert is not None:
+            self.message_alerts += 1
+
+    def user_notification_dashboard(self):
+        client = self.ui.client_window
+        browser = client.system_browser
+        client.tab_widget.setCurrentWidget(browser)
+        button = next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                      if button.text() == "Notifications")
+        self.click(button)
+        return browser.remote_systems_tab_group.currentWidget().notifications.notifications_dash
+
+    def user_notifications(self, request):
+        action = request["action"]
+        session = self.context.get_local_session()
+        if action == "notification_prepare":
+            self.ui.notif_window.hide()
+            self.ui.client_window.system_browser.remote_systems_tab_group.currentWidget().select_content("Welcome")
+            self.user_notification_event_offset = self.notification_events
+            return None
+        if action == "notification_send":
+            if request.get("surface", "dashboard") == "client":
+                dashboard = self.user_notification_dashboard()
+            else:
+                dashboard = self.ui.notif_window
+                dashboard.show()
+            self.click(dashboard.compose_button)
+            dialog = dashboard.compose_dialog
+            wanted = {int(user_id): status for user_id, status in request["recipients"].items()}
+            self.wait(lambda: dialog.recipients.count() >= len(wanted) and dialog.send_button.isEnabled(),
+                      "notification recipient picker")
+            selected = set()
+            for index in range(dialog.recipients.count()):
+                item = dialog.recipients.item(index)
+                user_id = item.data(self.core.Qt.UserRole)
+                if user_id in wanted:
+                    assert f"; {wanted[user_id].lower()})" in item.text(), item.text()
+                    dialog.recipients.scrollToItem(item)
+                    self.test.QTest.mouseClick(
+                        dialog.recipients.viewport(), self.core.Qt.LeftButton,
+                        pos=self.core.QPoint(8, dialog.recipients.visualItemRect(item).center().y()))
+                    assert item.checkState() == self.core.Qt.Checked
+                    selected.add(user_id)
+            assert selected == set(wanted)
+            self.test.QTest.keyClicks(dialog.subject, request["subject"])
+            dialog.message.setPlainText(request["message"])
+            self.click(dialog.send_button)
+            self.wait(lambda: not dialog.isVisible(), "server-confirmed notification send closes compose popup")
+            assert dialog.subject.text() == ""
+            assert dialog.message.toPlainText() == ""
+            return None
+
+        def matching():
+            return [notification for notification in session.notification_model.contents
+                    if notification.subject == request["subject"]]
+
+        if action in {"notification_absent", "notification_refresh"}:
+            updates = []
+
+            def updated():
+                updates.append(True)
+
+            session.notification_model.notification_model_changed.connect(updated)
+            try:
+                self.click(self.ui.refresh_notifications_button)
+                self.wait(lambda: updates, "notification refresh")
+            finally:
+                session.notification_model.notification_model_changed.disconnect(updated)
+            if action == "notification_absent":
+                assert not matching()
+                return None
+        else:
+            self.wait(lambda: len(matching()) == 1, "automatic user notification delivery", timeout=35)
+            if request.get("require_event"):
+                self.wait(lambda: self.notification_events > self.user_notification_event_offset,
+                          "automatic notification event", timeout=35)
+        assert len(matching()) == 1
+        notification = matching()[0]
+        notification_id = str(notification.id)
+        assert notification_id == str(request["notification_id"])
+        assert notification.message == request["message"]
+        assert str(notification.from_name) == request["sender_id"]
+        if action in {"notification_read", "notification_mark_unread", "notification_delete"}:
+            dashboard = self.user_notification_dashboard()
+            self.wait(lambda: any(str(dashboard.notif_list.item(index).id) == notification_id
+                                 for index in range(dashboard.notif_list.count())),
+                      "notification in Client Notifications")
+            item = next(dashboard.notif_list.item(index) for index in range(dashboard.notif_list.count())
+                        if str(dashboard.notif_list.item(index).id) == notification_id)
+            dashboard.notif_list.scrollToItem(item)
+            self.test.QTest.mouseClick(
+                dashboard.notif_list.viewport(), self.core.Qt.LeftButton,
+                pos=dashboard.notif_list.visualItemRect(item).center())
+            self.wait(lambda: dashboard.text_area.toPlainText() == request["message"],
+                      "notification body displayed")
+            self.wait(lambda: len(matching()) == 1 and matching()[0].unread is False,
+                      "notification marked read")
+            if action == "notification_mark_unread":
+                self.click(dashboard.mark_unread_button)
+                self.wait(lambda: len(matching()) == 1 and matching()[0].unread is True,
+                          "notification marked unread")
+            elif action == "notification_delete":
+                self.click(dashboard.delete_button)
+                self.wait(lambda: not matching(), "recipient notification deleted")
+                self.wait(lambda: all(str(dashboard.notif_list.item(index).id) != notification_id
+                                     for index in range(dashboard.notif_list.count())),
+                          "deleted notification removed from list")
+                return notification_id
+        else:
+            self.wait(lambda: any(str(self.ui.notif_window.notif_list.item(index).id) == notification_id
+                                 for index in range(self.ui.notif_window.notif_list.count())),
+                      "notification rendered in dashboard")
+            if "unread" in request:
+                self.wait(lambda: len(matching()) == 1 and matching()[0].unread is request["unread"],
+                          "expected notification read state")
+        return {"id": notification_id, "unread": matching()[0].unread}
+
+    def addressed_messages(self, request):
+        session = self.context.get_local_session()
+        controller = self.context.get_controller("messaging_controller")
+        if request["action"] == "addressed_post":
+            view = self.ui.client_window.system_browser.remote_systems_tab_group.currentWidget().messaging
+            controller.add_message(session.id, "42", session.user_id, request["title"], "Poll test body",
+                                   recipient_ids=request["recipients"], is_private=request.get("private", False),
+                                   thread_id="7")
+            self.wait(lambda: any(message["title"] == request["title"]
+                                 for message in session.messages_model.contents or []),
+                      "posted addressed message")
+            return next(message["id"] for message in session.messages_model.contents
+                        if message["title"] == request["title"])
+        if request["action"] == "addressed_disconnect":
+            session.disconnect()
+            offset = len(self.addressed_requests)
+            self.test.QTest.qWait(request["wait_ms"])
+            assert len(self.addressed_requests) == offset
+            assert session.notification_model.temporary_alert is None
+            return {"requests": offset, "alerts": self.message_alerts}
+        if request["action"] == "addressed_dismiss":
+            dashboard = self.ui.notif_window
+            self.wait(lambda: any(str(dashboard.notif_list.item(index).id).startswith("local:")
+                                 for index in range(dashboard.notif_list.count())), "temporary notification")
+            item = next(dashboard.notif_list.item(index) for index in range(dashboard.notif_list.count())
+                        if str(dashboard.notif_list.item(index).id).startswith("local:"))
+            dashboard.notif_list.setCurrentItem(item)
+            assert dashboard.delete_button.text() == "Dismiss"
+            self.click(dashboard.delete_button)
+            self.wait(lambda: session.notification_model.temporary_alert is None, "dismissed alert")
+            return None
+        if request["action"] == "addressed_read":
+            controller.mark_message_read(session.id, str(request["message_id"]))
+            self.wait(lambda: str(request["message_id"]) not in {
+                str(entry) for ids in (session.messages_model.unread_by_topic or {}).values() for entry in ids
+            }, "confirmed message read")
+        offset = len(self.addressed_polls)
+        if request.get("wait_polls"):
+            self.wait(lambda: len(self.addressed_polls) >= offset + request["wait_polls"], "periodic message polls")
+        self.wait(lambda: self.addressed_polls and self.addressed_polls[-1][1] == request["count"],
+                  "expected addressed unread count")
+        assert self.message_alerts == request["alerts"]
+        assert not self.message_errors, self.message_errors
+        for first, second in zip(self.addressed_requests, self.addressed_requests[1:]):
+            assert second - first >= request.get("minimum_interval", 0.8), self.addressed_requests
+        alert = session.notification_model.temporary_alert
+        if alert is not None:
+            self.wait(lambda: any(str(self.ui.notif_window.notif_list.item(index).id).startswith("local:")
+                                 for index in range(self.ui.notif_window.notif_list.count())),
+                      "rendered temporary message alert")
+        return {"count": self.addressed_polls[-1][1], "alerts": self.message_alerts,
+                "polls": len(self.addressed_polls), "temporary": alert.message if alert else None}
 
     def wait(self, condition, description, timeout=20):
         deadline = time.monotonic() + timeout
@@ -231,8 +421,219 @@ class UiDriver:
         if errors:
             raise RuntimeError(errors[0])
 
+    def message_board(self, request):
+        client = self.ui.client_window
+        browser = client.system_browser
+        tab = browser.remote_systems_tab_group.currentWidget()
+        view = tab.messaging
+        controller = self.context.get_controller("messaging_controller")
+        if request["action"] == "board_snapshot":
+            tab.select_content("Welcome")
+            self.wait(lambda: view.topics_list.count() == 2, "message-board topics")
+            # Fetch while hidden to verify automatic selection does not acknowledge reads.
+            selected = view.topics_list.currentItem()
+            if selected is None or str(selected.data(self.core.Qt.UserRole)) != request["topic_id"]:
+                topic = next(view.topics_list.item(index) for index in range(view.topics_list.count())
+                             if str(view.topics_list.item(index).data(self.core.Qt.UserRole)) ==
+                             request["topic_id"])
+                view.topics_list.setCurrentItem(topic)
+            self.wait(lambda: view.messages_list.count() == 2, "hidden message-board messages")
+            updates = []
+            def updated():
+                updates.append(True)
+            view.session.messages_model.unread_state_changed.connect(updated)
+            try:
+                controller.get_unread_message_ids(view.session.id)
+                self.wait(lambda: updates, "fresh unread snapshot")
+            finally:
+                view.session.messages_model.unread_state_changed.disconnect(updated)
+        elif request["action"] == "board_open":
+            client.tab_widget.setCurrentWidget(browser)
+            button = next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                          if button.text() == "Messaging")
+            self.click(button)
+            self.wait(lambda: view.isVisible(), "message-board view")
+        elif request["action"] == "board_select":
+            if request.get("thread"):
+                thread = next(view.threads_tree.topLevelItem(index)
+                              for index in range(view.threads_tree.topLevelItemCount())
+                              if view.threads_tree.topLevelItem(index).text(0) == request["thread"])
+                view.threads_tree.setCurrentItem(thread)
+            message = next(view.messages_list.item(index) for index in range(view.messages_list.count())
+                           if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+                           request["message_id"])
+            view.messages_list.scrollToItem(message)
+            self.test.QTest.mouseClick(
+                view.messages_list.viewport(), self.core.Qt.LeftButton,
+                pos=view.messages_list.visualItemRect(message).center())
+        else:
+            raise ValueError(f"Unknown message-board action: {request['action']}")
+
+        def state():
+            return {
+                "topics": [str(view.topics_list.item(index).data(self.core.Qt.UserRole))
+                           for index in range(view.topics_list.count())
+                           if view.topics_list.item(index).font().bold()],
+                "threads": [view.threads_tree.topLevelItem(index).text(0)
+                            for index in range(view.threads_tree.topLevelItemCount())
+                            if view.threads_tree.topLevelItem(index).font(0).bold()],
+                "messages": [view.messages_list.item(index).data(self.core.Qt.UserRole)["id"]
+                             for index in range(view.messages_list.count())
+                             if view.messages_list.item(index).font().bold()],
+            }
+
+        self.wait(lambda: state() == request["expected"], "expected unread fonts: " + str(request["expected"]))
+        assert view.read_status_label.text() == ""
+        if request.get("header"):
+            try:
+                self.wait(lambda: view.message_author.text() == request["header"]["from"] and
+                          view.message_recipients.text() == request["header"]["to"],
+                          "message From/To header " + str(request["header"]))
+            except TimeoutError as error:
+                selected = view._selected_message() or {}
+                raise AssertionError("From={!r} To={!r} recipients={!r} users={!r}".format(
+                    view.message_author.text(), view.message_recipients.text(),
+                    selected.get("recipients"), view.session.users_model.contents)) from error
+            assert view.message_author_row.isVisible()
+            assert view.message_recipients_row.isVisible()
+            layout = view.reader_panel.layout()
+            assert layout.indexOf(view.message_author_row) + 1 == layout.indexOf(view.message_recipients_row)
+            assert view.message_recipients_row.geometry().top() >= view.message_author_row.geometry().bottom()
+        return state()
+
+    def user_list_view(self):
+        client = self.ui.client_window
+        browser = client.system_browser
+        client.tab_widget.setCurrentWidget(browser)
+        view = browser.remote_systems_tab_group.currentWidget().user_list
+        if not view.isVisible():
+            button = next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                          if button.text() == "List All Users")
+            self.click(button)
+        return view
+
+    @staticmethod
+    def user_rows(view):
+        from view.custom_ui_components.remote_client.views.user_list_view import ONLINE_ROLE, USER_ID_ROLE
+
+        rows = {}
+        for row in range(view.users_table.rowCount()):
+            item = view.users_table.item(row, 0)
+            if item is not None:
+                rows[item.text()] = {"row": row, "online": bool(item.data(ONLINE_ROLE)),
+                                     "id": str(item.data(USER_ID_ROLE))}
+        return rows
+
+    def force_offline(self, request):
+        action = request["action"]
+        if action == "connection_state":
+            session = self.context.get_local_session()
+
+            def state():
+                return {
+                    "connected": session.network_status_model.connected,
+                    "statusbar": self.ui.statusbar.currentMessage(),
+                    "system_status_visible": self.ui.system_status_panel.isVisible(),
+                    "client_enabled": self.ui.client_panel.isEnabled(),
+                }
+
+            if "connected" in request:
+                # The UI notices a server-closed socket on its next send (the 1 s status refresh in live runs).
+                self.wait(lambda: state()["connected"] is request["connected"],
+                          f"connection state {request['connected']}")
+            return state()
+
+        view = self.user_list_view()
+        if action == "user_list":
+            expected = request.get("expected")
+
+            def online():
+                return {name: row["online"] for name, row in self.user_rows(view).items()}
+
+            if expected is not None:
+                # Re-open the list so each wait sees the server's current status rather than a stale table.
+                deadline = time.monotonic() + 20
+                while {name: online().get(name) for name in expected} != expected:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"user list {expected}; saw {online()}")
+                    view.refresh()
+                    self.wait(lambda: view.status_label.text().endswith("users")
+                              or view.status_label.text().startswith("Unable"), "user list refresh")
+                    if {name: online().get(name) for name in expected} != expected:
+                        self.test.QTest.qWait(200)
+            else:
+                view.refresh()
+                self.wait(lambda: view.status_label.text().endswith("users"), "user list")
+            return {"users": {name: {"online": row["online"], "id": row["id"]}
+                              for name, row in self.user_rows(view).items()},
+                    "status": view.status_label.text(),
+                    "force_enabled": view.force_offline_button.isEnabled()}
+
+        if action != "force_offline":
+            raise ValueError(f"Unknown force-offline command: {action}")
+        usernames = request["usernames"]
+        view.refresh()
+        self.wait(lambda: all(self.user_rows(view).get(name, {}).get("online") for name in usernames),
+                  f"{usernames} listed online")
+        view.users_table.clearSelection()
+        rows = self.user_rows(view)
+        for name in usernames:
+            index = view.users_table.model().index(rows[name]["row"], 0)
+            view.users_table.scrollTo(index)
+            self.test.QTest.mouseClick(
+                view.users_table.viewport(), self.core.Qt.LeftButton, self.core.Qt.ControlModifier,
+                view.users_table.visualRect(index).center())
+        assert {view.users_table.item(index.row(), 0).text()
+                for index in view.users_table.selectionModel().selectedRows()} == set(usernames)
+        self.wait(lambda: view.force_offline_button.isEnabled(), "Force Offline button")
+        errors, confirmed = [], []
+
+        def confirm():
+            try:
+                dialog = self.app.activeModalWidget()
+                if dialog is None or dialog.windowTitle() != "Force Users Offline":
+                    raise RuntimeError("Expected the Force Users Offline confirmation")
+                listed = [dialog.users_list.item(index).text() for index in range(dialog.users_list.count())]
+                if sorted(listed) != sorted(usernames):
+                    raise RuntimeError(f"Confirmation lists {listed}, expected {usernames}")
+                if request.get("ban"):
+                    self.test.QTest.mouseClick(dialog.ban_checkbox, self.core.Qt.LeftButton,
+                                               pos=self.core.QPoint(6, dialog.ban_checkbox.height() // 2))
+                    if not dialog.ban_checkbox.isChecked():
+                        raise RuntimeError("Ban checkbox did not toggle")
+                confirmed.append(listed)
+                self.click(dialog.button_box.button(self.widgets.QDialogButtonBox.Ok))
+            except Exception:
+                errors.append(traceback.format_exc())
+                dialog = self.app.activeModalWidget()
+                if dialog is not None:
+                    dialog.reject()
+
+        self.core.QTimer.singleShot(0, confirm)
+        self.click(view.force_offline_button)
+        if errors:
+            raise RuntimeError(errors[0])
+        assert confirmed
+        self.wait(lambda: not view.status_label.text().startswith("Forcing"), "server force-offline response")
+        if request.get("expect_error"):
+            self.wait(lambda: view.status_label.text().startswith("Unable to force users offline"),
+                      "force-offline error")
+        else:
+            # A successful response triggers a list reload whose status is prefixed with the result.
+            self.wait(lambda: view.status_label.text().startswith("Forced")
+                      and view.status_label.text().endswith("users"), "force-offline result and list reload")
+        return view.status_label.text()
+
     def execute(self, request):
         action = request["action"]
+        if action in {"user_list", "force_offline", "connection_state"}:
+            return self.force_offline(request)
+        if action.startswith("notification_"):
+            return self.user_notifications(request)
+        if action.startswith("addressed_"):
+            return self.addressed_messages(request)
+        if action.startswith("board_"):
+            return self.message_board(request)
         if action in {"invitation", "join_invitation", "ignore_invitation"}:
             return self.invitation(request)
         if action == "shutdown":
@@ -247,14 +648,40 @@ class UiDriver:
             expected = request["expected"]
             controller = self.context.get_controller("main_controller")
             controller.request_system_status()
-            self.wait(lambda: controller.system_status_model.contents == expected,
-                      f"server counts {expected}")
+            self.wait(lambda: {key: controller.system_status_model.contents.get(key) for key in expected}
+                      == expected, f"server counts {expected}")
             self.wait(lambda: {
                 "connectedUsers": int(self.ui.connected_users_value.text()),
                 "loggedInUsers": int(self.ui.logged_in_users_value.text()),
                 "notLoggedInUsers": int(self.ui.not_logged_in_users_value.text()),
             } == expected, "rendered server counts")
             return expected
+        if action == "system_statistics":
+            expected = request["expected"]
+            keys = ("totalUsers", "totalMessages", "totalChatRooms", "databaseSizeBytes", "databasePath")
+            controller = self.context.get_controller("main_controller")
+            controller.request_system_status()
+
+            def statistics():
+                contents = controller.system_status_model.contents or {}
+                return {key: contents.get(key) for key in keys}
+
+            def rendered():
+                return {
+                    "totalUsers": self.ui.total_users_value.text(),
+                    "totalMessages": self.ui.total_messages_value.text(),
+                    "totalChatRooms": self.ui.total_chat_rooms_value.text(),
+                    "databaseSize": self.ui.database_size_value.text(),
+                    "databasePath": self.ui.database_path_value.text(),
+                    "databasePathToolTip": self.ui.database_path_value.toolTip(),
+                }
+
+            self.wait(lambda: {key: statistics()[key] for key in expected} == expected,
+                      f"server statistics {expected}")
+            current = statistics()
+            self.wait(lambda: rendered()["totalMessages"] == str(current["totalMessages"])
+                      and rendered()["databasePath"] == current["databasePath"], "rendered statistics")
+            return {"statistics": statistics(), "rendered": rendered()}
         if action == "hide_chat":
             browser = self.ui.client_window.system_browser
             browser.remote_systems_tab_group.currentWidget().select_content("Welcome")

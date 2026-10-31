@@ -17,11 +17,16 @@ from controller.services.welcome_service import WelcomeService
 from controller.welcome_controller import WelcomeController
 from config import load_config
 from tools.network_message_container import MessageContainer
+from PyQt5.QtWidgets import QApplication
+from utils.button_visibility import install_button_visibility
 
 
 class ApplicationContext:
 
     def __init__(self, use_encryption=None, host=None, port=None, config=None):
+        app = QApplication.instance()
+        if app is not None:
+            install_button_visibility(app)
         config = config or load_config()
         use_encryption = config.use_encryption if use_encryption is None else use_encryption
         host = config.host if host is None else host
@@ -54,7 +59,8 @@ class ApplicationContext:
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
         self.__controllers["client_controller"] = ClientController(client_service, use_encryption, self.__message_container)
-        self.__controllers["messaging_controller"] = MessagingController(messaging_service)
+        self.__controllers["messaging_controller"] = MessagingController(
+            messaging_service, config.message_poll_interval_seconds)
         self.__controllers["chat_controller"] = ChatController(chat_service)
         self.__controllers["welcome_controller"] = WelcomeController(welcome_service)
 
@@ -76,6 +82,7 @@ class ApplicationContext:
         return self.__local_session
 
     def close(self):
+        self.__controllers["messaging_controller"].stop_polling()
         # Reset all sessions to avoid cross-test state leakage.
         SessionFactory.reset()
 

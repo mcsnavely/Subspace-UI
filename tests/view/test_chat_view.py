@@ -108,6 +108,9 @@ class TestChatView(BaseServerTestWithUi):
         assert messages.y() > max(rooms.geometry().bottom(), members.geometry().bottom())
         assert messages.width() > rooms.width() + members.width()
         assert view.message_input.y() > messages.geometry().bottom()
+        assert not view.send_button.isVisible()
+        view.send_button.setEnabled(True)
+        QtWidgets.QApplication.processEvents()
         assert view.send_button.y() >= messages.geometry().bottom()
         for i in range(30):
             rooms.addItem("Room {}".format(i))

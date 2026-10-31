@@ -462,6 +462,9 @@ class TestMainControlBar(BaseServerTestWithUi):
             scroll = tab.findChild(QtWidgets.QScrollArea)
             action = getattr(tab, action_name)
             field = getattr(tab, field_name)
+            assert action.isVisible() == action.isEnabled()
+            action.setEnabled(True)
+            qt_api.QtWidgets.QApplication.processEvents()
             assert action.isVisible()
             scroll.ensureWidgetVisible(field)
             qt_api.QtWidgets.QApplication.processEvents()
@@ -489,21 +492,78 @@ class TestMainControlBar(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="system_status", processing_key="no_reply", originator="AdminComponent",
             target_action="GET_SYSTEM_STATUS",
-            payload=json.dumps({"connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2}),
+            payload=json.dumps({"connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2,
+                                "totalUsers": 12, "totalMessages": 345, "totalChatRooms": 6,
+                                "databaseSizeBytes": 5 * 1024 * 1024 + 512 * 1024,
+                                "databasePath": "/srv/subspace/data/subspace_db.sqlite"}),
             response_code="OK"))
 
         qtbot.waitUntil(lambda: widget.system_status_panel.isVisible())
         assert widget.connected_users_value.text() == "3"
         assert widget.logged_in_users_value.text() == "1"
         assert widget.not_logged_in_users_value.text() == "2"
+        assert widget.total_users_value.text() == "12"
+        assert widget.total_messages_value.text() == "345"
+        assert widget.total_chat_rooms_value.text() == "6"
+        assert widget.database_size_value.text() == "5.5 MB"
+        assert widget.database_path_value.text() == "/srv/subspace/data/subspace_db.sqlite"
+        assert widget.database_path_value.toolTip() == "/srv/subspace/data/subspace_db.sqlite"
+        assert widget.database_path_value.isReadOnly()
         assert widget.system_status_panel.height() >= widget.system_status_panel.minimumSizeHint().height()
         for value in (widget.connected_users_value, widget.logged_in_users_value,
-                      widget.not_logged_in_users_value):
-            assert widget.system_status_panel.rect().contains(value.geometry())
+                      widget.not_logged_in_users_value, widget.total_users_value,
+                      widget.total_messages_value, widget.total_chat_rooms_value,
+                      widget.database_size_value, widget.database_path_value):
+            assert value.isVisible()
+            assert value.parentWidget().rect().contains(value.geometry())
+        # Sessions and totals share rows, so six values fit in three lines beside the rocket.
+        for session, total in ((widget.connected_users_value, widget.total_users_value),
+                               (widget.logged_in_users_value, widget.total_messages_value),
+                               (widget.not_logged_in_users_value, widget.total_chat_rooms_value)):
+            assert session.geometry().center().y() == total.geometry().center().y()
+            assert session.geometry().right() < total.geometry().left()
+        assert widget.connected_users_value.y() < widget.logged_in_users_value.y() < \
+            widget.not_logged_in_users_value.y()
+        panel = widget.main_panel
+
+        def in_panel(child):
+            return qt_api.QtCore.QRect(child.mapTo(panel, qt_api.QtCore.QPoint(0, 0)), child.size())
+
+        assert in_panel(widget.system_status_panel).right() < in_panel(widget.rocket_illustration).left()
+        assert in_panel(widget.system_status_panel).top() < in_panel(widget.rocket_illustration).bottom()
+        database = in_panel(widget.database_status_panel)
+        assert database.top() > in_panel(widget.rocket_illustration).bottom()
+        assert database.top() > in_panel(widget.system_status_panel).bottom()
+        assert database.right() >= in_panel(widget.rocket_illustration).left()
+        assert database.bottom() < in_panel(widget.application_log).top()
+        size_label = widget.database_status_panel.layout().itemAt(0).widget()
+        session_label = widget.system_status_panel.layout().itemAtPosition(0, 0).widget()
+        assert size_label.mapTo(panel, qt_api.QtCore.QPoint(0, 0)).x() == \
+            session_label.mapTo(panel, qt_api.QtCore.QPoint(0, 0)).x()
+        assert size_label.width() == session_label.width()
+        main_window.resize(main_window.minimumSize())
+        qt_api.QtWidgets.QApplication.processEvents()
+        for label in (*widget.system_status_panel.findChildren(QtWidgets.QLabel),
+                      *widget.database_status_panel.findChildren(QtWidgets.QLabel)):
+            assert label.width() >= label.sizeHint().width(), label.text()
+        assert in_panel(widget.system_status_panel).right() < in_panel(widget.rocket_illustration).left()
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_status", processing_key="no_reply", originator="AdminComponent",
+            target_action="GET_SYSTEM_STATUS",
+            payload=json.dumps({"connectedUsers": 1, "loggedInUsers": 1, "notLoggedInUsers": 0,
+                                "totalMessages": None}),
+            response_code="OK"))
+        qtbot.waitUntil(lambda: widget.connected_users_value.text() == "1")
+        for value in (widget.total_users_value, widget.total_messages_value, widget.total_chat_rooms_value,
+                      widget.database_size_value, widget.database_path_value):
+            assert value.text() == "Unavailable"
+        assert widget.database_path_value.toolTip() == ""
 
         context.get_controller("main_controller").network_status_model.connected = False
         qtbot.waitUntil(lambda: not widget.system_status_refresh_timer.isActive())
         assert not widget.system_status_panel.isVisible()
+        assert not widget.database_status_panel.isVisible()
 
     def test_logon(self, qtbot, server_good_logon, widget, main_window, context):
         assert not widget.admin_panel.isEnabled()

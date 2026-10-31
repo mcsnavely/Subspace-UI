@@ -7,7 +7,7 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
-from utils.utilities import decode_and_parse
+from utils.utilities import decode_and_parse, decode_error_text
 
 
 class ClientController(QObject):
@@ -126,7 +126,8 @@ class ClientController(QObject):
             if not isinstance(response, dict):
                 raise ValueError("Invalid disconnect response")
             if response.get("responseCode") != "OK":
-                message = response.get("errorMessage") or response.get("payload") or response.get("responseCode")
+                message = response.get("errorMessage") or decode_error_text(response.get("payload")) \
+                    or response.get("responseCode")
                 if response.get("responseCode") == "NOT_AUTHORIZED":
                     message = "Only super admins can force users offline"
                 self.users_disconnect_failed.emit(session_id, str(message or "Request failed"))

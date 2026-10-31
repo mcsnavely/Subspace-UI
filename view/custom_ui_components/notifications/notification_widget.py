@@ -140,6 +140,8 @@ class NotificationsDash(QtWidgets.QWidget):
     def compose_notification(self):
         if self.compose_dialog is None:
             self.compose_dialog = SendNotificationDialog(self.__session_id, self.__controller, self)
+        elif not self.compose_dialog.isVisible():
+            self.compose_dialog.load_recipients()
         self.compose_dialog.show()
         self.compose_dialog.raise_()
         self.compose_dialog.activateWindow()
@@ -168,6 +170,8 @@ class NotificationsDash(QtWidgets.QWidget):
 
     @pyqtSlot()
     def mark_notification_unread(self):
+        if self.notif_list.currentItem() is not None and str(self.notif_list.currentItem().id).startswith("local:"):
+            return
         if self.notif_list.currentItem() is not None and not self.notif_list.currentItem().unread:
             self.__controller.mark_notification(
                 self.__session_id, self.notif_list.currentItem().id, self.__user_id, True)
@@ -175,6 +179,9 @@ class NotificationsDash(QtWidgets.QWidget):
     @pyqtSlot()
     def delete_notification(self):
         if self.notif_list.currentItem() is not None:
+            if str(self.notif_list.currentItem().id).startswith("local:"):
+                SessionFactory.instance().get_session(self.__session_id).notification_model.dismiss_temporary_alert()
+                return
             self.__controller.delete_notifications(
                 self.__session_id, self.notif_list.currentItem().id, self.__user_id)
 
@@ -239,7 +246,10 @@ class NotificationsDash(QtWidgets.QWidget):
         if self.notif_list is None or len(self.notif_list) == 0 or self.notif_list.currentItem() is None:
             return
 
-        if not skip_mark and self.notif_list.currentItem().unread:
+        is_temporary = str(self.notif_list.currentItem().id).startswith("local:")
+        self.mark_unread_button.setEnabled(not is_temporary)
+        self.delete_button.setText("Dismiss" if is_temporary else "Delete")
+        if not skip_mark and self.notif_list.currentItem().unread and not is_temporary:
             self.__controller.mark_notification(
                 self.__session_id, self.notif_list.currentItem().id, self.__user_id, False)
             # Keep the server state synchronized after read transitions.

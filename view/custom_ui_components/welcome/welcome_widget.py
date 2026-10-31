@@ -47,4 +47,10 @@ class WelcomeWidget(QtWidgets.QWidget):
         self.remote_content_window.setText(complete_welcome_message)
 
     def showEvent(self, event):
-        self.__welcome_controller.get_all_welcome_assets(self.__session_id)
+        super().showEvent(event)
+        try:
+            self.__welcome_controller.get_all_welcome_assets(self.__session_id)
+        except (OSError, RuntimeError) as error:
+            message = "Unable to load welcome content: {}".format(error)
+            print(message)
+            self.remote_content_window.setPlainText(message)

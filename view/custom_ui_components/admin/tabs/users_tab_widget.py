@@ -207,7 +207,12 @@ class UsersTab(QtWidgets.QWidget):
         password_hash_label.setFixedHeight(password_hash_label.fontMetrics().lineSpacing() * 2 + 10)
         password_hash_label.setMinimumWidth(0)
         password_hash_label.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
-        ip_address_value_label.setWordWrap(True)
+        ip_address_value_label.setWordWrap(False)
+        for value_label in (user_id_value_label, ip_address_value_label,
+                            first_log_in_value_label, last_log_in_value_label):
+            value_label.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+            value_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            value_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         group_layout.addWidget(assigned_roles_label)
         group_layout.addWidget(assigned_roles_list)
         assigned_roles_list.setMinimumWidth(80)

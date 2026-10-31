@@ -177,8 +177,13 @@ def test_force_offline_errors_keep_table(user_list):
         {"responseCode": "NOT_AUTHORIZED", "payload": ""}).encode())
     assert view.status_label.text() == \
         "Unable to force users offline: Only super admins can force users offline"
+    # The server base64-encodes error text in the payload, exactly as it arrives on the wire.
+    encoded = base64.b64encode(b"You cannot force yourself offline").decode("ascii")
     controller.received_disconnect_users(session.id, json.dumps(
-        {"responseCode": "BAD_REQUEST", "payload": "You cannot force yourself offline"}).encode())
+        {"responseCode": "BAD_REQUEST", "payload": encoded}).encode())
     assert view.status_label.text() == "Unable to force users offline: You cannot force yourself offline"
+    controller.received_disconnect_users(session.id, json.dumps(
+        {"responseCode": "BAD_REQUEST", "payload": "Plain text error"}).encode())
+    assert view.status_label.text() == "Unable to force users offline: Plain text error"
     assert view.users_table.rowCount() == 3
     service.request_all_users_with_status.assert_not_called()

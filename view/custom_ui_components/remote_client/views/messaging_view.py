@@ -35,12 +35,17 @@ class MessagingView(BaseView):
         messaging_controller.register_session(session)
         session.topics_model.topics_model_changed.connect(self.topics_changed)
         session.messages_model.messages_model_changed.connect(self.messages_changed)
+        session.messages_model.unread_state_changed.connect(self.unread_state_changed)
+        messaging_controller.read_tracking_error.connect(self.read_tracking_failed)
         session.users_model.user_model_changed.connect(self.recipient_users_changed)
 
         main_layout = QVBoxLayout()
         main_layout.setContentsMargins(4, 4, 4, 4)
         main_layout.setSpacing(4)
         self.setLayout(main_layout)
+        self.read_status_label = QLabel(self)
+        self.read_status_label.setWordWrap(True)
+        main_layout.addWidget(self.read_status_label)
 
         self.navigation_toggle = QToolButton(self)
         self.navigation_toggle.setText("Topics / Threads / Messages")
@@ -140,7 +145,6 @@ class MessagingView(BaseView):
         self.message_author = QLineEdit(self)
         self.message_author.setReadOnly(True)
         author_row_layout.addWidget(self.message_author)
-        self.message_author_row.setVisible(False)
         self.message_recipients_row = QWidget(self)
         recipients_row_layout = QHBoxLayout(self.message_recipients_row)
         recipients_row_layout.setContentsMargins(0, 0, 0, 0)
@@ -148,7 +152,11 @@ class MessagingView(BaseView):
         self.message_recipients = QLineEdit(self)
         self.message_recipients.setReadOnly(True)
         recipients_row_layout.addWidget(self.message_recipients)
-        self.message_recipients_row.setVisible(False)
+        # Keep the From/To labels aligned so the To line sits directly under From.
+        label_width = max(row.layout().itemAt(0).widget().sizeHint().width()
+                          for row in (self.message_author_row, self.message_recipients_row))
+        for row in (self.message_author_row, self.message_recipients_row):
+            row.layout().itemAt(0).widget().setFixedWidth(label_width)
         self.message_title = QLineEdit(self)
         self.message_title.setPlaceholderText("Message title")
         self.message_title.setReadOnly(True)
@@ -224,6 +232,7 @@ class MessagingView(BaseView):
             item = QListWidgetItem(topic.name)
             item.setToolTip(topic.name)
             item.setData(Qt.UserRole, topic.id)
+            self._set_unread_font(item, self._topic_unread(topic.id))
             self.topics_list.addItem(item)
         self.topic_selection_changed()
 
@@ -265,6 +274,9 @@ class MessagingView(BaseView):
             item = QTreeWidgetItem([thread_name])
             item.setToolTip(0, thread_name)
             item.setData(0, Qt.UserRole, messages)
+            font = item.font(0)
+            font.setBold(any(self._message_unread(message) for message in messages))
+            item.setFont(0, font)
             self.threads_tree.addTopLevelItem(item)
             if current_thread_name is not None and thread_name == current_thread_name:
                 target_tree_item = item
@@ -311,6 +323,7 @@ class MessagingView(BaseView):
             item = QListWidgetItem(message.get("title", ""))
             item.setToolTip(message.get("title", ""))
             item.setData(Qt.UserRole, message)
+            self._set_unread_font(item, self._message_unread(message))
             self.messages_list.addItem(item)
         if self.messages_list.count() > 0:
             if self._pending_delete_index is not None:
@@ -357,6 +370,56 @@ class MessagingView(BaseView):
         self.message_title.setText(message.get("title", ""))
         self.message_content.setPlainText(message.get("body", ""))
         self._show_message_details(message)
+        self._mark_displayed_message_read()
+
+    @staticmethod
+    def _set_unread_font(item, unread):
+        font = item.font()
+        font.setBold(unread)
+        item.setFont(font)
+
+    def _topic_unread(self, topic_id):
+        unread = self.session.messages_model.unread_by_topic
+        return isinstance(unread, dict) and bool(unread.get(str(topic_id)))
+
+    def _message_unread(self, message):
+        unread = self.session.messages_model.unread_by_topic
+        return isinstance(unread, dict) and any(
+            message.get("id") in ids for ids in unread.values())
+
+    @pyqtSlot()
+    def unread_state_changed(self):
+        self.read_status_label.clear()
+        for index in range(self.topics_list.count()):
+            item = self.topics_list.item(index)
+            self._set_unread_font(item, self._topic_unread(item.data(Qt.UserRole)))
+        for index in range(self.threads_tree.topLevelItemCount()):
+            item = self.threads_tree.topLevelItem(index)
+            font = item.font(0)
+            font.setBold(any(self._message_unread(message)
+                             for message in item.data(0, Qt.UserRole) or []))
+            item.setFont(0, font)
+        for index in range(self.messages_list.count()):
+            item = self.messages_list.item(index)
+            self._set_unread_font(item, self._message_unread(item.data(Qt.UserRole)))
+        self._mark_displayed_message_read()
+
+    def _mark_displayed_message_read(self):
+        message = self._selected_message()
+        if self.isVisible() and self.message_content.isVisible() and message is not None and \
+                self._message_unread(message):
+            self.__messaging_controller.mark_message_read(self._session_id, str(message["id"]))
+
+    @pyqtSlot(str, str)
+    def read_tracking_failed(self, session_id, error):
+        if session_id == self._session_id:
+            self.read_status_label.setText(
+                "Read tracking: {}. Check server version and read-tracking permissions.".format(error))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.__messaging_controller.get_unread_message_ids(self._session_id)
+        self._mark_displayed_message_read()
 
     def _show_message_details(self, message):
         author_id = message.get("authorUserId") if isinstance(message, dict) else None
@@ -367,7 +430,6 @@ class MessagingView(BaseView):
             author_name = self._usernames().get(str(author_id)) or "User " + str(author_id)
         self.message_author.setText(author_name)
         self.message_author.setCursorPosition(0)
-        self.message_author_row.setVisible(bool(author_name))
         self._show_recipients(message)
         self.message_private.setChecked(self._is_private(message))
 
@@ -380,9 +442,14 @@ class MessagingView(BaseView):
 
     def _show_recipients(self, message):
         names = self._recipient_names(message)
-        self.message_recipients.setText(", ".join(names))
+        if names:
+            text = ", ".join(names)
+        elif isinstance(message, dict):
+            text = "No recipients" if self._is_private(message) else "Everyone"
+        else:
+            text = ""
+        self.message_recipients.setText(text)
         self.message_recipients.setCursorPosition(0)
-        self.message_recipients_row.setVisible(bool(names))
 
     def _usernames(self) -> dict:
         users = self.session.users_model.contents

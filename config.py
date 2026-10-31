@@ -16,6 +16,11 @@ class AppConfig:
     password: str
     system_status_refresh_interval_seconds: int
     color_scheme: str = "light"
+    message_poll_interval_seconds: int = 300
+
+    def __post_init__(self):
+        if type(self.message_poll_interval_seconds) is not int or not 1 <= self.message_poll_interval_seconds <= 2147483:
+            raise ValueError("messaging.poll_interval_seconds must be between 1 and 2147483")
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -36,4 +41,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         password=parser.get("connection", "password"),
         system_status_refresh_interval_seconds=refresh_interval,
         color_scheme=parser.get("appearance", "color_scheme", fallback="light").strip(),
+        message_poll_interval_seconds=parser.getint("messaging", "poll_interval_seconds", fallback=300),
     )

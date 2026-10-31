@@ -9,5 +9,8 @@ password = your_password
 [system_status]
 refresh_interval_seconds = 15
 
+[messaging]
+poll_interval_seconds = 300
+
 [appearance]
 color_scheme = brown

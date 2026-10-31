@@ -5,6 +5,14 @@ across multiple instances (if the saved IP in the contact doesn't work), Some in
 public directories where users can auto connect once they are on-line.  
 
 ## Run Application
+
+The client opens on **System Browser**. System banner and owner-avatar previews
+scale to their display areas while preserving aspect ratio and original saved pixels.
+Across the application, disabled action buttons are hidden and return when enabled;
+read-only checkboxes and radio buttons stay visible because they display values;
+explicitly hidden conditional actions remain hidden until their screen exposes them.
+Hidden buttons reserve no space. Button-only grids compact visible actions in their
+original order and reflow again when actions return; mixed form layouts stay intact.
 Main class to run: 
 
 ```
@@ -20,6 +28,30 @@ cp application.properties.example application.properties
 Set the server address, encryption setting, and login values under `[connection]`. Set the system-status polling period
 in seconds with `[system_status] refresh_interval_seconds`. The local `application.properties` file is ignored by Git.
 
+### Addressed-message alerts
+
+The UI polls for **unread public/private messages explicitly listing the logged-in
+user as a recipient**. Other accessible public messages do not trigger alerts.
+Configure the interval in `application.properties` (default: five minutes):
+
+```ini
+[messaging]
+poll_interval_seconds = 300
+```
+
+Polling starts after one full interval, only for connected users, and stops on
+disconnect/shutdown. Each successful poll compares the count with the previous
+successful poll in that UI session. A temporary summary appears in Notifications
+only when the count increases; equal/decreasing counts do not repeat alerts.
+Reading messages lowers the count, so a later increase can alert again. Dismiss
+removes the local alert without marking its messages read. Server notification
+refreshes do not remove it. No notification is saved on the server or delivered
+while the UI is offline. A fresh UI session starts with a count of zero, so unread
+messages received while offline can alert after login's first scheduled poll.
+
+Requires server 0.28.0+ and the addressed-message polling permissions migration
+described in the backend README. Poll errors appear in Messaging.
+
 to run all tests from command line:
 
 ```
@@ -34,6 +66,16 @@ pipreqs --force ./
 
 ## Live multi-client tests
 
+See [LIVE_TESTING.md](LIVE_TESTING.md) for the end-to-end flow with diagrams: the
+architecture, fixture lifecycle, worker command loop, configuration, seeding, artifacts and
+how to write a new live test.
+
+Message-board messages, threads, and topics are bold while they contain messages unread
+by the logged-in user. Public and private messages have persistent per-user read state;
+displaying a message marks it read after server confirmation. Hidden views do not mark
+messages read. This requires server 0.27.0+ and its read-tracking migration on existing
+databases (see the backend README). Read-tracking errors remain visible in Messaging.
+
 The opt-in suite starts a real SubSpace server and three independent Qt UI processes.
 It verifies concurrent login, exact connection counts displayed in each dashboard, room
 creation/invitation/join through the chat controls, and messages from every user rendered
@@ -45,6 +87,23 @@ Chat invitation scenarios verify automatic online notification delivery, owner/r
 metadata, Join and Ignore through Client Notifications, recipient-specific notification
 removal, membership changes, and offline invitation delivery on login followed by
 joining and retrieving room history.
+Message-board scenarios also verify unread fonts at all three levels, hidden-view
+behavior, independent users' reads, and persistence after reconnect.
+Addressed-message scenarios run with short configured intervals and verify
+public/private recipient filtering, read-message exclusion, no-repeat/increasing
+count alerts, dismissal, stopping offline, reconnect, different poll intervals,
+and the absence of saved server notifications.
+User-to-user notification tests send through both the dashboard and Client Notifications
+compose dialogs, verify online/offline labels in the recipient picker, automatic online
+delivery, replies, exact subject/body/sender, and exclusion of unrelated users.
+They also verify marking read/unread, deleting only one recipient's copy, retaining an
+offline recipient's unread copy until login, and removing the shared server notification
+after the final recipient deletes it.
+Force-offline tests use Client → List All Users to force one or several users offline.
+They verify that forced clients disconnect while other clients stay connected, and
+that the online counts and status text update. They check that forcing yourself
+offline is rejected and that banned users cannot log back on ("User is banned").
+Unbanned users can reconnect. A seeded non-super-admin role is refused permission.
 
 With Java 19+ and both projects' dependencies available:
 
@@ -124,6 +183,12 @@ Or individually:
   a panel more room; dense forms scroll without shrinking the text. The UI connects automatically at startup
   using the configured server and login settings. There are no Connect or Shutdown controls; the UI no longer
   provides a server shutdown action. Closing the dashboard does not shut down the server.
+  Main / System Status shows connected, logged-in and not-logged-in users plus server-wide total users,
+  total messages, total chat rooms, database size (B/KB/MB/GB/TB, 1024-based) and the absolute database path
+  with file name. These values need server 0.29.0-SNAPSHOT or newer and a super-admin login; values an older
+  server does not send show as "Unavailable". The path is selectable, and its tooltip shows the full path.
+  Session counts and server totals sit side by side in two columns next to the rocket, with the database
+  size and path on one full-width line below, leaving the rest of the tile to the application log.
   A compact, fixed-size **Network Messages** button opens network diagnostics.
   **Refresh** in the Notifications tile reloads notifications and clears its accented
   new-notification indicator.
@@ -228,7 +293,9 @@ Or individually:
 * The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
   It reuses the main window's session and supports the normal client features, but does not allow user registration
   (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.
-* The read-only message display shows the author's name under `From:` and other recipients under `To:`.
+* The read-only message display shows the author's name under `From:` and, on the line directly below, other
+  recipients under `To:` (`Everyone` for public messages with no listed recipients, `No recipients` for private
+  ones). Both lines stay visible and are filled in when a message is selected.
   Names update when the user list arrives; unknown users are displayed as `User <id>`.
   `Reply` opens a new message addressed to the original author, with each original body line prefixed by `>>`.
   The reply is authored by the currently connected user, prefixes the original title with `RE: `,

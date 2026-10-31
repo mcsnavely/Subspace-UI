@@ -2,6 +2,7 @@ from PyQt5 import QtCore, QtWidgets, QtGui, sip
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from controller.services.messaging.Protocol import ProtocolFramingError
+from utils.byte_size import format_byte_size
 from utils.utilities import decode_and_parse
 from utils.color_scheme import status_color, dashboard_panel_color
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
@@ -110,8 +111,6 @@ class UiMainWindow(QtCore.QObject):
         self.notif_window.notif_list.itemClicked.connect(self.clear_notification_indicator)
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
-        controls_layout.addWidget(self.messages_button)
-        controls_layout.addStretch()
         self.messages_button.setText("Network Messages")
         self.messages_button.setFixedSize(self.messages_button.sizeHint())
         self.messages_button.clicked.connect(self.messages_on_click)
@@ -120,25 +119,83 @@ class UiMainWindow(QtCore.QObject):
         content_layout.setContentsMargins(0, 0, 0, 0)
         self.main_panel.layout().addLayout(content_layout, 1)
 
+        # Session counts and server totals sit in two label/value column pairs beside the rocket; the database
+        # line spans the full panel width below so the long path gets as much room as possible.
         self.system_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.system_status_panel.setObjectName("system_status_panel")
         self.system_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
         status_layout = QtWidgets.QGridLayout(self.system_status_panel)
-        status_layout.setContentsMargins(8, 6, 8, 6)
+        status_layout.setContentsMargins(0, 0, 0, 0)
+        status_layout.setHorizontalSpacing(10)
+        status_layout.setVerticalSpacing(2)
+        status_layout.setColumnMinimumWidth(2, 14)
+        status_layout.setColumnStretch(5, 1)
         self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
-        for column, (title, value) in enumerate((
-                ("Connected", self.connected_users_value),
-                ("Logged in", self.logged_in_users_value),
-                ("Not logged in", self.not_logged_in_users_value))):
-            label = QtWidgets.QLabel(title, self.system_status_panel)
-            metric = QHBoxLayout()
-            metric.addWidget(label)
-            metric.addWidget(value)
-            status_layout.addLayout(metric, 0, column)
+        self.total_users_value = QtWidgets.QLabel(self.system_status_panel)
+        self.total_messages_value = QtWidgets.QLabel(self.system_status_panel)
+        self.total_chat_rooms_value = QtWidgets.QLabel(self.system_status_panel)
+        status_columns = (
+            (("Connected", self.connected_users_value),
+             ("Logged in", self.logged_in_users_value),
+             ("Not logged in", self.not_logged_in_users_value)),
+            (("Total users", self.total_users_value),
+             ("Total messages", self.total_messages_value),
+             ("Total chat rooms", self.total_chat_rooms_value)))
+        status_labels = []
+        for column, metrics in zip((0, 3), status_columns):
+            for row, (title, value) in enumerate(metrics):
+                label = QtWidgets.QLabel(title, self.system_status_panel)
+                status_labels.append(label)
+                self.__style_status_value(value)
+                value.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+                status_layout.addWidget(label, row, column)
+                status_layout.addWidget(value, row, column + 1)
         self.system_status_panel.hide()
-        content_layout.addWidget(self.system_status_panel)
+
+        self.database_status_panel = QtWidgets.QWidget(self.centralwidget)
+        self.database_status_panel.setObjectName("database_status_panel")
+        self.database_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        database_layout = QHBoxLayout(self.database_status_panel)
+        database_layout.setContentsMargins(0, 0, 0, 0)
+        database_layout.setSpacing(10)
+        database_size_label = QtWidgets.QLabel("Database size", self.database_status_panel)
+        self.database_size_value = QtWidgets.QLabel(self.database_status_panel)
+        self.__style_status_value(self.database_size_value)
+        database_path_label = QtWidgets.QLabel("Path", self.database_status_panel)
+        status_labels.extend((database_size_label, database_path_label))
+        # A read-only line edit keeps long paths on one line while still allowing the full value to be copied.
+        self.database_path_value = QtWidgets.QLineEdit(self.database_status_panel)
+        self.database_path_value.setObjectName("database_path_value")
+        self.database_path_value.setReadOnly(True)
+        self.database_path_value.setFrame(False)
+        self.database_path_value.setMinimumWidth(80)
+        self.database_path_value.setTextMargins(0, 0, 0, 0)
+        self.database_path_value.setStyleSheet(
+            "QLineEdit#database_path_value { background: transparent; padding: 0px; }")
+        database_layout.addWidget(database_size_label)
+        database_layout.addWidget(self.database_size_value)
+        database_layout.addSpacing(4)
+        database_layout.addWidget(database_path_label)
+        database_layout.addWidget(self.database_path_value, 1)
+        self.database_status_panel.hide()
+        # Captions keep their full text; the first column shares one width so "Database size" lines up above.
+        for label in status_labels:
+            label.setMinimumWidth(label.sizeHint().width())
+        label_width = max(label.sizeHint().width() for label in (
+            *status_labels[:3], database_size_label))
+        for label in (*status_labels[:3], database_size_label):
+            label.setMinimumWidth(label_width)
+
+        status_area = QVBoxLayout()
+        status_area.setContentsMargins(0, 0, 0, 0)
+        status_area.setSpacing(6)
+        status_area.addWidget(self.messages_button)
+        status_area.addWidget(self.system_status_panel)
+        status_area.addStretch()
+        controls_layout.addLayout(status_area, 1)
+        content_layout.addWidget(self.database_status_panel)
 
         log_header_layout = QHBoxLayout()
         log_header_layout.setContentsMargins(0, 0, 0, 0)
@@ -161,7 +218,7 @@ class UiMainWindow(QtCore.QObject):
         content_layout.addWidget(self.application_log, 1)
 
         self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
-        controls_layout.addWidget(self.rocket_illustration)
+        controls_layout.addWidget(self.rocket_illustration, 0, QtCore.Qt.AlignTop)
 
         self.client_placeholder = QtWidgets.QLabel("Connect to load the client.", self.client_panel)
         self.admin_placeholder = QtWidgets.QLabel("Connect to load administration.", self.admin_panel)
@@ -278,9 +335,18 @@ class UiMainWindow(QtCore.QObject):
             "Collapse application log" if should_show else "Expand application log")
         self.update_main_panel_size()
 
+    @staticmethod
+    def __style_status_value(value):
+        font = value.font()
+        font.setBold(True)
+        value.setFont(font)
+        value.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+
     def update_main_panel_size(self):
         self.main_panel.layout().activate()
         self.main_panel.setMinimumHeight(self.main_panel.minimumSizeHint().height())
+        # Never let the splitter squeeze the main panel narrower than its status columns.
+        self.main_panel.setMinimumWidth(max(280, self.main_panel.layout().minimumSize().width()))
         self.overview_splitter.refresh()
         self.dashboard_splitter.refresh()
 
@@ -290,7 +356,19 @@ class UiMainWindow(QtCore.QObject):
         self.connected_users_value.setText(str(status.get("connectedUsers", 0)))
         self.logged_in_users_value.setText(str(status.get("loggedInUsers", 0)))
         self.not_logged_in_users_value.setText(str(status.get("notLoggedInUsers", 0)))
+        unavailable = "Unavailable"
+        for key, value in (("totalUsers", self.total_users_value),
+                           ("totalMessages", self.total_messages_value),
+                           ("totalChatRooms", self.total_chat_rooms_value)):
+            count = status.get(key)
+            value.setText(unavailable if count is None else str(count))
+        self.database_size_value.setText(format_byte_size(status.get("databaseSizeBytes")) or unavailable)
+        path = status.get("databasePath")
+        self.database_path_value.setText(path or unavailable)
+        self.database_path_value.setToolTip(path or "")
+        self.database_path_value.setCursorPosition(0)
         self.system_status_panel.show()
+        self.database_status_panel.show()
         self.update_main_panel_size()
 
     def connected_status_change(self, _=None):
@@ -310,6 +388,7 @@ class UiMainWindow(QtCore.QObject):
         else:
             self.system_status_refresh_timer.stop()
             self.system_status_panel.hide()
+            self.database_status_panel.hide()
             self.update_main_panel_size()
 
     def received_notification_event(self, payload_dict):

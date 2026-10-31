@@ -966,8 +966,8 @@ def test_recipients_hidden_when_only_recipient_is_author(qtbot, monkeypatch):
         [{"id": 8, "username": "Alice"}])
 
     assert view.message_author.text() == "Alice"
-    assert view.message_recipients.text() == ""
-    assert view.message_recipients_row.isHidden()
+    assert view.message_recipients.text() == "Everyone"
+    assert not view.message_recipients_row.isHidden()
 
 
 def test_author_display_updates_when_users_arrive(qtbot, monkeypatch):
@@ -990,31 +990,39 @@ def test_author_display_cleared_when_selection_changes(qtbot, monkeypatch):
     view.messages_list.setCurrentRow(1)
 
     assert view.message_author.text() == ""
-    assert view.message_author_row.isHidden()
+    assert not view.message_author_row.isHidden()
 
     view.messages_list.setCurrentRow(0)
     assert view.message_author.text() == "Alice"
     view.messages_list.clearSelection()
     assert view.message_author.text() == ""
-    assert view.message_author_row.isHidden()
+    assert not view.message_author_row.isHidden()
 
 
-def test_recipients_display_hidden_when_message_has_no_recipients(qtbot, monkeypatch):
+def test_recipients_display_shows_everyone_or_no_recipients_when_message_has_none(qtbot, monkeypatch):
     view, _ = _view_with_selected_message(
         qtbot, monkeypatch, {"title": "Hi", "body": "b", "recipients": []}, [{"id": 8, "username": "Alice"}])
 
-    assert view.message_recipients.text() == ""
-    assert view.message_recipients_row.isHidden()
+    assert view.message_recipients.text() == "Everyone"
+    assert not view.message_recipients_row.isHidden()
+    item = QListWidgetItem("Private")
+    item.setData(Qt.UserRole, {"title": "Private", "isPrivate": True})
+    view.messages_list.addItem(item)
+    view.messages_list.setCurrentRow(1)
+    assert view.message_recipients.text() == "No recipients"
 
 
-def test_recipients_display_hidden_when_selection_cleared(qtbot, monkeypatch):
+def test_recipients_display_cleared_but_shown_when_selection_cleared(qtbot, monkeypatch):
     view, _ = _view_with_selected_message(
         qtbot, monkeypatch, {"title": "Hi", "recipients": [{"userId": 8}]}, [{"id": 8, "username": "Alice"}])
     assert not view.message_recipients_row.isHidden()
 
     view.messages_list.clearSelection()
 
-    assert view.message_recipients_row.isHidden()
+    assert view.message_recipients.text() == ""
+    assert not view.message_recipients_row.isHidden()
+    layout = view.reader_panel.layout()
+    assert layout.indexOf(view.message_author_row) + 1 == layout.indexOf(view.message_recipients_row)
 
 
 def test_recipients_display_updates_names_when_users_arrive(qtbot, monkeypatch):
