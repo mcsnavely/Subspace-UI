@@ -32,8 +32,7 @@ class SystemPropertiesBuilder:
         return self
 
     def with_system_banner(self, item_id, banner):
-        if banner is not None:
-            self.__system_banner = (item_id, banner)
+        self.__system_banner = (item_id, banner)
         return self
 
     def with_owner_name(self, item_id, name):
@@ -42,8 +41,7 @@ class SystemPropertiesBuilder:
         return self
 
     def with_owner_avatar(self, item_id, avatar):
-        if avatar is not None:
-            self.__owner_avatar = (item_id, avatar)
+        self.__owner_avatar = (item_id, avatar)
         return self
 
     def reset(self):

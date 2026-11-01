@@ -65,9 +65,9 @@ class TestSystemProperties(unittest.TestCase):
         self.assertEqual(sp.get_description(), (-1, ""))
         self.assertEqual(sp.get_system_information(), (-1, ""))
         self.assertEqual(sp.get_subspace_version(), (-1, ""))
-        self.assertEqual(sp.get_system_banner(), (-1, ""))
+        self.assertEqual(sp.get_system_banner(), (5, None))
         self.assertEqual(sp.get_owner_name(), (-1, ""))
-        self.assertEqual(sp.get_owner_avatar(), (-1, ""))
+        self.assertEqual(sp.get_owner_avatar(), (7, None))
 
     if __name__ == "__main__":
         unittest.main()

@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import threading
 import time
 import traceback
 
@@ -811,8 +812,114 @@ class UiDriver:
                 "upload_enabled": view.upload_button.isEnabled(),
                 "download_enabled": view.download_button.isEnabled()}
 
+    def system_images(self, request):
+        from PyQt5 import QtGui
+        from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
+        welcome = self.ui.client_window.findChild(WelcomeWidget)
+        welcome_document = welcome.remote_content_window.document() if welcome is not None else None
+        controller = self.context.get_controller("admin_controller")
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = next(tabs.widget(index) for index in range(tabs.count()) if tabs.tabText(index) == "System")
+        tabs.setCurrentWidget(tab)
+        self.wait(lambda: tab.system_properties is not None, "System properties load")
+        previous = tab.system_properties
+        if request["action"] == "system_images_read":
+            controller.get_system_properties()
+            self.wait(lambda: tab.system_properties is not previous, "System properties refresh")
+        else:
+            for name in request["images"]:
+                viewer = getattr(tab, name + "_view")
+                checkbox = getattr(tab, "remove_" + name + "_checkbox")
+                if request["action"] in ("system_images_remove", "system_images_prepare_remove"):
+                    if not checkbox.isChecked():
+                        self.click(checkbox)
+                elif request["action"] == "system_images_replace":
+                    if checkbox.isChecked():
+                        self.click(checkbox)
+                    width, height = request.get("dimensions", [32, 16])
+                    if request.get("noise"):
+                        pixels = os.urandom(width * height * 4)
+                        image = QtGui.QImage(pixels, width, height, QtGui.QImage.Format_RGB32).copy()
+                    else:
+                        image = QtGui.QImage(width, height, QtGui.QImage.Format_RGB32)
+                        image.fill(QtGui.QColor(request.get("color", "green")))
+                    mime = self.core.QMimeData()
+                    mime.setImageData(image)
+                    event = QtGui.QDropEvent(self.core.QPointF(5, 5), self.core.Qt.CopyAction, mime,
+                                            self.core.Qt.LeftButton, self.core.Qt.NoModifier)
+                    viewer.dropEvent(event)
+                    assert event.isAccepted()
+                else:
+                    raise ValueError(request["action"])
+            if request["action"] == "system_images_prepare_remove":
+                return {"images": {
+                    name: {
+                        "remove_checked": getattr(tab, "remove_" + name + "_checkbox").isChecked(),
+                        "preview": getattr(tab, name + "_view").image_to_base64(),
+                        "enabled": getattr(tab, name + "_view").isEnabled(),
+                    } for name in ("system_banner", "owner_avatar")}}
+            completed = []
+            callback = lambda success, error: completed.append((success, error))
+            controller.system_properties_save_completed.connect(callback)
+            beats = [time.monotonic()]
+            heartbeat = self.core.QTimer()
+            heartbeat.timeout.connect(lambda: beats.append(time.monotonic()))
+            heartbeat.start(20)
+            stalled_stacks = []
+            stop_watchdog = threading.Event()
+            gui_thread = threading.get_ident()
+
+            def watch_heartbeat():
+                while not stop_watchdog.wait(0.1):
+                    if time.monotonic() - beats[-1] > 0.5 and len(stalled_stacks) < 20:
+                        frames = sys._current_frames()
+                        stalled_stacks.append("".join(traceback.format_stack(frames[gui_thread])[-4:])
+                                              + "\nOther threads:\n"
+                                              + "\n".join("".join(traceback.format_stack(frame)[-4:])
+                                                          for id_, frame in frames.items()
+                                                          if id_ != gui_thread))
+
+            watchdog = threading.Thread(target=watch_heartbeat, daemon=True)
+            if request.get("noise"):
+                watchdog.start()
+            try:
+                self.click(tab.system_info_submit_button)
+                self.wait(lambda: completed or tab.save_status.text().startswith(("Save failed:", "No changes")),
+                          "System image save confirmation")
+                if completed and completed[0][0]:
+                    self.wait(lambda: tab.system_properties is not previous, "Saved system image refresh")
+                    if request.get("noise"):
+                        assert welcome is not None
+                        self.wait(lambda: welcome.remote_content_window.document() is not welcome_document
+                                  and welcome.render_worker is None and welcome.pending_assets is None,
+                                  "Saved image Welcome render")
+            finally:
+                beats.append(time.monotonic())
+                heartbeat.stop()
+                stop_watchdog.set()
+                if request.get("noise"):
+                    watchdog.join()
+                controller.system_properties_save_completed.disconnect(callback)
+            self.image_save_heartbeat_gap = max(
+                (right - left for left, right in zip(beats, beats[1:])), default=0)
+            self.image_save_stacks = stalled_stacks
+        return {
+            **({"heartbeat_gap": self.image_save_heartbeat_gap, "stalled_stacks": self.image_save_stacks}
+               if request.get("noise") else {}),
+            "status": tab.save_status.text(),
+            "images": {
+                name: {"id": getattr(tab.system_properties, "get_" + name)()[0],
+                       "value": getattr(tab.system_properties, "get_" + name)()[1],
+                       "preview": getattr(tab, name + "_view").image_to_base64(),
+                       "remove_checked": getattr(tab, "remove_" + name + "_checkbox").isChecked()}
+                for name in ("system_banner", "owner_avatar")},
+        }
+
     def execute(self, request):
         action = request["action"]
+        if action.startswith("system_images_"):
+            return self.system_images(request)
         if action.startswith("client_files_"):
             return self.client_files(request)
         if action.startswith("files_"):

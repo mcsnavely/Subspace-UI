@@ -20,6 +20,7 @@ from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
 from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
+from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
 
 class TestAdminWindow(BaseServerTestWithUi):
@@ -438,6 +439,99 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert "TRS-80" in update_payload["properties"][2]["value"]
         assert "bare root" in update_payload["properties"][3]["value"]
 
+    @pytest.mark.parametrize("removed_names", [
+        ("SystemBanner",), ("OwnerAvatar",), ("SystemBanner", "OwnerAvatar"),
+    ])
+    def test_system_image_removal_saves_null_values_and_is_retryable(
+            self, qtbot, server_good_logon, widget, main_window, context, monkeypatch, removed_names):
+        pixmap = QtGui.QPixmap(32, 32)
+        pixmap.fill(QtGui.QColor("blue"))
+        encoder = DragAndDropViewer(None)
+        qtbot.addWidget(encoder)
+        encoder.ddi.set_image(pixmap)
+        encoded = encoder.image_to_base64()
+        response = json.loads(SYSTEM_PROPS_RESPONSE)
+        for prop in response["properties"]:
+            if prop["name"] in ("SystemBanner", "OwnerAvatar"):
+                prop["value"] = encoded
+        self.setup_server_and_login(
+            server_good_logon, qtbot, main_window, widget, context,
+            request_id="system", action="GET_GROUP_PROPERTIES", payload=json.dumps(response), navigate_to_tab=0)
+        tab = widget.admin_window.tab_widget.currentWidget()
+        images = {
+            "SystemBanner": (tab.system_banner_view, tab.remove_system_banner_checkbox),
+            "OwnerAvatar": (tab.owner_avatar_view, tab.remove_owner_avatar_checkbox),
+        }
+        matcher = MessageMatcherBuilder(False).having("requestId", "upd_sys_prop_1").build()
+        for name in removed_names:
+            viewer, checkbox = images[name]
+            assert isinstance(checkbox, QtWidgets.QCheckBox)
+            label = tab.findChild(QtWidgets.QLabel,
+                                  "system_banner_label" if name == "SystemBanner" else "owner_avatar_label")
+            assert checkbox.parentWidget() is label.parentWidget()
+            label_layout = label.parentWidget().layout()
+            assert label_layout.itemAt(0).widget() is label
+            assert label_layout.itemAt(1).widget() is checkbox
+            assert checkbox.geometry().top() > label.geometry().bottom()
+            checkbox.click()
+            assert checkbox.isChecked()
+            assert not viewer.isEnabled()
+            checkbox.click()
+            assert not checkbox.isChecked()
+            assert viewer.isEnabled()
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: tab.save_worker is None)
+        assert tab.save_status.text() == "No changes to save."
+        for name in removed_names:
+            images[name][1].click()
+        for viewer, _ in images.values():
+            assert viewer.image_to_base64() == encoded
+        assert server_good_logon.get_received_messages(matcher=matcher) == []
+        controller = context.get_controller("admin_controller")
+        refreshed = Mock()
+        monkeypatch.setattr(controller, "get_system_properties", refreshed)
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 1)
+        message = json.loads(server_good_logon.get_received_messages(matcher=matcher)[0])
+        properties = json.loads(base64.b64decode(message["payload"]))["properties"]
+        assert {prop["name"]: (prop["id"], prop["value"]) for prop in properties} == {
+            name: (5 if name == "SystemBanner" else 15, None) for name in removed_names}
+        server_good_logon.send_to_client(self.create_response_message(
+            request_id="upd_sys_prop_1", target_action="SET_PROPERTIES_BY_ID",
+            response_code="BAD_REQUEST", error_message="Removal rejected"))
+        qtbot.waitUntil(lambda: "Removal rejected" in tab.save_status.text())
+        for name in removed_names:
+            assert images[name][1].isChecked()
+            assert images[name][0].image_to_base64() == encoded
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 2)
+        server_good_logon.send_to_client(self.create_response_message(
+            request_id="upd_sys_prop_1", target_action="SET_PROPERTIES_BY_ID", response_code="OK"))
+        qtbot.waitUntil(lambda: refreshed.call_count == 1)
+        for prop in response["properties"]:
+            if prop["name"] in removed_names:
+                prop["value"] = None
+        controller.received_system_properties_response(self.create_response_message(
+            request_id="system", target_action="GET_GROUP_PROPERTIES", payload=json.dumps(response)))
+        assert tab.save_status.text() == "System properties saved."
+        for name, (viewer, checkbox) in images.items():
+            assert viewer.image_to_base64() == ("" if name in removed_names else encoded)
+            assert not checkbox.isChecked()
+            assert viewer.isEnabled()
+        assert tab.system_properties.get_system_banner()[0] == 5
+        assert tab.system_properties.get_owner_avatar()[0] == 15
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: tab.save_worker is None)
+        assert tab.save_status.text() == "No changes to save."
+        for name in removed_names:
+            images[name][0].ddi.set_image(pixmap)
+        tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 3)
+        message = json.loads(server_good_logon.get_received_messages(matcher=matcher)[2])
+        properties = json.loads(base64.b64decode(message["payload"]))["properties"]
+        assert {prop["name"]: (prop["id"], prop["value"]) for prop in properties} == {
+            name: (5 if name == "SystemBanner" else 15, encoded) for name in removed_names}
+
     def test_large_image_save_waits_for_ack_and_retains_images_on_rejection(
             self, qtbot, server_good_logon, widget, main_window, context):
         self.setup_server_and_login(
@@ -478,6 +572,81 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: refreshed.call_count == 1)
         assert tab.save_status.text() == "System properties saved."
 
+    def test_image_submit_keeps_ui_responsive_during_encoding_and_stalled_send(
+            self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
+        import threading
+        from time import perf_counter
+        from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import encode_image
+
+        self.setup_server_and_login(
+            server_good_logon, qtbot, main_window, widget, context,
+            request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
+        tab = widget.admin_window.tab_widget.currentWidget()
+        pixels = os.urandom(2048 * 2048 * 4)
+        image = QtGui.QImage(pixels, 2048, 2048, QtGui.QImage.Format_RGB32).copy()
+        pixmap = QtGui.QPixmap.fromImage(image)
+        tab.system_banner_view.ddi.set_image(pixmap)
+        tab.owner_avatar_view.ddi.set_image(pixmap)
+        encoding_started = threading.Event()
+        sending_started = threading.Event()
+        release_encoding = threading.Event()
+        release_send = threading.Event()
+        gui_thread = threading.get_ident()
+        encoded_images = []
+
+        def encode(snapshot):
+            assert threading.get_ident() != gui_thread
+            encoding_started.set()
+            if not release_encoding.wait(5):
+                raise TimeoutError("Encoding gate was not released")
+            value = encode_image(snapshot)
+            encoded_images.append(value)
+            return value
+
+        submitted = []
+
+        def send(previous, updated):
+            assert threading.get_ident() != gui_thread
+            sending_started.set()
+            if not release_send.wait(5):
+                raise TimeoutError("Send gate was not released")
+            submitted.append(updated)
+            # Exercise an acknowledgement arriving before the worker's sent signal.
+            context.get_controller("admin_controller").system_properties_save_completed.emit(True, "")
+            return True
+
+        monkeypatch.setattr(
+            "view.custom_ui_components.admin.tabs.system_properties_tab_widget.encode_image", encode)
+        monkeypatch.setattr(context.get_controller("admin_controller"), "update_system_properties", send)
+        start = perf_counter()
+        try:
+            tab.system_info_submit_button.click()
+            assert perf_counter() - start < 0.5
+            qtbot.waitUntil(encoding_started.is_set)
+            assert not tab.system_info_submit_button.isEnabled()
+            heartbeat = []
+            qt_api.QtCore.QTimer.singleShot(0, lambda: heartbeat.append(True))
+            qtbot.waitUntil(lambda: bool(heartbeat), timeout=500)
+            release_encoding.set()
+            qtbot.waitUntil(sending_started.is_set, timeout=5000)
+            heartbeat.clear()
+            qt_api.QtCore.QTimer.singleShot(0, lambda: heartbeat.append(True))
+            qtbot.waitUntil(lambda: bool(heartbeat), timeout=500)
+            tab.system_name_edit.setPlainText("UI remains responsive")
+            assert not tab.system_info_submit_button.isEnabled()
+        finally:
+            release_encoding.set()
+            release_send.set()
+            qtbot.waitUntil(lambda: tab.save_worker is None, timeout=5000)
+        assert len(encoded_images) == 2
+        assert all(len(value) > 10_000_000 for value in encoded_images)
+        assert submitted[0].get_system_banner()[1] == encoded_images[0]
+        assert submitted[0].get_owner_avatar()[1] == encoded_images[1]
+        assert QtGui.QImage.fromData(base64.b64decode(encoded_images[0])) == image
+        assert tab.save_status.text() == "System properties saved."
+        assert tab.system_info_submit_button.isEnabled()
+        assert not tab.save_timer.isActive()
+
     @pytest.mark.parametrize("failure", ["socket", "encoding", "timeout"])
     def test_image_save_failure_is_retryable(
             self, qtbot, server_good_logon, widget, main_window, context, monkeypatch, failure):
@@ -490,9 +659,10 @@ class TestAdminWindow(BaseServerTestWithUi):
         send = Mock(side_effect=OSError("Bad file descriptor")) if failure == "socket" else Mock(return_value=True)
         monkeypatch.setattr(controller, "update_system_properties", send)
         if failure == "encoding":
-            monkeypatch.setattr(tab.system_banner_view, "image_to_base64",
+            monkeypatch.setattr("view.custom_ui_components.admin.tabs.system_properties_tab_widget.encode_image",
                                 Mock(side_effect=ValueError("Unable to encode PNG")))
         tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: tab.save_worker is None)
         if failure == "timeout":
             tab.save_timer.timeout.emit()
         assert "Save failed:" in tab.save_status.text()
@@ -507,11 +677,13 @@ class TestAdminWindow(BaseServerTestWithUi):
             request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
         tab = widget.admin_window.tab_widget.currentWidget()
         tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: tab.save_worker is None)
         assert tab.save_status.text() == "No changes to save."
         assert tab.system_info_submit_button.isEnabled()
         assert tab.is_accepting_user_input
         tab.system_name_edit.setPlainText("Next edit")
         tab.system_info_submit_button.click()
+        qtbot.waitUntil(lambda: tab.save_status.text() == "Saving...")
         assert tab.save_status.text() == "Saving..."
 
     def test_props_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):

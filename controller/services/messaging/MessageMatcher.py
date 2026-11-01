@@ -1,5 +1,6 @@
 import base64
 import json
+from copy import deepcopy
 from json import JSONDecodeError
 
 
@@ -44,14 +45,17 @@ class MessageMatcher:
         self.__field_names_to_decode = field_names_to_decode  # decode these fields
         self.__field_names_to_unmarshal = field_names_to_unmarshal  # unmarshal these fields
 
-    def matches(self, message) -> bool:
+    def matches(self, message, parsed_message=None) -> bool:
         if message is None or len(message) < 2:
             return False
 
         try:
             if self.__decode_message:
                 message = base64.b64decode(message).decode('utf-8')
-            message = json.loads(message)  # unmarshal message
+                parsed_message = None
+            message = json.loads(message) if parsed_message is None else parsed_message
+            if self.__field_names_to_decode or self.__field_names_to_unmarshal:
+                message = deepcopy(message)
 
             self.__decode_and_unmarshal_all(message)
 

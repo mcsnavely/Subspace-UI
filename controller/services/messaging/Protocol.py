@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from controller.services.messaging.MessageCreator import MessageCreator
 
 
-MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+MAX_MESSAGE_BYTES = 128 * 1024 * 1024
 PARTIAL_MESSAGE_TIMEOUT_SECONDS = 10
 
 
@@ -193,7 +193,7 @@ class Protocol:
             # to become readable again instead of discarding bytes already read -- losing them
             # here desyncs the length-prefixed framing and causes MAC check failures downstream.
             remaining = leng
-            message = b''
+            message = bytearray()
             last_progress = time.monotonic()
             while remaining > 0:
                 try:
@@ -207,10 +207,11 @@ class Protocol:
                     continue
                 if not chunk:
                     return None
-                message += chunk
+                message.extend(chunk)
                 remaining -= len(chunk)
                 last_progress = time.monotonic()
 
+            message = bytes(message)
             if self._opts.shared_secret is not None and self._opts.use_encryption is True:
                 message = base64.b64decode(message)
                 message = self.__decrypt_aes_gcm(message, self._opts.shared_secret)

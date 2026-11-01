@@ -1,11 +1,36 @@
-from PyQt5 import QtWidgets
-from PyQt5.QtCore import pyqtSlot, QTimer
+from PyQt5 import QtWidgets, QtGui
+from PyQt5.QtCore import pyqtSlot, QTimer, Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import QTabWidget
 
 from controller.admin_controller import AdminController
 from controller.data_transfer_objects.system_properties import SystemProperties
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
-from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
+from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer, encode_image
+
+
+class SystemPropertiesSaveWorker(QThread):
+    encoded = pyqtSignal(object)
+    sent = pyqtSignal(bool)
+    failed = pyqtSignal(str)
+
+    def __init__(self, controller, previous, updated, images, parent):
+        super().__init__(parent)
+        self.controller = controller
+        self.previous = previous
+        self.updated = updated
+        self.images = images
+
+    def run(self):
+        try:
+            for current, setter, image, remove in self.images:
+                value = None if remove else encode_image(image)
+                if value == "" and current[1] is None:
+                    value = None
+                setter(current[0], value)
+            self.encoded.emit((self.updated.get_system_banner()[1], self.updated.get_owner_avatar()[1]))
+            self.sent.emit(self.controller.update_system_properties(self.previous, self.updated))
+        except (OSError, ValueError, RuntimeError) as error:
+            self.failed.emit(str(error))
 
 
 class SystemPropertiesTab(QtWidgets.QWidget):
@@ -14,6 +39,8 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         super().__init__()
         self.__controller = admin_controller
         self.system_properties = None
+        self.save_worker = None
+        self.save_confirmed = False
         self.setObjectName("system_tab")
         self.setAcceptDrops(True)
         self.is_accepting_user_input = False
@@ -103,13 +130,27 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         layout.addWidget(scroll, 1)
         form = QtWidgets.QFormLayout(group_box)
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        image_labels = []
+        for name, label, viewer in (("system_banner", system_banner_label, system_banner_view),
+                                    ("owner_avatar", owner_avatar_label, owner_avatar_view)):
+            remove_checkbox = QtWidgets.QCheckBox("Remove Image", group_box)
+            remove_checkbox.setObjectName("remove_{}_checkbox".format(name))
+            remove_checkbox.setToolTip("Check to remove this image when you click Submit. Uncheck to keep it.")
+            remove_checkbox.toggled.connect(viewer.setDisabled)
+            setattr(self, "remove_{}_checkbox".format(name), remove_checkbox)
+            image_label = QtWidgets.QWidget(group_box)
+            image_label_layout = QtWidgets.QVBoxLayout(image_label)
+            image_label_layout.setContentsMargins(0, 0, 0, 0)
+            image_label_layout.addWidget(label)
+            image_label_layout.addWidget(remove_checkbox)
+            image_labels.append(image_label)
         for label, field in ((system_name_label, system_name_edit),
                              (system_description_label, system_description_edit),
                              (system_info_label, system_info_edit),
                              (version_label, version_text),
-                             (system_banner_label, system_banner_view),
+                             (image_labels[0], system_banner_view),
                              (owner_name_label, owner_name_edit),
-                             (owner_avatar_label, owner_avatar_view)):
+                             (image_labels[1], owner_avatar_view)):
             form.addRow(label, field)
         for field in (system_name_edit, owner_name_edit):
             field.setFixedHeight(36)
@@ -127,6 +168,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.save_status.setWordWrap(True)
         layout.addWidget(self.save_status)
         self.__controller.system_properties_save_completed.connect(self.save_completed)
+        QtWidgets.QApplication.instance().aboutToQuit.connect(self.wait_for_save)
         self.save_timer = QTimer(self)
         self.save_timer.setSingleShot(True)
         self.save_timer.setInterval(15000)
@@ -143,6 +185,8 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.is_accepting_user_input = False
 
         self.system_properties = self.__controller.system_props_model.contents
+        self.remove_system_banner_checkbox.setChecked(False)
+        self.remove_owner_avatar_checkbox.setChecked(False)
 
         self.system_name_edit.setPlainText(self.system_properties.get_system_name()[1])
         self.system_description_edit.setPlainText(self.system_properties.get_description()[1])
@@ -151,17 +195,24 @@ class SystemPropertiesTab(QtWidgets.QWidget):
 
         if self.system_properties.get_system_banner()[1] is not None:
             self.system_banner_view.base64_to_image(self.system_properties.get_system_banner()[1])
+        else:
+            self.system_banner_view.clear_image()
 
         self.owner_name_edit.setPlainText(self.system_properties.get_owner_name()[1])
         if self.system_properties.get_owner_avatar()[1] is not None:
             self.owner_avatar_view.base64_to_image(self.system_properties.get_owner_avatar()[1])
+        else:
+            self.owner_avatar_view.clear_image()
 
         self.is_accepting_user_input = True
 
     def update_system_properties(self):
-        if self.is_accepting_user_input:
+        if self.is_accepting_user_input and self.save_worker is None:
 
             self.is_accepting_user_input = False
+            self.save_confirmed = False
+            self.system_info_submit_button.setEnabled(False)
+            self.save_status.setText("Preparing and sending system properties...")
             new_system_properties = SystemProperties()
 
             new_system_properties.set_system_name(
@@ -173,24 +224,63 @@ class SystemPropertiesTab(QtWidgets.QWidget):
             new_system_properties.set_owner_name(
                 self.system_properties.get_owner_name()[0], self.owner_name_edit.toPlainText())
             try:
-                new_system_properties.set_system_banner(
-                    self.system_properties.get_system_banner()[0], self.system_banner_view.image_to_base64())
-                new_system_properties.set_owner_avatar(
-                    self.system_properties.get_owner_avatar()[0], self.owner_avatar_view.image_to_base64())
-                changed = self.__controller.update_system_properties(self.system_properties, new_system_properties)
-            except (OSError, ValueError) as error:
+                images = []
+                for current, setter, viewer, checkbox in (
+                        (self.system_properties.get_system_banner(), new_system_properties.set_system_banner,
+                         self.system_banner_view, self.remove_system_banner_checkbox),
+                        (self.system_properties.get_owner_avatar(), new_system_properties.set_owner_avatar,
+                         self.owner_avatar_view, self.remove_owner_avatar_checkbox)):
+                    # QPixmap stays on the GUI thread; the implicitly shared QImage
+                    # snapshot can be encoded safely by the worker.
+                    image = viewer.ddi.pixmap.toImage() if viewer.ddi.pixmap is not None else QtGui.QImage()
+                    images.append((current, setter, image, checkbox.isChecked()))
+            except (OSError, ValueError, RuntimeError) as error:
                 self.save_completed(False, str(error))
                 return
+            worker = SystemPropertiesSaveWorker(
+                self.__controller, self.system_properties, new_system_properties, images, self)
+            viewers = (self.system_banner_view, self.owner_avatar_view)
+            self.save_image_keys = [viewer.ddi.pixmap.cacheKey() if viewer.ddi.pixmap is not None else None
+                                    for viewer in viewers]
+            worker.encoded.connect(self.images_encoded)
+            self.save_worker = worker
+            worker.sent.connect(self.save_sent)
+            worker.failed.connect(lambda error: self.save_completed(False, error))
+            worker.finished.connect(self.save_worker_finished)
+            worker.start()
+
+    @pyqtSlot(object)
+    def images_encoded(self, values):
+        for viewer, value, key in zip(
+                (self.system_banner_view, self.owner_avatar_view), values, self.save_image_keys):
+            viewer.remember_image_encoding(value, key)
+
+    def save_sent(self, changed):
+        if self.save_confirmed:
+            return
+        if changed:
+            self.save_status.setText("Saving...")
+            self.save_timer.start()
+        else:
+            self.save_confirmed = True
+            self.save_status.setText("No changes to save.")
+
+    def save_worker_finished(self):
+        self.save_worker.deleteLater()
+        self.save_worker = None
+        if self.save_confirmed:
             self.is_accepting_user_input = True
-            self.system_info_submit_button.setEnabled(not changed)
-            self.save_status.setText("Saving..." if changed else "No changes to save.")
-            if changed:
-                self.save_timer.start()
+            self.system_info_submit_button.setEnabled(True)
+
+    def wait_for_save(self):
+        if self.save_worker is not None:
+            self.save_worker.wait()
 
     def save_completed(self, success, error):
         self.save_timer.stop()
-        self.is_accepting_user_input = True
-        self.system_info_submit_button.setEnabled(True)
+        self.save_confirmed = True
+        self.is_accepting_user_input = self.save_worker is None
+        self.system_info_submit_button.setEnabled(self.save_worker is None)
         if success:
             self.save_status.setText("System properties saved.")
         else:

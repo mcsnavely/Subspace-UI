@@ -34,6 +34,10 @@ QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live --live \
 # Reuse the newest jar already in build/libs and run one file
 QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_force_offline.py --live \
   --live-server-project /path/to/SubSpace-Server -q -s
+
+# Exercise Admin > System image removal and replacement against the real server
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_system_images.py --live \
+  --live-server-project /path/to/SubSpace-Server -q -s
 ```
 
 | Option | Effect |
@@ -363,6 +367,7 @@ Tips:
 | `test_message_headers.py` | From and To lines in the Messages tab for single, multiple and "Everyone" recipients. |
 | `test_addressed_message_notifications.py` | Configurable addressed-message poll (1 s), alerts only when the count increases, stops while offline. |
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
+| `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
 | `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |

@@ -8,6 +8,20 @@ public directories where users can auto connect once they are on-line.
 
 The client opens on **System Browser**. System banner and owner-avatar previews
 scale to their display areas while preserving aspect ratio and original saved pixels.
+In **Admin > System**, check **Remove Image** beneath the System Banner or Owner Avatar label,
+then **Submit** to save a null image value (requires server 0.33.1+). Uncheck before
+submitting to cancel removal; the preview is retained until the server confirms it.
+Unchecked previews still accept replacement images by drag and drop.
+Submit snapshots the images, then encodes PNG data and sends the property update
+on a worker thread so large images or a slow connection do not block the UI.
+Submit remains unavailable until server confirmation; errors retain the images
+for retry and missing confirmations are reported explicitly.
+Welcome decodes inline images on a worker thread and displays previews bounded to
+1600 x 1200 pixels, without changing the saved originals. Unchanged admin previews
+are reused after confirmation. Image data is not dumped into the Welcome log.
+Large image updates require server 0.33.2+ for complete TCP reads and an increased,
+bounded JSON string limit (64 MiB). No database migration is required.
+The UI accepts framed responses up to 128 MiB to allow for base64/encryption overhead.
 Across the application, disabled action buttons are hidden and return when enabled;
 read-only checkboxes and radio buttons stay visible because they display values;
 explicitly hidden conditional actions remain hidden until their screen exposes them.

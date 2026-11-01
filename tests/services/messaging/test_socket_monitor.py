@@ -1,4 +1,5 @@
 import base64
+import json
 import unittest
 from time import sleep
 from unittest import mock
@@ -6,6 +7,20 @@ from unittest import mock
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.MinimalProtocol import MinimalProtocol
 from controller.services.messaging.SocketMonitor import SocketMonitor
+
+
+def test_large_response_is_parsed_once_for_all_listeners():
+    message = json.dumps({"requestId": "large", "payload": "A" * 1_000_000})
+    monitor = SocketMonitor(None, None)
+    delivered = []
+    for index in range(40):
+        monitor.add_listener(MessageMatcherBuilder(False).having(
+            "requestId", "large" if index == 39 else str(index)).build(), delivered.append, False)
+    monitor._SocketMonitor__received_messages.append(message)
+    with mock.patch("json.loads", wraps=json.loads) as loads:
+        monitor._SocketMonitor__deliver_message()
+    assert loads.call_count == 1
+    assert delivered == [message]
 
 
 class TestSocketMonitor(unittest.TestCase):

@@ -27,7 +27,7 @@ class WelcomeAssetBuilder:
     def with_content(self, content):
         if content is not None:
             self.__content = content
-            print(f"Content: {self.__content}")
+            print(f"Welcome content: {len(self.__content)} characters")
         return self
 
     def reset(self):

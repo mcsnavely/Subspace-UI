@@ -2,6 +2,7 @@ import base64
 import json
 
 from controller.services.base_service import BaseService
+from controller.data_transfer_objects.system_properties import SystemProperties
 from controller.services.messaging.MessageCreator import MessageCreator
 
 
@@ -110,49 +111,24 @@ class PropertiesService(BaseService):
         self._local_network.send_bytes(del_user_message)
 
     def send_update_system_info(self, old_system_properties, new_system_properties) -> bool:
-        payload_template = '{{"propertyName":"","groupId":0,"groupName":"Properties","properties":[{properties}]}}'
-        property_template = '{{"id":{item_id},"name":"{name}","groupId":2,"groupName":"","value":"{value}"}},'
-        properties = ""
-
-        if old_system_properties.get_system_name()[1].strip() != new_system_properties.get_system_name()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_system_name()[0],
-                name="SystemName",
-                value=new_system_properties.get_system_name()[1])
-
-        if old_system_properties.get_description()[1].strip() != new_system_properties.get_description()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_description()[0],
-                name="SystemDescription",
-                value=new_system_properties.get_description()[1])
-
-        if old_system_properties.get_system_information()[1].strip() != new_system_properties.get_system_information()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_system_information()[0],
-                name="SystemInfo",
-                value=new_system_properties.get_system_information()[1])
-
-        if old_system_properties.get_owner_name()[1].strip() != new_system_properties.get_owner_name()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_owner_name()[0],
-                name="OwnerName",
-                value=new_system_properties.get_owner_name()[1])
-
-        if old_system_properties.get_system_banner()[1].strip() != new_system_properties.get_system_banner()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_system_banner()[0],
-                name="SystemBanner",
-                value=new_system_properties.get_system_banner()[1])
-
-        if old_system_properties.get_owner_avatar()[1].strip() != new_system_properties.get_owner_avatar()[1].strip():
-            properties += property_template.format(
-                item_id=new_system_properties.get_owner_avatar()[0],
-                name="OwnerAvatar",
-                value=new_system_properties.get_owner_avatar()[1])
-
-        properties = properties.rstrip(",")
-        if len(properties) > 0:
-            payload = payload_template.format(properties=properties)
+        properties = []
+        for name, getter in (("SystemName", SystemProperties.get_system_name),
+                             ("SystemDescription", SystemProperties.get_description),
+                             ("SystemInfo", SystemProperties.get_system_information),
+                             ("OwnerName", SystemProperties.get_owner_name),
+                             ("SystemBanner", SystemProperties.get_system_banner),
+                             ("OwnerAvatar", SystemProperties.get_owner_avatar)):
+            old_value = getter(old_system_properties)[1]
+            item_id, new_value = getter(new_system_properties)
+            if (old_value.strip() if old_value is not None else None) != (
+                    new_value.strip() if new_value is not None else None):
+                properties.append({
+                    "id": item_id, "name": name, "groupId": 2, "groupName": "", "value": new_value,
+                })
+        if properties:
+            payload = json.dumps({
+                "propertyName": "", "groupId": 0, "groupName": "Properties", "properties": properties,
+            })
             message = MessageCreator.create_socket_message("upd_sys_prop_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
             self._local_network.send_bytes(message)
             return True

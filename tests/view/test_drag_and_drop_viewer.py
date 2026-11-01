@@ -1,7 +1,7 @@
 import base64
 
 import pytest
-from PyQt5 import QtCore, QtGui
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
@@ -61,6 +61,50 @@ def test_blank_server_image_clears_old_preview(qtbot):
     viewer.ddi.set_image(pixmap)
     viewer.base64_to_image(" ")
     assert viewer.image_to_base64() == ""
+
+
+def test_saved_encoding_reuses_original_preview_but_not_a_replacement(qtbot, monkeypatch):
+    viewer = DragAndDropViewer(None)
+    qtbot.addWidget(viewer)
+    source = QtGui.QPixmap(2400, 1800)
+    source.fill(QtGui.QColor("blue"))
+    viewer.ddi.set_image(source)
+    encoded = viewer.image_to_base64()
+    viewer.remember_image_encoding(encoded, source.cacheKey())
+    assert viewer.ddi.preview_pixmap.width() <= 1600
+    assert viewer.ddi.preview_pixmap.height() <= 1200
+    original_key = viewer.ddi.pixmap.cacheKey()
+    with monkeypatch.context() as patch:
+        patch.setattr(base64, "b64decode", lambda *args: pytest.fail("Unchanged image was decoded again"))
+        viewer.base64_to_image(encoded)
+    assert viewer.ddi.pixmap.cacheKey() == original_key
+    replacement = QtGui.QPixmap(20, 20)
+    replacement.fill(QtGui.QColor("red"))
+    viewer.ddi.set_image(replacement)
+    viewer.remember_image_encoding(encoded, original_key)
+    viewer.base64_to_image(encoded)
+    assert viewer.ddi.pixmap.size() == source.size()
+
+
+def test_clear_image_resets_preview_and_file_path_and_allows_replacement(qtbot):
+    viewer = DragAndDropViewer(None)
+    qtbot.addWidget(viewer)
+    pixmap = QtGui.QPixmap(32, 32)
+    pixmap.fill(QtGui.QColor("red"))
+    viewer.ddi.set_image(pixmap)
+    viewer.ddi.file_path = "banner.png"
+    viewer.clear_image()
+    viewer.resize(200, 100)
+    assert viewer.ddi.pixmap is None
+    assert viewer.ddi.get_file_path() is None
+    preview = QtWidgets.QLabel.pixmap(viewer.ddi)
+    assert preview is None or preview.isNull()
+    assert viewer.image_to_base64() == ""
+    viewer.clear_image()
+    mime = QtCore.QMimeData()
+    mime.setImageData(pixmap)
+    assert drop(viewer, mime).isAccepted()
+    assert viewer.ddi.pixmap.toImage() == pixmap.toImage()
 
 
 @pytest.mark.parametrize("dimensions", [(2000, 500), (500, 2000), (20, 20)])

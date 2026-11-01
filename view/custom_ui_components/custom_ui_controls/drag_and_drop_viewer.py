@@ -6,6 +6,21 @@ from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QLabel, QScrollArea, QMessageBox
 
 
+def encode_image(image):
+    if image.isNull():
+        return ""
+    data = QByteArray()
+    buffer = QBuffer(data)
+    if not buffer.open(QIODevice.WriteOnly):
+        raise ValueError("Unable to open the image buffer")
+    try:
+        if not image.save(buffer, "PNG"):
+            raise ValueError("Unable to encode the image as PNG")
+    finally:
+        buffer.close()
+    return base64.b64encode(data).decode()
+
+
 class DragAndDropViewer(QScrollArea):
     def __init__(self, parent):
         super().__init__(parent)
@@ -16,29 +31,39 @@ class DragAndDropViewer(QScrollArea):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setWidget(self.ddi)
         self.image_error_dialog = None
+        self._loaded_base64 = None
+        self._loaded_image_key = None
 
     def image_to_base64(self):
         if self.ddi.pixmap is None:
             return ""
-        b = QByteArray()
-        buf = QBuffer(b)
-        if not buf.open(QIODevice.WriteOnly):
-            raise ValueError("Unable to open the image buffer")
-        try:
-            if not self.ddi.pixmap.save(buf, "PNG"):
-                raise ValueError("Unable to encode the image as PNG")
-        finally:
-            buf.close()
-        return base64.b64encode(b).decode()
+        return encode_image(self.ddi.pixmap.toImage())
+
+    def clear_image(self):
+        self.ddi.pixmap = None
+        self.ddi.preview_pixmap = None
+        self._loaded_base64 = None
+        self._loaded_image_key = None
+        self.ddi.file_path = None
+        self.ddi.clear()
 
     def base64_to_image(self, base64_string):
+        if (base64_string == self._loaded_base64 and self.ddi.pixmap is not None
+                and self.ddi.pixmap.cacheKey() == self._loaded_image_key):
+            return
         if not base64_string.strip():
-            self.ddi.pixmap = None
-            self.ddi.clear()
+            self.clear_image()
             return
         decoded_string = base64.b64decode(base64_string)
         qimg = QtGui.QImage.fromData(decoded_string)
         self.ddi.set_image(QtGui.QPixmap.fromImage(qimg))
+        self._loaded_base64 = base64_string
+        self._loaded_image_key = self.ddi.pixmap.cacheKey()
+
+    def remember_image_encoding(self, value, image_key):
+        if self.ddi.pixmap is not None and self.ddi.pixmap.cacheKey() == image_key:
+            self._loaded_base64 = value
+            self._loaded_image_key = image_key
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() or e.mimeData().hasImage():
@@ -77,17 +102,20 @@ class DragAndDropImage(QLabel):
         self.setAcceptDrops(True)
         self.file_path = None
         self.pixmap = None
+        self.preview_pixmap = None
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(1, 1)
         self.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
 
     def set_image(self, pixmap):
         self.pixmap = pixmap
+        self.preview_pixmap = (pixmap.scaled(1600, 1200, Qt.KeepAspectRatio, Qt.FastTransformation)
+                               if pixmap.width() > 1600 or pixmap.height() > 1200 else pixmap)
         self._update_preview()
 
     def _update_preview(self):
-        if self.pixmap is not None:
-            self.setPixmap(self.pixmap.scaled(
+        if self.pixmap is not None and self.preview_pixmap is not None:
+            self.setPixmap(self.preview_pixmap.scaled(
                 self.contentsRect().size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
     def resizeEvent(self, event):

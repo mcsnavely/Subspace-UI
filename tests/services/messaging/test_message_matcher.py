@@ -16,6 +16,23 @@ class DummyMessage:
         self.payload = payload
 
 
+def test_shared_parsed_message_is_not_mutated_by_payload_decoding():
+    encoded = base64.b64encode(b'{"name":"test"}').decode()
+    parsed = {"payload": encoded, "requestId": "123"}
+    raw = json.dumps(parsed)
+    decoding = MessageMatcherBuilder(False).decode_and_unmarshal("payload").having("payload.name", "test").build()
+    raw_matching = MessageMatcherBuilder(False).having("payload", encoded).build()
+    assert decoding.matches(raw, parsed_message=parsed)
+    assert parsed["payload"] == encoded
+    assert raw_matching.matches(raw, parsed_message=parsed)
+
+
+def test_fully_encoded_matcher_still_decodes_when_parsed_data_is_supplied():
+    raw = base64.b64encode(b'{"requestId":"123"}')
+    matcher = MessageMatcherBuilder(True).having("requestId", "123").build()
+    assert matcher.matches(raw, parsed_message={"requestId": "other"})
+
+
 class TestMessageMatcher(unittest.TestCase):
 
     def test_instantiate_builder(self):

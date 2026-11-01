@@ -1,10 +1,12 @@
 import select
+import json
 import typing
 from socket import socket, MSG_PEEK
 import threading
 from threading import Thread
 
 from controller.services.messaging import MessageMatcher
+from controller.services.messaging.MessageMatcher import MessageMatcher as JsonMessageMatcher
 from controller.services.messaging.Protocol import ProtocolFramingError
 
 MATCHER = 0
@@ -146,11 +148,21 @@ class SocketMonitor:
 
         # Execute callbacks without holding the lock
         for undelivered_message in messages:
+            try:
+                parsed_message = json.loads(undelivered_message)
+            except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+                parsed_message = None
+
+            def matches(matcher):
+                if isinstance(matcher, JsonMessageMatcher):
+                    return matcher.matches(undelivered_message, parsed_message=parsed_message)
+                return matcher.matches(undelivered_message)
+
             # persistent listeners
             remove_message = False
             for matcher_listener in listeners:
                 try:
-                    if matcher_listener[MATCHER].matches(undelivered_message):
+                    if matches(matcher_listener[MATCHER]):
                         matcher_listener[CALLBACK](undelivered_message)
                         remove_message = True
                 except Exception:
@@ -160,7 +172,7 @@ class SocketMonitor:
             # transient listeners
             for matcher_listener in transient_listeners:
                 try:
-                    if matcher_listener[MATCHER].matches(undelivered_message):
+                    if matches(matcher_listener[MATCHER]):
                         matcher_listener[CALLBACK](undelivered_message)
                         listeners_to_remove.append(matcher_listener)
                         remove_message = True
