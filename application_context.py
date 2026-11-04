@@ -20,6 +20,7 @@ from config import load_config
 from tools.network_message_container import MessageContainer
 from PyQt5.QtWidgets import QApplication
 from utils.button_visibility import install_button_visibility
+from plugins.runtime import PluginRuntime
 
 
 class ApplicationContext:
@@ -29,6 +30,7 @@ class ApplicationContext:
         if app is not None:
             install_button_visibility(app)
         config = config or load_config()
+        self.plugin_runtime = PluginRuntime(config.plugin_path)
         use_encryption = config.use_encryption if use_encryption is None else use_encryption
         host = config.host if host is None else host
         port = config.port if port is None else port
@@ -57,10 +59,11 @@ class ApplicationContext:
 
         self.__controllers["main_controller"] = MainController(local_session)
         self.__controllers["event_controller"] = EventController(local_network)
-        self.__controllers["admin_controller"] = AdminController(properties_service, files_service)
+        self.__controllers["admin_controller"] = AdminController(properties_service, files_service, self.plugin_runtime)
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
-        self.__controllers["client_controller"] = ClientController(client_service, use_encryption, self.__message_container)
+        self.__controllers["client_controller"] = ClientController(
+            client_service, use_encryption, self.__message_container, self.plugin_runtime)
         self.__controllers["messaging_controller"] = MessagingController(
             messaging_service, config.message_poll_interval_seconds)
         self.__controllers["chat_controller"] = ChatController(chat_service)

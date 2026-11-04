@@ -16,8 +16,9 @@ class ClientController(QObject):
     users_disconnected = pyqtSignal(str, dict)
     users_disconnect_failed = pyqtSignal(str, str)
 
-    def __init__(self, client_service, use_encryption, message_container):
+    def __init__(self, client_service, use_encryption, message_container, plugin_runtime=None):
         super().__init__()
+        self.plugin_runtime = plugin_runtime
         self.__client_service = client_service
         self.__use_encryption = use_encryption
         self.__message_container = message_container

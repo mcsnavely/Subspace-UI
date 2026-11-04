@@ -25,11 +25,12 @@ TRANSFER_ACTIONS = (
 class FileTransferClient:
     """Blocking, correlated requests used only by file worker threads."""
 
-    def __init__(self, network):
+    def __init__(self, network, *, component="FileComponent", actions=None):
         self.network = network
+        self.component = component
         self.pending = {}
         self.lock = threading.Lock()
-        for action in ("GET_FILE_ENTRIES", *TRANSFER_ACTIONS):
+        for action in (("GET_FILE_ENTRIES", *TRANSFER_ACTIONS) if actions is None else actions):
             network.add_message_listener(
                 MessageMatcherBuilder(False).having("targetAction", action).build(), self.receive)
 
@@ -47,7 +48,7 @@ class FileTransferClient:
             self.pending[request_id] = (action, result)
         try:
             message = MessageCreator.create_socket_message(
-                request_id, "FileComponent", action, "" if payload is None else json.dumps(payload))
+                request_id, self.component, action, "" if payload is None else json.dumps(payload))
             self.network.send_bytes(message)
             try:
                 response = result.get(timeout=15)

@@ -1,0 +1,117 @@
+# Installing and using SubSpace plugins
+
+## Prerequisites
+
+Use matching plugin-capable server and UI releases. Only install bundles from
+developers you trust: Java and Python plugins have application OS privileges.
+The bundle is one ZIP containing `plugin.json`, a server JAR, and a client Python
+component. A server may be on another machine; no local server filesystem path
+is needed in the UI.
+
+Back up plugin data before updating/uninstalling. Uninstall is destructive.
+Built-in Messaging, Chat, Files, and other existing views remain installed and
+are not removed by third-party plugin uninstall.
+
+For a complete game-plugin installation, see the [Zork I ANSI-terminal example](../examples/zork1/README.md).
+Its server JAR includes the game/interpreter, and the same bundle installs its
+custom terminal widget. Saved games are private server plugin data.
+
+## Install both halves
+
+1. Connect to the intended server as a Super Admin.
+2. Open **Admin > Plug-ins**. The original table is metadata registration;
+   use the **Installable server/client modules** controls to install actual code.
+3. Choose **Install Server + Client** and select the developer's ZIP bundle.
+4. Confirm that you trust it. The UI validates/extracts the Python half into a
+   temporary directory and uploads the same bundle to the server in ordered,
+   checksum-verified chunks.
+5. Wait for confirmation. The server registers the plugin for role access.
+   Neither half is activated during upload.
+6. Restart the server and UI. Server JARs and locally installed PyQt5 components
+   are discovered on startup.
+7. Choose **Refresh Installed** to inspect activation/removal state.
+
+If the server install succeeds but local publication fails, the error says so.
+Use **Install Client Only** with the identical bundle to complete the local half;
+do not repeatedly upload/reinstall the server half.
+
+## Other users and roles
+
+In role CRUD, grant **All Plug-ins** or include the registered plugin in
+**Accessible Plug-ins**, and grant the permission required by its actions.
+Super Admin can operate any plugin; management is Super Admin only.
+
+Each user's UI must have its matching Python module installed:
+
+1. Open **Client > System Browser > Plug-ins** on that user's machine.
+2. Choose **Install Client Module** with the same trusted ZIP.
+3. Restart the UI and reconnect.
+4. The plugin selector is populated from server descriptors available to the
+   user's roles. Select a plugin to display its contained custom PyQt5 component.
+
+Remote descriptors are not executable installers. A missing module, incompatible
+API/version, or absent required control displays an explicit error instead of
+loading unrelated code. **Refresh Plug-ins** rereads the authorized server list.
+
+## Locations
+
+The UI reads the `[plugins] path` setting in `application.properties`:
+
+```ini
+[plugins]
+path = ~/.subspace/client-plugins
+```
+
+Each key has its own descriptor, `client/` modules/resources, and `data/`
+directory. Local data is separated by server address/port.
+The server uses its configured plugin JAR directory and separate private-data
+directory:
+
+```properties
+plugins.directory=plugins
+plugins.data-directory=plugins-data
+```
+
+These server paths are relative to its working directory. Code is installed into
+`plugins/<key>/`; private properties/resources/database files belong in
+`plugins-data/<key>/`. The server's shared database stores full descriptors and
+activation/removal state in `ExternalPlugin`, registers the component in the
+existing plugins group, and adds its action/service authorization mappings.
+The registration ID is what roles reference; its metadata key is the mediator
+component name, not the vendor bundle key. Do not edit running
+plugin files or shared registration rows as a substitute for installation.
+
+## Uninstall
+
+**Admin > Plug-ins > Refresh Installed**, select the plugin, and choose
+**Uninstall Server + Client**. Confirm permanent deletion of private properties,
+resources, and database. The server marks removal pending immediately and
+finishes purging on restart, avoiding deletion of a database still in use.
+The initiating client's local module/data are deleted; restart its UI.
+
+Other client machines must use **Client > Plug-ins > Uninstall Client Module**
+and restart separately. Removing the server plugin does not remotely delete
+code or data from other users' machines. Local uninstall alone does not remove
+the server plugin.
+
+Updates use uninstall/restart/install/restart, not in-place hot replacement.
+Restore data from your own backup/migration procedure if the developer's new
+version supports it.
+
+## Troubleshooting
+
+- **Not authorized:** verify Super Admin for installation, and plugin access plus
+  action permissions for use.
+- **Restart required:** discovery runs on startup; reconnect alone does not load
+  an installed JAR or a newly installed Python module.
+- **Client plugin unavailable:** install the exact matching bundle locally; inspect
+  the log for import/class/API/capability errors.
+- **No plugins available:** verify server installation/activation and role grants.
+- **Upload timeout/error:** changes are not silently treated as successful.
+  Inspect the server registry before retrying after uncertain confirmation.
+- **Already installed:** use the deliberate uninstall/restart update workflow.
+- **Plugin data:** only private plugin-owned storage is purged. Third-party code
+  is trusted and can access other OS locations; review developer instructions.
+
+Keep this guide and the [developer guide](plugins-developer.md) aligned with
+release changes to installer actions, paths, limits, roles, and restart behavior.

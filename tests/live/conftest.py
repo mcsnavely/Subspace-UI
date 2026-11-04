@@ -70,6 +70,7 @@ def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interv
                 **user, "host": "127.0.0.1", "port": server.port, "use_encryption": encrypted,
                 "system_status_refresh_interval_seconds": 1, "color_scheme": "light",
                 "message_poll_interval_seconds": live_message_poll_interval,
+                "plugin_path": str(tmp_path / f"client-{number}" / "plugin-modules"),
             }
             client = LiveClient(config, tmp_path / f"client-{number}",
                                 options.getoption("--live-visible"))

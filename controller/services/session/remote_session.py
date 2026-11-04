@@ -150,6 +150,10 @@ class RemoteSession(QObject):
         return self.__port
 
     @property
+    def address(self) -> str:
+        return self.__address
+
+    @property
     def user_id(self) -> str:
         return self.__user_id
 

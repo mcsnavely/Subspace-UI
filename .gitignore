@@ -17,4 +17,4 @@ nohup.out
 *.gz
 .pytest_cache
 messages_dump.txt
-
+/examples/zork1/dist/

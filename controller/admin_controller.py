@@ -28,10 +28,12 @@ class AdminController(QObject):
     file_configuration_save_completed = pyqtSignal(bool, str)
     file_directory_scan_completed = pyqtSignal(bool, str, object)
 
-    def __init__(self, prop_service: PropertiesService, files_service=None):
+    def __init__(self, prop_service: PropertiesService, files_service=None, plugin_runtime=None):
         super().__init__()
+        self.plugin_runtime = plugin_runtime
         self.__prop_service = prop_service
         self.__files_service = files_service or FilesService(prop_service.network)
+        self.plugin_network = prop_service.network
         self.__system_props_model = SystemPropertiesModel()
         self.__properties_model = PropertiesModel()
         self.__plugins_model = PluginsModel()

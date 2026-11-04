@@ -916,8 +916,109 @@ class UiDriver:
                 for name in ("system_banner", "owner_avatar")},
         }
 
+    def plugins(self, request):
+        runtime = self.context.plugin_runtime
+        session = self.context.get_local_session()
+        if request["action"] == "plugins_install":
+            self.ui.admin_on_click()
+            tabs = self.ui.admin_window.tab_widget
+            tab = next(tabs.widget(index) for index in range(tabs.count())
+                       if tabs.tabText(index) == "Plug-ins")
+            tabs.setCurrentWidget(tab)
+            installer = tab.installer
+            choose = self.widgets.QFileDialog.getOpenFileName
+            confirm = self.widgets.QMessageBox.warning
+            try:
+                self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
+                self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
+                installer.choose_bundle(True)
+            finally:
+                self.widgets.QFileDialog.getOpenFileName = choose
+                self.widgets.QMessageBox.warning = confirm
+            self.wait(lambda: not installer.tasks.workers, "Plugin bundle installation")
+            assert installer.status.text().startswith("Installed"), installer.status.text()
+            return {"status": installer.status.text()}
+        if request["action"] == "plugins_request":
+            from plugins.runtime import PluginTasks
+            from controller.services.file_transfer_client import FileTransferClient
+            tasks = PluginTasks()
+            results, failures = [], []
+            client = (FileTransferClient(session.network, component=request["component"],
+                                         actions=(request["method"],))
+                      if request.get("component") else runtime.client(session.network))
+            tasks.submit(lambda: client.request(
+                request["method"], request.get("payload")), results.append, failures.append)
+            self.wait(lambda: not tasks.workers, "Plugin API response")
+            return {"result": results[0] if results else None, "error": failures[0] if failures else ""}
+        if request["action"] == "plugins_client_install":
+            from plugins.runtime import PluginTasks
+            tasks = PluginTasks()
+            results, failures = [], []
+            tasks.submit(lambda: runtime.install_client(request["path"]), results.append, failures.append)
+            self.wait(lambda: not tasks.workers, "Local client plugin installation")
+            assert not failures, failures
+            return results[0]
+        if request["action"] == "plugins_uninstall":
+            from plugins.runtime import PluginTasks
+            tasks = PluginTasks()
+            results, failures = [], []
+            tasks.submit(lambda: runtime.uninstall(session.network, request["key"]), results.append, failures.append)
+            self.wait(lambda: not tasks.workers, "Server/client plugin uninstall")
+            assert not failures, failures
+            return results[0]
+        browser = self.ui.client_window.system_browser
+        remote = browser.remote_systems_tab_group.currentWidget()
+        remote.select_content("Plug-ins")
+        view = remote.plugins
+        self.wait(lambda: not view.tasks.workers, "Server plugin descriptors")
+        if request["action"] == "plugins_list":
+            return {"descriptors": view.descriptors, "status": view.status.text()}
+        if request["action"] == "plugins_zork":
+            index = next((index for index in range(view.selection.count())
+                          if view.selection.itemData(index)["key"] == "example.zork1"), None)
+            assert index is not None, view.status.text()
+            view.selection.setCurrentIndex(index)
+            self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained ANSI Zork widget")
+            widget = view.stack.currentWidget()
+            self.wait(lambda: not widget.busy and widget.started
+                      and widget.status.text() != "Ready to resume your saved game.",
+                      "Zork saved game resume")
+            assert "failed:" not in widget.status.text(), widget.status.text()
+            output = widget.terminal.toPlainText()
+            if request.get("command") is not None:
+                replies = []
+                def received(action, result):
+                    if action == "ZORK_COMMAND":
+                        replies.append(result)
+                widget.context.response.connect(received)
+                try:
+                    widget.input.setText(request["command"])
+                    widget.input.setFocus()
+                    self.test.QTest.keyClick(widget.input, self.core.Qt.Key_Return)
+                    self.wait(lambda: bool(replies) or "failed:" in widget.status.text(),
+                              "Zork command response")
+                    self.wait(lambda: not widget.busy, "Zork command controls")
+                    assert replies, widget.status.text()
+                    output = replies[-1]["output"]
+                finally:
+                    widget.context.response.disconnect(received)
+            return {"text": widget.terminal.toPlainText(), "status": widget.status.text(),
+                    "output": output,
+                    "ended": widget.ended, "contained": widget.parent() is view.stack,
+                    "ansi": widget.CAPABILITIES == frozenset({"ansi-terminal"})}
+        if request["action"] == "plugins_echo":
+            self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained plugin widget")
+            widget = view.stack.currentWidget()
+            widget.input.setText(request["text"])
+            self.click(widget.send)
+            self.wait(lambda: widget.send.isEnabled(), "Mediator plugin response")
+            return {"text": widget.output.text(), "contained": widget.parent() is view.stack}
+        raise ValueError(request["action"])
+
     def execute(self, request):
         action = request["action"]
+        if action.startswith("plugins_"):
+            return self.plugins(request)
         if action.startswith("system_images_"):
             return self.system_images(request)
         if action.startswith("client_files_"):

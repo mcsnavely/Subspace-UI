@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "key": "example.echo",
+  "name": "Echo",
+  "version": "1.0.0",
+  "description": "Mediator echo example",
+  "server": {
+    "provider": "example.echo.EchoProvider",
+    "component": "EchoPluginComponent",
+    "apiVersion": 1
+  },
+  "ui": {
+    "component": "echo:EchoWidget",
+    "apiVersion": 1,
+    "controls": ["text-display"]
+  },
+  "actions": {
+    "ECHO": "connectRemotely"
+  }
+}

@@ -3,6 +3,7 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
 from view.dialog.add_plugin_dialog import AddPluginDialog
+from view.custom_ui_components.admin.plugin_installer import PluginInstaller
 
 
 class PluginsTab(QtWidgets.QWidget):
@@ -46,6 +47,10 @@ class PluginsTab(QtWidgets.QWidget):
         buttons.addWidget(plugin_delete_button)
         buttons.addStretch()
         layout.addLayout(buttons)
+        self.installer = PluginInstaller(admin_controller, self)
+        self.installer.registry_changed.connect(self.installed_modules_changed)
+        self.managed_keys = set()
+        layout.addWidget(self.installer)
         plugins_table_widget.horizontalHeader().setStretchLastSection(True)
 
         tab_widget.addTab(self, "Plug-ins")
@@ -88,6 +93,10 @@ class PluginsTab(QtWidgets.QWidget):
 
     def plugin_cell_modified(self, item):
         if self.is_accepting_user_input:
+            if self.plugins_table_widget.item(item.row(), 3).text() in self.managed_keys:
+                self.installer.failed("Installed module metadata is managed by its installer.")
+                self.plugins_change()
+                return
 
             self.is_accepting_user_input = False
             self.__controller.update_plugin(
@@ -99,7 +108,13 @@ class PluginsTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def plugin_item_selection_change(self):
-        self.plugin_delete_button.setEnabled(len(self.plugins_table_widget.selectedItems()) == 1)
+        selected = self.plugins_table_widget.selectedItems()
+        self.plugin_delete_button.setEnabled(
+            len(selected) == 1 and self.plugins_table_widget.item(selected[0].row(), 3).text() not in self.managed_keys)
+
+    def installed_modules_changed(self, descriptors):
+        self.managed_keys = {item["server"]["component"] for item in descriptors}
+        self.plugin_item_selection_change()
 
     @pyqtSlot()
     def delete_plugin(self):

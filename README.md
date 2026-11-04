@@ -22,6 +22,18 @@ are reused after confirmation. Image data is not dumped into the Welcome log.
 Large image updates require server 0.33.2+ for complete TCP reads and an increased,
 bounded JSON string limit (64 MiB). No database migration is required.
 The UI accepts framed responses up to 128 MiB to allow for base64/encryption overhead.
+
+Third-party plugins have separate, startup-discovered server JARs and local
+PyQt5 modules. One trusted ZIP bundle installs both through **Admin > Plug-ins**;
+ordinary clients install their matching UI half through **Client > Plug-ins**.
+Built-in views remain unchanged. See the [plugin developer guide](docs/plugins-developer.md)
+and [plugin administrator guide](docs/plugins-admin.md) for descriptors, roles,
+containment, restart activation, and confirmed destructive uninstall.
+The [Zork I example](examples/zork1/README.md) bundles the open-source game
+with a self-contained Java interpreter and a separately installable ANSI-terminal
+PyQt5 client. Games persist per authenticated user on the server.
+The [OOII native-port research](examples/ooii/README.md) contains staged
+reverse-engineering documentation; it is not yet a playable plugin.
 Across the application, disabled action buttons are hidden and return when enabled;
 read-only checkboxes and radio buttons stay visible because they display values;
 explicitly hidden conditional actions remain hidden until their screen exposes them.

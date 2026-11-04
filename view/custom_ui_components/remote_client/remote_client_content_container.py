@@ -20,6 +20,7 @@ from view.custom_ui_components.remote_client.views.notification_view import Noti
 from view.custom_ui_components.remote_client.views.welcome_view import WelcomeView
 from view.custom_ui_components.remote_client.views.user_list_view import UserListView
 from view.custom_ui_components.remote_client.views.files_view import FilesView
+from view.custom_ui_components.remote_client.views.plugins_view import PluginsView
 
 """
 This component will contain all the remote system controls and sessions.  Each session will get its own tab.
@@ -176,7 +177,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.layout().addWidget(self.remote_systems_tab_group)
 
         self.button_bar = ButtonBar(True, "Disconnect", "Welcome", "Request Access", "Messaging", "Chat",
-                                    "Notifications", "List All Users", "Files", columns=3)
+                                    "Notifications", "List All Users", "Files", "Plug-ins", columns=3)
         self.button_bar.add_listener("Disconnect", self.disconnect_button_clicked_listener)
         self.button_bar.add_listener("Welcome", self.button_clicked_listener)
         self.button_bar.add_listener("Request Access", self.button_clicked_listener)
@@ -185,6 +186,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.button_bar.add_listener("Notifications", self.button_clicked_listener)
         self.button_bar.add_listener("List All Users", self.button_clicked_listener)
         self.button_bar.add_listener("Files", self.button_clicked_listener)
+        self.button_bar.add_listener("Plug-ins", self.button_clicked_listener)
         self.layout().addWidget(self.button_bar)
 
         self.enable_all_buttons(False)
@@ -407,6 +409,7 @@ class RemoteTab(QtWidgets.QWidget):
         self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
         self.user_list = UserListView(session_id, client_controller)
         self.files = FilesView(session_id, client_controller)
+        self.plugins = PluginsView(session_id, client_controller)
         self.__has_unread_notifications = False
         self.notifications.session.notification_model.new_notifications_received.connect(
             self.new_notifications_received)
@@ -489,8 +492,14 @@ class RemoteTab(QtWidgets.QWidget):
         self.layout().removeWidget(self.user_list)
         self.files.setVisible(False)
         self.layout().removeWidget(self.files)
+        self.plugins.setVisible(False)
+        self.layout().removeWidget(self.plugins)
 
         match label:
+            case "Plug-ins":
+                self.layout().addWidget(self.plugins)
+                self.plugins.setVisible(True)
+                self.plugins.refresh()
             case "Files":
                 self.layout().addWidget(self.files)
                 self.files.setVisible(True)
