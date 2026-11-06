@@ -7,6 +7,7 @@ from utils.file_catalog import validate_file_configuration
 from model.file_entries_model import FileEntriesModel
 from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
 from view.custom_ui_components.admin.file_upload_review import FileUploadReview
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class FilesTab(QtWidgets.QWidget):
@@ -40,7 +41,7 @@ class FilesTab(QtWidgets.QWidget):
         form.addRow("Exclude regex:", self.exclude_input)
         layout.addLayout(form)
 
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         self.import_button = QtWidgets.QPushButton("Import / Replace Catalog", self)
         self.import_button.clicked.connect(self.import_catalog)
         self.save_button = QtWidgets.QPushButton("Submit / Save Changes", self)
@@ -51,7 +52,7 @@ class FilesTab(QtWidgets.QWidget):
             buttons.addWidget(button)
         layout.addLayout(buttons)
 
-        entry_buttons = QtWidgets.QHBoxLayout()
+        entry_buttons = ButtonFlowLayout()
         self.new_entry_button = QtWidgets.QPushButton("New Entry", self)
         self.new_entry_button.clicked.connect(self.new_entry)
         self.save_entry_button = QtWidgets.QPushButton("Save Selected Entry", self)

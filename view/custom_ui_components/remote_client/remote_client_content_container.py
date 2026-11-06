@@ -11,6 +11,7 @@ from controller.messaging_controller import MessagingController
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.custom_ui_controls.custom_text_input import AutoClearingLineInput
 from view.custom_ui_components.remote_client.views.access_request_view import AccessRequestView
@@ -49,7 +50,7 @@ class SearchTab(QtWidgets.QWidget):
         results_layout = QHBoxLayout()
         layout.addLayout(results_layout)
 
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
         layout.addLayout(button_layout)
 
         search_input = AutoClearingLineInput(initial_text="Search For")
@@ -177,7 +178,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.layout().addWidget(self.remote_systems_tab_group)
 
         self.button_bar = ButtonBar(True, "Disconnect", "Welcome", "Request Access", "Messaging", "Chat",
-                                    "Notifications", "List All Users", "Files", "Plug-ins", columns=3)
+                                    "Notifications", "List All Users", "Files", "Plug-ins")
         self.button_bar.add_listener("Disconnect", self.disconnect_button_clicked_listener)
         self.button_bar.add_listener("Welcome", self.button_clicked_listener)
         self.button_bar.add_listener("Request Access", self.button_clicked_listener)

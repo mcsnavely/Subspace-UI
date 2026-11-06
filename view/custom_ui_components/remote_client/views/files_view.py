@@ -8,6 +8,7 @@ from controller.services.file_transfer_client import FileTransferClient, transfe
 from model.file_entries_model import FileEntriesModel
 from utils.file_catalog import validate_file_configuration
 from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class FileTask(QtCore.QThread):
@@ -65,7 +66,7 @@ class FilesView(BaseView):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setColumnWidth(0, 240)
         layout.addWidget(self.table)
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         self.refresh_button = QtWidgets.QPushButton("Refresh", self)
         self.download_button = QtWidgets.QPushButton("Download Selected File", self)
         self.upload_button = QtWidgets.QPushButton("Upload File...", self)

@@ -11,6 +11,7 @@ from controller.notification_controller import NotificationController
 from controller.welcome_controller import WelcomeController
 from model.remote_systems_model import RemoteSystemsModel
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
@@ -70,25 +71,23 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.systems_sidebar.setMaximumWidth(140)
         dash_sidebar_layout.addWidget(self.systems_list)
 
+        system_actions = ButtonFlowLayout()
+        dash_sidebar_layout.addLayout(system_actions)
         self.connect_button = create_button(self.systems_sidebar, "Connect", True)
-        dash_sidebar_layout.addWidget(self.connect_button)
+        system_actions.addWidget(self.connect_button)
         self.connect_button.clicked.connect(self.connect_button_clicked)
 
         self.add_system_button = create_button(self.systems_sidebar, "Add System", True)
-        dash_sidebar_layout.addWidget(self.add_system_button)
+        system_actions.addWidget(self.add_system_button)
         self.add_system_button.clicked.connect(self.add_system_button_clicked)
 
         self.delete_system_button = create_button(self.systems_sidebar, "Delete System", True)
-        dash_sidebar_layout.addWidget(self.delete_system_button)
+        system_actions.addWidget(self.delete_system_button)
         self.delete_system_button.clicked.connect(self.delete_system_button_clicked)
 
         self.update_system_button = create_button(self.systems_sidebar, "Edit System", True)
-        dash_sidebar_layout.addWidget(self.update_system_button)
+        system_actions.addWidget(self.update_system_button)
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
-
-        for button in (self.connect_button, self.add_system_button,
-                       self.delete_system_button, self.update_system_button):
-            button.setMinimumSize(110, 30)
 
         self.enable_system_related_buttons(False)
 

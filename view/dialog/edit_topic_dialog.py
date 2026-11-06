@@ -1,6 +1,7 @@
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import QFormLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QFormLayout, QLineEdit, QVBoxLayout, QWidget
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class EditTopicDialog(QWidget):
@@ -16,7 +17,7 @@ class EditTopicDialog(QWidget):
 
         layout = QVBoxLayout()
         form_layout = QFormLayout()
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
         layout.addLayout(form_layout)
         layout.addLayout(button_layout)
 

@@ -6,6 +6,7 @@ from PyQt5.QtCore import Qt, pyqtSlot
 from PyQt5.QtWidgets import QListWidgetItem
 
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class UsersTab(QtWidgets.QWidget):
@@ -129,7 +130,7 @@ class UsersTab(QtWidgets.QWidget):
         horizontal_layout_widget = QtWidgets.QWidget(self)
         horizontal_layout_widget.setObjectName("horizontalLayoutWidget")
 
-        horizontal_layout = QtWidgets.QHBoxLayout(horizontal_layout_widget)
+        horizontal_layout = ButtonFlowLayout(horizontal_layout_widget)
         horizontal_layout.setContentsMargins(0, 0, 0, 0)
         horizontal_layout.setObjectName("horizontalLayout")
 
@@ -168,7 +169,6 @@ class UsersTab(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(user_selection_box)
         layout.addWidget(horizontal_layout_widget)
-        horizontal_layout.addStretch()
         scroll = QtWidgets.QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
@@ -177,7 +177,6 @@ class UsersTab(QtWidgets.QWidget):
         group_layout = QtWidgets.QVBoxLayout(user_info_group)
         group_layout.setContentsMargins(8, 8, 8, 8)
         group_layout.setSpacing(6)
-        group_layout.setAlignment(Qt.AlignTop)
         form = QtWidgets.QFormLayout()
         form.setVerticalSpacing(4)
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
@@ -214,15 +213,15 @@ class UsersTab(QtWidgets.QWidget):
             value_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             value_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         group_layout.addWidget(assigned_roles_label)
-        group_layout.addWidget(assigned_roles_list)
+        group_layout.addWidget(assigned_roles_list, 1)
         assigned_roles_list.setMinimumWidth(80)
-        assigned_roles_list.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Fixed)
+        assigned_roles_list.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Expanding)
         assigned_roles_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         assigned_roles_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        assigned_roles_list.model().rowsInserted.connect(self.resize_assigned_roles_list)
-        assigned_roles_list.model().rowsRemoved.connect(self.resize_assigned_roles_list)
-        assigned_roles_list.model().modelReset.connect(self.resize_assigned_roles_list)
-        self.resize_assigned_roles_list()
+        row_height = assigned_roles_list.fontMetrics().height() + 4
+        assigned_roles_list.setMinimumHeight(
+            2 * row_height + 2 * assigned_roles_list.frameWidth()
+            + assigned_roles_list.horizontalScrollBar().sizeHint().height())
         totals = QtWidgets.QHBoxLayout()
         totals.addWidget(total_users_label)
         totals.addWidget(total_users_value_label)
@@ -234,13 +233,6 @@ class UsersTab(QtWidgets.QWidget):
 
         self.__controller.users_model.user_model_changed.connect(self.users_change)
         self.get_users()
-
-    def resize_assigned_roles_list(self, *_):
-        role_list = self.assigned_roles_list
-        rows = max(2, min(4, role_list.count()))
-        row_height = role_list.fontMetrics().height() + 4
-        role_list.setFixedHeight(rows * row_height + 2 * role_list.frameWidth()
-                                + role_list.horizontalScrollBar().sizeHint().height())
 
     @pyqtSlot()
     def roles_change(self):

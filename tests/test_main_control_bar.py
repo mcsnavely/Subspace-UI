@@ -21,6 +21,62 @@ from view.custom_ui_components.main_control_bar import UiMainWindow
 
 class TestMainControlBar(BaseServerTestWithUi):
 
+    def test_compact_controls_occupy_fourth_status_column(
+            self, qtbot, widget, context, main_window, monkeypatch):
+        controller = context.get_controller("main_controller")
+        monkeypatch.setattr(controller, "connect_to_subspace", Mock())
+        monkeypatch.setattr(context.get_local_session().network, "send_bytes", Mock())
+        qtbot.addWidget(main_window)
+        main_window.show()
+        controller.system_status_model.contents = {}
+        context.get_local_session().available_services_model.contents = {"availableServices": [
+            {"componentName": "AdminComponent", "targetAction": "COMPACT_DATABASE"}]}
+        controller.network_status_model.connected = True
+        widget.update_compact_controls()
+        widget.update_last_compact()
+        widget.compact_status.setText("Compact completed: 2 chat rooms removed.")
+        qtbot.waitUntil(lambda: widget.system_status_panel.isVisible())
+        layout = widget.system_status_panel.layout()
+        assert layout.itemAtPosition(0, 9).widget() is widget.compact_panel
+        for width in (1100, 2200, 1100):
+            main_window.resize(width, 1000)
+            QtWidgets.QApplication.processEvents()
+            assert widget.compact_panel.x() > widget.downloads_today_value.geometry().right()
+            for control in (widget.compact_button, widget.last_compact_value, widget.compact_status):
+                assert control.parentWidget() is widget.compact_panel
+                assert widget.compact_panel.rect().contains(control.geometry())
+            assert widget.compact_button.size() == widget.compact_button.sizeHint()
+            assert widget.last_compact_value.y() > widget.compact_button.geometry().bottom()
+            assert widget.compact_status.y() > widget.last_compact_value.geometry().bottom()
+
+    def test_compact_button_requires_permission_and_confirmation(
+            self, qtbot, widget, context, main_window, monkeypatch):
+        controller = context.get_controller("main_controller")
+        session = context.get_local_session()
+        monkeypatch.setattr(controller, "connect_to_subspace", Mock())
+        monkeypatch.setattr(session.network, "send_bytes", Mock())
+        run = Mock()
+        monkeypatch.setattr(controller, "compact_database", run)
+        qtbot.addWidget(main_window)
+        main_window.show()
+        session.network_status_model.connected = True
+        assert not widget.compact_button.isEnabled()
+        session.available_services_model.contents = {"availableServices": [
+            {"componentName": "AdminComponent", "targetAction": "COMPACT_DATABASE"}]}
+        qtbot.waitUntil(lambda: widget.compact_button.isEnabled())
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.No))
+        widget.compact_button.click()
+        run.assert_not_called()
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.Yes))
+        widget.compact_button.click()
+        run.assert_called_once()
+        assert widget.compact_status.text() == "Compacting database..."
+        controller.compact_completed.emit(False, "Compact failed")
+        assert widget.compact_status.text() == "Compact failed"
+        assert widget.last_compact_value.text().startswith("Last compact: ")
+        session.network_status_model.connected = False
+        assert not widget.compact_button.isEnabled()
+
     @pytest.mark.parametrize("last_open", range(4))
     def test_dashboard_collapse_state_survives_rebuilding_dashboard(
             self, qtbot, qapp, widget, main_window, context, tmp_path, monkeypatch, last_open):
@@ -325,9 +381,10 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert main_window.minimumWidth() == 1100
         assert main_window.maximumWidth() > main_window.minimumWidth()
         assert {button.text() for button in widget.main_panel.findChildren(QtWidgets.QPushButton)} == {
-            "Network Messages"}
-        assert widget.messages_button.minimumSize() == widget.messages_button.maximumSize()
-        assert widget.messages_button.width() >= widget.messages_button.sizeHint().width()
+            "Network Messages", "Compact Database"}
+        assert widget.messages_button.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Maximum
+        assert widget.messages_button.sizePolicy().verticalPolicy() == QtWidgets.QSizePolicy.Fixed
+        assert widget.messages_button.minimumWidth() == 0
         assert not hasattr(widget, "connect_button")
         assert not hasattr(widget, "shutdown_button")
         assert widget.notifications_panel.isAncestorOf(widget.refresh_notifications_button)
@@ -417,7 +474,7 @@ class TestMainControlBar(BaseServerTestWithUi):
             assert panel.height() >= 150
             rect = qt_api.QtCore.QRect(panel.mapTo(main_window, panel.rect().topLeft()), panel.size())
             assert main_window.rect().contains(rect)
-            assert all(not rect.intersects(other) for other in rects)
+            assert all(not rect.intersects(other) for other in rects), (rect, rects)
             rects.append(rect)
         for content in (widget.client_window, widget.admin_window, widget.notif_window):
             assert content.isVisible()
@@ -542,7 +599,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         def in_panel(child):
             return qt_api.QtCore.QRect(child.mapTo(panel, qt_api.QtCore.QPoint(0, 0)), child.size())
 
-        assert in_panel(widget.system_status_panel).right() < in_panel(widget.rocket_illustration).left()
+        assert in_panel(widget.system_status_scroll).right() < in_panel(widget.rocket_illustration).left()
         assert in_panel(widget.system_status_panel).top() < in_panel(widget.rocket_illustration).bottom()
         database = in_panel(widget.database_status_panel)
         assert database.top() > in_panel(widget.rocket_illustration).bottom()
@@ -559,7 +616,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         for label in (*widget.system_status_panel.findChildren(QtWidgets.QLabel),
                       *widget.database_status_panel.findChildren(QtWidgets.QLabel)):
             assert label.width() >= label.sizeHint().width(), label.text()
-        assert in_panel(widget.system_status_panel).right() < in_panel(widget.rocket_illustration).left()
+        assert in_panel(widget.system_status_scroll).right() < in_panel(widget.rocket_illustration).left()
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="system_status", processing_key="no_reply", originator="AdminComponent",

@@ -1,11 +1,12 @@
 from PyQt5.QtCore import QRegExp, pyqtSlot, Qt
 from PyQt5.QtGui import QRegExpValidator
-from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QHBoxLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout
+from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
 from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class AccessRequestView(BaseView):
@@ -29,7 +30,7 @@ class AccessRequestView(BaseView):
         window_layout.addLayout(self.form_layout)
         self.setLayout(window_layout)
 
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
         window_layout.addLayout(button_layout)
 
         self.submit_button = QPushButton(self)

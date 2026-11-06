@@ -3,6 +3,7 @@ from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
 from view.dialog.add_property_dialog import AddPropertyDialog
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class PropertiesTab(QtWidgets.QWidget):
@@ -22,6 +23,11 @@ class PropertiesTab(QtWidgets.QWidget):
         table_widget.setDragDropOverwriteMode(False)
         table_widget.setColumnCount(3)
         table_widget.setHorizontalHeaderLabels(["Id", "Name", "Value"])
+        table_widget.setMinimumHeight(
+            table_widget.horizontalHeader().sizeHint().height()
+            + 5 * table_widget.verticalHeader().defaultSectionSize()
+            + 2 * table_widget.frameWidth()
+            + table_widget.horizontalScrollBar().sizeHint().height())
         table_widget.setObjectName("tableWidget")
         table_widget.setRowCount(0)
         table_widget.itemChanged.connect(self.property_cell_modified)
@@ -32,7 +38,7 @@ class PropertiesTab(QtWidgets.QWidget):
         horizontal_layout_widget = QtWidgets.QWidget(self)
         horizontal_layout_widget.setObjectName("horizontalLayoutWidget")
 
-        horizontal_layout = QtWidgets.QHBoxLayout(horizontal_layout_widget)
+        horizontal_layout = ButtonFlowLayout(horizontal_layout_widget)
         horizontal_layout.setContentsMargins(0, 0, 0, 0)
         horizontal_layout.setObjectName("horizontalLayout")
 
@@ -50,7 +56,6 @@ class PropertiesTab(QtWidgets.QWidget):
         delete_button.clicked.connect(self.delete_property)
         delete_button.setEnabled(False)
         horizontal_layout.addWidget(delete_button)
-        horizontal_layout.addStretch()
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(table_widget, 1)

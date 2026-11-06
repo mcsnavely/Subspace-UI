@@ -90,6 +90,9 @@ class UiDriver:
         self.directory = directory
         self.completed = []
         self.notification_events = 0
+        self.notification_pushes = []
+        context.get_controller("event_controller").add_event_listener(
+            "NOTIFICATIONS", self.record_notification_push)
         context.get_local_session().notification_model.new_notifications_received.connect(
             self.notification_event_received)
         self.requests = []
@@ -138,6 +141,12 @@ class UiDriver:
     def user_notifications(self, request):
         action = request["action"]
         session = self.context.get_local_session()
+        if action == "notification_push_snapshot":
+            return list(self.notification_pushes)
+        if action == "notification_push_quiet":
+            self.test.QTest.qWait(request.get("duration_ms", 14000))
+            assert len(self.notification_pushes) == request["baseline"], self.notification_pushes
+            return list(self.notification_pushes)
         if action == "notification_prepare":
             self.ui.notif_window.hide()
             self.ui.client_window.system_browser.remote_systems_tab_group.currentWidget().select_content("Welcome")
@@ -303,6 +312,12 @@ class UiDriver:
 
     def notification_event_received(self):
         self.notification_events += 1
+
+    def record_notification_push(self, event):
+        from utils.utilities import decode_and_parse
+
+        payload = decode_and_parse(event["data"])
+        self.notification_pushes.append(len(payload["notifications"]))
 
     def invitation_items(self, dashboard, room_id):
         matches = []
@@ -1015,8 +1030,93 @@ class UiDriver:
             return {"text": widget.output.text(), "contained": widget.parent() is view.stack}
         raise ValueError(request["action"])
 
+    def responsive_buttons(self):
+        from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+
+        original_size = self.window.size()
+        snapshots = []
+        try:
+            for width in (1100, 2200, 1100):
+                self.window.resize(width, 1000)
+                self.test.QTest.qWait(250)
+                groups = []
+                for layout in self.window.findChildren(ButtonFlowLayout):
+                    parent = layout.parentWidget()
+                    if parent is None or not parent.isVisible():
+                        continue
+                    buttons = [layout.itemAt(index).widget() for index in range(layout.count())]
+                    buttons = [button for button in buttons
+                               if isinstance(button, self.widgets.QPushButton) and button.isVisible()]
+                    if not buttons:
+                        continue
+                    for button in buttons:
+                        assert button.size() == button.sizeHint(), (button.text(), button.size(), button.sizeHint())
+                        assert parent.rect().contains(button.geometry()), (button.text(), button.geometry())
+                    for previous, button in zip(buttons, buttons[1:]):
+                        if button.y() == previous.y():
+                            assert button.x() == previous.x() + previous.width() + layout.spacing()
+                        else:
+                            assert button.y() > previous.y()
+                    groups.append({"labels": [button.text() for button in buttons],
+                                   "rows": len({button.y() for button in buttons})})
+                assert groups
+                snapshots.append(groups)
+        finally:
+            self.window.resize(original_size)
+        return snapshots
+
     def execute(self, request):
         action = request["action"]
+        if action == "compact_state":
+            controller = self.context.get_controller("main_controller")
+            session = self.context.get_local_session()
+            settings = self.core.QSettings(
+                self.core.QSettings.defaultFormat(), self.core.QSettings.UserScope, "SubSpace", "Maintenance")
+            settings.sync()
+            return {"last_compact": controller.last_compact,
+                    "persisted": settings.value(
+                        "last_compact/{}:{}".format(session.address, session.port), "", type=str),
+                    "settings_file": settings.fileName(),
+                    "retention_days": controller.chat_room_retention_days,
+                    "pending": controller.compact_pending,
+                    "rendered": self.ui.last_compact_value.text()}
+        if action == "compact_database":
+            controller = self.context.get_controller("main_controller")
+            completed = []
+            callback = lambda *args: completed.append(args)
+            controller.compact_completed.connect(callback)
+            try:
+                previous = controller.last_compact
+                if request.get("expect_denied"):
+                    assert not self.ui.compact_button.isEnabled()
+                    controller.compact_database()
+                else:
+                    self.wait(lambda: self.ui.compact_button.isEnabled(), "compact permission")
+                    self.wait(lambda: self.ui.system_status_scroll.isVisible(), "system status panel")
+                    self.ui.system_status_scroll.ensureWidgetVisible(self.ui.compact_button)
+                    self.app.processEvents()
+
+                    def confirm():
+                        dialog = self.app.activeModalWidget()
+                        assert isinstance(dialog, self.widgets.QMessageBox)
+                        button = self.widgets.QMessageBox.No if request.get("cancel") else self.widgets.QMessageBox.Yes
+                        dialog.button(button).click()
+
+                    self.core.QTimer.singleShot(100, confirm)
+                    self.click(self.ui.compact_button)
+                    if request.get("cancel"):
+                        assert not completed
+                        assert not controller.compact_pending
+                        return {"cancelled": True, "previous": previous,
+                                "last_compact": controller.last_compact}
+                self.wait(lambda: bool(completed), "compact result", timeout=65)
+                return {"success": completed[-1][0], "message": completed[-1][1],
+                        "previous": previous, "last_compact": controller.last_compact,
+                        "rendered": self.ui.last_compact_value.text()}
+            finally:
+                controller.compact_completed.disconnect(callback)
+        if action == "responsive_buttons":
+            return self.responsive_buttons()
         if action.startswith("plugins_"):
             return self.plugins(request)
         if action.startswith("system_images_"):

@@ -19,10 +19,13 @@ class AppConfig:
     message_poll_interval_seconds: int = 300
     download_path: str = ""
     plugin_path: str = "~/.subspace/client-plugins"
+    chat_room_retention_days: int = 30
 
     def __post_init__(self):
         if type(self.message_poll_interval_seconds) is not int or not 1 <= self.message_poll_interval_seconds <= 2147483:
             raise ValueError("messaging.poll_interval_seconds must be between 1 and 2147483")
+        if type(self.chat_room_retention_days) is not int or not 1 <= self.chat_room_retention_days <= 36500:
+            raise ValueError("maintenance.chat_room_retention_days must be between 1 and 36500")
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -46,4 +49,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         message_poll_interval_seconds=parser.getint("messaging", "poll_interval_seconds", fallback=300),
         download_path=parser.get("files", "download_path", fallback=""),
         plugin_path=parser.get("plugins", "path", fallback="~/.subspace/client-plugins"),
+        chat_room_retention_days=parser.getint("maintenance", "chat_room_retention_days", fallback=30),
     )

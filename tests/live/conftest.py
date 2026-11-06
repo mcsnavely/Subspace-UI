@@ -44,7 +44,13 @@ def live_message_poll_interval():
 
 
 @pytest.fixture
-def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interval):
+def live_chat_room_retention_days():
+    return None
+
+
+@pytest.fixture
+def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interval,
+                 live_chat_room_retention_days):
     options = request.config
     project_option = options.getoption("--live-server-project")
     jar_option = options.getoption("--live-server-jar")
@@ -72,6 +78,8 @@ def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interv
                 "message_poll_interval_seconds": live_message_poll_interval,
                 "plugin_path": str(tmp_path / f"client-{number}" / "plugin-modules"),
             }
+            if live_chat_room_retention_days is not None:
+                config["chat_room_retention_days"] = live_chat_room_retention_days
             client = LiveClient(config, tmp_path / f"client-{number}",
                                 options.getoption("--live-visible"))
             cleanup.callback(client.close)

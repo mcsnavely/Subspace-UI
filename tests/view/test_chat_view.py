@@ -101,6 +101,12 @@ class TestChatView(BaseServerTestWithUi):
         view.resize(700, 550)
         view.show()
         qtbot.waitExposed(view)
+        room_labels = [label for label in view.findChildren(QtWidgets.QLabel)
+                       if label.text() == "Rooms"]
+        assert len(room_labels) == 1
+        room_actions = view.layout().itemAt(0).layout()
+        assert all(isinstance(room_actions.itemAt(index).widget(), QtWidgets.QPushButton)
+                   for index in range(room_actions.count()))
         rooms, members, messages = view.rooms_list, view.members_list, view.messages_list
         assert rooms.height() == members.height() == 100
         assert rooms.y() == members.y()

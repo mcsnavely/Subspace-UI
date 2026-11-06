@@ -12,5 +12,8 @@ refresh_interval_seconds = 15
 [messaging]
 poll_interval_seconds = 300
 
+[maintenance]
+chat_room_retention_days = 30
+
 [appearance]
 color_scheme = brown

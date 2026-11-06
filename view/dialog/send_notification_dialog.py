@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from PyQt5 import QtCore, QtWidgets
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class SendNotificationDialog(QtWidgets.QDialog):
@@ -34,11 +35,14 @@ class SendNotificationDialog(QtWidgets.QDialog):
         self.status.setTextFormat(QtCore.Qt.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Cancel, self)
-        self.send_button = buttons.addButton("Send", QtWidgets.QDialogButtonBox.ActionRole)
-        self.reload_button = buttons.addButton("Reload Users", QtWidgets.QDialogButtonBox.ActionRole)
-        layout.addWidget(buttons)
-        buttons.rejected.connect(self.reject)
+        buttons = ButtonFlowLayout()
+        self.send_button = QtWidgets.QPushButton("Send", self)
+        self.reload_button = QtWidgets.QPushButton("Reload Users", self)
+        self.cancel_button = QtWidgets.QPushButton("Cancel", self)
+        for button in (self.send_button, self.reload_button, self.cancel_button):
+            buttons.addWidget(button)
+        layout.addLayout(buttons)
+        self.cancel_button.clicked.connect(self.reject)
         self.send_button.clicked.connect(self.send_notification)
         self.reload_button.clicked.connect(self.load_recipients)
         controller.compose_completed.connect(self.request_completed)

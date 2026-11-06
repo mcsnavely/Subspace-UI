@@ -1,6 +1,7 @@
 from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import QHBoxLayout, QFormLayout, QWidget, QVBoxLayout, QLineEdit
+from PyQt5.QtWidgets import QFormLayout, QWidget, QVBoxLayout, QLineEdit
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class UpdateSystemDialog(QWidget):
@@ -18,7 +19,7 @@ class UpdateSystemDialog(QWidget):
 
         vertical_layout_widget = QVBoxLayout()
         flo = QFormLayout()
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
 
         vertical_layout_widget.addLayout(flo)
         vertical_layout_widget.addLayout(button_layout)

@@ -12,6 +12,14 @@ In **Admin > System**, check **Remove Image** beneath the System Banner or Owner
 then **Submit** to save a null image value (requires server 0.33.1+). Uncheck before
 submitting to cancel removal; the preview is retained until the server confirms it.
 Unchecked previews still accept replacement images by drag and drop.
+Admin role lists expand into available window space. System Description and
+System Info stay compact at approximately one-third of a normal text editor's
+height, with scrolling for longer values. Role Authorization and Properties
+tables share a five-row minimum height, including headers and scrollbar space,
+and shrink down to that minimum to keep other tab controls visible. Only the
+active admin tab constrains the window's minimum height; taller hidden tabs do
+not prevent shrinking. Compact fields and action buttons retain their
+natural sizes; scrollbars remain available for content that does not fit.
 Submit snapshots the images, then encodes PNG data and sends the property update
 on a worker thread so large images or a slow connection do not block the UI.
 Submit remains unavailable until server confirmation; errors retain the images
@@ -22,6 +30,33 @@ are reused after confirmation. Image data is not dumped into the Welcome log.
 Large image updates require server 0.33.2+ for complete TCP reads and an increased,
 bounded JSON string limit (64 MiB). No database migration is required.
 The UI accepts framed responses up to 128 MiB to allow for base64/encryption overhead.
+
+### Database cleanup
+
+**Main / System Status > Compact Database** is available to super-admins on
+server 0.35.0+. The compact button, last-run time and result appear in the fourth
+status column, beside connections, totals and transfers.
+Narrow status panels scroll horizontally to keep all four columns accessible.
+After confirmation, the server deletes chat rooms whose creation
+and most recent message are older than the retention period, together with their
+messages, memberships and matching invitation notifications, in one transaction.
+Reading, joining, leaving or inviting does not extend message-based retention.
+Empty rooms use their creation time. Users are not deleted.
+
+Configure the local UI property in `application.properties` (restart after changes):
+
+```ini
+[maintenance]
+chat_room_retention_days = 30
+```
+
+Valid values are 1–36500 days; missing settings default to 30.
+**Last compact** displays this UI's last successfully confirmed cleanup for the
+connected server, saved locally using Qt settings and displayed in local time.
+Failed, denied, timed-out or disconnected requests do not update it. A timeout
+or disconnect leaves the server outcome unknown. Totals refresh after success.
+This is logical row cleanup, not SQLite `VACUUM`; freed pages are reusable without
+rebuilding the live database file. No schema migration is required.
 
 Third-party plugins have separate, startup-discovered server JARs and local
 PyQt5 modules. One trusted ZIP bundle installs both through **Admin > Plug-ins**;
@@ -125,6 +160,19 @@ delivery, replies, exact subject/body/sender, and exclusion of unrelated users.
 They also verify marking read/unread, deleting only one recipient's copy, retaining an
 offline recipient's unread copy until login, and removing the shared server notification
 after the final recipient deletes it.
+Database cleanup tests exercise the dashboard confirmation and real socket request,
+verify stale-room/dependent-row deletion while retaining active rooms, reject a
+non-super-admin, and verify local persisted last-run timestamps and successful no-op
+cleanup. They cover the default 30-day and configured 15-day retention, cancellation
+without deletion, transactional rollback (including invitations) on a database
+failure, preservation of the last successful timestamp, and successful retry.
+Run them against a disposable server/database:
+
+```bash
+QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/live/test_database_compact.py \
+  --live --live-build --live-server-project /path/to/SubSpace-Server -q
+```
+
 Force-offline tests use Client → List All Users to force one or several users offline.
 They verify that forced clients disconnect while other clients stay connected, and
 that the online counts and status text update. They check that forcing yourself
@@ -144,6 +192,10 @@ Add `--live-visible` to watch the automated windows; otherwise Qt uses its offsc
 platform. Encryption is enabled by default; `--live-no-encryption` tests plaintext transport.
 Ordinary test runs skip this suite.
 
+The live notification tests cover online/offline delivery, recipient isolation,
+and socket-level push suppression for empty notification lists, including after
+deletion. Explicit empty-list refreshes must still complete.
+
 Every run creates a new SQLite database using the selected jar's bundled initialization
 scripts, generates three disposable logins, and starts the server on an ephemeral port.
 The test users have the seeded super-admin role so permission restrictions do not obscure
@@ -155,6 +207,15 @@ and dashboard screenshots for diagnosis, subject to pytest's normal temporary-di
 retention. Treat these logs/databases as local test data, not files to commit.
 
 ## Setup
+
+### Responsive action buttons
+
+Related action buttons stay together in their existing order and use their full
+label width plus normal style padding, rather than stretching to fill a row.
+Action groups wrap onto additional rows as their panel narrows and rejoin as it
+widens. Hidden actions reserve no space, and label/font changes update the layout.
+Inputs and content areas can still expand. Native confirmation dialogs retain
+their platform button arrangement.
 
 ### Admin file configuration
 

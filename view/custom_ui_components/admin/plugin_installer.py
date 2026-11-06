@@ -2,6 +2,7 @@ import logging
 import zipfile
 
 from PyQt5 import QtCore, QtWidgets
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 from plugins.bundle import read_bundle, validate_manifest
 from plugins.runtime import PluginTasks
@@ -23,7 +24,7 @@ class PluginInstaller(QtWidgets.QGroupBox):
         self.status.setWordWrap(True)
         self.status.setTextFormat(QtCore.Qt.PlainText)
         layout.addWidget(self.status)
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         layout.addLayout(buttons)
         self.refresh_button = QtWidgets.QPushButton("Refresh Installed", self)
         self.install_button = QtWidgets.QPushButton("Install Server + Client", self)

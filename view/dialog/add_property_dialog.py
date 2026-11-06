@@ -1,6 +1,7 @@
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot, pyqtSignal
-from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QFormLayout
+from PyQt5.QtWidgets import QWidget, QVBoxLayout, QLineEdit, QFormLayout
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class AddPropertyDialog(QWidget):
@@ -17,7 +18,7 @@ class AddPropertyDialog(QWidget):
 
         vertical_layout_widget = QVBoxLayout()
         flo = QFormLayout()
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
 
         vertical_layout_widget.addLayout(flo)
         vertical_layout_widget.addLayout(button_layout)
@@ -70,4 +71,3 @@ class AddPropertyDialog(QWidget):
         self.value_input.clear()
         self.add_property_cancel.emit()
         self.hide()
-

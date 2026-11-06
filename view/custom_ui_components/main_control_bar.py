@@ -14,6 +14,7 @@ from view.custom_ui_components.rocket_illustration import RocketIllustrationWidg
 from view.custom_ui_components.startup_progress import StartupProgress
 from view.custom_ui_components.dashboard_edges import DashboardEdges
 from view.custom_ui_components.dashboard_panel import DashboardPanel
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class UiMainWindow(QtCore.QObject):
@@ -112,14 +113,14 @@ class UiMainWindow(QtCore.QObject):
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
         self.messages_button.setText("Network Messages")
-        self.messages_button.setFixedSize(self.messages_button.sizeHint())
+        self.messages_button.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
         self.messages_button.clicked.connect(self.messages_on_click)
 
         content_layout = QVBoxLayout()
         content_layout.setContentsMargins(0, 0, 0, 0)
         self.main_panel.layout().addLayout(content_layout, 1)
 
-        # Connections, totals, and transfers sit in three label/value column pairs; the database
+        # Connections, totals, transfers, and maintenance occupy four columns; the database
         # line spans the full panel width below so the long path gets as much room as possible.
         self.system_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.system_status_panel.setObjectName("system_status_panel")
@@ -130,7 +131,8 @@ class UiMainWindow(QtCore.QObject):
         status_layout.setVerticalSpacing(2)
         status_layout.setColumnMinimumWidth(2, 14)
         status_layout.setColumnMinimumWidth(5, 14)
-        status_layout.setColumnStretch(8, 1)
+        status_layout.setColumnMinimumWidth(8, 14)
+        status_layout.setColumnStretch(9, 1)
         self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
@@ -199,10 +201,48 @@ class UiMainWindow(QtCore.QObject):
         status_area.setContentsMargins(0, 0, 0, 0)
         status_area.setSpacing(6)
         status_area.addWidget(self.messages_button)
-        status_area.addWidget(self.system_status_panel)
+        self.system_status_scroll = QtWidgets.QScrollArea(self.centralwidget)
+        self.system_status_scroll.setWidgetResizable(True)
+        self.system_status_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.system_status_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.system_status_scroll.setWidget(self.system_status_panel)
+        self.system_status_scroll.hide()
+        status_area.addWidget(self.system_status_scroll)
         status_area.addStretch()
         controls_layout.addLayout(status_area, 1)
         content_layout.addWidget(self.database_status_panel)
+
+        self.compact_panel = QtWidgets.QWidget(self.system_status_panel)
+        self.compact_panel.setObjectName("compact_panel")
+        compact_layout = QVBoxLayout(self.compact_panel)
+        compact_layout.setContentsMargins(0, 0, 0, 0)
+        compact_layout.setSpacing(2)
+        compact_controls = ButtonFlowLayout()
+        self.compact_button = QtWidgets.QPushButton("Compact Database", self.compact_panel)
+        self.compact_button.setObjectName("compact_database_button")
+        self.compact_panel.setMinimumWidth(self.compact_button.sizeHint().width())
+        self.compact_button.setToolTip(
+            "Remove chat rooms with no messages in {} days (empty rooms use creation time).".format(
+                self.__controller.chat_room_retention_days))
+        self.compact_button.clicked.connect(self.compact_database)
+        compact_controls.addWidget(self.compact_button)
+        compact_layout.addLayout(compact_controls)
+        self.last_compact_value = QtWidgets.QLabel(self.compact_panel)
+        self.last_compact_value.setObjectName("last_compact_value")
+        self.last_compact_value.setTextFormat(QtCore.Qt.PlainText)
+        self.last_compact_value.setWordWrap(True)
+        self.last_compact_value.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        compact_layout.addWidget(self.last_compact_value)
+        self.compact_status = QtWidgets.QLabel(self.compact_panel)
+        self.compact_status.setTextFormat(QtCore.Qt.PlainText)
+        self.compact_status.setWordWrap(True)
+        compact_layout.addWidget(self.compact_status)
+        compact_layout.addStretch()
+        status_layout.addWidget(self.compact_panel, 0, 9, 4, 1)
+        self.__controller.compact_completed.connect(self.compact_completed)
+        self.__session.available_services_model.available_services_model_changed.connect(self.update_compact_controls)
+        self.update_compact_controls()
+        self.update_last_compact()
 
         log_header_layout = QHBoxLayout()
         log_header_layout.setContentsMargins(0, 0, 0, 0)
@@ -350,6 +390,9 @@ class UiMainWindow(QtCore.QObject):
         value.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
 
     def update_main_panel_size(self):
+        self.system_status_scroll.setMinimumHeight(
+            self.system_status_panel.sizeHint().height()
+            + self.system_status_scroll.horizontalScrollBar().sizeHint().height())
         self.main_panel.layout().activate()
         self.main_panel.setMinimumHeight(self.main_panel.minimumSizeHint().height())
         # Never let the splitter squeeze the main panel narrower than its status columns.
@@ -378,6 +421,7 @@ class UiMainWindow(QtCore.QObject):
         self.database_path_value.setToolTip(path or "")
         self.database_path_value.setCursorPosition(0)
         self.system_status_panel.show()
+        self.system_status_scroll.show()
         self.database_status_panel.show()
         self.update_main_panel_size()
 
@@ -386,6 +430,7 @@ class UiMainWindow(QtCore.QObject):
         if sip.isdeleted(self.statusbar):
             return
         connected = self.__controller.network_status_model.connected
+        self.update_compact_controls()
         self.statusbar.showMessage("Phase: connected" if connected else "Phase: not connected")
         for panel in (self.client_panel, self.admin_panel, self.notifications_panel):
             panel.setEnabled(connected)
@@ -398,8 +443,43 @@ class UiMainWindow(QtCore.QObject):
         else:
             self.system_status_refresh_timer.stop()
             self.system_status_panel.hide()
+            self.system_status_scroll.hide()
             self.database_status_panel.hide()
             self.update_main_panel_size()
+
+    def update_compact_controls(self):
+        actions = {service.get("targetAction") for service in
+                   self.__session.available_services_model.contents.get("availableServices", [])
+                   if service.get("componentName") == "AdminComponent"}
+        self.compact_button.setEnabled(
+            self.__controller.network_status_model.connected
+            and not self.__controller.compact_pending and "COMPACT_DATABASE" in actions)
+
+    def update_last_compact(self):
+        timestamp = self.__controller.last_compact
+        date = QtCore.QDateTime.fromString(timestamp, QtCore.Qt.ISODate)
+        text = date.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") if date.isValid() else "Never"
+        self.last_compact_value.setText("Last compact: " + text)
+
+    def compact_database(self):
+        days = self.__controller.chat_room_retention_days
+        answer = QtWidgets.QMessageBox.question(
+            self.parent(), "Compact Database",
+            "Permanently delete chat rooms with no messages in {} days, including their messages, "
+            "memberships and invitations? Empty rooms use their creation date.".format(days),
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer != QtWidgets.QMessageBox.Yes:
+            return
+        self.compact_status.setText("Compacting database...")
+        self.__controller.compact_database()
+        self.update_compact_controls()
+
+    @QtCore.pyqtSlot(bool, str)
+    def compact_completed(self, success, message):
+        self.compact_status.setText(message)
+        self.update_last_compact()
+        self.update_compact_controls()
+        self.update_main_panel_size()
 
     def received_notification_event(self, payload_dict):
         if payload_dict is not None:

@@ -2,6 +2,7 @@ from uuid import uuid4
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 from utils.color_scheme import status_color
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class RoleAuthorizationTab(QtWidgets.QWidget):
@@ -31,13 +32,18 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         self.table_widget = QtWidgets.QTableWidget(0, 3, self)
         self.table_widget.setObjectName("role_authorization_table")
         self.table_widget.setHorizontalHeaderLabels(["Component", "Action", "Role Fieldname"])
+        self.table_widget.setMinimumHeight(
+            self.table_widget.horizontalHeader().sizeHint().height()
+            + 5 * self.table_widget.verticalHeader().defaultSectionSize()
+            + 2 * self.table_widget.frameWidth()
+            + self.table_widget.horizontalScrollBar().sizeHint().height())
         self.table_widget.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         self.table_widget.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table_widget.itemChanged.connect(self.cell_modified)
         self.table_widget.itemSelectionChanged.connect(self.update_controls)
         layout.addWidget(self.table_widget)
 
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         self.add_button = QtWidgets.QPushButton("Add Row", self)
         self.delete_button = QtWidgets.QPushButton("Delete Row", self)
         self.save_button = QtWidgets.QPushButton("Save Changes", self)
@@ -46,7 +52,6 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
                                 (self.save_button, self.save_changes)):
             button.clicked.connect(handler)
             buttons.addWidget(button)
-        buttons.addStretch()
         layout.addLayout(buttons)
         self.status_label = QtWidgets.QLabel(self)
         self.status_label.setWordWrap(True)

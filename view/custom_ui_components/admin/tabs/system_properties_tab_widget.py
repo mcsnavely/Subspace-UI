@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QTabWidget
 from controller.admin_controller import AdminController
 from controller.data_transfer_objects.system_properties import SystemProperties
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer, encode_image
 
 
@@ -154,15 +155,14 @@ class SystemPropertiesTab(QtWidgets.QWidget):
             form.addRow(label, field)
         for field in (system_name_edit, owner_name_edit):
             field.setFixedHeight(36)
-        system_description_edit.setFixedHeight(90)
-        system_info_edit.setFixedHeight(60)
+        for field in (system_description_edit, system_info_edit):
+            field.setFixedHeight(field.sizeHint().height() // 3)
         version_text.setWordWrap(True)
         system_banner_view.setMinimumSize(160, 100)
         owner_avatar_view.setMinimumSize(100, 100)
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         buttons.addWidget(system_info_submit_button)
         buttons.addWidget(welcome_button)
-        buttons.addStretch()
         layout.addLayout(buttons)
         self.save_status = QtWidgets.QLabel(self)
         self.save_status.setWordWrap(True)

@@ -34,6 +34,7 @@ def test_load_config_reads_connection_and_status_properties(tmp_path, appearance
     assert config.system_status_refresh_interval_seconds == 30
     assert config.color_scheme == expected_scheme
     assert config.message_poll_interval_seconds == 300
+    assert config.chat_room_retention_days == 30
 
 
 @pytest.mark.parametrize("interval", [1, 300, 600])
@@ -55,5 +56,28 @@ def test_invalid_message_poll_interval_fails_explicitly(tmp_path, interval):
         "user_id=1\nuser_name=Test\npassword=test\n"
         "[system_status]\nrefresh_interval_seconds=15\n"
         "[messaging]\npoll_interval_seconds={}\n".format(interval))
+    with pytest.raises(ValueError):
+        load_config(path)
+
+
+@pytest.mark.parametrize("days", [1, 15, 30, 36500])
+def test_chat_retention_property(tmp_path, days):
+    path = tmp_path / "application.properties"
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[maintenance]\nchat_room_retention_days={}\n".format(days))
+    assert load_config(path).chat_room_retention_days == days
+
+
+@pytest.mark.parametrize("days", [0, -1, 36501, "invalid", "1.5"])
+def test_invalid_chat_retention_property(tmp_path, days):
+    path = tmp_path / "application.properties"
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[maintenance]\nchat_room_retention_days={}\n".format(days))
     with pytest.raises(ValueError):
         load_config(path)

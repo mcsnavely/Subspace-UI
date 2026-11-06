@@ -12,6 +12,23 @@ from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 
 
+class AdminTabWidget(QtWidgets.QTabWidget):
+    """Let the active page, rather than hidden pages, constrain window height."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.currentChanged.connect(self.updateGeometry)
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        page = self.currentWidget()
+        if page is not None:
+            tallest_page = max(self.widget(index).minimumSizeHint().height()
+                               for index in range(self.count()))
+            size.setHeight(size.height() - tallest_page + page.minimumSizeHint().height())
+        return size
+
+
 class UiAdminWindow(QWidget):
 
     def __init__(self, admin_controller: AdminController, welcome_edit_window: WelcomeEditWindow):
@@ -29,7 +46,7 @@ class UiAdminWindow(QWidget):
         content_layout = QtWidgets.QVBoxLayout(self.centralwidget)
         content_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.tab_widget = QtWidgets.QTabWidget(self.centralwidget)
+        self.tab_widget = AdminTabWidget(self.centralwidget)
         content_layout.addWidget(self.tab_widget)
         self.tab_widget.setUsesScrollButtons(True)
         self.tab_widget.setElideMode(QtCore.Qt.ElideRight)

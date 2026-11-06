@@ -2,13 +2,14 @@ import typing
 from typing import Callable
 
 from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QHBoxLayout, QWidget
+from PyQt5.QtWidgets import QWidget
 from utils.color_scheme import status_color
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class ButtonBar(QtWidgets.QWidget):
 
-    def __init__(self, enabled: bool, *button_labels: str, columns: int = 0) -> None:
+    def __init__(self, enabled: bool, *button_labels: str) -> None:
         super().__init__()
         self.buttons: typing.Dict[str, QtWidgets.QPushButton] = {}
         self.__highlighted_button = None
@@ -17,12 +18,9 @@ class ButtonBar(QtWidgets.QWidget):
         for label in button_labels:
             self.buttons[label] = ButtonBar.__create_button(self, label, enabled)
 
-        self.setLayout(QtWidgets.QGridLayout() if columns else QHBoxLayout())
-        for index, button in enumerate(self.buttons.values()):
-            if columns:
-                self.layout().addWidget(button, index // columns, index % columns)
-            else:
-                self.layout().addWidget(button)
+        self.setLayout(ButtonFlowLayout())
+        for button in self.buttons.values():
+            self.layout().addWidget(button)
 
     @staticmethod
     def __create_button(parent: QWidget | None, text: str, enabled: bool) -> QtWidgets.QPushButton:

@@ -57,7 +57,7 @@ class ApplicationContext:
         chat_service = ChatService()
         welcome_service = WelcomeService(local_network)
 
-        self.__controllers["main_controller"] = MainController(local_session)
+        self.__controllers["main_controller"] = MainController(local_session, config.chat_room_retention_days)
         self.__controllers["event_controller"] = EventController(local_network)
         self.__controllers["admin_controller"] = AdminController(properties_service, files_service, self.plugin_runtime)
         self.__controllers["notification_controller"] = NotificationController(notif_service)

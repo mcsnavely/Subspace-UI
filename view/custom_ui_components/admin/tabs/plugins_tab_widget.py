@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
 
@@ -42,10 +43,9 @@ class PluginsTab(QtWidgets.QWidget):
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(plugins_table_widget, 1)
-        buttons = QtWidgets.QHBoxLayout()
+        buttons = ButtonFlowLayout()
         buttons.addWidget(plugin_add_button)
         buttons.addWidget(plugin_delete_button)
-        buttons.addStretch()
         layout.addLayout(buttons)
         self.installer = PluginInstaller(admin_controller, self)
         self.installer.registry_changed.connect(self.installed_modules_changed)

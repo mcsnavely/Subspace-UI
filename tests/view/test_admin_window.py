@@ -20,6 +20,7 @@ from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
 from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
+from view.custom_ui_components.admin.tabs.system_properties_tab_widget import SystemPropertiesTab
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
 
@@ -127,7 +128,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         assert tab.user_id_value_label.size() == tab.user_id_value_label.sizeHint()
 
-    def test_assigned_roles_list_is_immutable_compact_and_scrollable(self, qtbot):
+    def test_assigned_roles_list_uses_spare_space_and_remains_immutable_and_scrollable(self, qtbot):
         controller = Mock()
         controller.roles_model.contents = {}
         tabs = QtWidgets.QTabWidget()
@@ -138,14 +139,10 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.waitExposed(tabs)
         assigned = tab.assigned_roles_list
         initial_height = assigned.height()
-        assert initial_height < 120
-        assigned.addItems([f"{index}: Role {index}" for index in range(4)])
-        qtbot.waitUntil(lambda: assigned.height() > initial_height)
-        expanded_height = assigned.height()
-        assigned.addItems([f"{index}: Role {index}" for index in range(4, 40)])
+        assert initial_height > 120
+        assigned.addItems([f"{index}: Role {index}" for index in range(40)])
         qtbot.waitUntil(lambda: assigned.verticalScrollBar().maximum() > 0)
-        assert assigned.height() == expanded_height
-        assert expanded_height < 120
+        assert assigned.height() == initial_height
         assert assigned.selectionMode() == QtWidgets.QAbstractItemView.NoSelection
         assert assigned.editTriggers() == QtWidgets.QAbstractItemView.NoEditTriggers
         assert assigned.dragDropMode() == QtWidgets.QAbstractItemView.NoDragDrop
@@ -155,10 +152,69 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert assigned.count() == 40
         assert assigned.item(0).text() == "0: Role 0"
         width = assigned.width()
-        tabs.resize(780, 760)
-        qtbot.waitUntil(lambda: assigned.width() > width)
+        tabs.resize(780, 1300)
+        qtbot.waitUntil(lambda: assigned.width() > width and assigned.height() > initial_height)
         assigned.clear()
+        assigned.addItems([f"{index}: Role {index}" for index in range(12)])
+        qtbot.waitUntil(lambda: assigned.verticalScrollBar().maximum() == 0)
+        tabs.resize(580, 520)
+        qtbot.waitUntil(lambda: assigned.verticalScrollBar().maximum() > 0)
+        assert assigned.height() >= assigned.minimumHeight()
+        assigned.clear()
+        tabs.resize(580, 760)
         qtbot.waitUntil(lambda: assigned.height() == initial_height)
+
+    def test_system_multiline_fields_stay_at_one_third_normal_height(self, qtbot):
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        welcome = QtWidgets.QWidget()
+        qtbot.addWidget(welcome)
+        tab = SystemPropertiesTab(tabs, Mock(), welcome)
+        tabs.resize(700, 650)
+        tabs.show()
+        qtbot.waitExposed(tabs)
+        fields = (tab.system_description_edit, tab.system_info_edit)
+        for field in fields:
+            field.setPlainText("\n".join(f"Line {index}" for index in range(12)))
+        small_heights = [field.height() for field in fields]
+        normal_editor = QtWidgets.QPlainTextEdit()
+        qtbot.addWidget(normal_editor)
+        assert small_heights == [normal_editor.sizeHint().height() // 3] * 2
+        assert all(field.verticalScrollBar().maximum() > 0 for field in fields)
+        tabs.resize(1000, 1600)
+        qApp.processEvents()
+        assert [field.height() for field in fields] == small_heights
+        assert all(field.verticalScrollBar().maximum() > 0 for field in fields)
+        assert tab.system_name_edit.height() == tab.owner_name_edit.height() == 36
+        scroll = tab.findChild(QtWidgets.QScrollArea)
+        assert scroll.verticalScrollBar().maximum() == 0
+        tabs.resize(700, 400)
+        qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
+        assert all(field.toPlainText().endswith("Line 11") for field in fields)
+
+    def test_roles_plugin_list_uses_spare_space_without_stretching_form_controls(self, qtbot):
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UserRolesTab(tabs, Mock())
+        tabs.resize(700, 850)
+        tabs.show()
+        qtbot.waitExposed(tabs)
+        plugins = tab.accessible_plugins_list
+        initial_height = plugins.height()
+        plugins.addItems([f"{index}: Plug-in {index}" for index in range(18)])
+        qtbot.waitUntil(lambda: plugins.verticalScrollBar().maximum() > 0)
+        tabs.resize(1000, 1400)
+        qtbot.waitUntil(lambda: plugins.height() > initial_height)
+        qtbot.waitUntil(lambda: plugins.verticalScrollBar().maximum() == 0)
+        assert tab.role_name_text.height() == 36
+        assert tab.minutes_per_connection_text.height() == 36
+        scroll = tab.findChild(QtWidgets.QScrollArea)
+        assert scroll.verticalScrollBar().maximum() == 0
+        plugins.clear()
+        qApp.processEvents()
+        assert plugins.height() > initial_height
+        tabs.resize(700, 450)
+        qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
 
     def test_user_password_hash_wraps_without_changing_submitted_value(self, qtbot):
         controller = Mock()

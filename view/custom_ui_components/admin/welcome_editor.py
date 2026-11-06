@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineE
 from controller.data_transfer_objects.welcome_model import WelcomeAsset
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from utils.byte_size import format_byte_size
 from utils.welcome_placeholders import substitute_placeholders, placeholder_token, image_mime_type, image_bytes, \
     placeholder_insert_text, replace_image_sources
@@ -48,7 +49,7 @@ class WelcomeEditWindow(QWidget):
         self.is_add = False
 
         window_layout = QVBoxLayout(self)
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
 
         window_layout.addWidget(QLabel("Record Id"))
         welcome_selection_box = QtWidgets.QComboBox()

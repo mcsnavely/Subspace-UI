@@ -6,6 +6,7 @@ from PyQt5 import QtCore, QtWidgets
 from plugins.runtime import PluginContext, PluginTasks
 from plugins.bundle import read_bundle, validate_manifest
 from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class PluginsView(BaseView):
@@ -28,15 +29,17 @@ class PluginsView(BaseView):
         self.placeholder = QtWidgets.QWidget(self.stack)
         self.stack.addWidget(self.placeholder)
         self.widgets = {}
+        actions = ButtonFlowLayout()
+        layout.addLayout(actions)
         self.refresh_button = QtWidgets.QPushButton("Refresh Plug-ins", self)
         self.refresh_button.clicked.connect(self.refresh)
-        layout.addWidget(self.refresh_button)
+        actions.addWidget(self.refresh_button)
         self.install_button = QtWidgets.QPushButton("Install Client Module", self)
         self.install_button.clicked.connect(self.install_client)
-        layout.addWidget(self.install_button)
+        actions.addWidget(self.install_button)
         self.uninstall_button = QtWidgets.QPushButton("Uninstall Client Module", self)
         self.uninstall_button.clicked.connect(self.uninstall_client)
-        layout.addWidget(self.uninstall_button)
+        actions.addWidget(self.uninstall_button)
 
     def install_client(self):
         if self.runtime is None or self.tasks.workers:

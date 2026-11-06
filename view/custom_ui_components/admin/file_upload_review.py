@@ -1,4 +1,5 @@
 from PyQt5 import QtCore, QtWidgets
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 from controller.services.file_transfer_client import FileTransferClient, transfer_file
 from config import load_config
@@ -37,7 +38,7 @@ class FileUploadReview(QtWidgets.QGroupBox):
         form = QtWidgets.QFormLayout()
         form.addRow("Publish into directory (relative to saved root):", self.directory_input)
         layout.addLayout(form)
-        row = QtWidgets.QHBoxLayout()
+        row = ButtonFlowLayout()
         self.refresh_button = QtWidgets.QPushButton("Load Settings / Review Queue", self)
         self.settings_button = QtWidgets.QPushButton("Save Transfer Settings", self)
         self.publish_button = QtWidgets.QPushButton("Approve / Move to Directory", self)

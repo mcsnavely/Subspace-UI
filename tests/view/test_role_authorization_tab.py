@@ -60,6 +60,70 @@ def load(admin, mappings=None):
     return tab, network
 
 
+def test_admin_tables_have_matching_five_row_minimum_heights(admin, qtbot):
+    window, authorization, _ = admin
+    properties = window.tab_widget.widget(2)
+    tables = (authorization.table_widget, properties.table_widget)
+    assert tables[0].minimumHeight() == tables[1].minimumHeight()
+    for table in tables:
+        expected = (table.horizontalHeader().sizeHint().height()
+                    + 5 * table.verticalHeader().defaultSectionSize()
+                    + 2 * table.frameWidth()
+                    + table.horizontalScrollBar().sizeHint().height())
+        assert table.minimumHeight() == expected
+        table.setRowCount(6)
+        table.setColumnWidth(0, 2000)
+        window.tab_widget.setCurrentWidget(table.parentWidget())
+        window.show()
+        qtbot.waitExposed(window)
+        qtbot.waitUntil(lambda: window.minimumHeight() == window.minimumSizeHint().height())
+        window.resize(700, 1)
+        QtWidgets.QApplication.processEvents()
+        assert table.minimumHeight() <= table.height() <= table.minimumHeight() + 2
+        assert table.viewport().height() >= sum(table.rowHeight(row) for row in range(5))
+        assert table.verticalScrollBar().maximum() > 0
+
+
+@pytest.mark.parametrize("tab_index", [1, 2])
+def test_tables_shrink_to_minimum_with_all_active_tab_controls_visible(admin, qtbot, tab_index):
+    window, authorization, _ = admin
+    load(admin, [])
+    page = window.tab_widget.widget(tab_index)
+    table = page.table_widget
+    if page is authorization:
+        page.status_label.setText("Changes saved.")
+    window.tab_widget.setCurrentIndex(tab_index)
+    window.resize(700, 900)
+    window.show()
+    qtbot.waitExposed(window)
+    tall_height = table.height()
+    window.resize(700, 500)
+    qtbot.waitUntil(lambda: window.height() == 500)
+    assert table.minimumHeight() < table.height() < tall_height
+    window.resize(700, 1)
+    qtbot.waitUntil(lambda: table.height() <= table.minimumHeight() + 2)
+    assert table.height() >= table.minimumHeight()
+    for control in page.findChildren((QtWidgets.QPushButton, QtWidgets.QLabel)):
+        if control.isVisible():
+            rect = QtCore.QRect(control.mapTo(page, QtCore.QPoint()), control.size())
+            assert page.rect().contains(rect)
+    compact_minimum = window.minimumHeight()
+    window.tab_widget.setCurrentIndex(6)
+    qtbot.waitUntil(lambda: window.minimumHeight() > compact_minimum)
+    window.tab_widget.setCurrentIndex(tab_index)
+    qtbot.waitUntil(lambda: window.minimumHeight() == compact_minimum)
+    window.resize(700, 900)
+    qtbot.waitUntil(lambda: table.height() == tall_height)
+
+
+def test_empty_admin_tabs_have_valid_minimum_size(qtbot):
+    from view.custom_ui_components.admin.admin_main_ui import AdminTabWidget
+
+    tabs = AdminTabWidget(None)
+    qtbot.addWidget(tabs)
+    assert tabs.minimumSizeHint().height() >= 0
+
+
 def test_tab_order_and_fetch_on_each_selection(admin):
     window, tab, network = admin
     tabs = window.tab_widget

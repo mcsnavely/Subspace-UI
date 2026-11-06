@@ -10,6 +10,7 @@ from utils.color_scheme import status_color
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.network_messages.message_viewer_field_tab import FieldViewTab
 from view.custom_ui_components.network_messages.message_viewer_raw_tab import RawViewTab
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class MessageListItem(QListWidgetItem):
@@ -115,20 +116,20 @@ class NetworkMessageViewer(QtWidgets.QWidget):
         decode_checkbox.clicked.connect(self.decode_clicked)
         dash_sidebar_layout.addWidget(decode_checkbox)
 
+        message_actions = ButtonFlowLayout()
+        dash_sidebar_layout.addLayout(message_actions)
         export_button = QtWidgets.QPushButton(self)
         self.export_button = export_button
-        export_button.setMinimumSize(150, 40)
         export_button.setText("Export")
-        dash_sidebar_layout.addWidget(export_button)
+        message_actions.addWidget(export_button)
         export_button.clicked.connect(self.export_message)
         export_button.setEnabled(False)
 
         refresh_button = QtWidgets.QPushButton(self)
         self.refresh_button = refresh_button
-        refresh_button.setMinimumSize(150, 40)
         refresh_button.setText("Refresh")
         refresh_button.clicked.connect(self.refresh_clicked)
-        dash_sidebar_layout.addWidget(refresh_button)
+        message_actions.addWidget(refresh_button)
 
         footer_widget = QWidget(self)
         footer_widget.setMinimumSize(190, 40)

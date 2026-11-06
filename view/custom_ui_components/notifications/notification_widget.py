@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
 
 from controller.services.session.session_factory import SessionFactory
 from view.dialog.send_notification_dialog import SendNotificationDialog
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 """
     Unread notification preview boxes' text should appear BOLD.
@@ -68,7 +69,9 @@ class NotificationsDash(QtWidgets.QWidget):
         dash_layout.addLayout(dash_sidebar_layout, 1)
         self.compose_button = QPushButton("New Notification", self)
         self.compose_button.clicked.connect(self.compose_notification)
-        dash_sidebar_layout.addWidget(self.compose_button)
+        compose_actions = ButtonFlowLayout()
+        compose_actions.addWidget(self.compose_button)
+        dash_sidebar_layout.addLayout(compose_actions)
         notif_side_layout = QVBoxLayout()
         dash_layout.addLayout(notif_side_layout, 2)
 
@@ -84,39 +87,39 @@ class NotificationsDash(QtWidgets.QWidget):
         self.text_area = QPlainTextEdit(self)
         notif_side_layout.addWidget(self.text_area)
 
-        button_bar_layout = QtWidgets.QGridLayout()
+        button_bar_layout = ButtonFlowLayout()
         notif_side_layout.addLayout(button_bar_layout)
 
         self.delete_button = QPushButton(self)
         self.delete_button.setText("Delete")
-        button_bar_layout.addWidget(self.delete_button, 0, 0)
+        button_bar_layout.addWidget(self.delete_button)
         self.delete_button.clicked.connect(self.delete_notification)
 
         self.mark_unread_button = QPushButton(self)
         self.mark_unread_button.setText("Mark Un-read")
-        button_bar_layout.addWidget(self.mark_unread_button, 0, 1)
+        button_bar_layout.addWidget(self.mark_unread_button)
         self.mark_unread_button.clicked.connect(self.mark_notification_unread)
 
         self.approve_button = QPushButton(self)
         self.approve_button.setText("Approve")
-        button_bar_layout.addWidget(self.approve_button, 1, 0)
+        button_bar_layout.addWidget(self.approve_button)
         self.approve_button.setVisible(False)
         self.approve_button.clicked.connect(self.approve_access_request)
 
         self.reject_button = QPushButton(self)
         self.reject_button.setText("Reject")
-        button_bar_layout.addWidget(self.reject_button, 1, 1)
+        button_bar_layout.addWidget(self.reject_button)
         self.reject_button.setVisible(False)
         self.reject_button.clicked.connect(self.reject_access_request)
 
         self.join_chat_room_button = QPushButton("Join Chat Room", self)
         self.join_chat_room_button.setVisible(False)
-        button_bar_layout.addWidget(self.join_chat_room_button, 2, 0)
+        button_bar_layout.addWidget(self.join_chat_room_button)
         self.join_chat_room_button.clicked.connect(self.join_chat_room)
 
         self.ignore_chat_invite_button = QPushButton("Ignore Invite", self)
         self.ignore_chat_invite_button.setVisible(False)
-        button_bar_layout.addWidget(self.ignore_chat_invite_button, 2, 1)
+        button_bar_layout.addWidget(self.ignore_chat_invite_button)
         self.ignore_chat_invite_button.clicked.connect(self.ignore_chat_invite)
 
         unread_count = 0

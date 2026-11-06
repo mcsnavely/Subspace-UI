@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QCheckBox, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit, QWidget, QSplitter, QToolButton, QGridLayout
+from PyQt5.QtWidgets import QCheckBox, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit, QWidget, QSplitter, QToolButton
 from PyQt5.QtCore import pyqtSlot, Qt
 
 from controller.client_controller import ClientController
@@ -8,6 +8,7 @@ from view.custom_ui_components.remote_client.views.base_view import BaseView
 from view.dialog.add_topic_dialog import AddTopicDialog
 from view.dialog.edit_topic_dialog import EditTopicDialog
 from view.dialog.new_message_dialog import NewMessageDialog
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class MessagingView(BaseView):
@@ -83,7 +84,7 @@ class MessagingView(BaseView):
         self.remove_topic_button.setAccessibleName("Remove topic")
         self.remove_topic_button.setEnabled(False)
         self.remove_topic_button.clicked.connect(self.remove_topic)
-        topics_button_layout = QHBoxLayout()
+        topics_button_layout = ButtonFlowLayout()
         topics_button_layout.setSpacing(3)
         topics_button_layout.addWidget(new_topic_button)
         topics_button_layout.addWidget(self.edit_topic_button)
@@ -134,7 +135,7 @@ class MessagingView(BaseView):
         bottom_row_layout = QVBoxLayout(self.reader_panel)
         bottom_row_layout.setContentsMargins(0, 0, 0, 0)
         bottom_row_layout.setSpacing(4)
-        message_content_button_row = QGridLayout()
+        message_content_button_row = ButtonFlowLayout()
         message_content_button_row.setSpacing(3)
 
         message_content = QTextEdit(self)
@@ -193,10 +194,10 @@ class MessagingView(BaseView):
         self.delete_message_button = self.remove_message_button
         self._pending_delete_index = None
 
-        message_content_button_row.addWidget(self.new_message_button, 0, 0)
-        message_content_button_row.addWidget(self.reply_message_button, 0, 1)
-        message_content_button_row.addWidget(self.edit_message_button, 1, 0)
-        message_content_button_row.addWidget(self.remove_message_button, 1, 1)
+        message_content_button_row.addWidget(self.new_message_button)
+        message_content_button_row.addWidget(self.reply_message_button)
+        message_content_button_row.addWidget(self.edit_message_button)
+        message_content_button_row.addWidget(self.remove_message_button)
 
         bottom_row_layout.addWidget(self.message_author_row)
         bottom_row_layout.addWidget(self.message_recipients_row)

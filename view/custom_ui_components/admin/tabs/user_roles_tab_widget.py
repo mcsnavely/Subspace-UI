@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QListWidgetItem
 
 from utils.utilities import extract_id_from_label, build_id_name_label
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class UserRolesTab(QtWidgets.QWidget):
@@ -28,7 +29,7 @@ class UserRolesTab(QtWidgets.QWidget):
         horizontal_layout_widget_2 = QtWidgets.QWidget(self)
         horizontal_layout_widget_2.setObjectName("horizontalLayoutWidget_2")
 
-        horizontal_layout_2 = QtWidgets.QHBoxLayout(horizontal_layout_widget_2)
+        horizontal_layout_2 = ButtonFlowLayout(horizontal_layout_widget_2)
         horizontal_layout_2.setContentsMargins(0, 0, 0, 0)
         horizontal_layout_2.setObjectName("horizontalLayout_2")
 
@@ -189,7 +190,6 @@ class UserRolesTab(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(role_selection_box)
         layout.addWidget(horizontal_layout_widget_2)
-        horizontal_layout_2.addStretch()
         scroll = QtWidgets.QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
@@ -230,7 +230,7 @@ class UserRolesTab(QtWidgets.QWidget):
             field.setFixedHeight(36)
         group_layout.addLayout(limits)
         group_layout.addWidget(accessible_plugins_label)
-        group_layout.addWidget(accessible_plugins_list)
+        group_layout.addWidget(accessible_plugins_list, 1)
         accessible_plugins_list.setMinimumSize(100, 120)
 
         role_name_text.setReadOnly(True)

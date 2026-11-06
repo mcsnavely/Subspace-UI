@@ -13,6 +13,7 @@ from utils.color_scheme import status_color
 from controller.client_controller import ClientController
 from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class ChatRoomItem(QListWidgetItem):
@@ -58,10 +59,9 @@ class ChatView(BaseView):
         self.session.users_model.user_model_changed.connect(self.__render_messages)
 
         main_layout = QVBoxLayout(self)
-        room_actions_layout = QHBoxLayout()
+        room_actions_layout = ButtonFlowLayout()
         main_layout.addLayout(room_actions_layout)
 
-        room_actions_layout.addWidget(QLabel("Rooms"))
         self.new_room_button = QPushButton("New Room", self)
         self.new_room_button.clicked.connect(self.create_room)
         room_actions_layout.addWidget(self.new_room_button)
@@ -77,7 +77,6 @@ class ChatView(BaseView):
         self.delete_room_button = QPushButton("Delete Room", self)
         self.delete_room_button.clicked.connect(self.delete_room)
         room_actions_layout.addWidget(self.delete_room_button)
-        room_actions_layout.addStretch()
 
         content_layout = QHBoxLayout()
         main_layout.addLayout(content_layout)

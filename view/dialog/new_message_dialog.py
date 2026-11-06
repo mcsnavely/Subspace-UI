@@ -2,6 +2,7 @@ from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import pyqtSignal, pyqtSlot
 from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                               QPushButton, QTextEdit, QVBoxLayout, QWidget)
+from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class NewMessageDialog(QWidget):
@@ -61,7 +62,7 @@ class NewMessageDialog(QWidget):
         recipient_button_layout.addWidget(self.deselect_all_control)
         recipients_layout.addLayout(recipient_button_layout)
 
-        button_layout = QHBoxLayout()
+        button_layout = ButtonFlowLayout()
         layout.addLayout(button_layout)
 
         self.save_button = QtWidgets.QPushButton("Save")
