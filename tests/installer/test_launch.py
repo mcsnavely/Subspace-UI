@@ -30,6 +30,7 @@ def test_server_launch_uses_saved_java_configuration_and_checks_readiness(instal
     args, kwargs = popen.call_args
     assert args[0] == ["/usr/bin/java", "-jar", str(installed / "server.jar")]
     assert kwargs["cwd"] == installed
+    assert kwargs["env"]["SUBSPACE_HOME"] == str(installed)
     assert json.loads(kwargs["env"]["SPRING_APPLICATION_JSON"])["spring.datasource.url"].endswith(
         "subspace_db.sqlite")
     assert kwargs["start_new_session"]
@@ -81,3 +82,12 @@ def test_client_launch_uses_installed_binary_without_inherited_frozen_runtime(in
     assert popen.call_args.args[0] == [str(installed / "SubSpace-client")]
     assert popen.call_args.kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert popen.call_args.kwargs["start_new_session"]
+
+
+def test_relative_installation_directory_is_resolved_before_changing_cwd(installed, monkeypatch):
+    monkeypatch.chdir(installed.parent)
+    popen = Mock()
+    monkeypatch.setattr(launch.subprocess, "Popen", popen)
+    launch.start_client(installed.name)
+    assert popen.call_args.args[0] == [str(installed / "SubSpace-client")]
+    assert popen.call_args.kwargs["cwd"] == installed

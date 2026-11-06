@@ -147,6 +147,21 @@ port and plugin folders. It refuses to start if the port is already in use.
 Changing ports later requires updating both the client properties and server
 installation settings.
 
+With an updated server build, IDE and local-tool launches default to the server
+project's `build/libs` runtime, not their current working directory. To use an
+installation from the IDE, set `SUBSPACE_HOME` to the installed folder. To use
+the server's local manager, run:
+
+```sh
+/path/to/SubSpace-Server/tools/run_local_manager.sh --home "$HOME/SubSpace"
+```
+
+The manager uses a separate `server.properties` file for server edits so it does
+not overwrite the installed client's properties. Stop a server started by a
+different launcher before starting another on the same port. Existing installers
+must be rebuilt to contain this server startup change; existing running servers
+must be restarted from an intact installation.
+
 ### Launch and troubleshooting commands
 
 If you chose `$HOME/SubSpace` in the wizard, these commands work on macOS and
