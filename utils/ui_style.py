@@ -1,0 +1,36 @@
+from PyQt5 import QtCore, QtWidgets
+
+
+class UiStyle(QtWidgets.QProxyStyle):
+    """Shared spacing and label associations without overriding explicit layouts."""
+
+    def __init__(self):
+        super().__init__("Fusion")
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric in (QtWidgets.QStyle.PM_LayoutHorizontalSpacing,
+                      QtWidgets.QStyle.PM_LayoutVerticalSpacing):
+            return 8
+        if metric in (QtWidgets.QStyle.PM_LayoutLeftMargin, QtWidgets.QStyle.PM_LayoutTopMargin,
+                      QtWidgets.QStyle.PM_LayoutRightMargin, QtWidgets.QStyle.PM_LayoutBottomMargin):
+            return 12
+        return super().pixelMetric(metric, option, widget)
+
+    def polish(self, target):
+        result = super().polish(target)
+        if not isinstance(target, QtWidgets.QWidget):
+            return result
+        for form in target.findChildren(QtWidgets.QFormLayout):
+            for row in range(form.rowCount()):
+                label_item = form.itemAt(row, QtWidgets.QFormLayout.LabelRole)
+                field_item = form.itemAt(row, QtWidgets.QFormLayout.FieldRole)
+                if label_item is None or field_item is None:
+                    continue
+                label, field = label_item.widget(), field_item.widget()
+                if not isinstance(label, QtWidgets.QLabel) or field is None:
+                    continue
+                if label.buddy() is None and field.focusPolicy() != QtCore.Qt.NoFocus:
+                    label.setBuddy(field)
+                if not field.accessibleName():
+                    field.setAccessibleName(label.text().replace("&", "").rstrip(": "))
+        return result

@@ -1,4 +1,5 @@
 import sys
+import argparse
 
 from PyQt5 import QtCore, QtWidgets
 from application_context import ApplicationContext
@@ -22,10 +23,17 @@ class QtLogStream(QtCore.QObject):
     def flush(self):
         self.__original_stream.flush()
 
-# make this an executable stand-alone
-if __name__ == "__main__":
+def main(config_path=None):
     app = QtWidgets.QApplication(sys.argv)
-    config = load_config()
+    config = load_config(config_path) if config_path is not None else load_config()
+    if "--server" in sys.argv:
+        from installer.wizard import ServerLauncher
+        from pathlib import Path
+
+        apply_color_scheme(app, config.color_scheme)
+        launcher = ServerLauncher(Path(config.server_jar_path).parent)
+        launcher.show()
+        return app.exec_()
     apply_color_scheme(app, config.color_scheme)
     context = ApplicationContext(config=config)
     window_placement = WindowPlacementManager(app)
@@ -49,4 +57,12 @@ if __name__ == "__main__":
         context.close()
         sys.stdout = original_stdout
         sys.stderr = original_stderr
-    sys.exit(exit_code)
+    return exit_code
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="SubSpace desktop client")
+    parser.add_argument("--config", help="Client properties path (defaults to beside the executable).")
+    parser.add_argument("--server", action="store_true", help="Open the installed server launcher.")
+    arguments = parser.parse_args()
+    sys.exit(main(arguments.config))

@@ -6,6 +6,9 @@ public directories where users can auto connect once they are on-line.
 
 ## Run Application
 
+For a self-contained fresh server/client installation, see the
+[Python/Qt installer and automatic packaging guide](installer/README.md).
+
 The client opens on **System Browser**. System banner and owner-avatar previews
 scale to their display areas while preserving aspect ratio and original saved pixels.
 In **Admin > System**, check **Remove Image** beneath the System Banner or Owner Avatar label,

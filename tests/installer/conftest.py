@@ -1,0 +1,55 @@
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import zipfile
+
+import pytest
+
+from installer.core import InstallOptions, PAYLOAD_FILES
+
+
+@pytest.fixture
+def options(tmp_path):
+    return InstallOptions(tmp_path / "Installed SubSpace", 1000, "Test", "Admin", "test%secret")
+
+
+@pytest.fixture
+def payload(tmp_path, monkeypatch):
+    from installer import core
+
+    directory = tmp_path / "payload"
+    directory.mkdir()
+    create = """
+    CREATE TABLE PropertyGroup (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE Property (id INTEGER PRIMARY KEY AUTOINCREMENT, groupId INTEGER, name TEXT, value TEXT);
+    CREATE TABLE Member (id INTEGER PRIMARY KEY, userId INTEGER);
+    CREATE TABLE RemoteLogin (id INTEGER PRIMARY KEY, userId TEXT);
+    """
+    role = base64.b64encode(json.dumps({"superAdmin": True}).encode()).decode()
+    load = f"""
+    INSERT INTO PropertyGroup VALUES (4, 'users'), (5, 'roles');
+    INSERT INTO Property VALUES (9, 5, 'SuperAdminRole', '{role}');
+    INSERT INTO Property VALUES (8, 4, 'Seed.User', 'e30=');
+    """
+    with zipfile.ZipFile(directory / "server.jar", "w") as archive:
+        archive.writestr("BOOT-INF/classes/script/init_db_create.sql", create)
+        archive.writestr("BOOT-INF/classes/script/init_db_load.sql", load)
+    with zipfile.ZipFile(directory / "client.zip", "w") as archive:
+        archive.writestr("SubSpace-client", b"mock executable")
+    with zipfile.ZipFile(directory / "ui.zip", "w") as archive:
+        archive.writestr("SubSpace_Gui_Main.py", "print('client source')")
+        archive.writestr("utils/example.py", "example = True")
+    refresh_manifest(directory)
+    monkeypatch.setattr(core, "validate_java", lambda: Path("/usr/bin/java"))
+    return directory
+
+
+def refresh_manifest(directory):
+    checksums = {}
+    for name in PAYLOAD_FILES:
+        checksums[name] = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+    (directory / "manifest.json").write_text(json.dumps({
+        "platform": sys.platform, "architecture": os.uname().machine, "sha256": checksums}))

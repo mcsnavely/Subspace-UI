@@ -1,0 +1,153 @@
+import argparse
+import hashlib
+import importlib.util
+import json
+import logging
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+from installer.core import PAYLOAD_FILES, validate_java
+
+
+logger = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE_PACKAGES = ("controller", "model", "view", "tools", "utils", "plugins", "installer")
+SOURCE_FILES = ("SubSpace_Gui_Main.py", "application_context.py", "config.py", "requirements.txt",
+                "application.properties.example", "README.md", "installer/README.md")
+
+
+def client_sources(root):
+    root = Path(root)
+    paths = [root / name for name in SOURCE_FILES]
+    for package in SOURCE_PACKAGES:
+        paths.extend(sorted((root / package).rglob("*.py")))
+    paths.extend(sorted((root / "color_scheme").glob("*.properties")))
+    for path in paths:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Missing or symlinked client source: {path.relative_to(root)}")
+        if "__pycache__" in path.parts:
+            continue
+        yield path
+
+
+def package_sources(root, target):
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in client_sources(root):
+            archive.write(path, path.relative_to(root).as_posix())
+
+
+def freeze(entry, name, work, data, hidden_imports=()):
+    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile",
+               "--console", "--name", name, "--distpath", str(work / "dist"),
+               "--workpath", str(work / "work"), "--specpath", str(work / "spec"),
+               "--paths", str(ROOT)]
+    for source, destination in data:
+        command.extend(["--add-data", f"{source}{os.pathsep}{destination}"])
+    for module in hidden_imports:
+        command.extend(["--hidden-import", module])
+    command.append(str(entry))
+    subprocess.run(command, cwd=ROOT, check=True)
+    return work / "dist" / name
+
+
+def build_server(server_project):
+    # Ask Gradle for bootJar's actual output instead of guessing among old JARs.
+    with tempfile.TemporaryDirectory(prefix="subspace-gradle-") as temporary:
+        init_script = Path(temporary) / "installer.gradle"
+        init_script.write_text("""
+gradle.projectsEvaluated {
+    rootProject.tasks.register('subspaceInstallerArtifact') {
+        dependsOn rootProject.tasks.named('bootJar')
+        doLast {
+            println('SUBSPACE_INSTALLER_JAR=' +
+                rootProject.tasks.named('bootJar').get().archiveFile.get().asFile.absolutePath)
+        }
+    }
+}
+""", encoding="utf-8")
+        result = subprocess.run(
+            [str(server_project / "gradlew"), "--no-daemon", "--console=plain",
+             "--init-script", str(init_script), "subspaceInstallerArtifact"],
+            cwd=server_project, capture_output=True, text=True, timeout=600)
+        if result.returncode:
+            logger.error("Server build failed:\n%s\n%s", result.stdout, result.stderr)
+            result.check_returncode()
+        artifacts = [line.removeprefix("SUBSPACE_INSTALLER_JAR=")
+                     for line in result.stdout.splitlines() if line.startswith("SUBSPACE_INSTALLER_JAR=")]
+        if len(artifacts) != 1:
+            raise ValueError("Gradle did not report exactly one bootJar artifact.")
+        return Path(artifacts[0])
+
+
+def build(server_project, output):
+    if sys.platform not in ("darwin", "linux"):
+        raise ValueError("Build the installer on macOS or Linux for the same OS and architecture.")
+    if importlib.util.find_spec("PyInstaller") is None:
+        raise RuntimeError("Install the packaging dependencies: python -m pip install -r requirements-installer.txt")
+    server_project = Path(server_project).expanduser().resolve()
+    output = Path(output).expanduser().absolute()
+    wrapper = server_project / "gradlew"
+    if not wrapper.is_file():
+        raise FileNotFoundError("The server project must contain its Gradle wrapper.")
+    validate_java()
+    logger.info("Building the server bootJar.")
+    jar = build_server(server_project)
+    with zipfile.ZipFile(jar) as archive:
+        for name in ("create", "load"):
+            archive.getinfo(f"BOOT-INF/classes/script/init_db_{name}.sql")
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="subspace-package-") as temporary:
+        work = Path(temporary)
+        payload = work / "payload"
+        payload.mkdir()
+        logger.info("Freezing the Python/Qt client.")
+        client = freeze(ROOT / "SubSpace_Gui_Main.py", "SubSpace-client", work / "client",
+                        [(ROOT / "color_scheme", "color_scheme")])
+        # Keep the native executable opaque to the outer freezer. On macOS,
+        # PyInstaller otherwise rewrites its signature and invalidates checksums.
+        with zipfile.ZipFile(payload / "client.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.write(client, "SubSpace-client")
+        shutil.copyfile(jar, payload / "server.jar")
+        package_sources(ROOT, payload / "ui.zip")
+        checksums = {}
+        for name in PAYLOAD_FILES:
+            with (payload / name).open("rb") as source:
+                checksums[name] = hashlib.file_digest(source, "sha256").hexdigest()
+        manifest = {"platform": sys.platform, "architecture": os.uname().machine,
+                    "server_artifact": jar.name, "sha256": checksums}
+        (payload / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        name = f"SubSpace-Installer-{sys.platform}-{os.uname().machine}"
+        target = output / name
+        if target.exists():
+            raise FileExistsError(f"Installer output already exists: {target}")
+        logger.info("Embedding the client, server and source in the Qt installer.")
+        executable = freeze(ROOT / "SubSpace_Installer.py", name, work / "installer",
+                            [(ROOT / "color_scheme", "color_scheme"), (payload, "payload")])
+        # Publish only the finished artifact, never an incomplete installer.
+        with tempfile.NamedTemporaryFile(prefix=".subspace-package-", dir=output) as result:
+            with executable.open("rb") as source:
+                shutil.copyfileobj(source, result)
+            result.flush()
+            os.fsync(result.fileno())
+            os.chmod(result.name, 0o700)
+            os.link(result.name, target)
+    logger.info("Installer build completed: %s", target)
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build a self-contained native SubSpace installer.")
+    parser.add_argument("--server-project", type=Path, required=True, help="SubSpace-Server Gradle project")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist", help="Artifact output directory")
+    arguments = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    build(arguments.server_project, arguments.output)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,9 +1,11 @@
 from configparser import ConfigParser
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 
 
-DEFAULT_CONFIG_PATH = Path(__file__).with_name("application.properties")
+DEFAULT_CONFIG_PATH = (Path(sys.executable) if getattr(sys, "frozen", False)
+                       else Path(__file__)).with_name("application.properties")
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,7 @@ class AppConfig:
     download_path: str = ""
     plugin_path: str = "~/.subspace/client-plugins"
     chat_room_retention_days: int = 30
+    server_jar_path: str = ""
 
     def __post_init__(self):
         if type(self.message_poll_interval_seconds) is not int or not 1 <= self.message_poll_interval_seconds <= 2147483:
@@ -29,7 +32,7 @@ class AppConfig:
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
-    parser = ConfigParser()
+    parser = ConfigParser(interpolation=None)
     if not parser.read(path):
         raise FileNotFoundError("Application properties file not found: {0}".format(path))
 
@@ -50,4 +53,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         download_path=parser.get("files", "download_path", fallback=""),
         plugin_path=parser.get("plugins", "path", fallback="~/.subspace/client-plugins"),
         chat_room_retention_days=parser.getint("maintenance", "chat_room_retention_days", fallback=30),
+        server_jar_path=parser.get("server", "jar_path", fallback=""),
     )

@@ -6,6 +6,9 @@ user_id = your_user_id
 user_name = Your User Name
 password = your_password
 
+[server]
+jar_path =
+
 [system_status]
 refresh_interval_seconds = 15
 
