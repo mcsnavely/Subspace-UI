@@ -114,6 +114,7 @@ def build_bundle(manifest_path, jar_path, client_path, output):
     output = versioned_output_path(requested_output, manifest["version"])
     if requested_output.exists() or output.exists():
         raise FileExistsError(f"Plugin bundle output already exists: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
     sources = sorted(Path(client_path).rglob("*"))
     archive = zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED)
     try:
