@@ -463,8 +463,9 @@ class TestMainControlBar(BaseServerTestWithUi):
         context.get_controller("main_controller").system_status_model.contents = {
             "connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2}
         main_window.resize(*size)
-        qt_api.QtWidgets.QApplication.processEvents()
-        assert (main_window.width(), main_window.height()) == size
+        qtbot.wait(30)
+        expected = qt_api.QtCore.QSize(*size).expandedTo(main_window.minimumSize())
+        assert main_window.size() == expected
         panels = (widget.main_panel, widget.notifications_panel, widget.client_panel, widget.admin_panel)
         rects = []
         for panel in panels:
@@ -486,7 +487,8 @@ class TestMainControlBar(BaseServerTestWithUi):
         qt_api.QtWidgets.QApplication.processEvents()
         welcome = browser.remote_systems_tab_group.widget(0).welcome
         assert welcome.layout().itemAt(0).widget() is welcome.welcome_view
-        assert welcome.welcome_view.remote_content_window.height() >= 120
+        assert welcome.welcome_view.remote_content_window.height() >= \
+            welcome.welcome_view.remote_content_window.minimumHeight()
         assert welcome.welcome_view.width() == welcome.width()
 
         old_sizes = widget.workspace_splitter.sizes()
@@ -516,18 +518,19 @@ class TestMainControlBar(BaseServerTestWithUi):
             tabs.setCurrentIndex(index)
             qt_api.QtWidgets.QApplication.processEvents()
             tab = tabs.currentWidget()
-            scroll = tab.findChild(QtWidgets.QScrollArea)
             action = getattr(tab, action_name)
             field = getattr(tab, field_name)
             assert action.isVisible() == action.isEnabled()
             action.setEnabled(True)
             qt_api.QtWidgets.QApplication.processEvents()
             assert action.isVisible()
-            scroll.ensureWidgetVisible(field)
-            qt_api.QtWidgets.QApplication.processEvents()
-            assert scroll.viewport().rect().intersects(
-                qt_api.QtCore.QRect(field.mapTo(scroll.viewport(), field.rect().topLeft()), field.size()))
-            assert scroll.horizontalScrollBar().maximum() == 0
+            qtbot.wait(20)
+            for control in (action, field):
+                rect = qt_api.QtCore.QRect(control.mapTo(tab, qt_api.QtCore.QPoint()), control.size())
+                assert tab.rect().contains(rect)
+            for scroll in tab.findChildren(QtWidgets.QScrollArea):
+                assert scroll.horizontalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
+                assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
 
     def test_system_status_displayed_after_connection(self, qtbot, server_good_logon, widget, main_window, context):
         assert not widget.system_status_panel.isVisible()

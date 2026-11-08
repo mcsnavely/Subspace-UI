@@ -1,4 +1,4 @@
-from PyQt5 import QtCore
+from PyQt5 import QtCore, QtGui
 from utils.byte_size import format_byte_size
 
 
@@ -27,6 +27,10 @@ class FileEntriesModel(QtCore.QAbstractTableModel):
         entry = self.entries[index.row()]
         if role == QtCore.Qt.UserRole:
             return entry.get("id")
+        if role == QtCore.Qt.ForegroundRole and not entry.get("exists", True):
+            return QtGui.QBrush(QtGui.QColor("#808080"))
+        if role == QtCore.Qt.ToolTipRole and not entry.get("exists", True):
+            return "Missing from the server filesystem. Use Compact to remove its catalog metadata."
         if index.column() == 2 and role == QtCore.Qt.ToolTipRole and entry["size"] is not None:
             return f"{entry['size']} bytes; edit in bytes."
         if role in (QtCore.Qt.DisplayRole, QtCore.Qt.EditRole):
@@ -52,10 +56,18 @@ class FileEntriesModel(QtCore.QAbstractTableModel):
             return False
         # Copy only an edited row so the saved/received snapshot remains immutable.
         entry = dict(self.entries[index.row()])
+        if self.FIELDS[index.column()] == "path" and entry.get("path") != str(value):
+            entry["exists"] = True
         entry[self.FIELDS[index.column()]] = str(value)
         self.entries[index.row()] = entry
-        self.dataChanged.emit(index, index, [QtCore.Qt.DisplayRole, QtCore.Qt.EditRole])
+        self.dataChanged.emit(index, index, [
+            QtCore.Qt.DisplayRole, QtCore.Qt.EditRole,
+            QtCore.Qt.ForegroundRole, QtCore.Qt.ToolTipRole])
         return True
+
+    @property
+    def missing_count(self):
+        return sum(not entry.get("exists", True) for entry in self.entries)
 
     def replace_entries(self, entries):
         self.beginResetModel()

@@ -1,8 +1,19 @@
+import json
+
 from PyQt5 import QtWidgets
 import pytest
 
 from installer import wizard as module
 from installer.wizard import InstallerWizard
+
+
+def launcher_installation(directory):
+    directory.mkdir(exist_ok=True)
+    (directory / "installation.json").write_text(json.dumps({
+        "java": "/usr/bin/java",
+        "port": 1776,
+        "spring": {"server.port": 1776, "spring.datasource.url": f"jdbc:sqlite:{directory / 'db.sqlite'}"},
+    }))
 
 
 def populate(wizard, options):
@@ -161,6 +172,8 @@ def test_folder_chooser_preserves_entry_on_cancel(qtbot, payload, monkeypatch):
 
 @pytest.mark.parametrize("failure", [True, False])
 def test_server_launcher_handles_start_and_client_failures(qtbot, tmp_path, monkeypatch, failure):
+    launcher_installation(tmp_path)
+
     def server(directory, progress):
         progress(0, "Starting")
         if failure:
@@ -176,7 +189,7 @@ def test_server_launcher_handles_start_and_client_failures(qtbot, tmp_path, monk
     qtbot.addWidget(launcher)
     launcher.show()
     launcher.start()
-    qtbot.waitUntil(lambda: not launcher.worker.isRunning())
+    qtbot.waitUntil(lambda: launcher.worker is None or not launcher.worker.isRunning())
     qtbot.waitUntil(lambda: ("failed" if failure else "4567") in launcher.status.text())
     assert launcher.start_button.isEnabled() == failure
     launcher.client()
@@ -187,6 +200,7 @@ def test_server_launcher_handles_start_and_client_failures(qtbot, tmp_path, monk
 def test_server_launcher_cannot_close_during_startup(qtbot, tmp_path, monkeypatch):
     import threading
 
+    launcher_installation(tmp_path)
     release = threading.Event()
 
     def server(directory, progress):

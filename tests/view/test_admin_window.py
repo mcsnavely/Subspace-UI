@@ -137,6 +137,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         tabs.resize(580, 760)
         tabs.show()
         qtbot.waitExposed(tabs)
+        qtbot.wait(20)
         assigned = tab.assigned_roles_list
         initial_height = assigned.height()
         assert initial_height > 120
@@ -187,9 +188,10 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert all(field.verticalScrollBar().maximum() > 0 for field in fields)
         assert tab.system_name_edit.height() == tab.owner_name_edit.height() == 36
         scroll = tab.findChild(QtWidgets.QScrollArea)
-        assert scroll.verticalScrollBar().maximum() == 0
+        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
         tabs.resize(700, 400)
-        qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
+        qtbot.waitUntil(lambda: all(field.height() < height for field, height in zip(fields, small_heights)))
+        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
         assert all(field.toPlainText().endswith("Line 11") for field in fields)
 
     def test_roles_plugin_list_uses_spare_space_without_stretching_form_controls(self, qtbot):
@@ -208,13 +210,13 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: plugins.verticalScrollBar().maximum() == 0)
         assert tab.role_name_text.height() == 36
         assert tab.minutes_per_connection_text.height() == 36
-        scroll = tab.findChild(QtWidgets.QScrollArea)
-        assert scroll.verticalScrollBar().maximum() == 0
+        assert tab.findChild(QtWidgets.QScrollArea) is None
         plugins.clear()
         qApp.processEvents()
         assert plugins.height() > initial_height
         tabs.resize(700, 450)
-        qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
+        qtbot.waitUntil(lambda: plugins.height() < initial_height)
+        assert plugins.height() >= plugins.minimumHeight()
 
     def test_user_password_hash_wraps_without_changing_submitted_value(self, qtbot):
         controller = Mock()
@@ -250,8 +252,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert label.isReadOnly()
         assert label.height() < 70
         assert label.horizontalScrollBar().maximum() == 0
-        scroll = tab.findChild(QtWidgets.QScrollArea)
-        assert scroll.horizontalScrollBar().maximum() == 0
+        assert tab.findChild(QtWidgets.QScrollArea) is None
         narrow_rows = label.document().firstBlock().layout().lineCount()
         tabs.resize(850, 820)
         qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() < narrow_rows)

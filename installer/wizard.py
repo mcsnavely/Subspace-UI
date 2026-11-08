@@ -5,6 +5,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 
 from installer.core import InstallOptions, install
 from installer.launch import start_client, start_server
+from installer.runtime_ui import ServerLauncher as QtServerLauncher
 
 
 logger = logging.getLogger(__name__)
@@ -282,53 +283,6 @@ class InstallerWizard(QtWidgets.QWizard):
             super().closeEvent(event)
 
 
-class ServerLauncher(QtWidgets.QDialog):
+class ServerLauncher(QtServerLauncher):
     def __init__(self, directory):
-        super().__init__()
-        self.directory = Path(directory)
-        self.worker = None
-        self.setWindowTitle("SubSpace Server Launcher")
-        layout = QtWidgets.QVBoxLayout(self)
-        self.status = description(
-            "Start the installed server. Java must be available. The server continues running "
-            "after this window closes; no system service is installed.")
-        self.start_button = QtWidgets.QPushButton("Start server")
-        self.start_button.clicked.connect(self.start)
-        self.client_button = QtWidgets.QPushButton("Open client")
-        self.client_button.clicked.connect(self.client)
-        layout.addWidget(self.status)
-        layout.addWidget(self.start_button)
-        layout.addWidget(self.client_button)
-        self.resize(540, 220)
-
-    def start(self):
-        self.start_button.setEnabled(False)
-        self.worker = OperationWorker(
-            lambda progress: start_server(self.directory, progress), self)
-        self.worker.progress.connect(lambda value, text: self.status.setText(text))
-        self.worker.succeeded.connect(
-            lambda process: self.status.setText(f"Server is ready (PID {process.pid}). "
-                                                f"Log: {self.directory / 'server.log'}"))
-        self.worker.failed.connect(self.failed)
-        self.worker.start()
-
-    def failed(self, error):
-        self.status.setText(f"Server launch failed: {error}")
-        self.start_button.setEnabled(True)
-
-    def client(self):
-        try:
-            start_client(self.directory)
-        except OSError as error:
-            logger.exception("Client launch failed.")
-            self.status.setText(f"Client launch failed: {error}")
-
-    def reject(self):
-        if self.worker is None or not self.worker.isRunning():
-            super().reject()
-
-    def closeEvent(self, event):
-        if self.worker is not None and self.worker.isRunning():
-            event.ignore()
-        else:
-            super().closeEvent(event)
+        super().__init__(directory, OperationWorker, start_server, start_client)

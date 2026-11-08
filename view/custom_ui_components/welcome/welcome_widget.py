@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QTextEdit
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from utils.welcome_placeholders import image_bytes
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 INLINE_IMAGE = re.compile(
@@ -68,19 +69,26 @@ class WelcomeWidget(QtWidgets.QWidget):
         self.__welcome_controller = welcome_controller
         self.render_worker = None
         self.pending_assets = None
+        self.__saved_scroll_position = 0
 
         # content should be sent as HTML vv
         self.remote_content_window = QTextEdit(self)
         self.remote_content_window.setReadOnly(True)
-        self.remote_content_window.setMinimumSize(200, 120)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.remote_content_window)
+        compact_layout(self)
 
         session = SessionFactory.instance().get_session(session_id)
         welcome_controller.register_session(session)
+        session.remote_system_connected.connect(self.reset_scroll_position)
         session.welcome_asset_model.welcome_asset_model_changed.connect(self.welcome_assets_changed)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self.wait_for_render)
+
+    @pyqtSlot()
+    def reset_scroll_position(self):
+        self.__saved_scroll_position = 0
+        self.remote_content_window.verticalScrollBar().setValue(0)
 
     @pyqtSlot()
     def welcome_assets_changed(self):
@@ -108,11 +116,14 @@ class WelcomeWidget(QtWidgets.QWidget):
         if self.pending_assets is not None:
             return
         content, images = prepared
+        scroll_bar = self.remote_content_window.verticalScrollBar()
+        self.__saved_scroll_position = scroll_bar.value()
         document = QtGui.QTextDocument(self.remote_content_window)
         for url, image in images.items():
             document.addResource(QtGui.QTextDocument.ImageResource, QtCore.QUrl(url), image)
         self.remote_content_window.setDocument(document)
         self.remote_content_window.setText(content)
+        QtCore.QTimer.singleShot(0, lambda: scroll_bar.setValue(self.__saved_scroll_position))
 
     def render_failed(self, error):
         message = "Unable to render welcome content: " + error

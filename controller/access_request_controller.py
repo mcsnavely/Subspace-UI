@@ -1,4 +1,3 @@
-import base64
 import json
 
 from controller.services.access_request_service import AccessRequestService
@@ -6,7 +5,7 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.network_service import NetworkService
 from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
-from utils.utilities import decode_and_parse
+from utils.utilities import decode_and_parse, decode_error_text
 
 """
 A new controller with a new model must be created PER new remote system UI (i.e. tab).  Only the new UI components 
@@ -72,7 +71,7 @@ class AccessRequestController:
             session.registration_form_model.is_accepted = True
         else:
             print("error response code")
-            session.registration_form_model.error_message = base64.b64decode(resp["payload"])
+            session.registration_form_model.error_message = decode_error_text(resp["payload"])
             session.registration_form_model.is_accepted = False
 
     def request_access(self, session_id: str) -> None:

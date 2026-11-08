@@ -45,6 +45,7 @@ def test_room_messages_are_stored_on_the_requesting_session(monkeypatch):
     listeners[ChatController.ACTIONS.index("GET_ROOM_MESSAGES_WITH_READ_POSITION")](response)
 
     assert session.chat_model.messages_for_room("1") == payload["messages"]
+    assert session.chat_model.last_read_message_id_for_room("1") == 7
     assert session.chat_model.messages_for_room("another server room") == []
 
 
@@ -71,6 +72,37 @@ def test_missing_room_lists_clear_the_session_model(monkeypatch):
     listeners[ChatController.ACTIONS.index("GET_CREATED_ROOMS")](response)
 
     assert session.chat_model.created_rooms == []
+
+
+def test_administrator_room_list_is_requested_and_stored(monkeypatch):
+    session = Mock()
+    session.id = "server-session"
+    session.user_id = "42"
+    session.chat_model = ChatModel()
+    session.chat_model.is_administrator = True
+    listeners = {}
+    session.network.add_message_listener.side_effect = lambda matcher, callback: listeners.setdefault(
+        len(listeners), callback)
+    service = Mock()
+    controller = ChatController(service)
+    session_factory = Mock()
+    session_factory.get_session.return_value = session
+    monkeypatch.setattr("controller.chat_controller.SessionFactory.instance", lambda: session_factory)
+
+    controller.register_session(session)
+    controller.refresh_rooms(session.id)
+    request = next(call for call in service.send_action.call_args_list
+                   if call.args[2] == "GET_ALL_ROOMS")
+    assert request.args[3] == {"fromUserId": 42}
+    room = {"id": 9, "roomName": "Everywhere", "createdByUserId": 7, "ownerName": "Owner"}
+    response = json.dumps({
+        "requestId": request.args[1], "responseCode": "OK",
+        "payload": base64.b64encode(json.dumps([room]).encode()).decode(),
+    })
+
+    listeners[ChatController.ACTIONS.index("GET_ALL_ROOMS")](response)
+
+    assert session.chat_model.administrator_rooms == [room]
 
 
 def test_room_members_are_stored_on_the_requesting_session(monkeypatch):
@@ -123,6 +155,10 @@ def test_all_existing_room_actions_send_ids_not_names(monkeypatch):
     assert service.send_action.call_args.args[3] == {"roomId": 17, "fromUserId": 42, "inviteeUserIds": [51]}
     controller.get_messages(session.id, "17", 1234)
     assert service.send_action.call_args.args[3] == {"roomId": 17, "fromUserId": 42, "sinceEpochMs": 1234}
+    controller.kick_room_member(session.id, "17", 51)
+    assert service.send_action.call_args.args[2] == "KICK_ROOM_MEMBER"
+    assert service.send_action.call_args.args[3] == {
+        "roomId": 17, "fromUserId": 42, "targetUserId": 51}
     controller.start_room(session.id, "testing")
     assert service.send_action.call_args.args[3] == {
         "roomKey": "testing", "fromUserId": 42, "inviteeUserIds": []}

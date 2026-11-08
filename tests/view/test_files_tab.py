@@ -4,7 +4,7 @@ from time import perf_counter
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from controller.admin_controller import AdminController
 from controller.data_transfer_objects.user_role_model import RoleBuilder
@@ -382,6 +382,53 @@ def test_individual_entry_buttons_use_crud_api(files, monkeypatch):
     assert not tab.new_entry_button.isEnabled()
     assert not tab.delete_configuration_button.isEnabled()
     assert tab.import_button.isEnabled()
+
+
+def test_missing_entries_are_gray_and_compact_reloads_only_when_needed(files, monkeypatch):
+    tab, controller, network = files
+    assert not tab.compact_button.isEnabled()
+    tab.reload()
+    catalog = saved({"root": "/root", "excludeRegex": "", "entries": [
+        {"path": "missing.txt", "type": "file", "size": 3, "description": "", "exists": False},
+        {"path": "present.txt", "type": "file", "size": 4, "description": "", "exists": True}]})
+    network.respond(catalog)
+
+    missing_color = tab.entries_model.index(0, 0).data(QtCore.Qt.ForegroundRole).color()
+    present_color = tab.entries_model.index(1, 0).data(QtCore.Qt.ForegroundRole)
+    assert missing_color == QtGui.QColor("#808080")
+    assert present_color is None
+    assert "Missing from the server filesystem" in tab.entries_model.index(0, 0).data(QtCore.Qt.ToolTipRole)
+    assert tab.compact_button.isEnabled()
+    tab.entries_model.setData(tab.entries_model.index(0, 0), "renamed.txt")
+    assert not tab.compact_button.isEnabled()
+    tab.reload_button.click()
+    network.respond(catalog)
+    assert tab.compact_button.isEnabled()
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    tab.compact_button.click()
+    assert network.messages[-1]["targetAction"] == "COMPACT_FILE_ENTRIES"
+    assert network.messages[-1]["payload"] == ""
+    network.respond(1)
+    assert "Compacted 1 missing entries" in tab.status_label.text()
+    assert network.messages[-1]["targetAction"] == "GET_FILE_CONFIGURATION"
+    network.respond(saved({"root": "/root", "excludeRegex": "", "entries": [
+        {"path": "present.txt", "type": "file", "size": 4, "description": "", "exists": True}]}))
+    assert not tab.compact_button.isEnabled()
+
+
+def test_compaction_failure_is_reported_and_keeps_missing_entries(files, monkeypatch):
+    tab, controller, network = files
+    tab.reload()
+    network.respond(saved({"root": "/root", "excludeRegex": "", "entries": [
+        {"path": "missing.txt", "type": "file", "size": 3, "description": "", "exists": False}]}))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+
+    tab.compact_button.click()
+    network.respond("Unable to inspect server filesystem", code="BAD_REQUEST")
+
+    assert tab.status_label.text().startswith("Compaction failed:")
+    assert tab.compact_button.isEnabled()
 
 
 def test_individual_save_warns_before_discarding_other_changes(files, monkeypatch):

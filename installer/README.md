@@ -7,9 +7,125 @@ architecture where it was built. Java is **not bundled**: Java 19 or newer must
 be installed and available on `PATH`. No administrator/root privileges or
 background service are required. Choose a writable folder.
 
+## Quick start after installation
+
+These examples assume you selected `$HOME/SubSpace` during installation.
+Substitute your chosen installation folder if different. The bundled client
+does not require a separate Python or Qt installation.
+
+1. Open Terminal and launch the server control window:
+
+   ```sh
+   cd "$HOME/SubSpace"
+   ./SubSpace-client --server
+   ```
+
+2. Use the Qt launcher’s **Overview** tab to start, stop or restart the server,
+   create the database schema, or load seed data. Opening the launcher alone
+   does not start the server.
+3. Use **Settings**, **Users** and **Roles** for editable server forms, and
+   **Logs** to inspect the full log or its latest 500 lines. The launcher
+   temporarily stops and restarts its managed server for database and account
+   changes when it is running.
+   Click **Open client** to start the UI. Alternatively, run this in another
+   Terminal window:
+
+   ```sh
+   cd "$HOME/SubSpace"
+   ./SubSpace-client
+   ```
+
+The client uses the administrator account and connection settings saved during
+installation. Start the server before using the client. If the server is already
+running, open only the client; do not start a second server on the same port.
+Closing the UI or server launcher does **not** stop the server. No automatic
+startup service is installed; stop a launcher-managed server from the
+**Overview** tab. If the launcher cannot be used, verify the PID before stopping
+it as described in [Launch and troubleshooting commands](#launch-and-troubleshooting-commands).
+
+## macOS installation and quarantine
+
+Use the installer matching your Mac: `SubSpace-Installer-darwin-arm64` for
+Apple Silicon or `SubSpace-Installer-darwin-x86_64` for Intel. Java 19 or newer
+must be installed before completing the installation:
+
+```sh
+java -version
+```
+
+Copy the installer from the NAS, download location or other transfer source to
+a **local folder** on the Mac, such as `$HOME/Downloads`. The installer is not a
+notarized `.app` bundle. macOS may quarantine a transferred executable and
+prevent it from opening.
+
+### Remove quarantine from a trusted installer
+
+Only do this for an installer you built yourself or obtained from a trusted
+source. Removing quarantine bypasses that file's quarantine-based launch
+restriction; it does not establish that the file is safe.
+
+In Terminal, inspect the local copy first. These examples assume an Apple
+Silicon installer in Downloads; substitute the actual folder and filename:
+
+```sh
+cd "$HOME/Downloads"
+shasum -a 256 "./SubSpace-Installer-darwin-arm64"
+codesign --verify --verbose=2 "./SubSpace-Installer-darwin-arm64"
+xattr -l "./SubSpace-Installer-darwin-arm64"
+```
+
+Compare the SHA-256 checksum with the original file on the build machine or a
+trusted checksum supplied with that exact release. A valid code signature alone
+does not identify a trusted publisher. If the checksum differs or signature
+verification fails, obtain a fresh copy before proceeding.
+
+If the attributes include `com.apple.quarantine`, remove **only that attribute
+from this specific installer**:
+
+```sh
+xattr -d com.apple.quarantine "./SubSpace-Installer-darwin-arm64"
+```
+
+If the attribute is absent, skip this command. Do not recursively clear
+attributes, use `sudo`, or disable Gatekeeper system-wide.
+
+Verify the bundle, then open the wizard:
+
+```sh
+./SubSpace-Installer-darwin-arm64 --verify-bundle
+./SubSpace-Installer-darwin-arm64
+```
+
+If Terminal reports `Permission denied`, restore the local copy's executable
+permission with `chmod u+x "./SubSpace-Installer-darwin-arm64"` and retry.
+Choose a new or empty writable installation folder and follow the wizard.
+After installation, use the [quick-start commands](#quick-start-after-installation)
+to run the server and client.
+
+### If macOS still kills the installer
+
+`Killed` does not by itself prove quarantine is the cause. From the local
+installer folder, capture its exit status:
+
+```sh
+./SubSpace-Installer-darwin-arm64 --help
+printf 'Exit status: %s\n' "$?"
+```
+
+If startup is still blocked after checking the checksum, signature and
+quarantine attribute, inspect macOS **Console** for crash or security reports
+at the time of the launch. Report those details along with the macOS version,
+processor architecture and exit status. Do not keep removing security
+protections to work around an unexplained termination.
+
 ## Build and package automatically
 
-From the UI repository, with Python 3.11 or newer and a compatible Java/JDK:
+From the UI repository, with Python 3.11 or newer and a Java/JDK supported by
+the server project's Gradle wrapper. The current SubSpace-Server wrapper is
+Gradle 9.0.0; use JDK 21 or 23 to build it. The installed application still
+requires Java 19 or newer at runtime. Newer Java releases are not automatically
+compatible with the wrapper: Java 27, for example, fails with
+`Unsupported class file major version 71`.
 
 ```sh
 python -m pip install -r requirements-installer.txt
@@ -19,9 +135,12 @@ python -m installer.build --server-project /path/to/SubSpace-Server --output dis
 The tool runs Gradle's `bootJar`, asks Gradle for that task's exact artifact
 (rather than picking a stale JAR), freezes the client with PyInstaller, and
 embeds it with the server and allowlisted source in a second frozen executable.
-The resulting file is named `SubSpace-Installer-darwin-arm64`, for example,
-or `SubSpace-Installer-linux-x86_64`. Build separately on each target platform
-and architecture; PyInstaller is not a cross-compiler. On Linux, build on the
+The `dist` directory contains the native executable (for example
+`SubSpace-Installer-darwin-arm64`) and a versioned release ZIP such as
+`SubSpace-0.35.2-SNAPSHOT-darwin-arm64.zip`. The ZIP includes the executable,
+this README as `README.md`, and the server version in `VERSION.txt`, so the
+installation guide travels with the release artifact. Build separately on each
+target platform and architecture; PyInstaller is not a cross-compiler. On Linux, build on the
 oldest supported distribution to avoid requiring newer glibc on target machines.
 Linux still needs a working graphical desktop and Qt's system/XCB libraries.
 On macOS these are unsigned command-line-launched executables, not notarized
@@ -37,15 +156,28 @@ The builder refuses to replace an existing installer artifact. Choose a new
 output directory or explicitly remove the old artifact before rebuilding.
 Installer output is ignored by Git.
 
+If an existing virtual environment refers to a Python version that has since
+been removed, start a new Terminal session and create a fresh environment in a
+different directory. Do not install packages into the system Python or reuse
+the stale environment:
+
+```sh
+python3 -m venv .venv-installer-fresh
+source .venv-installer-fresh/bin/activate
+python -m pip install -r requirements-installer.txt
+```
+
 ### Command examples: macOS
 
 Run these commands in Terminal. Adjust the repository paths to your checkout:
 
 ```sh
 cd "$HOME/PycharmProjects/SubSpace-UI-Quick-and-Dirty"
-python3 -m venv .venv-installer
-source .venv-installer/bin/activate
+python3 -m venv .venv-installer-fresh
+source .venv-installer-fresh/bin/activate
 python -m pip install -r requirements-installer.txt
+export JAVA_HOME=$(/usr/libexec/java_home -v 23)
+export PATH="$JAVA_HOME/bin:$PATH"
 java -version
 python -m installer.build \
   --server-project "$HOME/IdeaProjects/SubSpace-Server" \
@@ -70,6 +202,8 @@ cd "$HOME/projects/SubSpace-UI-Quick-and-Dirty"
 python3 -m venv .venv-installer
 source .venv-installer/bin/activate
 python -m pip install -r requirements-installer.txt
+export JAVA_HOME=/path/to/jdk-21
+export PATH="$JAVA_HOME/bin:$PATH"
 java -version
 python -m installer.build \
   --server-project "$HOME/projects/SubSpace-Server" \
@@ -79,7 +213,8 @@ python -m installer.build \
 ```
 
 The example assumes x86_64. Use the generated filename for another architecture.
-Both platform examples require Java 19+ already installed. To rebuild without
+For the current Gradle 9.0.0 wrapper, set `JAVA_HOME` to JDK 21 or 23; the
+installed application itself requires Java 19 or newer. To rebuild without
 overwriting a previous artifact, use a new output directory:
 
 ```sh
@@ -131,6 +266,8 @@ chosen-folder/
   SubSpace-client
   application.properties
   installation.json
+  server.properties        created when server settings are saved
+  server.pid               present while a launcher-managed server runs
   ui/                       Python UI source and sample configuration
   downloads/
   client-plugins/
@@ -139,13 +276,20 @@ chosen-folder/
   server.log                created when the server is launched
 ```
 
+`client-plugins/`, `server-plugins/`, and `server-plugin-data/` are persistent
+application data, separate from the replaceable client executable and `server.jar`.
+When updating either executable in place, preserve these directories and the
+installation configuration files. Installed plugins are discovered again at
+startup; they do not need to be installed again.
+
 Run `./SubSpace-client --server` to open the Qt server launcher, or
 `./SubSpace-client` to open the client. The client reads properties beside its
 executable regardless of working directory. The server launcher uses the saved
 Java path and `installation.json` to set the absolute colocated SQLite path,
-port and plugin folders. It refuses to start if the port is already in use.
-Changing ports later requires updating both the client properties and server
-installation settings.
+port and plugin folders. Editable server options are stored separately in
+`server.properties`, leaving the client’s `application.properties` unchanged.
+The launcher refuses to start if the port is already in use. Changing ports
+later also requires updating the client connection settings.
 
 With an updated server build, IDE and local-tool launches default to the server
 project's `build/libs` runtime, not their current working directory. To use an
@@ -186,8 +330,9 @@ Inspect the most recent server log entries:
 tail -n 100 "$HOME/SubSpace/server.log"
 ```
 
-To stop the server, first verify the PID shown by the launcher. The following
-example uses a placeholder PID; replace `12345` with your server's actual PID:
+Use the launcher’s **Stop server** action to stop the server. If you need to
+stop it from a terminal, first verify the PID shown by the launcher. Replace
+`12345` with the server's actual PID:
 
 ```sh
 ps -p 12345 -o pid=,command=
@@ -241,6 +386,13 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/live/test_installer.py \
   --live --live-server-project /path/to/SubSpace-Server -q
 ```
 
+Exercise the Qt launcher against an isolated real server:
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m pytest tests/live/test_server_launcher.py \
+  --live --live-server-project /path/to/SubSpace-Server -q
+```
+
 Tests cover sole-admin bootstrapping and hashing, configuration/password
 round trips, owner-only permissions, existing-file refusal, staging cleanup,
 SQL/checksum/Java errors, unsafe source entries, review and progress flows,
@@ -249,3 +401,9 @@ artifact selection. The live test uses a disposable database, logs in with the
 chosen credentials and exercises a super-admin-only action. It never starts
 or cleans your production database. Linux binaries must be built and validated
 on Linux; macOS validation does not certify Linux compatibility.
+# User names
+
+User names must be unique, ignoring capitalization and leading/trailing spaces.
+The launcher and server reject duplicate creation or renaming. Access requests
+show an existing-name error on the form, retain entered values, and allow a
+corrected name to be submitted. Server approval rechecks the name.

@@ -2,6 +2,7 @@ from PyQt5 import QtWidgets, QtCore
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QTableWidgetItem
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 from view.dialog.add_plugin_dialog import AddPluginDialog
 from view.custom_ui_components.admin.plugin_installer import PluginInstaller
@@ -54,6 +55,7 @@ class PluginsTab(QtWidgets.QWidget):
         plugins_table_widget.horizontalHeader().setStretchLastSection(True)
 
         tab_widget.addTab(self, "Plug-ins")
+        compact_layout(self)
 
         self.__controller.plugins_model.plugin_model_changed.connect(self.plugins_change)
         self.__controller.get_plugins()

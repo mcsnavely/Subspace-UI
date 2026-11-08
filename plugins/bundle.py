@@ -71,6 +71,16 @@ def archive_source(bundle):
     return io.BytesIO(bundle) if isinstance(bundle, bytes) else bundle
 
 
+def versioned_output_path(output, version):
+    output = Path(output)
+    safe_version = re.sub(r"[^A-Za-z0-9._+-]+", "_", version).strip("._+-")
+    if not safe_version:
+        raise ValueError("Plugin version cannot be used in a distribution filename.")
+    suffix = "-" + safe_version
+    stem = output.stem if output.stem.endswith(suffix) else output.stem + suffix
+    return output.with_name(stem + output.suffix)
+
+
 def read_bundle(path):
     size = len(path) if isinstance(path, bytes) else Path(path).stat().st_size
     if size > MAX_BUNDLE_BYTES:
@@ -100,7 +110,10 @@ def read_bundle(path):
 
 def build_bundle(manifest_path, jar_path, client_path, output):
     manifest = validate_manifest(json.loads(Path(manifest_path).read_text(encoding="utf-8")))
-    output = Path(output)
+    requested_output = Path(output)
+    output = versioned_output_path(requested_output, manifest["version"])
+    if requested_output.exists() or output.exists():
+        raise FileExistsError(f"Plugin bundle output already exists: {output}")
     sources = sorted(Path(client_path).rglob("*"))
     archive = zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED)
     try:

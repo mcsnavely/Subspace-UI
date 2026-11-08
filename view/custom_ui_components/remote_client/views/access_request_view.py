@@ -1,6 +1,6 @@
 from PyQt5.QtCore import QRegExp, pyqtSlot, Qt
 from PyQt5.QtGui import QRegExpValidator
-from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout
+from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout, QLabel
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
@@ -28,6 +28,10 @@ class AccessRequestView(BaseView):
         self.form_layout = QFormLayout()
         self.form_layout.setFormAlignment(Qt.AlignCenter)
         window_layout.addLayout(self.form_layout)
+        self.error_label = QLabel(self)
+        self.error_label.setWordWrap(True)
+        self.error_label.setTextFormat(Qt.PlainText)
+        window_layout.addWidget(self.error_label)
         self.setLayout(window_layout)
 
         button_layout = ButtonFlowLayout()
@@ -84,6 +88,7 @@ class AccessRequestView(BaseView):
                     layout.removeItem(item)
 
     def reset(self):
+        self.error_label.clear()
         for qle in self.form_fields:
             if isinstance(qle, QLineEdit):
                 qle.setText("")
@@ -91,6 +96,7 @@ class AccessRequestView(BaseView):
                 qle.setPlainText("")
 
     def submit_form(self):
+        self.error_label.clear()
         form_name_values = []
         i = 0
 
@@ -113,6 +119,7 @@ class AccessRequestView(BaseView):
             self.setVisible(False)
         else:
             error_message = str(session.registration_form_model.error_message)
+            self.error_label.setText(error_message)
             i = 0
 
             for field_data in self.__form_data["fields"]:

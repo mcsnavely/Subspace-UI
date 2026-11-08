@@ -66,6 +66,18 @@ def test_files_ui_crud_reimport_reconnect_and_server_restart(live_cluster):
     assert not (root / "manual.txt").exists()
     deleted = assert_saved(cluster, admin.command("files_delete_entry", path="manual.txt"))
     assert "manual.txt" not in [entry["path"] for entry in deleted["entries"]]
+    missing_path = root / "directory" / 'quoted "name".txt'
+    missing_path.unlink()
+    displayed = admin.command("files_reload")
+    assert 'directory/quoted "name".txt' in displayed["missing_entries"]
+    compacted = admin.command("files_compact")
+    assert "directory/quoted \"name\".txt" not in [
+        entry["path"] for entry in compacted["configuration"]["entries"]]
+    assert compacted["missing_entries"] == []
+    compacted_catalog = database_catalog(cluster)
+    assert 'directory/quoted "name".txt' not in [
+        entry["path"] for entry in compacted_catalog["entries"]]
+    assert (root / "directory").is_dir()
 
     config = {**cluster.users[1], "host": "127.0.0.1", "port": cluster.server.port,
               "use_encryption": cluster.server.encrypted, "color_scheme": "light",
@@ -81,7 +93,6 @@ def test_files_ui_crud_reimport_reconnect_and_server_restart(live_cluster):
     failure = admin.command("files_import", root=str(root / "missing"))
     assert "Import failed" in failure["status"]
     assert database_catalog(cluster)["root"] == str(root)
-    (root / "directory" / 'quoted "name".txt').unlink()
     (root / "new.txt").write_bytes(b"new")
     previous = database_catalog(cluster)
     preview = admin.command("files_import", root=str(root), exclude_regex=r"\.tmp$")

@@ -81,6 +81,7 @@ class LiveServer:
     def start(self, timeout=60):
         environment = os.environ.copy()
         environment["SPRING_APPLICATION_JSON"] = json.dumps({
+            "subspace.home": str(self.directory),
             "spring.datasource.url": f"jdbc:sqlite:{self.directory / 'subspace_db.sqlite'}",
             "server.port": self.port,
             "useEncryption": self.encrypted,

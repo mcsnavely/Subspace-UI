@@ -9,6 +9,7 @@ from view.dialog.add_topic_dialog import AddTopicDialog
 from view.dialog.edit_topic_dialog import EditTopicDialog
 from view.dialog.new_message_dialog import NewMessageDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class MessagingView(BaseView):
@@ -125,7 +126,6 @@ class MessagingView(BaseView):
         self.thread_messages_splitter.addWidget(self.threads_panel)
         self.thread_messages_splitter.addWidget(self.messages_panel)
         for listing in (self.topics_list, self.threads_tree, self.messages_list):
-            listing.setMinimumSize(100, 40)
             listing.setTextElideMode(Qt.ElideRight)
         self.topics_list.setUniformItemSizes(True)
         self.messages_list.setUniformItemSizes(True)
@@ -169,7 +169,6 @@ class MessagingView(BaseView):
         self.message_private.clicked.connect(
             lambda: self.message_private.setChecked(self._is_private(self._selected_message())))
         self.message_content = message_content
-        message_content.setMinimumHeight(96)
         message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -215,6 +214,7 @@ class MessagingView(BaseView):
         self.content_splitter.setSizes([180, 280])
         self.content_splitter.setStretchFactor(0, 1)
         self.content_splitter.setStretchFactor(1, 2)
+        compact_layout(self)
 
     @pyqtSlot()
     def toggle_navigation(self):

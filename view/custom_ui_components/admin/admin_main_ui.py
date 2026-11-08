@@ -10,23 +10,7 @@ from view.custom_ui_components.admin.tabs.system_properties_tab_widget import Sy
 from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
 from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
-
-
-class AdminTabWidget(QtWidgets.QTabWidget):
-    """Let the active page, rather than hidden pages, constrain window height."""
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.currentChanged.connect(self.updateGeometry)
-
-    def minimumSizeHint(self):
-        size = super().minimumSizeHint()
-        page = self.currentWidget()
-        if page is not None:
-            tallest_page = max(self.widget(index).minimumSizeHint().height()
-                               for index in range(self.count()))
-            size.setHeight(size.height() - tallest_page + page.minimumSizeHint().height())
-        return size
+from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget as AdminTabWidget
 
 
 class UiAdminWindow(QWidget):

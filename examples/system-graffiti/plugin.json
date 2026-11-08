@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "key": "subspace.system-graffiti",
+  "name": "System Graffiti",
+  "version": "1.0.0",
+  "description": "A shared ANSI brick wall of user-submitted sites, names, IP addresses, ports, and descriptions.",
+  "server": {
+    "provider": "example.systemgraffiti.GraffitiProvider",
+    "component": "SystemGraffitiComponent",
+    "apiVersion": 1
+  },
+  "ui": {
+    "component": "graffiti:GraffitiWidget",
+    "apiVersion": 1,
+    "controls": ["ansi-terminal"]
+  },
+  "actions": {
+    "ADD": "postMessages",
+    "LIST_ALL": "viewMessages",
+    "SEARCH": "viewMessages"
+  }
+}

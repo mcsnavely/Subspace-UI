@@ -89,16 +89,20 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
     restarted_directory.mkdir()
     with ExitStack() as cleanup:
         clients = new_clients(cluster, request, restarted_directory, cleanup)
+        assert (cluster.directory / "plugins/example.echo/plugin.jar").is_file()
+        assert (cluster.directory / "client-1/plugin-modules/example.echo/client/echo.py").is_file()
+        assert (cluster.directory / "client-2/plugin-modules/example.echo/client/echo.py").is_file()
         for client in clients[:2]:
             loaded = client.command("plugins_list")
             assert len(loaded["descriptors"]) == 1
+            assert loaded["selection_index"] == 0
             assert loaded["descriptors"][0]["active"]
             echoed = client.command("plugins_echo", text="Hello from the contained plugin")
             assert echoed == {"text": "Hello from the contained plugin", "contained": True}
         private_database = cluster.directory / "plugins-data/example.echo/test-private.sqlite"
         private_database.parent.mkdir(parents=True, exist_ok=True)
         private_database.write_bytes(b"plugin-owned database fixture")
-        missing = clients[2].command("plugins_list")
+        missing = clients[2].command("plugins_list", select_first=True)
         assert "unavailable" in missing["status"]
         removed = clients[0].command("plugins_uninstall", key="example.echo")
         assert removed["restartRequired"]
@@ -129,6 +133,21 @@ def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, liv
         attempted = client.command("plugins_request", method="BEGIN_INSTALL", payload={
             "key": "denied.install", "totalSize": 1, "sha256": "0" * 64})
         assert "not authorized" in attempted["error"].lower()
+        cleanup = client.command("plugins_request", method="DISCARD_PLUGIN_UPLOADS",
+                                 payload={"key": "recovery.install"})
+        assert "not authorized" in cleanup["error"].lower()
+    payload = {"key": "recovery.install", "totalSize": 1, "sha256": "0" * 64}
+    pending = admin.command("plugins_request", method="BEGIN_INSTALL", payload=payload)
+    assert not pending["error"]
+    blocked = admin.command("plugins_request", method="BEGIN_INSTALL", payload=payload)
+    assert "upload is already in progress" in blocked["error"]
+    discarded = admin.command("plugins_request", method="DISCARD_PLUGIN_UPLOADS",
+                              payload={"key": payload["key"]})
+    assert discarded["result"] == {"discarded": 1}
+    retried = admin.command("plugins_request", method="BEGIN_INSTALL", payload=payload)
+    assert not retried["error"]
+    admin.command("plugins_request", method="CANCEL_INSTALL",
+                  payload={"transferId": retried["result"]["transferId"]})
     peer.command("plugins_client_install", path=str(echo_bundle))
     with sqlite3.connect(cluster.directory / "subspace_db.sqlite") as connection:
         role_id, value = connection.execute("SELECT id,value FROM Property WHERE name='plugin-user-1'").fetchone()

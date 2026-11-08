@@ -3,6 +3,7 @@ from uuid import uuid4
 from PyQt5 import QtCore, QtGui, QtWidgets
 from utils.color_scheme import status_color
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class RoleAuthorizationTab(QtWidgets.QWidget):
@@ -32,11 +33,6 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         self.table_widget = QtWidgets.QTableWidget(0, 3, self)
         self.table_widget.setObjectName("role_authorization_table")
         self.table_widget.setHorizontalHeaderLabels(["Component", "Action", "Role Fieldname"])
-        self.table_widget.setMinimumHeight(
-            self.table_widget.horizontalHeader().sizeHint().height()
-            + 5 * self.table_widget.verticalHeader().defaultSectionSize()
-            + 2 * self.table_widget.frameWidth()
-            + self.table_widget.horizontalScrollBar().sizeHint().height())
         self.table_widget.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         self.table_widget.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table_widget.itemChanged.connect(self.cell_modified)
@@ -62,6 +58,7 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         tab_widget.currentChanged.connect(
             lambda index: self.refresh() if tab_widget.widget(index) is self else None)
         self.update_controls()
+        compact_layout(self)
 
     def row_mapping(self, row):
         original = self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)

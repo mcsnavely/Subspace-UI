@@ -8,6 +8,7 @@ from model.file_entries_model import FileEntriesModel
 from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
 from view.custom_ui_components.admin.file_upload_review import FileUploadReview
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class FilesTab(QtWidgets.QWidget):
@@ -61,14 +62,17 @@ class FilesTab(QtWidgets.QWidget):
         self.delete_entry_button.clicked.connect(self.delete_entry)
         self.delete_configuration_button = QtWidgets.QPushButton("Delete Configuration", self)
         self.delete_configuration_button.clicked.connect(self.delete_configuration)
+        self.compact_button = QtWidgets.QPushButton("Compact", self)
+        self.compact_button.clicked.connect(self.compact)
         for button in (self.new_entry_button, self.save_entry_button,
-                       self.delete_entry_button, self.delete_configuration_button):
+                       self.delete_entry_button, self.delete_configuration_button, self.compact_button):
             entry_buttons.addWidget(button)
         layout.addLayout(entry_buttons)
 
         self.entries_model = FileEntriesModel(self)
         self.table = QtWidgets.QTableView(self)
         self.table.setModel(self.entries_model)
+        self.entries_model.dataChanged.connect(self.update_entry_buttons)
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.table.selectionModel().selectionChanged.connect(self.update_entry_buttons)
@@ -86,7 +90,9 @@ class FilesTab(QtWidgets.QWidget):
         self.controller.file_configuration_received.connect(self.configuration_received)
         self.controller.file_configuration_save_completed.connect(self.save_completed)
         self.controller.file_directory_scan_completed.connect(self.import_completed)
+        self.controller.file_compaction_completed.connect(self.compaction_completed)
         self.reload()
+        compact_layout(self)
 
     def set_busy(self, busy):
         self.busy = busy
@@ -108,6 +114,8 @@ class FilesTab(QtWidgets.QWidget):
         self.delete_entry_button.setEnabled(selected and (self.import_preview or persisted))
         self.delete_entry_button.setText(
             "Remove Selected Entry" if self.import_preview else "Delete Selected Entry")
+        self.compact_button.setEnabled(
+            enabled and not self.import_preview and self.entries_model.missing_count > 0)
 
     def reload(self):
         if self.import_preview and self.loaded:
@@ -130,7 +138,11 @@ class FilesTab(QtWidgets.QWidget):
             self.saved_configuration = configuration
             self.import_preview = False
             self.populate(configuration)
-            self.status_label.setText("Loaded {} entries.".format(self.entries_model.rowCount()))
+            missing = self.entries_model.missing_count
+            status = "Loaded {} entries.".format(self.entries_model.rowCount())
+            if missing:
+                status += " {} missing from the server filesystem.".format(missing)
+            self.status_label.setText(status)
         else:
             self.status_label.setText("Could not load file configuration: " + error)
         self.set_busy(False)
@@ -155,6 +167,7 @@ class FilesTab(QtWidgets.QWidget):
         entries = []
         for source in self.entries_model.entries:
             entry = dict(source)
+            entry.pop("exists", None)
             if entry["type"] == "file":
                 entry["size"] = int(entry["size"])
             entries.append(entry)
@@ -169,6 +182,9 @@ class FilesTab(QtWidgets.QWidget):
             self.status_label.setText("Cannot save: " + str(error))
             return False
         baseline = deepcopy(self.saved_configuration)
+        if baseline is not None:
+            for entry in baseline["entries"]:
+                entry.pop("exists", None)
         if selected_row is not None and baseline is not None:
             baseline["entries"][selected_row] = current["entries"][selected_row]
         if current == baseline:
@@ -238,6 +254,33 @@ class FilesTab(QtWidgets.QWidget):
             return
         self.begin_entry_request()
         self.controller.delete_file_configuration()
+
+    def compact(self):
+        if not self.compact_button.isEnabled() or not self.confirm_entry_reload():
+            return
+        missing = self.entries_model.missing_count
+        answer = QtWidgets.QMessageBox.question(
+            self, "Compact file catalog",
+            "Remove all {} missing file and directory entries and their catalog data from the database?\n"
+            "Files on disk are not deleted. Unsaved changes will be discarded.".format(missing),
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer != QtWidgets.QMessageBox.Yes:
+            return
+        self.begin_entry_request()
+        self.status_label.setText("Compacting missing file and directory entries...")
+        self.controller.compact_file_entries()
+
+    def compaction_completed(self, success, error, removed_count):
+        if not success:
+            self.request_timer.stop()
+            self.status_label.setText("Compaction failed: " + error)
+            self.set_busy(False)
+            return
+        self.status_label.setText(
+            "Compacted {} missing entries. Reloading file configuration...".format(removed_count))
+        self.loaded = False
+        self.request_timer.start()
+        self.controller.get_file_configuration()
 
     def import_catalog(self):
         if not self.root_input.text().strip():

@@ -13,6 +13,7 @@ class ChatController(QObject):
     action_completed = pyqtSignal(str, str, str, str, str)
     push_mode_changed = pyqtSignal(str, bool)
     message_pushed = pyqtSignal(str, object)
+    room_kicked = pyqtSignal(str, str)
 
     ACTIONS = (
         "START_ROOM",
@@ -23,6 +24,7 @@ class ChatController(QObject):
         "DELETE_ROOM",
         "GET_CREATED_ROOMS",
         "GET_JOINED_ROOMS",
+        "GET_ALL_ROOMS",
         "GET_ROOM_MESSAGES_WITH_READ_POSITION",
         "SEND_MESSAGE",
         "GET_MESSAGES",
@@ -30,6 +32,7 @@ class ChatController(QObject):
         "GET_CHAT_CAPABILITIES",
         "GET_MESSAGES_AFTER_ID",
         "MARK_ROOM_READ",
+        "KICK_ROOM_MEMBER",
     )
 
     def __init__(self, chat_service):
@@ -40,6 +43,8 @@ class ChatController(QObject):
         self.__capability_timers = {}
         self.__capabilities_requested = set()
         self.__history_cursors = {}
+        self.__read_position_loaded = set()
+        self.__read_position_pending = set()
         self.message_pushed.connect(self.__apply_push, Qt.QueuedConnection)
         self.push_mode_changed.connect(self.__stop_capability_timer, Qt.QueuedConnection)
 
@@ -59,6 +64,10 @@ class ChatController(QObject):
             MessageMatcherBuilder(False).having("originator", "ChatComponent")
             .having("targetAction", "CHAT_MESSAGE").having("processingKey", "no_reply").build(),
             lambda response: self.__received_push(session.id, response))
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False).having("originator", "ChatComponent")
+            .having("targetAction", "CHAT_ROOM_KICKED").having("processingKey", "no_reply").build(),
+            lambda response: self.__received_room_kicked(session.id, response))
 
     def __check_capabilities(self, session):
         if session.id in self.__capabilities_requested:
@@ -96,6 +105,20 @@ class ChatController(QObject):
         if session is not None:
             session.chat_model.append_messages_for_room(str(message["roomId"]), [message])
 
+    def __received_room_kicked(self, session_id, response):
+        response = response.decode("utf-8") if isinstance(response, bytes) else response
+        payload = decode_and_parse(json.loads(response).get("payload", ""))
+        room_id = payload.get("roomId") if isinstance(payload, dict) else None
+        if not isinstance(room_id, int) or isinstance(room_id, bool) or room_id <= 0:
+            raise ValueError("Invalid pushed chat room removal")
+        room_key = str(room_id)
+        session = SessionFactory.instance().get_session(session_id)
+        if session is not None:
+            session.chat_model.joined_rooms = [
+                room for room in session.chat_model.joined_rooms
+                if str(room.get("id")) != room_key]
+        self.room_kicked.emit(session_id, room_key)
+
     def refresh_rooms(self, session_id: str) -> None:
         session = SessionFactory.instance().get_session(session_id)
         if session is None:
@@ -103,7 +126,17 @@ class ChatController(QObject):
         user_id = self.__user_id(session)
         self.__send(session_id, "GET_CREATED_ROOMS", {"fromUserId": user_id})
         self.__send(session_id, "GET_JOINED_ROOMS", {"fromUserId": user_id})
+        if session.chat_model.is_administrator:
+            self.get_all_rooms(session_id)
         self.__check_capabilities(session)
+
+    def get_all_rooms(self, session_id: str) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot retrieve all chat rooms for an inactive session")
+        if not session.chat_model.is_administrator:
+            return
+        self.__send(session_id, "GET_ALL_ROOMS", {"fromUserId": self.__user_id(session)})
 
     def start_room(self, session_id: str, room_key: str) -> None:
         self.__send(session_id, "START_ROOM", {
@@ -120,6 +153,13 @@ class ChatController(QObject):
 
     def leave_room(self, session_id: str, room_key: str) -> None:
         self.__send_room_action(session_id, "LEAVE_ROOM", room_key)
+
+    def kick_room_member(self, session_id: str, room_key: str, target_user_id: int) -> None:
+        self.__send(session_id, "KICK_ROOM_MEMBER", {
+            **self.__room_identity(room_key),
+            "fromUserId": self.__user_id_for(session_id),
+            "targetUserId": int(target_user_id),
+        })
 
     def delete_room(self, session_id: str, room_key: str) -> None:
         self.__send_room_action(session_id, "DELETE_ROOM", room_key)
@@ -144,13 +184,20 @@ class ChatController(QObject):
         session = SessionFactory.instance().get_session(session_id)
         if session is None:
             raise RuntimeError("Cannot retrieve chat for an inactive session")
-        if session.chat_model.push_enabled is True:
-            # Only fetched snapshots advance the cursor; out-of-order pushes must not hide gaps.
+        key = (session_id, room_key)
+        if session.chat_model.push_enabled and key in self.__read_position_loaded:
             self.__send(session_id, "GET_MESSAGES_AFTER_ID", {
                 **self.__room_identity(room_key), "fromUserId": self.__user_id(session),
-                "afterMessageId": self.__history_cursors.get((session_id, room_key), 0)})
+                "afterMessageId": self.__history_cursors.get(key, 0)})
         else:
-            self.__send_room_action(session_id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", room_key)
+            if key in self.__read_position_pending:
+                return
+            self.__read_position_pending.add(key)
+            try:
+                self.__send_room_action(session_id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", room_key)
+            except (OSError, RuntimeError, ValueError):
+                self.__read_position_pending.discard(key)
+                raise
 
     def mark_room_read(self, session_id, room_key, message_id):
         self.__send(session_id, "MARK_ROOM_READ", {
@@ -192,6 +239,8 @@ class ChatController(QObject):
             return
 
         session_id, requested_action, room_key = request
+        if action == "GET_ROOM_MESSAGES_WITH_READ_POSITION":
+            self.__read_position_pending.discard((session_id, room_key))
         session = SessionFactory.instance().get_session(session_id)
         if session is None:
             return
@@ -205,6 +254,9 @@ class ChatController(QObject):
                 payload.get(key) is True
                 for key in ("messagePush", "messageIdCursor", "explicitReadPosition"))
             session.chat_model.push_enabled = enabled
+            session.chat_model.is_administrator = (
+                response_code == "OK" and isinstance(payload, dict)
+                and payload.get("isAdministrator") is True)
             if not enabled:
                 print("Server does not support chat push or access was denied; using polling.")
             self.push_mode_changed.emit(session_id, enabled)
@@ -213,9 +265,21 @@ class ChatController(QObject):
                 session.chat_model.created_rooms = payload or []
             elif action == "GET_JOINED_ROOMS":
                 session.chat_model.joined_rooms = payload or []
+            elif action == "GET_ALL_ROOMS":
+                session.chat_model.administrator_rooms = payload or []
             elif action == "GET_ROOM_MESSAGES_WITH_READ_POSITION":
                 messages = payload.get("messages", []) if isinstance(payload, dict) else []
-                session.chat_model.set_messages_for_room(room_key, messages)
+                last_read_message_id = payload.get("lastReadMessageId", 0) if isinstance(payload, dict) else 0
+                if not isinstance(last_read_message_id, int) or isinstance(last_read_message_id, bool) or \
+                        last_read_message_id < 0:
+                    raise ValueError("Invalid chat read position")
+                session.chat_model.set_last_read_message_id_for_room(room_key, last_read_message_id)
+                session.chat_model.append_messages_for_room(room_key, messages)
+                key = (session_id, room_key)
+                self.__read_position_loaded.add(key)
+                self.__history_cursors[key] = max(
+                    self.__history_cursors.get(key, 0),
+                    max((int(message["id"]) for message in messages), default=0))
             elif action == "GET_MESSAGES":
                 session.chat_model.append_messages_for_room(room_key, payload or [])
             elif action == "GET_MESSAGES_AFTER_ID":
@@ -243,6 +307,8 @@ class ChatController(QObject):
                 session.chat_model.created_rooms = []
             else:
                 session.chat_model.joined_rooms = []
+        elif response_code in {"NOT_FOUND", "NOT_AUTHORIZED"} and action == "GET_ALL_ROOMS":
+            session.chat_model.administrator_rooms = []
         elif response_code == "NOT_FOUND" and action == "GET_ROOM_MESSAGES_WITH_READ_POSITION":
             session.chat_model.set_messages_for_room(room_key, [])
         elif response_code in {"NOT_FOUND", "NOT_AUTHORIZED"} and action == "GET_ROOM_MEMBERS":

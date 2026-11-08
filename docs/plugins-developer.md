@@ -17,6 +17,10 @@ client/echo.py
 client/assets/...
 ```
 
+The bundle builder adds the manifest version to the requested output filename.
+For example, `--output dist/example-echo.zip` with version `1.2.0` produces
+`dist/example-echo-1.2.0.zip`. The same version remains recorded in `plugin.json`.
+
 No arbitrary installer scripts are run, no Python modules are downloaded from a
 server descriptor, and no dependencies are automatically fetched. Package your
 Python modules/resources in `client/`; use relative imports for sibling modules.
@@ -100,6 +104,8 @@ class EchoWidget(QtWidgets.QWidget):
 ```
 
 See the complete [Echo UI example](../examples/plugins/echo/client/echo.py).
+The [System Graffiti plugin](../examples/system-graffiti/README.md) demonstrates
+shared SQLite data, add/list/search actions, and a centered colored ANSI brick wall.
 The [Zork I example](../examples/zork1/README.md) demonstrates a real,
 bundled ANSI terminal, an embedded Java game runtime, and server-persisted user games.
 Save the context as `self.context`. `context.request(action, payload)` is

@@ -18,6 +18,7 @@ class PluginsView(BaseView):
         self.descriptors = []
         layout = QtWidgets.QVBoxLayout(self)
         self.selection = QtWidgets.QComboBox(self)
+        self.selection.addItem("Select a plugin...", None)
         self.selection.currentIndexChanged.connect(self.select_plugin)
         layout.addWidget(self.selection)
         self.status = QtWidgets.QLabel(self)
@@ -61,7 +62,21 @@ class PluginsView(BaseView):
                 QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
             return
         self.tasks.submit(lambda: self.runtime.install_client(path),
-                          self.client_installed, self.failed)
+                          self.client_installed,
+                          lambda message: self.client_install_failed(message, path, manifest["key"]))
+
+    def client_install_failed(self, message, path, key):
+        self.failed(message)
+        if not any(detail in message for detail in (
+                "Client plugin is already installed", "Client plugin destination already exists")):
+            return
+        answer = QtWidgets.QMessageBox.warning(
+            self, "Replace local client plugin?",
+            f"{message}\n\nDelete {key} and its local data, then retry the installation?",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer == QtWidgets.QMessageBox.Yes:
+            self.tasks.submit(lambda: self.runtime.install_client(path, replace_client=True),
+                              self.client_installed, self.failed)
 
     def uninstall_client(self):
         if self.runtime is None or self.tasks.workers:
@@ -127,14 +142,16 @@ class PluginsView(BaseView):
                 self.contexts.pop(key, None)
         self.selection.blockSignals(True)
         self.selection.clear()
+        self.selection.addItem("Select a plugin...", None)
         for descriptor in descriptors:
             self.selection.addItem(descriptor.get("name", descriptor["key"]), descriptor)
         self.selection.blockSignals(False)
-        if descriptors:
-            self.select_plugin(0)
-        else:
-            self.stack.setCurrentWidget(self.placeholder)
+        self.selection.setCurrentIndex(0)
+        self.stack.setCurrentWidget(self.placeholder)
+        if not descriptors:
             self.status.setText("No server plugins are available to your roles.")
+        else:
+            self.status.clear()
 
     @QtCore.pyqtSlot(str)
     def failed(self, message):
@@ -146,6 +163,7 @@ class PluginsView(BaseView):
     def select_plugin(self, index):
         descriptor = self.selection.itemData(index)
         if descriptor is None:
+            self.stack.setCurrentWidget(self.placeholder)
             return
         try:
             widget_class = self.runtime.registry.resolve(descriptor)

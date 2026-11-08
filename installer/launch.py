@@ -1,6 +1,9 @@
 import json
 import logging
+import os
 from pathlib import Path
+import re
+import signal
 import socket
 import subprocess
 import time
@@ -11,18 +14,107 @@ from installer.core import child_environment
 logger = logging.getLogger(__name__)
 
 
+def _read_server_properties(directory, spring):
+    path = directory / "server.properties"
+    values = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    defaults = {
+        "logging.level.root": "info",
+        "tosser.maxAgeMillis": "20000",
+        "tosser.cleanupIntervalMillis": "5000",
+        "server.port": 1776,
+        "useEncryption": True,
+    }
+    return {key: values.get(key, str(spring.get(key, default)).lower()
+                             if isinstance(spring.get(key, default), bool)
+                             else str(spring.get(key, default)))
+            for key, default in defaults.items()}
+
+
+def server_environment(directory, installation):
+    spring = dict(installation["spring"])
+    spring.update(_read_server_properties(directory, spring))
+    spring.setdefault("plugins.directory", str(directory / "plugins"))
+    spring.setdefault("plugins.data-directory", str(directory / "plugins-data"))
+    environment = child_environment()
+    environment["SUBSPACE_HOME"] = str(directory)
+    environment["SPRING_APPLICATION_JSON"] = json.dumps(spring)
+    return environment
+
+
+def _server_pid_path(directory):
+    return directory / "server.pid"
+
+
+def _command_is_server(directory, pid):
+    result = subprocess.run(["ps", "-p", str(pid), "-o", "args="],
+                            capture_output=True, text=True, timeout=5, check=False)
+    if result.returncode:
+        return False
+    jar = str((directory / "server.jar").resolve())
+    return re.search(r"(?:^|\s)-jar\s+" + re.escape(jar) + r"(?:\s|$)",
+                     result.stdout.strip()) is not None
+
+
+def server_status(directory):
+    directory = Path(directory).expanduser().resolve()
+    settings = json.loads((directory / "installation.json").read_text(encoding="utf-8"))
+    spring = settings["spring"]
+    port = int(_read_server_properties(directory, spring)["server.port"])
+    pid_path = _server_pid_path(directory)
+    if pid_path.exists():
+        try:
+            pid = int(pid_path.read_text(encoding="utf-8").strip())
+        except ValueError:
+            pid = 0
+        if pid > 0 and _command_is_server(directory, pid):
+            return "running", pid, True
+        pid_path.unlink(missing_ok=True)
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+            return "running", None, False
+    except (ConnectionRefusedError, TimeoutError, OSError):
+        return "stopped", None, False
+
+
+def stop_server(directory, timeout=8):
+    directory = Path(directory).expanduser().resolve()
+    status, pid, managed = server_status(directory)
+    if status != "running":
+        raise RuntimeError("The installed server is not running.")
+    if not managed:
+        raise RuntimeError("The server is running but was not started by this launcher.")
+    pid_path = _server_pid_path(directory)
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _command_is_server(directory, pid):
+            pid_path.unlink(missing_ok=True)
+            logger.info("Stopped installed server process %s.", pid)
+            return
+        time.sleep(0.1)
+    if _command_is_server(directory, pid):
+        os.kill(pid, signal.SIGKILL)
+    pid_path.unlink(missing_ok=True)
+    logger.info("Stopped installed server process %s.", pid)
+
+
 def start_server(directory, progress, timeout=60):
     directory = Path(directory).expanduser().resolve()
     settings = json.loads((directory / "installation.json").read_text(encoding="utf-8"))
-    port = settings["port"]
+    port = int(_read_server_properties(directory, settings["spring"])["server.port"])
     with socket.socket() as probe:
         try:
             probe.bind(("127.0.0.1", port))
         except OSError as error:
             raise RuntimeError(f"Port {port} is already in use; the installed server was not started.") from error
     environment = child_environment()
-    environment["SUBSPACE_HOME"] = str(directory)
-    environment["SPRING_APPLICATION_JSON"] = json.dumps(settings["spring"])
+    environment.update(server_environment(directory, settings))
     logger.info("Starting the installed SubSpace server.")
     with (directory / "server.log").open("a", encoding="utf-8") as log:
         (directory / "server.log").chmod(0o600)
@@ -38,6 +130,11 @@ def start_server(directory, progress, timeout=60):
                 raise RuntimeError(f"Server exited with code {process.returncode}; see server.log.")
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                    pid_path = _server_pid_path(directory)
+                    temporary = pid_path.with_suffix(".pid.tmp")
+                    temporary.write_text(str(process.pid), encoding="utf-8")
+                    temporary.chmod(0o600)
+                    temporary.replace(pid_path)
                     logger.info("Installed server is listening on port %s.", port)
                     progress(100, "Server ready")
                     return process

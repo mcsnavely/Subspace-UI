@@ -60,14 +60,14 @@ def load(admin, mappings=None):
     return tab, network
 
 
-def test_admin_tables_have_matching_five_row_minimum_heights(admin, qtbot):
+def test_admin_tables_have_matching_compact_minimum_heights(admin, qtbot):
     window, authorization, _ = admin
     properties = window.tab_widget.widget(2)
     tables = (authorization.table_widget, properties.table_widget)
     assert tables[0].minimumHeight() == tables[1].minimumHeight()
     for table in tables:
         expected = (table.horizontalHeader().sizeHint().height()
-                    + 5 * table.verticalHeader().defaultSectionSize()
+                    + table.fontMetrics().height() + 4
                     + 2 * table.frameWidth()
                     + table.horizontalScrollBar().sizeHint().height())
         assert table.minimumHeight() == expected
@@ -80,7 +80,7 @@ def test_admin_tables_have_matching_five_row_minimum_heights(admin, qtbot):
         window.resize(700, 1)
         QtWidgets.QApplication.processEvents()
         assert table.minimumHeight() <= table.height() <= table.minimumHeight() + 2
-        assert table.viewport().height() >= sum(table.rowHeight(row) for row in range(5))
+        assert table.viewport().height() >= table.fontMetrics().height()
         assert table.verticalScrollBar().maximum() > 0
 
 
@@ -96,6 +96,7 @@ def test_tables_shrink_to_minimum_with_all_active_tab_controls_visible(admin, qt
     window.resize(700, 900)
     window.show()
     qtbot.waitExposed(window)
+    qtbot.wait(20)
     tall_height = table.height()
     window.resize(700, 500)
     qtbot.waitUntil(lambda: window.height() == 500)
@@ -107,6 +108,7 @@ def test_tables_shrink_to_minimum_with_all_active_tab_controls_visible(admin, qt
         if control.isVisible():
             rect = QtCore.QRect(control.mapTo(page, QtCore.QPoint()), control.size())
             assert page.rect().contains(rect)
+    qtbot.wait(20)
     compact_minimum = window.minimumHeight()
     window.tab_widget.setCurrentIndex(6)
     qtbot.waitUntil(lambda: window.minimumHeight() > compact_minimum)

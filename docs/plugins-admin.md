@@ -64,6 +64,20 @@ path = ~/.subspace/client-plugins
 
 Each key has its own descriptor, `client/` modules/resources, and `data/`
 directory. Local data is separated by server address/port.
+The bundled installer points this setting at `client-plugins/` beside the
+installation configuration. Its server folders are also colocated with the
+database:
+
+```text
+client-plugins/       installed PyQt modules and client plugin data
+server-plugins/       installed server plugin JARs
+server-plugin-data/   private server plugin state
+```
+
+These are persistent application-data folders, separate from the replaceable
+client executable and server JAR. Updating either executable in place must
+preserve these folders and the installation configuration files. Plugins are
+rediscovered on startup and do not need to be installed again.
 The server uses its configured plugin JAR directory and separate private-data
 directory:
 
@@ -109,6 +123,11 @@ version supports it.
 - **No plugins available:** verify server installation/activation and role grants.
 - **Upload timeout/error:** changes are not silently treated as successful.
   Inspect the server registry before retrying after uncertain confirmation.
+- **Upload already in progress:** the administrator installer can discard that
+  user's unfinished temporary upload and retry. This does not delete an installed
+  plugin or its private data.
+- **Client module already installed:** confirm replacement to delete its local
+  plugin files and data, then retry. This does not remove the server plugin.
 - **Already installed:** use the deliberate uninstall/restart update workflow.
 - **Plugin data:** only private plugin-owned storage is purged. Third-party code
   is trusted and can access other OS locations; review developer instructions.

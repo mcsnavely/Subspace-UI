@@ -6,6 +6,11 @@ public directories where users can auto connect once they are on-line.
 
 ## Run Application
 
+User names in **Admin > Users** must be unique, ignoring capitalization and
+surrounding spaces in first/last names. Duplicate saves are rejected. The
+access-request form displays an existing-name error without clearing entries;
+correct the name and submit again. Approval rechecks the name on the server.
+
 For a self-contained fresh server/client installation, see the
 [Python/Qt installer and automatic packaging guide](installer/README.md).
 
@@ -15,14 +20,17 @@ In **Admin > System**, check **Remove Image** beneath the System Banner or Owner
 then **Submit** to save a null image value (requires server 0.33.1+). Uncheck before
 submitting to cancel removal; the preview is retained until the server confirms it.
 Unchecked previews still accept replacement images by drag and drop.
-Admin role lists expand into available window space. System Description and
-System Info stay compact at approximately one-third of a normal text editor's
-height, with scrolling for longer values. Role Authorization and Properties
-tables share a five-row minimum height, including headers and scrollbar space,
-and shrink down to that minimum to keep other tab controls visible. Only the
-active admin tab constrains the window's minimum height; taller hidden tabs do
-not prevent shrinking. Compact fields and action buttons retain their
-natural sizes; scrollbars remain available for content that does not fit.
+Welcome and Messaging, and all seven admin pages, shrink their content
+viewports instead of scrolling the whole page. Text fields can shrink to one
+line, tables and lists to compact viewports, and image previews to small
+thumbnails. System Description and System Info retain their compact preferred
+height but can shrink further. Only the active tab constrains the window's
+minimum size. Action buttons retain readable natural sizes and wrap as needed;
+the window stops shrinking before controls are clipped. Scrolling inside text,
+tables, and lists remains available for overflowing content.
+Embedded Client and Admin dashboard panels also have no outer scroll area;
+their splitters and the dashboard window honor the active page's compact
+minimum so panel contents cannot be pushed outside the visible container.
 Submit snapshots the images, then encodes PNG data and sends the property update
 on a worker thread so large images or a slow connection do not block the UI.
 Submit remains unavailable until server confirmation; errors retain the images
@@ -30,6 +38,8 @@ for retry and missing confirmations are reported explicitly.
 Welcome decodes inline images on a worker thread and displays previews bounded to
 1600 x 1200 pixels, without changing the saved originals. Unchanged admin previews
 are reused after confirmation. Image data is not dumped into the Welcome log.
+The client Welcome view preserves its scroll position when content reloads and
+starts at the top after a new remote connection.
 Large image updates require server 0.33.2+ for complete TCP reads and an increased,
 bounded JSON string limit (64 MiB). No database migration is required.
 The UI accepts framed responses up to 128 MiB to allow for base64/encryption overhead.
@@ -250,6 +260,9 @@ after the admin reviews the preview.
 **New Entry**, **Save Selected Entry**, and **Delete Selected Entry** use individual
 entry CRUD messages. **Delete Configuration** removes the settings and entire
 catalog. These operations never create, modify, or delete filesystem content.
+Reload checks saved paths on the server and grays out entries that no longer exist.
+**Compact** is enabled only while missing entries are listed; it removes all their
+catalog database records after confirmation and never deletes filesystem content.
 For an already-saved catalog (not an imported preview), individual entry operations
 reload the catalog; unsaved changes elsewhere require confirmation before being
 discarded. **Submit / Save Changes** saves the whole catalog atomically; submitting
@@ -356,11 +369,20 @@ Or individually:
   pushed messages over the existing encrypted/plain TCP connection instead of
   three-second message polling. All joined rooms receive messages, even while another
   panel is displayed. Messages are deduplicated by ID; room entry/reconnect fetches
-  missed history, and read positions advance only while displaying that room.
+  missed history and restores each room's last-read message after reconnect. The read
+  cursor advances only to the last message visible in the chat view; fetching history
+  alone does not mark it read.
   Older servers, denied capability checks, and capability timeouts explicitly fall back
-  to polling. Room-member status still refreshes periodically.
+  to polling. The selected room's Members list refreshes every five seconds
+  while the chat panel is visible, in both push and polling modes, showing
+  membership changes and current online/offline status. It also refreshes
+  immediately when selecting a room or reopening the panel. Refresh failures
+  appear in the chat status area; subsequent refreshes retry automatically. Room
+  creators and system super-admins can remove joined members or pending invitees;
+  removal revokes any invite, and non-admins cannot remove administrators.
   Existing server databases require the server project's
-  `src/main/resources/script/migrate_chat_push_permissions.sql`; back up and migrate
+  `src/main/resources/script/migrate_chat_push_permissions.sql` and
+  `src/main/resources/script/migrate_chat_room_kicks.sql`; back up and migrate
   while the server is stopped, then restart both server and UI.
 * **New Notification** is available in both the dashboard Notifications panel and the Client Notifications tab.
   Search and check one or more registered recipients (online or offline), enter a subject and message, then

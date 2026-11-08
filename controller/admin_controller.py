@@ -27,6 +27,8 @@ class AdminController(QObject):
     file_configuration_received = pyqtSignal(bool, str, object)
     file_configuration_save_completed = pyqtSignal(bool, str)
     file_directory_scan_completed = pyqtSignal(bool, str, object)
+    file_compaction_completed = pyqtSignal(bool, str, int)
+    user_save_completed = pyqtSignal(bool, str)
 
     def __init__(self, prop_service: PropertiesService, files_service=None, plugin_runtime=None):
         super().__init__()
@@ -153,7 +155,6 @@ class AdminController(QObject):
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "update_user_1")
-            .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
             .build(),
             self.get_users_when_updated)
@@ -171,7 +172,6 @@ class AdminController(QObject):
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
             .having("requestId", "add_user_1")
-            .having("responseCode", "OK")
             .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_users_when_updated)
@@ -244,6 +244,8 @@ class AdminController(QObject):
                 self.file_configuration_received.emit(False, str(error), None)
             elif action == "SCAN_FILE_DIRECTORY":
                 self.file_directory_scan_completed.emit(False, str(error), None)
+            elif action == "COMPACT_FILE_ENTRIES":
+                self.file_compaction_completed.emit(False, str(error), 0)
             else:
                 self.file_configuration_save_completed.emit(False, str(error))
 
@@ -256,6 +258,8 @@ class AdminController(QObject):
             self.received_file_configuration(response)
         elif response["targetAction"] == "SCAN_FILE_DIRECTORY":
             self.received_file_directory_scan(response)
+        elif response["targetAction"] == "COMPACT_FILE_ENTRIES":
+            self.received_file_compaction(response)
         else:
             self.received_file_configuration_save(response)
 
@@ -290,6 +294,10 @@ class AdminController(QObject):
             if any(type(entry.get("id")) is not int or entry["id"] <= 0
                    for entry in configuration["entries"]):
                 raise ValueError("Invalid file entry id.")
+            for entry in configuration["entries"]:
+                entry.setdefault("exists", True)
+                if type(entry["exists"]) is not bool:
+                    raise ValueError("Invalid file entry existence status.")
         except (ValueError, TypeError, KeyError, UnicodeError, re.error) as error:
             self.file_configuration_received.emit(False, str(error), None)
             return
@@ -308,6 +316,9 @@ class AdminController(QObject):
     def delete_file_configuration(self):
         self.send_file_request("DELETE_FILE_CONFIGURATION")
 
+    def compact_file_entries(self):
+        self.send_file_request("COMPACT_FILE_ENTRIES")
+
     def create_file_entry(self, entry):
         self.send_file_request("CREATE_FILE_ENTRY", {"entry": entry})
 
@@ -316,6 +327,19 @@ class AdminController(QObject):
 
     def delete_file_entry(self, entry_id):
         self.send_file_request("DELETE_FILE_ENTRY", {"id": entry_id})
+
+    def received_file_compaction(self, response):
+        try:
+            if response.get("responseCode") != "OK":
+                raise ValueError(response.get("errorMessage") or decode(response.get("payload"))
+                                 or response.get("responseCode", "Compaction failed"))
+            removed_count = decode_and_parse(response["payload"])
+            if type(removed_count) is not int or removed_count < 0:
+                raise ValueError("Invalid file compaction result.")
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.file_compaction_completed.emit(False, str(error), 0)
+            return
+        self.file_compaction_completed.emit(True, "", removed_count)
 
     def received_file_configuration_save(self, response):
         success = response.get("responseCode") == "OK"
@@ -453,8 +477,13 @@ class AdminController(QObject):
         self.__prop_service.send_delete_plugin(name)
 
     def get_users_when_updated(self, resp):
-        print("GET users WHEN UPDATED controller")
-        self.get_users()
+        response = json.loads(resp)
+        success = response.get("responseCode") == "OK"
+        error = "" if success else (
+            response.get("errorMessage") or decode(response.get("payload")) or "Unable to save user.")
+        self.user_save_completed.emit(success, error)
+        if success:
+            self.get_users()
 
     def get_users(self):
         self.__prop_service.request_properties_by_group("users")

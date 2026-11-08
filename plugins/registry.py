@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import types
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -91,12 +92,14 @@ class PluginRegistry:
             raise ValueError("Server plugin is not active; restart the server.")
         return widget
 
-    def stage(self, bundle):
+    def stage(self, bundle, replace=False):
         manifest = read_bundle(bundle)
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / manifest["key"]
-        if destination.exists() or destination.is_symlink():
+        if (destination.exists() or destination.is_symlink()) and not replace:
             raise FileExistsError("Client plugin is already installed; uninstall and restart before replacing it.")
+        if destination.is_symlink():
+            raise ValueError("Refusing to replace a symbolic-link plugin directory.")
         staging = Path(tempfile.mkdtemp(prefix=".install-", dir=self.directory))
         try:
             with zipfile.ZipFile(archive_source(bundle)) as archive:
@@ -115,11 +118,23 @@ class PluginRegistry:
             shutil.rmtree(staging)
             raise
 
-    def publish(self, manifest, staging):
+    def publish(self, manifest, staging, replace=False):
         destination = self.directory / manifest["key"]
-        if destination.exists() or destination.is_symlink():
+        if destination.is_symlink():
+            raise ValueError("Refusing to replace a symbolic-link plugin directory.")
+        if destination.exists() and not replace:
             raise FileExistsError("Client plugin destination already exists.")
-        staging.rename(destination)
+        backup = self.directory / (".replace-" + uuid.uuid4().hex)
+        if destination.exists():
+            destination.rename(backup)
+        try:
+            staging.rename(destination)
+        except OSError:
+            if backup.exists():
+                backup.rename(destination)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
         self.pending_keys.add(manifest["key"])
 
     def uninstall(self, key):

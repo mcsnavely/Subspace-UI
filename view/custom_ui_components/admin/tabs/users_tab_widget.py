@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QListWidgetItem
 
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class UsersTab(QtWidgets.QWidget):
@@ -14,6 +15,7 @@ class UsersTab(QtWidgets.QWidget):
     def __init__(self, tab_widget, admin_controller):
         super().__init__()
         self.__controller = admin_controller
+        self.__controller.user_save_completed.connect(self.user_save_completed)
         self.roles = None
         self.users = None
         self.selected_user_id = None
@@ -169,11 +171,7 @@ class UsersTab(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(user_selection_box)
         layout.addWidget(horizontal_layout_widget)
-        scroll = QtWidgets.QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
-        scroll.setWidget(user_info_group)
-        layout.addWidget(scroll, 1)
+        layout.addWidget(user_info_group, 1)
         group_layout = QtWidgets.QVBoxLayout(user_info_group)
         group_layout.setContentsMargins(8, 8, 8, 8)
         group_layout.setSpacing(6)
@@ -200,10 +198,10 @@ class UsersTab(QtWidgets.QWidget):
         assigned_roles_list.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         assigned_roles_list.setDragDropMode(QtWidgets.QAbstractItemView.NoDragDrop)
         group_layout.addLayout(form)
-        first_name_text.setFixedHeight(36)
-        last_name_text.setFixedHeight(36)
+        first_name_text.setMaximumHeight(36)
+        last_name_text.setMaximumHeight(36)
         password_hash_label.setWordWrapMode(QtGui.QTextOption.WrapAnywhere)
-        password_hash_label.setFixedHeight(password_hash_label.fontMetrics().lineSpacing() * 2 + 10)
+        password_hash_label.setMaximumHeight(password_hash_label.fontMetrics().lineSpacing() * 2 + 10)
         password_hash_label.setMinimumWidth(0)
         password_hash_label.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         ip_address_value_label.setWordWrap(False)
@@ -214,19 +212,15 @@ class UsersTab(QtWidgets.QWidget):
             value_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         group_layout.addWidget(assigned_roles_label)
         group_layout.addWidget(assigned_roles_list, 1)
-        assigned_roles_list.setMinimumWidth(80)
         assigned_roles_list.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Expanding)
         assigned_roles_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         assigned_roles_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        row_height = assigned_roles_list.fontMetrics().height() + 4
-        assigned_roles_list.setMinimumHeight(
-            2 * row_height + 2 * assigned_roles_list.frameWidth()
-            + assigned_roles_list.horizontalScrollBar().sizeHint().height())
         totals = QtWidgets.QHBoxLayout()
         totals.addWidget(total_users_label)
         totals.addWidget(total_users_value_label)
         totals.addStretch()
         layout.addLayout(totals)
+        compact_layout(self)
 
         self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
         self.__controller.get_roles()
@@ -337,6 +331,10 @@ class UsersTab(QtWidgets.QWidget):
         dialog = UserEditDialog(self.roles, existing_names=existing_names, parent=self)
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
             self.__controller.add_user(dialog.to_user())
+
+    def user_save_completed(self, success, error):
+        if not success:
+            QtWidgets.QMessageBox.warning(self, "Unable to save user", error)
 
     def edit_user(self):
         selected_index = self.user_selection_box.currentIndex()

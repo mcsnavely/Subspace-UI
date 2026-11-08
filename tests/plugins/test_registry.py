@@ -30,6 +30,22 @@ def test_bundle_install_discovery_containment_and_delete(qtbot, tmp_path, plugin
         restarted.resolve(plugin_manifest)
 
 
+def test_replacing_client_plugin_removes_old_local_data_and_installs_new_bundle(
+        tmp_path, plugin_bundle):
+    runtime = PluginRuntime(tmp_path / "plugins")
+    runtime.install_client(plugin_bundle)
+    plugin_dir = runtime.registry.directory / "example.echo"
+    old_data = plugin_dir / "data" / "private.db"
+    old_data.parent.mkdir()
+    old_data.write_text("private")
+
+    runtime.install_client(plugin_bundle, replace_client=True)
+
+    assert (plugin_dir / "client" / "echo.py").is_file()
+    assert not old_data.exists()
+    assert runtime.registry.pending_keys == {"example.echo"}
+
+
 @pytest.mark.parametrize("mutation", [
     lambda value: value.update(key="../escape"),
     lambda value: value["ui"].update(apiVersion=2),
@@ -100,6 +116,7 @@ def test_build_bundle_with_shared_installer_format(tmp_path, plugin_manifest):
     client.mkdir()
     (client / "echo.py").write_text("class EchoWidget: pass")
     output = build_bundle(manifest, jar, client, tmp_path / "plugin.zip")
+    assert output.name == "plugin-1.0.0.zip"
     assert read_bundle(output) == plugin_manifest
 
 
@@ -122,7 +139,7 @@ def test_builder_removes_failed_new_output_but_never_overwrites_existing(tmp_pat
     output = tmp_path / "plugin.zip"
     with pytest.raises(FileNotFoundError):
         build_bundle(manifest, tmp_path / "missing.jar", tmp_path / "client", output)
-    assert not output.exists()
+    assert not (tmp_path / "plugin-1.0.0.zip").exists()
     output.write_bytes(b"original")
     with pytest.raises(FileExistsError):
         build_bundle(manifest, tmp_path / "missing.jar", tmp_path / "client", output)

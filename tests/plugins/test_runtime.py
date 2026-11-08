@@ -34,8 +34,8 @@ def test_chunked_install_stages_local_code_until_server_confirmation(qtbot, tmp_
     runtime.client = lambda network: client
     stage = runtime.registry.stage
 
-    def stage_then_change_source(bundle):
-        result = stage(bundle)
+    def stage_then_change_source(bundle, **kwargs):
+        result = stage(bundle, **kwargs)
         plugin_bundle.write_bytes(b"changed source file")
         return result
 

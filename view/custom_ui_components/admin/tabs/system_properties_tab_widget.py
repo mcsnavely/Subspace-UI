@@ -6,6 +6,7 @@ from controller.admin_controller import AdminController
 from controller.data_transfer_objects.system_properties import SystemProperties
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer, encode_image
 
 
@@ -124,11 +125,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         owner_name_edit.setObjectName("owner_name_edit")
 
         layout = QtWidgets.QVBoxLayout(self)
-        scroll = QtWidgets.QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
-        scroll.setWidget(group_box)
-        layout.addWidget(scroll, 1)
+        layout.addWidget(group_box, 1)
         form = QtWidgets.QFormLayout(group_box)
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         image_labels = []
@@ -154,12 +151,12 @@ class SystemPropertiesTab(QtWidgets.QWidget):
                              (image_labels[1], owner_avatar_view)):
             form.addRow(label, field)
         for field in (system_name_edit, owner_name_edit):
-            field.setFixedHeight(36)
+            field.setMaximumHeight(36)
         for field in (system_description_edit, system_info_edit):
-            field.setFixedHeight(field.sizeHint().height() // 3)
+            field.setMaximumHeight(field.sizeHint().height() // 3)
         version_text.setWordWrap(True)
-        system_banner_view.setMinimumSize(160, 100)
-        owner_avatar_view.setMinimumSize(100, 100)
+        system_banner_view.setMinimumSize(32, 32)
+        owner_avatar_view.setMinimumSize(32, 32)
         buttons = ButtonFlowLayout()
         buttons.addWidget(system_info_submit_button)
         buttons.addWidget(welcome_button)
@@ -176,6 +173,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
             lambda: self.save_completed(False, "No save confirmation received from the server"))
 
         tab_widget.addTab(self, "System")
+        compact_layout(self)
 
         self.__controller.system_props_model.system_properties_model_changed.connect(self.system_properties_change)
         self.__controller.get_system_properties()

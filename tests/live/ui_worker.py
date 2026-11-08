@@ -100,6 +100,7 @@ class UiDriver:
         self.addressed_requests = []
         self.message_alerts = 0
         self.message_errors = []
+        self.room_kick_events = []
         session = context.get_local_session()
         messaging = context.get_controller("messaging_controller")
         messaging.addressed_poll_completed.connect(
@@ -124,6 +125,8 @@ class UiDriver:
         service.send_action = record
         context.get_controller("chat_controller").action_completed.connect(
             lambda *arguments: self.completed.append(arguments))
+        context.get_controller("chat_controller").room_kicked.connect(
+            lambda session_id, room_id: self.room_kick_events.append((session_id, room_id)))
 
     def record_message_alert(self):
         if self.context.get_local_session().notification_model.temporary_alert is not None:
@@ -738,10 +741,18 @@ class UiDriver:
         elif action == "files_delete_configuration":
             self.core.QTimer.singleShot(0, self.confirm_files)
             tab.delete_configuration_button.click()
+        elif action == "files_compact":
+            self.core.QTimer.singleShot(0, self.confirm_files)
+            tab.compact_button.click()
         else:
             raise ValueError("Unknown Files test action: " + action)
         self.wait(lambda: not tab.busy and not tab.scanning, "Files operation and reload")
-        return {"status": tab.status_label.text(), "configuration": tab.configuration()}
+        return {
+            "status": tab.status_label.text(),
+            "configuration": tab.configuration(),
+            "missing_entries": [entry["path"] for entry in tab.entries_model.entries
+                                if not entry.get("exists", True)],
+        }
 
     def confirm_files(self):
         dialog = next(widget for widget in self.app.topLevelWidgets()
@@ -947,10 +958,10 @@ class UiDriver:
                 self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
                 self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
                 installer.choose_bundle(True)
+                self.wait(lambda: not installer.tasks.workers, "Plugin bundle installation")
             finally:
                 self.widgets.QFileDialog.getOpenFileName = choose
                 self.widgets.QMessageBox.warning = confirm
-            self.wait(lambda: not installer.tasks.workers, "Plugin bundle installation")
             assert installer.status.text().startswith("Installed"), installer.status.text()
             return {"status": installer.status.text()}
         if request["action"] == "plugins_request":
@@ -987,10 +998,48 @@ class UiDriver:
         view = remote.plugins
         self.wait(lambda: not view.tasks.workers, "Server plugin descriptors")
         if request["action"] == "plugins_list":
-            return {"descriptors": view.descriptors, "status": view.status.text()}
+            if request.get("select_first") and view.descriptors:
+                view.selection.setCurrentIndex(1)
+            return {"descriptors": view.descriptors, "status": view.status.text(),
+                    "selection_index": view.selection.currentIndex()}
+        if request["action"] == "plugins_graffiti":
+            self.window.resize(1600, 1000)
+            index = next((index for index in range(view.selection.count())
+                          if view.selection.itemData(index)
+                          and view.selection.itemData(index)["key"] == "subspace.system-graffiti"), None)
+            assert index is not None, view.status.text()
+            view.selection.setCurrentIndex(index)
+            self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained graffiti wall")
+            widget = view.stack.currentWidget()
+            self.wait(lambda: widget.loaded and not widget.busy, "Graffiti list")
+            operation = request.get("operation", "list")
+            if operation == "add":
+                self.click(widget.add_button)
+                editor = widget.editor
+                self.wait(editor.isVisible, "Add site edit screen")
+                for key, field in editor.fields.items():
+                    field.setText(request["entry"][key])
+                editor.port.setValue(request["entry"]["port"])
+                self.click(editor.save_button)
+                self.wait(lambda: not widget.busy, "Graffiti save")
+                assert not editor.isVisible(), editor.error.text()
+            elif operation == "search":
+                widget.search_input.setText(request["query"])
+                self.click(widget.search_button)
+                self.wait(lambda: not widget.busy, "Graffiti search")
+            else:
+                self.click(widget.list_button)
+                self.wait(lambda: not widget.busy, "Graffiti list all")
+            widget.redraw()
+            widget.terminal.grab().save(str(self.directory / "system-graffiti.png"))
+            return {"entries": widget.entries, "text": widget.terminal.toPlainText(),
+                    "contained": widget.parent() is view.stack,
+                    "ansi": widget.CAPABILITIES == frozenset({"ansi-terminal"}),
+                    "colors": sorted({cell.style.foreground for row in widget.terminal.screen for cell in row})}
         if request["action"] == "plugins_zork":
             index = next((index for index in range(view.selection.count())
-                          if view.selection.itemData(index)["key"] == "example.zork1"), None)
+                          if view.selection.itemData(index)
+                          and view.selection.itemData(index)["key"] == "example.zork1"), None)
             assert index is not None, view.status.text()
             view.selection.setCurrentIndex(index)
             self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained ANSI Zork widget")
@@ -1022,6 +1071,11 @@ class UiDriver:
                     "ended": widget.ended, "contained": widget.parent() is view.stack,
                     "ansi": widget.CAPABILITIES == frozenset({"ansi-terminal"})}
         if request["action"] == "plugins_echo":
+            index = next((index for index in range(view.selection.count())
+                          if view.selection.itemData(index)
+                          and view.selection.itemData(index)["key"] == "example.echo"), None)
+            assert index is not None, view.status.text()
+            view.selection.setCurrentIndex(index)
             self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained plugin widget")
             widget = view.stack.currentWidget()
             widget.input.setText(request["text"])
@@ -1067,6 +1121,106 @@ class UiDriver:
 
     def execute(self, request):
         action = request["action"]
+        if action == "compact_pages":
+            from tests.view.test_compact_pages import assert_controls_contained
+
+            self.ui.admin_on_click()
+            admin = self.ui.admin_window
+            client = self.ui.client_window
+            browser = client.system_browser
+            remote = browser.remote_systems_tab_group.currentWidget()
+            assert admin.parentWidget() is self.ui.admin_panel
+            assert client.parentWidget() is self.ui.client_panel
+            original_window = self.window.size()
+            original_dashboard = self.ui.dashboard_splitter.sizes()
+            original_workspace = self.ui.workspace_splitter.sizes()
+            results = []
+            try:
+                for index in range(admin.tab_widget.count()):
+                    admin.tab_widget.setCurrentIndex(index)
+                    page = admin.tab_widget.currentWidget()
+                    for width in (520, 900):
+                        self.window.resize(width * 2 + 300, 1400)
+                        self.ui.workspace_splitter.setSizes([100000, width])
+                        self.test.QTest.qWait(150)
+                        self.ui.dashboard_splitter.setSizes([100000, 1])
+                        self.test.QTest.qWait(150)
+                        assert_controls_contained(page)
+                        assert admin.height() < 900, (
+                            admin.tab_widget.tabText(index), admin.size(), admin.minimumSizeHint(),
+                            page.minimumSize(), page.minimumSizeHint(), self.ui.dashboard_splitter.sizes())
+                        for scroll in page.findChildren(self.widgets.QScrollArea):
+                            assert scroll.verticalScrollBarPolicy() == self.core.Qt.ScrollBarAlwaysOff
+                            assert scroll.horizontalScrollBarPolicy() == self.core.Qt.ScrollBarAlwaysOff
+                    results.append(admin.tab_widget.tabText(index))
+                client.tab_widget.setCurrentWidget(browser)
+                for name in ("Welcome", "Messaging"):
+                    self.click(browser.button_bar.get_button(name))
+                    page = remote.welcome if name == "Welcome" else remote.messaging
+                    self.wait(page.isVisible, name + " page")
+                    for width in (520, 900):
+                        self.window.resize(width * 2 + 300, 1400)
+                        self.ui.workspace_splitter.setSizes([width, 100000])
+                        self.test.QTest.qWait(150)
+                        self.ui.dashboard_splitter.setSizes([100000, 1])
+                        self.test.QTest.qWait(150)
+                        assert_controls_contained(page)
+                        assert_controls_contained(browser.button_bar)
+                        assert client.height() < 900, (
+                            name, client.size(), client.minimumSize(), client.minimumSizeHint(),
+                            client.tab_widget.minimumSizeHint(), browser.minimumSizeHint(),
+                            browser.remote_systems_tab_group.minimumSizeHint(), page.minimumSizeHint())
+                    results.append(name)
+                return results
+            finally:
+                self.window.resize(original_window)
+                self.ui.dashboard_splitter.setSizes(original_dashboard)
+                self.ui.workspace_splitter.setSizes(original_workspace)
+        if action == "duplicate_registration":
+            from controller.access_request_controller import AccessRequestController
+            from controller.services.access_request_service import AccessRequestService
+            from view.custom_ui_components.remote_client.views.access_request_view import AccessRequestView
+
+            session = self.context.get_local_session()
+            controller = AccessRequestController(AccessRequestService(session.network))
+            view = AccessRequestView(session.id, controller, self.context.get_controller("client_controller"))
+            try:
+                view.show()
+                self.wait(lambda: view.form_fields is not None, "Access request form")
+                for field, value in zip(view.form_fields, ("Existing", "User", "live@example.com", "Please grant access")):
+                    if isinstance(field, self.widgets.QLineEdit):
+                        field.setText(value)
+                    else:
+                        field.setPlainText(value)
+                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.LeftButton)
+                self.wait(lambda: "already exists" in view.error_label.text(), "Duplicate name error")
+                error = view.error_label.text()
+                assert view.isVisible()
+                assert view.form_fields[2].text() == "live@example.com"
+                view.form_fields[0].setText("UniqueLive")
+                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.LeftButton)
+                self.wait(lambda: session.registration_form_model.is_accepted is True and not view.isVisible(),
+                          "Corrected access request")
+                assert not view.isVisible()
+                return {"error": error, "corrected": True}
+            finally:
+                view.close()
+                view.deleteLater()
+        if action == "administrator_tab_label":
+            self.ui.admin_on_click()
+            admin_tabs = self.ui.admin_window.tab_widget
+            system_tab = next(admin_tabs.widget(index) for index in range(admin_tabs.count())
+                              if admin_tabs.tabText(index) == "System")
+            self.wait(lambda: system_tab.system_properties is not None, "System properties load")
+            system_name = system_tab.system_properties.get_system_name()[1]
+            client_tabs = self.ui.client_window.system_browser.remote_systems_tab_group
+            administrator_index = next(
+                index for index in range(client_tabs.count())
+                if client_tabs.widget(index).is_administrator)
+            expected = "Administrator: {}".format(system_name)
+            self.wait(lambda: client_tabs.tabText(administrator_index) == expected,
+                      "Administrator tab system name")
+            return {"system_name": system_name, "tab_text": client_tabs.tabText(administrator_index)}
         if action == "compact_state":
             controller = self.context.get_controller("main_controller")
             session = self.context.get_local_session()
@@ -1201,15 +1355,39 @@ class UiDriver:
                 for message in model.messages_for_room(request["room_id"])
             ] == expected, "pushed messages cached without opening the room")
             return expected
+        if action == "room_kicked":
+            session = self.context.get_local_session()
+            wanted = (session.id, str(request["room_id"]))
+            self.wait(lambda: wanted in self.room_kick_events, "pushed room removal")
+            return all(str(room["id"]) != wanted[1] for room in session.chat_model.joined_rooms)
         if action == "no_polling":
             self.wait(lambda: self.context.get_local_session().chat_model.push_enabled,
                       "confirmed push capabilities")
+            snapshots = self.requests.count("GET_ROOM_MESSAGES_WITH_READ_POSITION")
             self.test.QTest.qWait(3500)
             assert "GET_MESSAGES" not in self.requests
-            assert "GET_ROOM_MESSAGES_WITH_READ_POSITION" not in self.requests
+            assert self.requests.count("GET_ROOM_MESSAGES_WITH_READ_POSITION") == snapshots
             return True
         view = self.chat_view()
         self.wait(lambda: view.session.chat_model.push_enabled, "push enabled")
+        if action == "admin_open_room":
+            room_id = str(request["room_id"])
+
+            def administrator_room():
+                return next((
+                    view.rooms_list.item(index) for index in range(view.rooms_list.count())
+                    if getattr(view.rooms_list.item(index), "administrator_access", False)
+                    and str(view.rooms_list.item(index).data(self.core.Qt.UserRole)) == room_id
+                ), None)
+
+            self.wait(lambda: administrator_room() is not None, "administrator-visible room list")
+            item = administrator_room()
+            view.select_room(room_id)
+            self.wait(lambda: view.active_room_label.text() == item.text()
+                       and not view.send_button.isEnabled()
+                       and not view.message_input.isEnabled(), "read-only administrator room")
+            return {"send_enabled": view.send_button.isEnabled(),
+                    "input_enabled": view.message_input.isEnabled()}
         if action == "open_room":
             view.select_room(request["room_id"])
             self.wait(lambda: view.send_button.isEnabled(), "recovered room selection")
@@ -1257,6 +1435,40 @@ class UiDriver:
 
             self.chat_action("INVITE_TO_ROOM", trigger)
             return None
+        if action == "kick_user":
+            room_id = str(request["room_id"])
+            target_id = str(request["user_id"])
+            view.select_room(room_id)
+
+            def target_item():
+                return next((view.members_list.item(index)
+                             for index in range(view.members_list.count())
+                             if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id),
+                            None)
+
+            self.wait(lambda: target_item() is not None, "room member list")
+            view.members_list.setCurrentItem(target_item())
+            errors = []
+
+            def confirm_removal():
+                try:
+                    dialog = self.app.activeModalWidget()
+                    if not isinstance(dialog, self.widgets.QMessageBox):
+                        raise RuntimeError("Expected the remove-member confirmation dialog")
+                    self.click(dialog.button(self.widgets.QMessageBox.Yes))
+                except Exception:
+                    errors.append(traceback.format_exc())
+                    dialog = self.app.activeModalWidget()
+                    if dialog is not None:
+                        dialog.reject()
+
+            def trigger():
+                self.core.QTimer.singleShot(0, confirm_removal)
+                self.click(view.kick_member_button)
+                if errors:
+                    raise RuntimeError(errors[0])
+
+            return self.chat_action("KICK_ROOM_MEMBER", trigger)
         if action == "join_room":
             room_id = self.chat_action(
                 "JOIN_ROOM", lambda: self.text_dialog(view.join_room_button, request["room_id"]))
@@ -1284,4 +1496,12 @@ class UiDriver:
 
             self.wait(received, "all messages in order, with sender IDs and rendered text")
             return expected
+        if action == "visible_read_position":
+            item = view.messages_list.itemAt(
+                5, max(0, view.messages_list.viewport().height() - 2))
+            return {
+                "visible": int(item.data(self.core.Qt.UserRole)) if item is not None else 0,
+                "stored": view.session.chat_model.last_read_message_id_for_room(
+                    str(request["room_id"])),
+            }
         raise ValueError(f"Unknown UI command: {action}")

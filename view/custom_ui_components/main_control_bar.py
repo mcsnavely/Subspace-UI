@@ -15,6 +15,7 @@ from view.custom_ui_components.startup_progress import StartupProgress
 from view.custom_ui_components.dashboard_edges import DashboardEdges
 from view.custom_ui_components.dashboard_panel import DashboardPanel
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import contain_layout
 
 
 class UiMainWindow(QtCore.QObject):
@@ -28,6 +29,7 @@ class UiMainWindow(QtCore.QObject):
         self.__notif_controller = self.__context.get_controller("notification_controller")
         self.__event_controller = self.__context.get_controller("event_controller")
         self.__access_request_controller = self.__context.get_controller("access_request_controller")
+        self.__admin_controller = self.__context.get_controller("admin_controller")
         self.__client_controller = self.__context.get_controller("client_controller")
         self.__event_controller.add_event_listener("NOTIFICATIONS", self.received_notification_event)
         self.__welcome_controller = self.__context.get_controller("welcome_controller")
@@ -344,12 +346,11 @@ class UiMainWindow(QtCore.QObject):
     def embed_panel(panel, widget, placeholder):
         panel.layout().removeWidget(placeholder)
         placeholder.hide()
-        scroll = QtWidgets.QScrollArea(panel)
-        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
-        scroll.setWidgetResizable(True)
         widget.setProperty("dashboardSurface", True)
-        scroll.setWidget(widget)
-        panel.layout().addWidget(scroll)
+        panel.layout().addWidget(widget)
+        contain_layout(panel)
+        window = panel.window()
+        contain_layout(window, window.minimumSize())
 
     MAX_LOG_LINE_CHARS = 2000
 
@@ -515,7 +516,10 @@ class UiMainWindow(QtCore.QObject):
             self.client_window = RemoteClientWindow(self.__client_controller, self.__notif_controller,
                                                     self.__access_request_controller, self.__welcome_controller,
                                                     self.__messaging_controller, self.__chat_controller,
-                                                    administrator_session_id=self.__session.id)
+                                                    administrator_session_id=self.__session.id,
+                                                    system_properties_model=self.__admin_controller.system_props_model)
+            if self.__admin_controller.system_props_model.contents is None:
+                self.__admin_controller.get_system_properties()
             self.embed_panel(self.client_panel, self.client_window, self.client_placeholder)
         self.__client_controller.get_all_remote_systems()
         self.client_window.show()
@@ -523,7 +527,7 @@ class UiMainWindow(QtCore.QObject):
 
     def admin_on_click(self):
         if self.admin_window is None:
-            self.admin_window = UiAdminWindow(self.__context.get_controller("admin_controller"),
+            self.admin_window = UiAdminWindow(self.__admin_controller,
                                               WelcomeEditWindow(self.__session.id, self.__welcome_controller))
             self.embed_panel(self.admin_panel, self.admin_window, self.admin_placeholder)
         self.admin_window.show()

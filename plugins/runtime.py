@@ -15,7 +15,7 @@ from plugins.registry import PluginRegistry
 
 MANAGEMENT_ACTIONS = (
     "GET_PLUGINS", "BEGIN_INSTALL", "WRITE_INSTALL_CHUNK",
-    "COMPLETE_INSTALL", "CANCEL_INSTALL", "UNINSTALL_PLUGIN",
+    "COMPLETE_INSTALL", "CANCEL_INSTALL", "DISCARD_PLUGIN_UPLOADS", "UNINSTALL_PLUGIN",
 )
 
 
@@ -78,9 +78,9 @@ class PluginRuntime:
                     network, component="PluginComponent", actions=MANAGEMENT_ACTIONS)
             return self.clients[network]
 
-    def install(self, network, path):
+    def install(self, network, path, replace_client=False):
         bundle = self.read_installer(path)
-        manifest, staging = self.registry.stage(bundle)
+        manifest, staging = self.registry.stage(bundle, replace=replace_client)
         client = self.client(network)
         transfer_id = None
         try:
@@ -102,7 +102,7 @@ class PluginRuntime:
             if result.get("plugin", {}).get("key") != manifest["key"]:
                 raise ValueError("Server acknowledged the wrong plugin.")
             try:
-                self.registry.publish(manifest, staging)
+                self.registry.publish(manifest, staging, replace=replace_client)
             except OSError as error:
                 raise OSError("Server plugin is installed, but local publication failed. "
                               "Use Install Client Only with the same bundle before restarting: " + str(error)) from error
@@ -120,14 +120,20 @@ class PluginRuntime:
                     logging.getLogger(__name__).exception("Plugin install cancellation failed")
                     original_error.add_note(f"Install cancellation also failed: {error}")
 
-    def install_client(self, path):
-        manifest, staging = self.registry.stage(self.read_installer(path))
+    def install_client(self, path, replace_client=False):
+        manifest, staging = self.registry.stage(self.read_installer(path), replace=replace_client)
         try:
-            self.registry.publish(manifest, staging)
+            self.registry.publish(manifest, staging, replace=replace_client)
         finally:
             if staging.exists():
                 shutil.rmtree(staging)
         return {"restartRequired": True, "plugin": manifest}
+
+    def discard_plugin_uploads(self, network, key):
+        result = self.client(network).request("DISCARD_PLUGIN_UPLOADS", {"key": key})
+        if not isinstance(result, dict) or type(result.get("discarded")) is not int:
+            raise ValueError("The server returned an invalid unfinished-upload cleanup result.")
+        return result
 
     @staticmethod
     def read_installer(path):

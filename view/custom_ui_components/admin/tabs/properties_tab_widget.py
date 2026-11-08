@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import QTableWidgetItem
 
 from view.dialog.add_property_dialog import AddPropertyDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class PropertiesTab(QtWidgets.QWidget):
@@ -23,11 +24,6 @@ class PropertiesTab(QtWidgets.QWidget):
         table_widget.setDragDropOverwriteMode(False)
         table_widget.setColumnCount(3)
         table_widget.setHorizontalHeaderLabels(["Id", "Name", "Value"])
-        table_widget.setMinimumHeight(
-            table_widget.horizontalHeader().sizeHint().height()
-            + 5 * table_widget.verticalHeader().defaultSectionSize()
-            + 2 * table_widget.frameWidth()
-            + table_widget.horizontalScrollBar().sizeHint().height())
         table_widget.setObjectName("tableWidget")
         table_widget.setRowCount(0)
         table_widget.itemChanged.connect(self.property_cell_modified)
@@ -63,6 +59,7 @@ class PropertiesTab(QtWidgets.QWidget):
         table_widget.horizontalHeader().setStretchLastSection(True)
 
         tab_widget.addTab(self, "Properties")
+        compact_layout(self)
 
         self.__controller.properties_model.properties_model_changed.connect(self.properties_change)
         self.get_properties()

@@ -46,9 +46,9 @@ class PluginInstaller(QtWidgets.QGroupBox):
         self.uninstall_button.setEnabled(
             self.runtime is not None and not busy and self.selection.currentData() is not None)
 
-    def run(self, operation, success):
+    def run(self, operation, success, failure=None):
         self.status.setText("Working...")
-        self.tasks.submit(operation, success, self.failed)
+        self.tasks.submit(operation, success, failure or self.failed)
         self.update_buttons()
         for worker in tuple(self.tasks.workers):
             worker.finished.connect(self.update_buttons)
@@ -100,8 +100,58 @@ class PluginInstaller(QtWidgets.QGroupBox):
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
         if answer != QtWidgets.QMessageBox.Yes:
             return
-        self.run(lambda: self.runtime.install(self.controller.plugin_network, path) if both
-                 else self.runtime.install_client(path), self.installed)
+        operation = lambda: (
+            self.runtime.install(self.controller.plugin_network, path) if both
+            else self.runtime.install_client(path))
+        replacement = lambda: (
+            self.runtime.install(self.controller.plugin_network, path, replace_client=True) if both
+            else self.runtime.install_client(path, replace_client=True))
+        self.run(operation, self.installed,
+                 lambda message: self.install_failed(
+                     message, operation, replacement, manifest["key"], path, both))
+
+    def install_failed(self, message, retry, retry_with_client_replacement, key, path, both):
+        self.failed(message)
+        if "upload already in progress" in message.lower():
+            answer = QtWidgets.QMessageBox.warning(
+                self, "Discard unfinished server upload?",
+                f"{message}\n\nDelete unfinished temporary upload data for {key} and retry?",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if answer == QtWidgets.QMessageBox.Yes:
+                self.run(
+                    lambda: self.discard_and_retry(key, path, both),
+                    self.installed,
+                    lambda error: self.install_failed(
+                        error, retry, retry_with_client_replacement, key, path, both))
+            return
+        if both and "This plugin version is already installed" in message:
+            answer = QtWidgets.QMessageBox.warning(
+                self, "Server plugin already installed",
+                f"{message}\n\nInstall only the matching client module instead? "
+                "Existing server code and data will be preserved; replacing the client module deletes its local data.",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if answer == QtWidgets.QMessageBox.Yes:
+                self.run(lambda: self.runtime.install_client(path, replace_client=True), self.installed)
+            return
+        if any(detail in message for detail in (
+                "Client plugin is already installed", "Client plugin destination already exists",
+                "local publication failed")):
+            answer = QtWidgets.QMessageBox.warning(
+                self, "Replace local client plugin?",
+                f"{message}\n\nDelete the existing client plugin and its local data, then retry?",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if answer == QtWidgets.QMessageBox.Yes:
+                retry = (lambda: self.runtime.install_client(path, replace_client=True)
+                         if "local publication failed" in message else retry_with_client_replacement)
+                self.run(retry, self.installed)
+
+    def discard_and_retry(self, key, path, both):
+        result = self.runtime.discard_plugin_uploads(self.controller.plugin_network, key)
+        if result["discarded"] == 0:
+            raise ValueError("No unfinished upload for this plugin belongs to your account; refresh and retry.")
+        if both:
+            return self.runtime.install(self.controller.plugin_network, path)
+        return self.runtime.install_client(path)
 
     def installed(self, result):
         self.status.setText(

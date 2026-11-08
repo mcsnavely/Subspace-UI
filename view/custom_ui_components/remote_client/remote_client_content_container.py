@@ -12,6 +12,7 @@ from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.custom_ui_controls.custom_text_input import AutoClearingLineInput
 from view.custom_ui_components.remote_client.views.access_request_view import AccessRequestView
@@ -170,7 +171,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
 
         self.setLayout(QVBoxLayout())
 
-        self.remote_systems_tab_group = QtWidgets.QTabWidget()
+        self.remote_systems_tab_group = CompactTabWidget()
         self.remote_systems_tab_group.setLayoutDirection(QtCore.Qt.LeftToRight)
         self.remote_systems_tab_group.setTabPosition(QtWidgets.QTabWidget.North)
         self.remote_systems_tab_group.setTabShape(QtWidgets.QTabWidget.Rounded)
@@ -191,6 +192,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.layout().addWidget(self.button_bar)
 
         self.enable_all_buttons(False)
+        contain_layout(self.button_bar)
 
         self.remotes = {}
         self.__notification_unread_by_session = {}

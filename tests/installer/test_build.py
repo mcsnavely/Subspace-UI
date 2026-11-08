@@ -18,6 +18,8 @@ def test_packaged_source_is_allowlisted_and_excludes_local_credentials(tmp_path)
         assert "SubSpace_Gui_Main.py" in names
         assert "utils/ui_style.py" in names
         assert "installer/wizard.py" in names
+        assert "installer/runtime_manager.py" in names
+        assert "installer/runtime_ui.py" in names
         assert "color_scheme/brown.properties" in names
         assert "application.properties.example" in names
         assert "application.properties" not in names
@@ -33,10 +35,11 @@ def test_gradle_artifact_is_reported_not_guessed(tmp_path, monkeypatch):
         commands.append(command)
         assert Path(command[4]).is_file()
         return subprocess.CompletedProcess(command, 0,
-                                           f"BUILD SUCCESSFUL\nSUBSPACE_INSTALLER_JAR={artifact}\n", "")
+                                           f"BUILD SUCCESSFUL\nSUBSPACE_INSTALLER_JAR={artifact}\n"
+                                           "SUBSPACE_INSTALLER_VERSION=0.35.2-SNAPSHOT\n", "")
 
     monkeypatch.setattr(module.subprocess, "run", run)
-    assert module.build_server(tmp_path) == artifact
+    assert module.build_server(tmp_path) == (artifact, "0.35.2-SNAPSHOT")
     assert commands[0][-1] == "subspaceInstallerArtifact"
 
 
@@ -54,7 +57,7 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     project.mkdir()
     (project / "gradlew").write_text("wrapper")
     monkeypatch.setattr(module, "validate_java", lambda: Path("/usr/bin/java"))
-    monkeypatch.setattr(module, "build_server", lambda project: payload / "server.jar")
+    monkeypatch.setattr(module, "build_server", lambda project: (payload / "server.jar", "0.35.2-SNAPSHOT"))
     freezes = []
 
     def freeze(entry, name, work, data, hidden_imports=()):
@@ -74,6 +77,11 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     output = module.build(project, tmp_path / "output")
     assert output.is_file()
     assert output.stat().st_mode & 0o777 == 0o700
+    distribution = output.parent / f"SubSpace-0.35.2-SNAPSHOT-{sys.platform}-{os.uname().machine}.zip"
+    with zipfile.ZipFile(distribution) as archive:
+        assert output.name in archive.namelist()
+        assert "README.md" in archive.namelist()
+        assert archive.read("VERSION.txt").decode() == "0.35.2-SNAPSHOT\n"
     assert freezes[0] == ("SubSpace_Gui_Main.py", "SubSpace-client")
     assert freezes[1][0] == "SubSpace_Installer.py"
     assert sys.platform in output.name

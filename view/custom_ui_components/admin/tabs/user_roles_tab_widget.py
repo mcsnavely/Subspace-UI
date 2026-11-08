@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import QListWidgetItem
 from utils.utilities import extract_id_from_label, build_id_name_label
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 
 class UserRolesTab(QtWidgets.QWidget):
@@ -190,11 +191,7 @@ class UserRolesTab(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(role_selection_box)
         layout.addWidget(horizontal_layout_widget_2)
-        scroll = QtWidgets.QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
-        scroll.setWidget(role_group_box)
-        layout.addWidget(scroll, 1)
+        layout.addWidget(role_group_box, 1)
         group_layout = QtWidgets.QVBoxLayout(role_group_box)
         form = QtWidgets.QFormLayout()
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
@@ -202,7 +199,7 @@ class UserRolesTab(QtWidgets.QWidget):
         form.addRow(role_enabled_label, role_enabled_checkbox)
         role_enabled_checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
         form.addRow(date_created_label, date_created_value_label)
-        role_name_text.setFixedHeight(36)
+        role_name_text.setMaximumHeight(36)
         group_layout.addLayout(form)
         group_layout.addWidget(role_access_modifiers_label)
         permissions = QtWidgets.QGridLayout()
@@ -227,11 +224,11 @@ class UserRolesTab(QtWidgets.QWidget):
         limits.addRow(limit_daily_connections_checkbox)
         limits.addRow(max_daily_connections_label, daily_connections_text)
         for field in (minutes_per_connection_text, daily_connections_text):
-            field.setFixedHeight(36)
+            field.setMaximumHeight(36)
         group_layout.addLayout(limits)
         group_layout.addWidget(accessible_plugins_label)
         group_layout.addWidget(accessible_plugins_list, 1)
-        accessible_plugins_list.setMinimumSize(100, 120)
+        compact_layout(self)
 
         role_name_text.setReadOnly(True)
         minutes_per_connection_text.setReadOnly(True)

@@ -9,9 +9,11 @@ from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.messaging_controller import MessagingController
 from controller.notification_controller import NotificationController
 from controller.welcome_controller import WelcomeController
+from model.system_properties_model import SystemPropertiesModel
 from model.remote_systems_model import RemoteSystemsModel
 from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
@@ -23,9 +25,10 @@ class RemoteClientWindow(QtWidgets.QWidget):
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
                  messaging_controller: MessagingController, chat_controller: ChatController,
-                 administrator_session_id=None):
+                 administrator_session_id, system_properties_model: SystemPropertiesModel):
         super().__init__()
         self.__systems_model = RemoteSystemsModel()
+        self.__system_properties_model = system_properties_model
         self.__controller = client_controller
         self.__notif_controller = notification_controller
         self.__access_request_controller = access_request_controller
@@ -90,8 +93,9 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
         self.enable_system_related_buttons(False)
+        contain_layout(self.systems_sidebar)
 
-        self.tab_widget = QtWidgets.QTabWidget()
+        self.tab_widget = CompactTabWidget()
         self.tab_widget.setUsesScrollButtons(True)
         self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
         self.tab_widget.setTabPosition(QtWidgets.QTabWidget.South)
@@ -105,6 +109,9 @@ class RemoteClientWindow(QtWidgets.QWidget):
         if administrator_session_id is not None:
             self.system_browser.add_new_connection(
                 "Administrator", administrator_session_id, is_administrator=True)
+        self.__system_properties_model.system_properties_model_changed.connect(
+            self.update_administrator_tab_name)
+        self.update_administrator_tab_name()
 
         self.tab_widget.setCurrentWidget(self.system_browser)
         side_layout.addWidget(self.tab_widget)
@@ -113,6 +120,17 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.get_remote_systems()
 
         self.systems_list.currentItemChanged.connect(self.systems_selection_changed)
+
+    @pyqtSlot()
+    def update_administrator_tab_name(self):
+        properties = self.__system_properties_model.contents
+        system_name = properties.get_system_name()[1] if properties is not None else ""
+        tabs = self.system_browser.remote_systems_tab_group
+        for index in range(tabs.count()):
+            tab = tabs.widget(index)
+            if tab.is_administrator:
+                tabs.setTabText(index, "Administrator: {}".format(system_name))
+                break
 
     @pyqtSlot()
     def toggle_systems_sidebar(self):

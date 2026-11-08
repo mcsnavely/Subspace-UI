@@ -36,7 +36,7 @@ def test_inline_images_are_deduplicated_and_bounded_without_changing_originals()
 
 def test_refresh_keeps_ui_responsive_and_latest_content_wins(qtbot, monkeypatch):
     model = WelcomeAssetModel()
-    session = SimpleNamespace(welcome_asset_model=model)
+    session = SimpleNamespace(welcome_asset_model=model, remote_system_connected=Mock())
     monkeypatch.setattr(
         "view.custom_ui_components.welcome.welcome_widget.SessionFactory.instance",
         Mock(return_value=Mock(get_session=Mock(return_value=session))))
@@ -78,9 +78,10 @@ def test_refresh_keeps_ui_responsive_and_latest_content_wins(qtbot, monkeypatch)
 
 def test_invalid_image_shows_error_instead_of_aborting(qtbot, monkeypatch):
     model = WelcomeAssetModel()
+    session = SimpleNamespace(welcome_asset_model=model, remote_system_connected=Mock())
     monkeypatch.setattr(
         "view.custom_ui_components.welcome.welcome_widget.SessionFactory.instance",
-        Mock(return_value=Mock(get_session=Mock(return_value=SimpleNamespace(welcome_asset_model=model)))))
+        Mock(return_value=Mock(get_session=Mock(return_value=session))))
     view = WelcomeWidget("session", Mock(), None)
     qtbot.addWidget(view)
     model.contents = [asset('<img src="data:image/png;base64,bm90LWFuLWltYWdl"/>')]

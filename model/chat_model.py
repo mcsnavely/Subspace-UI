@@ -10,9 +10,12 @@ class ChatModel(QObject):
         super().__init__()
         self.__created_rooms = []
         self.__joined_rooms = []
+        self.__administrator_rooms = []
         self.__messages_by_room = {}
         self.__members_by_room = {}
+        self.__last_read_message_ids = {}
         self.push_enabled = False
+        self.is_administrator = False
 
     @property
     def created_rooms(self) -> list:
@@ -32,12 +35,27 @@ class ChatModel(QObject):
         self.__joined_rooms = rooms or []
         self.chat_model_changed.emit()
 
+    @property
+    def administrator_rooms(self) -> list:
+        return deepcopy(self.__administrator_rooms)
+
+    @administrator_rooms.setter
+    def administrator_rooms(self, rooms: list) -> None:
+        self.__administrator_rooms = rooms or []
+        self.chat_model_changed.emit()
+
     def messages_for_room(self, room_key: str) -> list:
         return deepcopy(self.__messages_by_room.get(room_key, []))
 
     def set_messages_for_room(self, room_key: str, messages: list) -> None:
         self.__messages_by_room[room_key] = messages or []
         self.chat_model_changed.emit()
+
+    def last_read_message_id_for_room(self, room_key: str) -> int:
+        return self.__last_read_message_ids.get(room_key, 0)
+
+    def set_last_read_message_id_for_room(self, room_key: str, message_id: int) -> None:
+        self.__last_read_message_ids[room_key] = max(0, int(message_id))
 
     def append_messages_for_room(self, room_key: str, messages: list) -> None:
         current = self.__messages_by_room.setdefault(room_key, [])
@@ -59,8 +77,11 @@ class ChatModel(QObject):
 
     def clear(self) -> None:
         self.push_enabled = False
+        self.is_administrator = False
         self.__created_rooms = []
         self.__joined_rooms = []
+        self.__administrator_rooms = []
         self.__messages_by_room = {}
         self.__members_by_room = {}
+        self.__last_read_message_ids = {}
         self.chat_model_changed.emit()

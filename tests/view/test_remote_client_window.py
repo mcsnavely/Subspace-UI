@@ -5,6 +5,7 @@ import pytest
 from PyQt5.QtWidgets import qApp
 from pytestqt.qt_compat import qt_api
 
+from controller.data_transfer_objects.system_properties import SystemProperties
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
@@ -72,7 +73,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         administrator = tabs.widget(0)
 
         assert tabs.count() == 1
-        assert tabs.tabText(0) == "Administrator"
+        assert tabs.tabText(0) == "Administrator: "
         assert administrator.session_id == session.id
         assert administrator.is_administrator
         assert set(SessionFactory.instance().all_sessions) == {session.id}
@@ -104,6 +105,20 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.client_on_click()
         assert tabs.count() == 1
         assert tabs.widget(0) is administrator
+
+    def test_administrator_tab_name_tracks_system_properties(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        tabs = widget.client_window.system_browser.remote_systems_tab_group
+        properties_model = context.get_controller("admin_controller").system_props_model
+        properties = SystemProperties()
+        properties.set_system_name(1, "Electric Gypsy")
+        properties_model.contents = properties
+        assert tabs.tabText(0) == "Administrator: Electric Gypsy"
+
+        properties.set_system_name(1, "Blue Tile Lounge")
+        properties_model.contents = properties
+        assert tabs.tabText(0) == "Administrator: Blue Tile Lounge"
 
     def test_systems_sidebar_collapses_and_restores_tab_space(
             self, qtbot, server_good_logon, widget, main_window, context):

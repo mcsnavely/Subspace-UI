@@ -8,9 +8,35 @@ from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.tools.mock_server import MockServer
 from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, WELCOME_ALL_ASSETS_PAYLOAD
 from view.custom_ui_components.main_control_bar import UiMainWindow
+from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
 
 
 class TestWelcomeWidget(BaseServerTestWithUi):
+
+    def test_welcome_scroll_position_survives_reload_and_resets_on_connection(
+            self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("welcome_controller")
+        monkeypatch.setattr(controller, "get_all_welcome_assets", lambda *_: None)
+        welcome = WelcomeWidget(session.id, controller, None)
+        qtbot.addWidget(welcome)
+        welcome.resize(500, 300)
+        welcome.show()
+        content = "<p>Welcome line</p>" * 100
+        welcome.remote_content_window.setHtml(content)
+        scrollbar = welcome.remote_content_window.verticalScrollBar()
+        qtbot.waitUntil(lambda: scrollbar.maximum() > 0)
+        scrollbar.setValue(scrollbar.maximum() // 2)
+        saved_position = scrollbar.value()
+
+        welcome.show_prepared((content, {}))
+        qtbot.waitUntil(lambda: scrollbar.value() == min(saved_position, scrollbar.maximum()))
+        assert scrollbar.value() > 0
+
+        session.remote_system_connected.emit()
+        assert scrollbar.value() == 0
+        welcome.show_prepared((content, {}))
+        qtbot.waitUntil(lambda: scrollbar.value() == 0)
 
     # initialize the ui to where we have selected Client, and have received known systems...
     @staticmethod
@@ -72,7 +98,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # wait for the connection to be removed
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 1)
         assert widget.client_window.system_browser.remote_systems_tab_group.count() == 1
-        assert widget.client_window.system_browser.remote_systems_tab_group.tabText(0) == "Administrator"
+        assert widget.client_window.system_browser.remote_systems_tab_group.tabText(0) == "Administrator: "
         assert not remote_tab.connection_status_banner.isVisible()
 
     def test_request_access_disabled_when_credentials_saved(self, qtbot: QtBot, server_good_logon: MockServer,

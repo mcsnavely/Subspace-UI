@@ -66,6 +66,7 @@ gradle.projectsEvaluated {
         doLast {
             println('SUBSPACE_INSTALLER_JAR=' +
                 rootProject.tasks.named('bootJar').get().archiveFile.get().asFile.absolutePath)
+            println('SUBSPACE_INSTALLER_VERSION=' + rootProject.version)
         }
     }
 }
@@ -79,9 +80,11 @@ gradle.projectsEvaluated {
             result.check_returncode()
         artifacts = [line.removeprefix("SUBSPACE_INSTALLER_JAR=")
                      for line in result.stdout.splitlines() if line.startswith("SUBSPACE_INSTALLER_JAR=")]
-        if len(artifacts) != 1:
-            raise ValueError("Gradle did not report exactly one bootJar artifact.")
-        return Path(artifacts[0])
+        versions = [line.removeprefix("SUBSPACE_INSTALLER_VERSION=")
+                    for line in result.stdout.splitlines() if line.startswith("SUBSPACE_INSTALLER_VERSION=")]
+        if len(artifacts) != 1 or len(versions) != 1 or not versions[0].strip():
+            raise ValueError("Gradle did not report exactly one bootJar artifact and project version.")
+        return Path(artifacts[0]), versions[0].strip()
 
 
 def build(server_project, output):
@@ -96,7 +99,7 @@ def build(server_project, output):
         raise FileNotFoundError("The server project must contain its Gradle wrapper.")
     validate_java()
     logger.info("Building the server bootJar.")
-    jar = build_server(server_project)
+    jar, version = build_server(server_project)
     with zipfile.ZipFile(jar) as archive:
         for name in ("create", "load"):
             archive.getinfo(f"BOOT-INF/classes/script/init_db_{name}.sql")
@@ -123,8 +126,10 @@ def build(server_project, output):
         (payload / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         name = f"SubSpace-Installer-{sys.platform}-{os.uname().machine}"
         target = output / name
-        if target.exists():
-            raise FileExistsError(f"Installer output already exists: {target}")
+        archive_target = output / f"SubSpace-{version}-{sys.platform}-{os.uname().machine}.zip"
+        for artifact in (target, archive_target):
+            if artifact.exists():
+                raise FileExistsError(f"Installer output already exists: {artifact}")
         logger.info("Embedding the client, server and source in the Qt installer.")
         executable = freeze(ROOT / "SubSpace_Installer.py", name, work / "installer",
                             [(ROOT / "color_scheme", "color_scheme"), (payload, "payload")])
@@ -136,7 +141,16 @@ def build(server_project, output):
             os.fsync(result.fileno())
             os.chmod(result.name, 0o700)
             os.link(result.name, target)
+        with tempfile.NamedTemporaryFile(prefix=".subspace-dist-", dir=output) as result:
+            with zipfile.ZipFile(result.name, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(target, target.name)
+                archive.write(ROOT / "installer" / "README.md", "README.md")
+                archive.writestr("VERSION.txt", version + "\n")
+            result.flush()
+            os.fsync(result.fileno())
+            os.link(result.name, archive_target)
     logger.info("Installer build completed: %s", target)
+    logger.info("Versioned installer distribution completed: %s", archive_target)
     return target
 
 

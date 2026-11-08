@@ -49,8 +49,11 @@ class ButtonFlowLayout(QtWidgets.QLayout):
             if not item.isEmpty():
                 size = size.expandedTo(item.sizeHint())
         margins = self.contentsMargins()
-        return size + QtCore.QSize(margins.left() + margins.right(),
-                                   margins.top() + margins.bottom())
+        size += QtCore.QSize(margins.left() + margins.right(),
+                             margins.top() + margins.bottom())
+        if self.property("compactHeight") is not None:
+            size.setHeight(max(size.height(), self.property("compactHeight")))
+        return size
 
     def sizeHint(self):
         return self.minimumSize()
