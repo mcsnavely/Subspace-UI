@@ -46,11 +46,29 @@ def test_replacing_client_plugin_removes_old_local_data_and_installs_new_bundle(
     assert runtime.registry.pending_keys == {"example.echo"}
 
 
+def test_discovery_normalizes_legacy_installed_action_permissions(
+        tmp_path, plugin_bundle, plugin_manifest):
+    runtime = PluginRuntime(tmp_path / "plugins")
+    runtime.install_client(plugin_bundle)
+    manifest_path = runtime.registry.directory / "example.echo" / "plugin.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["actions"]["ECHO"] = "postMessages"
+    manifest_path.write_text(json.dumps(manifest))
+
+    registry = PluginRegistry(tmp_path / "plugins")
+    registry.discover()
+
+    assert registry.errors == {}
+    assert registry.installed["example.echo"][0]["actions"] == {"ECHO": "connectRemotely"}
+    assert registry.resolve({**plugin_manifest, "active": True}).API_VERSION == 1
+
+
 @pytest.mark.parametrize("mutation", [
     lambda value: value.update(key="../escape"),
     lambda value: value["ui"].update(apiVersion=2),
     lambda value: value["ui"].update(component="not a module"),
     lambda value: value.update(actions={"ANY": "notAPermission"}),
+    lambda value: value.update(actions={"ANY": "postMessages"}),
 ])
 def test_manifest_rejects_unsupported_contract(plugin_manifest, mutation):
     mutation(plugin_manifest)

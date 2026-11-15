@@ -49,8 +49,7 @@ def live_chat_room_retention_days():
 
 
 @pytest.fixture
-def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interval,
-                 live_chat_room_retention_days):
+def live_server_jar(request):
     options = request.config
     project_option = options.getoption("--live-server-project")
     jar_option = options.getoption("--live-server-jar")
@@ -62,6 +61,14 @@ def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interv
             raise pytest.UsageError("--live-build requires --live-server-project")
         subprocess.run([str(project / "gradlew"), "bootJar"], cwd=project, check=True, timeout=300)
     jar = Path(jar_option).expanduser().resolve() if jar_option else discover_server_jar(project)
+    return jar
+
+
+@pytest.fixture
+def live_cluster(request, tmp_path, live_database_seed, live_message_poll_interval,
+                 live_chat_room_retention_days, live_server_jar):
+    options = request.config
+    jar = live_server_jar
     users = seed_database(jar, tmp_path / "subspace_db.sqlite")
     live_database_seed(tmp_path / "subspace_db.sqlite", users)
     encrypted = not options.getoption("--live-no-encryption")

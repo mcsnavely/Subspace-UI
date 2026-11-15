@@ -132,6 +132,14 @@ to run all tests from command line:
 python3 -m pytest tests/
 ```
 
+Coverage tooling (`pytest-cov` and its `coverage` dependency) is included in
+`requirements.txt`. To run tests with line and branch coverage:
+
+```bash
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/ \
+  --cov=controller --cov=view --cov-branch --cov-report=term-missing
+```
+
 to generate a file containing all dependencies:
 
 ```
@@ -209,11 +217,15 @@ The live notification tests cover online/offline delivery, recipient isolation,
 and socket-level push suppression for empty notification lists, including after
 deletion. Explicit empty-list refreshes must still complete.
 
-Every run creates a new SQLite database using the selected jar's bundled initialization
-scripts, generates three disposable logins, and starts the server on an ephemeral port.
+Most runs create a new SQLite database using the selected jar's bundled initialization
+scripts, generate three disposable logins, and start the server on an ephemeral port.
 The test users have the seeded super-admin role so permission restrictions do not obscure
 transport/UI failures; this is not an authorization test. Your live database and local UI
 configuration are never read or modified. Each client also has isolated Qt settings.
+The dedicated `tests/live/test_seed_startup.py` cases instead execute the real
+database create/load commands, retain every seed record including the bundled admin,
+and verify server startup, UI login, and admin-only maintenance over both encrypted
+and plaintext connections.
 Server and client processes are stopped automatically, including on failure.
 The pytest temporary directory (printed with `-s`) retains the database, server/client logs,
 and dashboard screenshots for diagnosis, subject to pytest's normal temporary-directory
@@ -327,9 +339,12 @@ If the Files migration was already applied for 0.30.0, run it again to add the
 admin-only `SCAN_FILE_DIRECTORY` mapping; it is safe to repeat.
 
 **Admin > User Roles > New Role / Edit Role** includes **Upload Files**,
-**Download Files**, and **View Files** permissions. They persist as `uploadFiles`,
-`downloadFiles`, and `viewFiles` in the existing role properties; older roles
-default to denying these permissions. Catalog listing requires `ViewFiles`;
+**Download Files**, **View Files**, **View Users**, **Chat Rooms**, and **Six Degrees**
+permissions. Permission checkboxes are grouped by subject with borderless headings,
+aligned columns, and comfortable spacing in both the role summary and editor.
+They persist as `uploadFiles`, `downloadFiles`, `viewFiles`, `viewUsers`, `chatRooms`,
+and `sixDegrees` in the existing role properties. Missing values on older roles are
+added as false by the server at startup. Catalog listing requires `ViewFiles`;
 configuration and metadata modifications require `SuperAdmin` through the server's
 normal authorization flow. Upload/download permission flags are recognized by the
 server's role model; binary file transfer itself is not implemented here.
@@ -372,14 +387,37 @@ Or individually:
   missed history and restores each room's last-read message after reconnect. The read
   cursor advances only to the last message visible in the chat view; fetching history
   alone does not mark it read.
+  Each room also remembers the last message at the bottom of your chat window,
+  including when you scroll back. Selecting the room or reopening Chat restores that
+  message at the bottom where the available scroll range allows. Short histories stay
+  top-aligned, and scrolling cannot go before the first message. These local bookmarks
+  survive logoff and application restarts
+  and are separate for each server, user, and room; scrolling back does not move the
+  server's furthest-read marker backward. A new profile falls back to the server's
+  saved read position. If the bookmarked message is no longer available, the server's
+  read position (or the newest available message) is used instead.
+  Messages from other users are left-aligned; your messages are right-aligned.
+  Each sender gets a random text color from the active scheme, kept consistent during
+  the login. Available colors are used once before any are reused.
   Older servers, denied capability checks, and capability timeouts explicitly fall back
   to polling. The selected room's Members list refreshes every five seconds
   while the chat panel is visible, in both push and polling modes, showing
-  membership changes and current online/offline status. It also refreshes
+  membership changes and current online/offline status. The selected member stays
+  selected across refreshes while they remain in the room. It also refreshes
   immediately when selecting a room or reopening the panel. Refresh failures
   appear in the chat status area; subsequent refreshes retry automatically. Room
   creators and system super-admins can remove joined members or pending invitees;
   removal revokes any invite, and non-admins cannot remove administrators.
+  With server 0.37.0+, super-admins can select any listed room and click **Join Room**
+  to participate without an invitation, even when the room is full or was previously
+  left or ignored. Until they join, administrator-visible rooms remain read-only.
+  With no room selected, **Join Room** still accepts a room ID. Ordinary users retain
+  the invitation and capacity restrictions. Rebuild and restart the updated server;
+  updating only the UI does not change server-side join permissions.
+  With server 0.38.0+, super-admins can also select any room and click **Delete Room**,
+  without joining it first. Deletion still requires confirmation and permanently removes
+  that room, its memberships, and its messages. Ordinary users can delete only rooms
+  they created. Rebuild and restart the updated backend to enable this permission.
   Existing server databases require the server project's
   `src/main/resources/script/migrate_chat_push_permissions.sql` and
   `src/main/resources/script/migrate_chat_room_kicks.sql`; back up and migrate
@@ -462,8 +500,12 @@ Or individually:
   bronze/pewter accents). The value is the base filename of a
   `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change.
   Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
-  selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme.
-  An omitted appearance setting uses `light`; missing files and invalid colors produce explicit startup errors.
+  selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme,
+  or use the [theme builder](theme_builder/README.md) (`python SubSpace_Theme_Builder.py`, or
+  `./SubSpace-theme-builder` in an installation), a curses tool that previews every color on a mock screen and
+  saves, edits and activates themes. Themes in the `color_scheme/` folder beside the client executable override
+  bundled themes of the same name. An omitted appearance setting uses `light`; missing files and invalid colors
+  produce explicit startup errors.
   Every scheme also defines `attention`, `attention_selected`, and `outgoing` colors. Network Messages uses
   distinct attention/incoming and outgoing accents, with arrows continuing to identify direction.
   Unsaved edits, unread notifications, online usernames, chat creators, and search results use the attention
@@ -474,6 +516,11 @@ Or individually:
   Drag the divider between the table and value pane to give either more space. Decode Fields applies to both views.
   Incoming messages and refreshes preserve the selected message's field, text selection, and scroll position
   while that message remains in the current results.
+* **Admin > System** saves use the property-group ID returned by the server, including databases whose
+  group IDs differ from the original seed. Success is shown only after the server confirms the save;
+  failed saves retain edits for retry. Server 0.39.2 or later repairs orphaned legacy built-in
+  property-group references on normal startup without replacing saved values. Restart with the updated
+  server to apply that repair; do not reload seed data to repair an existing database.
 * Admin's **Role Authorization** tab (between System and Properties) loads request-to-role permission mappings
   when selected. Edit Component, Action, and Role Fieldname directly, or use **Add Row** and **Delete Row**.
   IDs are managed automatically. Unsaved values use the theme's attention accent; **Save Changes** applies edits and deletions,

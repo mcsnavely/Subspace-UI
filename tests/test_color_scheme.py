@@ -205,3 +205,23 @@ def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, 
         panel.resize(600, 180)
         QtWidgets.QApplication.processEvents()
         assert title.width() == panel.width() - 2
+
+
+def test_theme_file_keys_cover_every_client_color():
+    from utils.color_scheme import STATUS_COLORS
+    from utils.theme_files import COLOR_KEYS
+
+    assert set(COLOR_KEYS) == {*PALETTE_ROLES, "disabled_text", *STATUS_COLORS}
+    assert len(COLOR_KEYS) == len(set(COLOR_KEYS))
+
+
+def test_installed_theme_overrides_bundled_theme_by_default(tmp_path, monkeypatch):
+    from utils import theme_files
+
+    text = (SCHEME_DIRECTORY / "dark.properties").read_text()
+    (tmp_path / "dark.properties").write_text(text.replace("#20252e", "#010203"))
+    (tmp_path / "custom.properties").write_text(text)
+    monkeypatch.setattr(theme_files, "INSTALLED_THEME_DIRECTORY", tmp_path)
+    assert load_color_scheme("dark")["window"].name() == "#010203"
+    assert load_color_scheme("custom")["window"].name() == "#20252e"
+    assert load_color_scheme("light") == load_color_scheme("light", SCHEME_DIRECTORY)

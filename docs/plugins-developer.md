@@ -60,12 +60,12 @@ UI descriptor match before creating a widget.
 
 Keys are lowercase vendor identifiers with alphanumeric sections separated by
 dots or hyphens (maximum 100 characters). API/schema versions currently must be
-integer `1`. Actions must map to an existing role permission:
-`superAdmin`, `viewProps`, `editProps`, `viewFeeds`, `subscribeFeeds`,
-`viewMessages`, `postMessages`, `userLookup`, `connectRemotely`,
-`uploadFiles`, `downloadFiles`, or `viewFiles`.
-Role plugin access and per-action permissions are enforced by the server;
-a checkbox or hidden client control is not an authorization boundary.
+integer `1`. Every action must map to `connectRemotely`. The server separately
+enforces the role's **All Plug-ins** or **Accessible Plug-ins** grant for each
+plugin; individual plugin actions do not use separate role permissions. A
+checkbox or hidden client control is not an authorization boundary. Existing
+installed manifests with older action mappings are normalized during discovery;
+new bundles must declare `connectRemotely`.
 
 Bundles are limited to 32 MiB compressed, 64 MiB expanded, 4096 ZIP entries, and
 a 64 KiB descriptor. Traversal, symbolic links, encrypted entries, and duplicate

@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 from PyQt5 import QtWidgets
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QListWidgetItem
 
 from controller.data_transfer_objects.user_role_model import RoleBuilder
@@ -8,22 +9,60 @@ from utils.utilities import build_id_name_label, extract_id_from_label, get_now_
 from view.custom_ui_components.custom_ui_controls.list_item_mover_button import ListItemMoverButton
 
 
-class RoleEditDialog(QtWidgets.QDialog):
-    PERMISSIONS = (
+ROLE_PERMISSION_GROUPS = (
+    ("Administration", (
         ("superAdmin", "super_admin_checkbox", "Is Super Admin"),
         ("allPlugins", "access_all_plugins_checkbox", "Access All Plug-Ins"),
+        ("connectRemotely", "connect_remotely_checkbox", "Connect Remotely"),
+    )),
+    ("Properties", (
         ("viewProps", "view_properties_checkbox", "View Properties"),
         ("editProps", "edit_properties_checkbox", "Edit Properties"),
+    )),
+    ("Feeds", (
         ("viewFeeds", "view_feeds_checkbox", "View Feeds"),
         ("subscribeFeeds", "subscribe_feeds_checkbox", "Feeds Subscribe"),
+    )),
+    ("Messages", (
         ("viewMessages", "view_messages_checkbox", "View Messages"),
         ("postMessages", "post_messages_checkbox", "Post Messages"),
+    )),
+    ("Users", (
+        ("viewUsers", "view_users_checkbox", "View Users"),
         ("userLookup", "user_lookup_checkbox", "User Lookup"),
-        ("connectRemotely", "connect_remotely_checkbox", "Connect Remotely"),
+        ("sixDegrees", "six_degrees_checkbox", "Six Degrees"),
+    )),
+    ("Chat Rooms", (
+        ("chatRooms", "chat_rooms_checkbox", "Chat Rooms"),
+    )),
+    ("Files", (
         ("uploadFiles", "upload_files_checkbox", "Upload Files"),
         ("downloadFiles", "download_files_checkbox", "Download Files"),
         ("viewFiles", "view_files_checkbox", "View Files"),
-    )
+    )),
+)
+
+
+class RolePermissionGroup(QtWidgets.QWidget):
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.setObjectName("role_permission_group")
+        self.heading = QtWidgets.QLabel(title, self)
+        heading_font = self.heading.font()
+        heading_font.setBold(True)
+        self.heading.setFont(heading_font)
+        self.permission_layout = QtWidgets.QGridLayout(self)
+        self.permission_layout.setContentsMargins(0, 0, 0, 0)
+        self.permission_layout.setHorizontalSpacing(16)
+        self.permission_layout.setVerticalSpacing(6)
+        self.permission_layout.setColumnStretch(0, 1)
+        self.permission_layout.setColumnStretch(1, 1)
+        self.permission_layout.addWidget(self.heading, 0, 0, 1, 2)
+
+
+class RoleEditDialog(QtWidgets.QDialog):
+    PERMISSION_GROUPS = ROLE_PERMISSION_GROUPS
+    PERMISSIONS = tuple(permission for _, permissions in ROLE_PERMISSION_GROUPS for permission in permissions)
 
     def __init__(self, plugins, role=None, existing_names=None, parent=None):
         super().__init__(parent)
@@ -43,10 +82,17 @@ class RoleEditDialog(QtWidgets.QDialog):
 
         layout.addWidget(QtWidgets.QLabel("Access Modifiers:", self))
         permissions = QtWidgets.QGridLayout()
-        for index, (_, attribute, text) in enumerate(self.PERMISSIONS):
-            checkbox = QtWidgets.QCheckBox(text, self)
-            setattr(self, attribute, checkbox)
-            permissions.addWidget(checkbox, index // 2, index % 2)
+        permissions.setHorizontalSpacing(24)
+        permissions.setVerticalSpacing(10)
+        for index, (group_name, group_permissions) in enumerate(self.PERMISSION_GROUPS):
+            group_box = RolePermissionGroup(group_name, self)
+            group_layout = group_box.permission_layout
+            for permission_index, (_, attribute, text) in enumerate(group_permissions):
+                checkbox = QtWidgets.QCheckBox(text, group_box)
+                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+                setattr(self, attribute, checkbox)
+                group_layout.addWidget(checkbox, 1 + permission_index // 2, permission_index % 2)
+            permissions.addWidget(group_box, index // 2, index % 2, Qt.AlignTop | Qt.AlignLeft)
         layout.addLayout(permissions)
 
         limits = QtWidgets.QFormLayout()
@@ -113,7 +159,7 @@ class RoleEditDialog(QtWidgets.QDialog):
         buttons.accepted.connect(self.validate_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.setMinimumSize(480, 480)
+        layout.setSizeConstraint(QtWidgets.QLayout.SetMinimumSize)
 
     def validate_and_accept(self):
         name = self.name_input.text()

@@ -2,6 +2,7 @@ class SystemPropertiesBuilder:
     default_tuple = (-1, "")
 
     def __init__(self):
+        self.__group_id = 0
         self.__system_name = self.default_tuple
         self.__description = self.default_tuple
         self.__system_information = self.default_tuple
@@ -10,6 +11,10 @@ class SystemPropertiesBuilder:
 
         self.__owner_name = self.default_tuple
         self.__owner_avatar = self.default_tuple
+
+    def with_group_id(self, group_id):
+        self.__group_id = group_id
+        return self
 
     def with_system_name(self, item_id, name):
         if name is not None:
@@ -48,7 +53,7 @@ class SystemPropertiesBuilder:
         self.__init__()
 
     def build(self):
-        sp = SystemProperties()
+        sp = SystemProperties(self.__group_id)
         sp.set_system_name(*self.__system_name)
         sp.set_description(*self.__description)
         sp.set_system_information(*self.__system_information)
@@ -60,7 +65,8 @@ class SystemPropertiesBuilder:
 
 
 class SystemProperties:
-    def __init__(self):
+    def __init__(self, group_id=0):
+        self.group_id = group_id
         self.__system_name = SystemPropertiesBuilder.default_tuple
         self.__description = SystemPropertiesBuilder.default_tuple
         self.__system_information = SystemPropertiesBuilder.default_tuple

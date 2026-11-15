@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PyQt5.QtWidgets import QWidget
 
-from plugins.bundle import archive_source, read_bundle, validate_manifest
+from plugins.bundle import archive_source, normalize_installed_manifest, read_bundle, validate_manifest
 
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,8 @@ class PluginRegistry:
             if directory.name.startswith(".") or not directory.is_dir() or directory.is_symlink():
                 continue
             try:
-                manifest = validate_manifest(json.loads((directory / "plugin.json").read_text(encoding="utf-8")))
+                manifest = normalize_installed_manifest(
+                    json.loads((directory / "plugin.json").read_text(encoding="utf-8")))
                 key = manifest["key"]
                 if key != directory.name:
                     raise ValueError("Plugin directory does not match its key.")

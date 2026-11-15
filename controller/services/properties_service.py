@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 
 from controller.services.base_service import BaseService
 from controller.data_transfer_objects.system_properties import SystemProperties
@@ -123,14 +124,22 @@ class PropertiesService(BaseService):
             if (old_value.strip() if old_value is not None else None) != (
                     new_value.strip() if new_value is not None else None):
                 properties.append({
-                    "id": item_id, "name": name, "groupId": 2, "groupName": "", "value": new_value,
+                    "id": item_id, "name": name, "groupId": old_system_properties.group_id,
+                    "groupName": "system", "value": new_value,
                 })
         if properties:
+            if old_system_properties.group_id <= 0:
+                raise ValueError("System properties have not loaded. Reconnect to the updated server and retry")
             payload = json.dumps({
-                "propertyName": "", "groupId": 0, "groupName": "Properties", "properties": properties,
+                "propertyName": "", "groupId": old_system_properties.group_id,
+                "groupName": "system", "properties": properties,
             })
             message = MessageCreator.create_socket_message("upd_sys_prop_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
+            logger = logging.getLogger(__name__)
+            logger.info("Sending %s system property update(s) for group %s",
+                        len(properties), old_system_properties.group_id)
             self._local_network.send_bytes(message)
+            logger.info("System property updates sent; awaiting server confirmation")
             return True
         return False
 

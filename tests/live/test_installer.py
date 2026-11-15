@@ -31,6 +31,8 @@ def test_installed_database_authenticates_only_chosen_super_admin(request, tmp_p
     monkeypatch.setattr(core, "validate_java", validate_java)
     directory = install(payload, options, lambda *args: None)
     settings = load_config(directory / "application.properties")
+    assert (directory / "SubSpace-theme-builder").is_file()
+    assert (directory / "color_scheme").is_dir()
     with sqlite3.connect(directory / "subspace_db.sqlite") as database:
         groups = dict(database.execute("SELECT name, id FROM PropertyGroup"))
         assert database.execute("SELECT id FROM Property WHERE groupId = ?",

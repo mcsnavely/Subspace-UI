@@ -379,6 +379,9 @@ class AdminController(QObject):
     @staticmethod
     def extract_system_property_model(payload) -> SystemProperties:
         builder = SystemPropertiesBuilder()
+        group_ids = {prop["groupId"] for prop in payload["properties"]}
+        if len(group_ids) == 1:
+            builder.with_group_id(group_ids.pop())
         return builder \
             .with_system_name(*AdminController.find_value_in_properties(payload["properties"], "SystemName")) \
             .with_system_banner(*AdminController.find_value_in_properties(payload["properties"], "SystemBanner")) \
@@ -553,6 +556,9 @@ class AdminController(QObject):
                     .subscribe_feeds(role_data.get("subscribeFeeds")) \
                     .view_messages(role_data.get("viewMessages")) \
                     .post_messages(role_data.get("postMessages")) \
+                    .view_users(role_data.get("viewUsers")) \
+                    .chat_rooms(role_data.get("chatRooms")) \
+                    .six_degrees(role_data.get("sixDegrees")) \
                     .user_lookup(role_data.get("userLookup")) \
                     .all_plugins(role_data.get("allPlugins")) \
                     .connect_remotely(role_data.get("connectRemotely")) \

@@ -22,6 +22,9 @@ class TestUserRoleModel(unittest.TestCase):
             .subscribe_feeds(False)\
             .view_messages(False)\
             .post_messages(False)\
+            .view_users(False)\
+            .chat_rooms(False)\
+            .six_degrees(False)\
             .user_lookup(False)\
             .all_plugins(False)\
             .connect_remotely(False)\
@@ -44,6 +47,9 @@ class TestUserRoleModel(unittest.TestCase):
         self.assertEqual(role.subscribeFeeds, False)
         self.assertEqual(role.viewMessages, False)
         self.assertEqual(role.postMessages, False)
+        self.assertEqual(role.viewUsers, False)
+        self.assertEqual(role.chatRooms, False)
+        self.assertEqual(role.sixDegrees, False)
         self.assertEqual(role.userLookup, False)
         self.assertEqual(role.allPlugins, False)
         self.assertEqual(role.connectRemotely, False)
@@ -66,6 +72,9 @@ class TestUserRoleModel(unittest.TestCase):
             .subscribe_feeds(True)\
             .view_messages(True)\
             .post_messages(True)\
+            .view_users(True)\
+            .chat_rooms(True)\
+            .six_degrees(True)\
             .user_lookup(True)\
             .all_plugins(True)\
             .connect_remotely(True)\
@@ -88,6 +97,9 @@ class TestUserRoleModel(unittest.TestCase):
         self.assertEqual(role.subscribeFeeds, True)
         self.assertEqual(role.viewMessages, True)
         self.assertEqual(role.postMessages, True)
+        self.assertEqual(role.viewUsers, True)
+        self.assertEqual(role.chatRooms, True)
+        self.assertEqual(role.sixDegrees, True)
         self.assertEqual(role.userLookup, True)
         self.assertEqual(role.allPlugins, True)
         self.assertEqual(role.connectRemotely, True)
@@ -110,6 +122,9 @@ class TestUserRoleModel(unittest.TestCase):
             .subscribe_feeds(None)\
             .view_messages(None)\
             .post_messages(None)\
+            .view_users(None)\
+            .chat_rooms(None)\
+            .six_degrees(None)\
             .user_lookup(None)\
             .all_plugins(None)\
             .connect_remotely(None)\
@@ -132,6 +147,9 @@ class TestUserRoleModel(unittest.TestCase):
         self.assertEqual(role.subscribeFeeds, False)
         self.assertEqual(role.viewMessages, False)
         self.assertEqual(role.postMessages, False)
+        self.assertEqual(role.viewUsers, False)
+        self.assertEqual(role.chatRooms, False)
+        self.assertEqual(role.sixDegrees, False)
         self.assertEqual(role.userLookup, False)
         self.assertEqual(role.allPlugins, False)
         self.assertEqual(role.connectRemotely, False)

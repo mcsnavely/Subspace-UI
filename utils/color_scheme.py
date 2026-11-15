@@ -1,11 +1,9 @@
-from configparser import ConfigParser
-from pathlib import Path
-import re
-
 from PyQt5 import QtGui, QtWidgets
 
+from utils.theme_files import BUNDLED_THEME_DIRECTORY, find_theme, read_theme
 
-SCHEME_DIRECTORY = Path(__file__).resolve().parent.parent / "color_scheme"
+
+SCHEME_DIRECTORY = BUNDLED_THEME_DIRECTORY
 STATUS_COLORS = ("attention", "attention_selected", "outgoing")
 PALETTE_ROLES = {
     "window": QtGui.QPalette.Window,
@@ -30,20 +28,10 @@ PALETTE_ROLES = {
 }
 
 
-def load_color_scheme(name, directory=SCHEME_DIRECTORY):
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-        raise ValueError("Color scheme must be a base filename, such as brown or dark")
-    path = Path(directory) / (name + ".properties")
-    parser = ConfigParser(interpolation=None)
-    if not parser.read(path, encoding="utf-8"):
-        raise FileNotFoundError("Color scheme file not found: {}".format(path))
-    colors = {}
-    for key in (*PALETTE_ROLES, "disabled_text", *STATUS_COLORS):
-        value = parser.get("colors", key)
-        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-            raise ValueError("Invalid color for {} in {}: expected #RRGGBB".format(key, path))
-        colors[key] = QtGui.QColor(value)
-    return colors
+def load_color_scheme(name, directory=None):
+    """Load a theme; by default installed themes override bundled ones of the same name."""
+    path = find_theme(name, None if directory is None else (directory,))
+    return {key: QtGui.QColor(value) for key, value in read_theme(path).items()}
 
 
 def status_color(role):

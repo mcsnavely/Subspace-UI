@@ -169,6 +169,7 @@ Network Bytes → SocketMonitor → MessageMatcher → Matching Listeners
 ```
 SubSpace-UI/
 ├── SubSpace_Gui_Main.py           # Application entry point
+├── SubSpace_Theme_Builder.py      # Curses color theme builder entry point
 ├── application_context.py         # DI container
 ├── requirements.txt              # Dependencies
 │
@@ -237,13 +238,24 @@ SubSpace-UI/
 │       └── message_filter.py
 │
 ├── utils/
-│   └── utilities.py
+│   ├── utilities.py
+│   ├── color_scheme.py            # Applies a theme to the Qt application
+│   └── theme_files.py             # Qt-free theme files, search order, activation
+│
+├── theme_builder/                 # Stand-alone curses theme builder (see its README.md)
+│   ├── app.py                     # Screens, keys and prompts
+│   ├── preview.py                 # Mock screen using every theme color
+│   ├── terminal_colors.py         # Nearest terminal colors and color pairs
+│   └── workspace.py               # Theme workspace and edited draft
+│
+├── color_scheme/                  # Bundled themes (<name>.properties)
 │
 └── tests/
     ├── base_server_test_with_ui.py
     ├── view/
     ├── controller/
     ├── services/
+    ├── theme_builder/
     └── tools/
 ```
 
@@ -517,8 +529,9 @@ python3 -m pytest tests/view/test_welcome_widget.py::TestWelcomeWidget::test_met
 # Verbose output
 python3 -m pytest -v tests/
 
-# With coverage
-python3 -m pytest --cov=controller --cov=view tests/
+# With line and branch coverage (pytest-cov is included in requirements.txt)
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/ \
+  --cov=controller --cov=view --cov-branch --cov-report=term-missing
 ```
 
 #### Test Execution Script

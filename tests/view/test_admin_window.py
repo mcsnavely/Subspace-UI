@@ -18,7 +18,7 @@ from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE_2, PLUGINS_RESPONSE_2
 from view.custom_ui_components.admin.tabs.users_tab_widget import UsersTab
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
-from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
+from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
 from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
 from view.custom_ui_components.admin.tabs.system_properties_tab_widget import SystemPropertiesTab
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
@@ -359,6 +359,34 @@ class TestAdminWindow(BaseServerTestWithUi):
         users.banned_checkbox.setChecked(True)
         assert users.banned_checkbox.isVisible()
 
+    @pytest.mark.parametrize("editing", [False, True])
+    def test_role_permission_sections_are_borderless_and_controls_do_not_overlap(self, qtbot, editing):
+        if editing:
+            page = RoleEditDialog({})
+            qtbot.addWidget(page)
+        else:
+            tabs = QtWidgets.QTabWidget()
+            qtbot.addWidget(tabs)
+            page = UserRolesTab(tabs, Mock())
+            tabs.resize(800, 1000)
+            tabs.show()
+        page.show()
+        qtbot.waitExposed(page)
+        groups = page.findChildren(RolePermissionGroup)
+        assert {group.heading.text() for group in groups} == {
+            "Administration", "Properties", "Feeds", "Messages", "Users", "Chat Rooms", "Files"}
+        for group in groups:
+            assert group.heading.font().bold()
+            checkboxes = group.findChildren(QtWidgets.QCheckBox)
+            for index, checkbox in enumerate(checkboxes):
+                assert checkbox.isVisible()
+                assert group.rect().contains(checkbox.geometry())
+                assert checkbox.width() >= checkbox.sizeHint().width()
+                assert checkbox.height() >= checkbox.sizeHint().height()
+                assert not group.heading.geometry().intersects(checkbox.geometry())
+                for other in checkboxes[index + 1:]:
+                    assert not checkbox.geometry().intersects(other.geometry())
+
     def test_role_dialog_builds_role_and_validates_name(self, qtbot):
         plugins = {
             "15": PluginBuilder().with_id("15").with_name("Super Chat").build(),
@@ -375,11 +403,15 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert "already exists" in dialog.error_label.text()
         dialog.name_input.setText("Renamed")
         dialog.super_admin_checkbox.setChecked(True)
+        dialog.view_users_checkbox.setChecked(True)
+        dialog.chat_rooms_checkbox.setChecked(True)
+        dialog.six_degrees_checkbox.setChecked(True)
         dialog.minutes_per_connection_input.setText("30")
         updated = dialog.to_role()
         assert updated.id == "2"
         assert updated.name == "Renamed"
         assert updated.superAdmin
+        assert updated.viewUsers and updated.chatRooms and updated.sixDegrees
         assert updated.minutesLimit == "30"
         assert updated.accessiblePlugins == ["99", "15"]
         assert updated.dateCreated == role.dateCreated
@@ -391,6 +423,8 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert new_dialog.error_label.text() == "Name is required."
         assert new_dialog.accessible_plugins_list.count() == 0
         assert new_dialog.unaccessible_plugins_list.count() == 2
+        assert {group.heading.text() for group in dialog.findChildren(RolePermissionGroup)} >= {
+            "Administration", "Properties", "Feeds", "Messages", "Users", "Chat Rooms", "Files"}
 
     @pytest.mark.parametrize("editing", [False, True])
     def test_role_dialog_plugin_buttons_are_top_aligned_between_lists(self, qtbot, editing):

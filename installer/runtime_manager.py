@@ -21,8 +21,8 @@ PROPERTY_DEFAULTS = {
 }
 ROLE_BOOLEAN_FIELDS = (
     "enabled", "superAdmin", "viewProps", "editProps", "viewFeeds", "subscribeFeeds",
-    "viewMessages", "postMessages", "userLookup", "allPlugins", "connectRemotely",
-    "limitConnTime", "limitDailyConns",
+    "viewMessages", "postMessages", "viewUsers", "chatRooms", "sixDegrees",
+    "userLookup", "allPlugins", "connectRemotely", "limitConnTime", "limitDailyConns",
 )
 
 

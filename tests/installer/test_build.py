@@ -21,6 +21,10 @@ def test_packaged_source_is_allowlisted_and_excludes_local_credentials(tmp_path)
         assert "installer/runtime_manager.py" in names
         assert "installer/runtime_ui.py" in names
         assert "color_scheme/brown.properties" in names
+        assert "SubSpace_Theme_Builder.py" in names
+        assert "theme_builder/app.py" in names
+        assert "theme_builder/README.md" in names
+        assert "utils/theme_files.py" in names
         assert "application.properties.example" in names
         assert "application.properties" not in names
         assert not any(name.startswith(("tests/", "examples/", ".git/", "venv")) for name in names)
@@ -71,6 +75,10 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
             assert manifest["server_artifact"] == "server.jar"
             with zipfile.ZipFile(embedded / "ui.zip") as archive:
                 assert "application.properties" not in archive.namelist()
+            with zipfile.ZipFile(embedded / "theme-builder.zip") as archive:
+                assert archive.namelist() == ["SubSpace-theme-builder"]
+        elif entry.name == "SubSpace_Theme_Builder.py":
+            assert [destination for source, destination in data] == ["color_scheme"]
         return executable
 
     monkeypatch.setattr(module, "freeze", freeze)
@@ -81,9 +89,11 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     with zipfile.ZipFile(distribution) as archive:
         assert output.name in archive.namelist()
         assert "README.md" in archive.namelist()
+        assert archive.read("THEME_BUILDER.md") == (module.ROOT / "theme_builder" / "README.md").read_bytes()
         assert archive.read("VERSION.txt").decode() == "0.35.2-SNAPSHOT\n"
     assert freezes[0] == ("SubSpace_Gui_Main.py", "SubSpace-client")
-    assert freezes[1][0] == "SubSpace_Installer.py"
+    assert freezes[1] == ("SubSpace_Theme_Builder.py", "SubSpace-theme-builder")
+    assert freezes[2][0] == "SubSpace_Installer.py"
     assert sys.platform in output.name
     assert os.uname().machine in output.name
     with pytest.raises(FileExistsError):

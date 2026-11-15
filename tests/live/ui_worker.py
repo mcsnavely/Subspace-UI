@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from pathlib import Path
 import sys
@@ -9,11 +10,14 @@ import traceback
 
 def run_client(connection, config_values, directory, visible):
     directory = Path(directory)
-    with (directory / "client.log").open("w", encoding="utf-8", buffering=1) as log:
+    with (directory / "client.log").open("a", encoding="utf-8", buffering=1) as log:
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
         sys.stdout = log
         sys.stderr = log
+        logging.basicConfig(stream=log, level=logging.INFO)
+        logging.getLogger(
+            "view.custom_ui_components.remote_client.views.chat_view").setLevel(logging.DEBUG)
         if not visible:
             os.environ["QT_QPA_PLATFORM"] = "offscreen"
         context = None
@@ -396,6 +400,9 @@ class UiDriver:
     def click(self, button):
         if not button.isEnabled() or not button.isVisible():
             raise RuntimeError(f"Button unavailable: {button.text()}")
+        # Newly shown views apply their layout on a posted event; clicking a
+        # zero-sized button would miss, so let pending layout settle first.
+        self.wait(lambda: not button.size().isEmpty(), f"laid-out button {button.text()}")
         self.test.QTest.mouseClick(button, self.core.Qt.LeftButton)
 
     def chat_view(self):
@@ -854,7 +861,9 @@ class UiDriver:
             controller.get_system_properties()
             self.wait(lambda: tab.system_properties is not previous, "System properties refresh")
         else:
-            for name in request["images"]:
+            for name, value in request.get("fields", {}).items():
+                getattr(tab, name + "_edit").setPlainText(value)
+            for name in request.get("images", []):
                 viewer = getattr(tab, name + "_view")
                 checkbox = getattr(tab, "remove_" + name + "_checkbox")
                 if request["action"] in ("system_images_remove", "system_images_prepare_remove"):
@@ -934,6 +943,9 @@ class UiDriver:
             **({"heartbeat_gap": self.image_save_heartbeat_gap, "stalled_stacks": self.image_save_stacks}
                if request.get("noise") else {}),
             "status": tab.save_status.text(),
+            "fields": {
+                name: getattr(tab, name + "_edit").toPlainText()
+                for name in ("system_name", "system_description", "system_info", "owner_name")},
             "images": {
                 name: {"id": getattr(tab.system_properties, "get_" + name)()[0],
                        "value": getattr(tab.system_properties, "get_" + name)()[1],
@@ -1119,8 +1131,94 @@ class UiDriver:
             self.window.resize(original_size)
         return snapshots
 
+    def role_permissions(self, request):
+        from PyQt5.QtWidgets import QDialogButtonBox
+        from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
+
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = next(tabs.widget(index) for index in range(tabs.count())
+                   if tabs.tabText(index) == "User Roles")
+        tabs.setCurrentWidget(tab)
+        self.wait(lambda: tab.roles, "User Roles load")
+        permission_groups = tab.findChildren(RolePermissionGroup)
+        assert all(group.heading.font().bold() for group in permission_groups)
+        groups = {group.heading.text() for group in permission_groups}
+        expected_groups = {"Administration", "Properties", "Feeds", "Messages", "Users", "Chat Rooms", "Files"}
+        assert expected_groups <= groups, groups
+
+        seeded_permissions = {}
+        for role_name in ("NormalUsersRole", "TrialUsersRole"):
+            index = next(index for index in range(tab.role_selection_box.count())
+                         if tab.role_selection_box.itemText(index).endswith(": " + role_name))
+            tab.role_selection_box.setCurrentIndex(index)
+            seeded_permissions[role_name] = {
+                "viewUsers": tab.view_users_checkbox.isChecked(),
+                "chatRooms": tab.chat_rooms_checkbox.isChecked(),
+                "sixDegrees": tab.six_degrees_checkbox.isChecked(),
+                "limitConnTime": tab.limit_connection_time_checkbox.isChecked(),
+                "limitDailyConns": tab.limit_daily_connections_checkbox.isChecked(),
+                "minutesLimit": tab.minutes_per_connection_text.toPlainText(),
+                "maxDailyConns": tab.daily_connections_text.toPlainText(),
+            }
+
+        def configure_role():
+            dialog = self.widgets.QApplication.activeModalWidget()
+            assert isinstance(dialog, RoleEditDialog)
+            dialog_groups = dialog.findChildren(RolePermissionGroup)
+            assert {group.heading.text() for group in dialog_groups} == expected_groups
+            assert all(group.heading.font().bold() for group in dialog_groups)
+            for group in dialog_groups:
+                for checkbox in group.findChildren(self.widgets.QCheckBox):
+                    assert group.rect().contains(checkbox.geometry())
+                    assert checkbox.width() >= checkbox.sizeHint().width()
+                    assert checkbox.height() >= checkbox.sizeHint().height()
+            dialog.name_input.setText(request["name"])
+            for checkbox in ("view_users_checkbox", "chat_rooms_checkbox", "six_degrees_checkbox"):
+                getattr(dialog, checkbox).setChecked(True)
+            save_button = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Save)
+            self.click(save_button)
+
+        self.core.QTimer.singleShot(100, configure_role)
+        self.click(tab.new_role_button)
+        self.wait(lambda: any(role.name == request["name"] for role in tab.roles.values()),
+                  "new role saved by server")
+        role = next(role for role in tab.roles.values() if role.name == request["name"])
+        role_index = next(index for index in range(tab.role_selection_box.count())
+                          if tab.role_selection_box.itemText(index).endswith(": " + role.name))
+        tab.role_selection_box.setCurrentIndex(role_index)
+        actual = {
+            "viewUsers": tab.view_users_checkbox.isChecked(),
+            "chatRooms": tab.chat_rooms_checkbox.isChecked(),
+            "sixDegrees": tab.six_degrees_checkbox.isChecked(),
+        }
+        assert all(actual.values()), actual
+        authorization_tab = next(tabs.widget(index) for index in range(tabs.count())
+                                 if tabs.tabText(index) == "Role Authorization")
+        tabs.setCurrentWidget(authorization_tab)
+        table = authorization_tab.table_widget
+        self.wait(lambda: table.rowCount() > 0 and table.isEnabled(), "seeded authorization mappings")
+        mappings = [
+            [table.item(row, column).text() for column in range(3)]
+            for row in range(table.rowCount())
+        ]
+        return {"role_id": role.id, "permissions": actual, "groups": sorted(expected_groups),
+                "seeded_permissions": seeded_permissions, "mappings": mappings}
+
     def execute(self, request):
         action = request["action"]
+        if action == "available_services":
+            session = self.context.get_local_session()
+            refreshed = []
+            changed = session.available_services_model.available_services_model_changed
+            callback = lambda: refreshed.append(True)
+            changed.connect(callback)
+            try:
+                session.get_available_services()
+                self.wait(lambda: bool(refreshed), "authorized available services response")
+                return session.available_services_model.contents["availableServices"]
+            finally:
+                changed.disconnect(callback)
         if action == "compact_pages":
             from tests.view.test_compact_pages import assert_controls_contained
 
@@ -1206,6 +1304,7 @@ class UiDriver:
             finally:
                 view.close()
                 view.deleteLater()
+
         if action == "administrator_tab_label":
             self.ui.admin_on_click()
             admin_tabs = self.ui.admin_window.tab_widget
@@ -1271,9 +1370,11 @@ class UiDriver:
                 controller.compact_completed.disconnect(callback)
         if action == "responsive_buttons":
             return self.responsive_buttons()
+        if action == "role_permissions_create":
+            return self.role_permissions(request)
         if action.startswith("plugins_"):
             return self.plugins(request)
-        if action.startswith("system_images_"):
+        if action.startswith("system_images_") or action == "system_properties_save":
             return self.system_images(request)
         if action.startswith("client_files_"):
             return self.client_files(request)
@@ -1435,6 +1536,34 @@ class UiDriver:
 
             self.chat_action("INVITE_TO_ROOM", trigger)
             return None
+        if action == "member_selection_after_refresh":
+            target_id = str(request["user_id"])
+
+            def target_item():
+                return next((view.members_list.item(index)
+                             for index in range(view.members_list.count())
+                             if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id),
+                            None)
+
+            self.chat_action("GET_ROOM_MEMBERS", view.refresh_room_members)
+            self.test.QTest.qWait(100)
+            self.wait(lambda: target_item() is not None, "room member list")
+            item = target_item()
+            self.test.QTest.mouseClick(
+                view.members_list.viewport(), self.core.Qt.LeftButton,
+                pos=view.members_list.visualItemRect(item).center())
+            assert view.members_list.currentItem().data(self.core.Qt.UserRole) == target_id
+            assert view.kick_member_button.isEnabled()
+            offset = len(self.completed)
+            requests = self.requests.count("GET_ROOM_MEMBERS")
+            self.wait(lambda: self.requests.count("GET_ROOM_MEMBERS") > requests and
+                      any(result[1] == "GET_ROOM_MEMBERS" and result[3] == "OK"
+                          for result in self.completed[offset:]),
+                      "automatic member refresh")
+            self.test.QTest.qWait(100)
+            selected = view.members_list.selectedItems()
+            return {"selected_user_id": selected[0].data(self.core.Qt.UserRole) if selected else None,
+                    "kick_enabled": view.kick_member_button.isEnabled()}
         if action == "kick_user":
             room_id = str(request["room_id"])
             target_id = str(request["user_id"])
@@ -1469,6 +1598,83 @@ class UiDriver:
                     raise RuntimeError(errors[0])
 
             return self.chat_action("KICK_ROOM_MEMBER", trigger)
+        if action == "room_delete_enabled":
+            view.select_room(str(request["room_id"]))
+            return view.delete_room_button.isEnabled()
+        if action == "delete_selected_room":
+            room_id = str(request["room_id"])
+            selected = view.rooms_list.currentItem()
+            assert selected is not None and selected.room_key == room_id
+            assert view.delete_room_button.isEnabled()
+            errors = []
+
+            def confirm_deletion():
+                try:
+                    dialog = self.app.activeModalWidget()
+                    if not isinstance(dialog, self.widgets.QMessageBox):
+                        raise RuntimeError("Expected the delete-room confirmation dialog")
+                    assert "all of its messages" in dialog.text()
+                    button = self.widgets.QMessageBox.No if request.get("cancel") else self.widgets.QMessageBox.Yes
+                    self.click(dialog.button(button))
+                except Exception:
+                    errors.append(traceback.format_exc())
+                    dialog = self.app.activeModalWidget()
+                    if dialog is not None:
+                        dialog.reject()
+
+            def trigger():
+                self.core.QTimer.singleShot(0, confirm_deletion)
+                self.click(view.delete_room_button)
+                if errors:
+                    raise RuntimeError(errors[0])
+
+            if request.get("cancel"):
+                offset = len(self.completed)
+                trigger()
+                assert not any(result[1] == "DELETE_ROOM" for result in self.completed[offset:])
+                return None
+            deleted = self.chat_action("DELETE_ROOM", trigger)
+            self.wait(lambda: all(view.rooms_list.item(index).room_key != room_id
+                                  for index in range(view.rooms_list.count())), "deleted room removed from list")
+            assert not view.delete_room_button.isEnabled()
+            assert not view.send_button.isEnabled()
+            return deleted
+        if action == "join_selected_room":
+            room_id = str(request["room_id"])
+            selected = view.rooms_list.currentItem()
+            assert selected is not None and selected.room_key == room_id
+            joined = self.chat_action("JOIN_ROOM", lambda: self.click(view.join_room_button))
+            self.wait(lambda: view.send_button.isEnabled() and view.message_input.isEnabled(),
+                      "joined administrator room composer")
+            return joined
+        if action == "join_room_rejected":
+            view.rooms_list.setCurrentItem(None)
+            offset = len(self.completed)
+            warnings = []
+            timer = self.core.QTimer(view)
+
+            def dismiss_warning():
+                dialog = self.app.activeModalWidget()
+                if isinstance(dialog, self.widgets.QMessageBox):
+                    warnings.append(dialog.text())
+                    self.click(dialog.button(self.widgets.QMessageBox.Ok))
+
+            timer.timeout.connect(dismiss_warning)
+            timer.start(25)
+            try:
+                self.text_dialog(view.join_room_button, str(request["room_id"]))
+                self.wait(lambda: any(result[1] == "JOIN_ROOM" for result in self.completed[offset:]),
+                          "rejected room join")
+            finally:
+                timer.stop()
+                timer.deleteLater()
+            response = next(result for result in self.completed[offset:] if result[1] == "JOIN_ROOM")
+            assert response[3] == "BAD_REQUEST", response
+            assert warnings
+            assert str(request["room_id"]) not in {
+                str(room["id"]) for room in view.session.chat_model.joined_rooms}
+            self.wait(lambda: bool(view.status_label.text()), "visible room join error")
+            return response[3]
         if action == "join_room":
             room_id = self.chat_action(
                 "JOIN_ROOM", lambda: self.text_dialog(view.join_room_button, request["room_id"]))
@@ -1497,11 +1703,46 @@ class UiDriver:
             self.wait(received, "all messages in order, with sender IDs and rendered text")
             return expected
         if action == "visible_read_position":
-            item = view.messages_list.itemAt(
-                5, max(0, view.messages_list.viewport().height() - 2))
+            def visible_id():
+                item = view.messages_list.itemAt(
+                    5, max(0, view.messages_list.viewport().height() - 2))
+                if item is None and view.messages_list.count():
+                    item = view.messages_list.item(view.messages_list.count() - 1)
+                return int(item.data(self.core.Qt.UserRole)) if item is not None else 0
+
+            if "expected" in request:
+                self.wait(lambda: visible_id() == request["expected"], "restored bottom message")
             return {
-                "visible": int(item.data(self.core.Qt.UserRole)) if item is not None else 0,
+                "visible": visible_id(),
                 "stored": view.session.chat_model.last_read_message_id_for_room(
                     str(request["room_id"])),
             }
+        if action == "scroll_chat":
+            if "message_id" in request:
+                message_id = str(request["message_id"])
+                item = next((view.messages_list.item(index)
+                             for index in range(view.messages_list.count())
+                             if view.messages_list.item(index).data(self.core.Qt.UserRole) == message_id), None)
+                assert item is not None, f"Chat message {message_id} not rendered"
+                view.messages_list.scrollToItem(item, self.widgets.QListWidget.PositionAtBottom)
+            else:
+                view.messages_list.scrollToBottom()
+            return None
+        if action == "chat_scroll_bounds":
+            assert view.messages_list.count() > 0
+            if request.get("scroll_to_top"):
+                view.messages_list.scrollToTop()
+            scrollbar = view.messages_list.verticalScrollBar()
+            first = view.messages_list.visualItemRect(view.messages_list.item(0))
+            return {"minimum": scrollbar.minimum(), "maximum": scrollbar.maximum(),
+                    "value": scrollbar.value(), "first_top": first.top(),
+                    "first_height": first.height(), "viewport_height": view.messages_list.viewport().height()}
+        if action == "chat_message_styles":
+            messages = view.session.chat_model.messages_for_room(str(request["room_id"]))
+            assert view.messages_list.count() == len(messages)
+            return [{"sender": str(message["fromUserId"]),
+                     "color": view.messages_list.item(index).foreground().color().name(),
+                     "alignment": "right" if view.messages_list.item(index).textAlignment() &
+                     self.core.Qt.AlignRight else "left"}
+                    for index, message in enumerate(messages)]
         raise ValueError(f"Unknown UI command: {action}")

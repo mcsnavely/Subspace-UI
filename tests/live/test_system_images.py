@@ -9,7 +9,12 @@ NAMES = {"system_banner": "SystemBanner", "owner_avatar": "OwnerAvatar"}
 
 
 @pytest.fixture
-def live_database_seed():
+def legacy_property_groups():
+    return False
+
+
+@pytest.fixture
+def live_database_seed(legacy_property_groups):
     def seed(database, users):
         image = QtGui.QImage(32, 16, QtGui.QImage.Format_RGB32)
         image.fill(QtGui.QColor("blue"))
@@ -26,6 +31,8 @@ def live_database_seed():
             content = '<h1>Welcome</h1><img src="data:image/png;base64,{{SystemBanner}}"/><img src="data:image/png;base64,{{OwnerAvatar}}"/>'
             connection.execute("INSERT INTO Welcome(sequence,contentType,content) VALUES (1,2,?)",
                                (base64.b64encode(content.encode()).decode(),))
+            if legacy_property_groups:
+                connection.execute("UPDATE PropertyGroup SET id=id+80")
     return seed
 
 
@@ -33,6 +40,30 @@ def stored_images(cluster):
     with sqlite3.connect(cluster.directory / "subspace_db.sqlite") as connection:
         return {name: (id_, value) for id_, name, value in connection.execute(
             "SELECT id, name, value FROM Property WHERE name IN ('SystemBanner', 'OwnerAvatar')")}
+
+
+@pytest.mark.parametrize("legacy_property_groups", [False, True], ids=["seed-groups", "legacy-groups"])
+def test_system_text_properties_save_and_refresh_every_field(live_cluster, legacy_property_groups):
+    admin, peer, _ = live_cluster.clients
+    fields = {
+        "system_name": 'Live "system" name',
+        "system_description": "Updated description\nSecond line",
+        "system_info": "Paths: C:\\SubSpace\nOwner's information",
+        "owner_name": "Updated Owner",
+    }
+    before = stored_images(live_cluster)
+    result = admin.command("system_properties_save", fields=fields)
+    assert result["status"] == "System properties saved.", result
+    assert result["fields"] == fields
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        saved = dict(connection.execute(
+            "SELECT name,value FROM Property WHERE name IN "
+            "('SystemName','SystemDescription','SystemInfo','OwnerName')"))
+    assert saved == dict(zip(("SystemName", "SystemDescription", "SystemInfo", "OwnerName"), fields.values()))
+    assert stored_images(live_cluster) == before
+    assert peer.command("system_images_read")["fields"] == fields
+    unchanged = admin.command("system_properties_save", fields=fields)
+    assert unchanged["status"] == "No changes to save.", unchanged
 
 
 @pytest.mark.parametrize("images", [

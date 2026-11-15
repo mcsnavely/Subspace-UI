@@ -2,16 +2,37 @@ import base64
 import json
 import pytest
 
+from PyQt5 import QtCore, QtGui
 from PyQt5.QtCore import Qt
 from unittest.mock import Mock
 from PyQt5 import QtWidgets
-from utils.color_scheme import status_color
+from utils.color_scheme import apply_color_scheme, status_color
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from view.custom_ui_components.remote_client.views.chat_view import ChatView
 
 
 class TestChatView(BaseServerTestWithUi):
+    @pytest.fixture(autouse=True)
+    def chat_settings(self, tmp_path, monkeypatch):
+        settings = QtCore.QSettings(str(tmp_path / "chat.ini"), QtCore.QSettings.IniFormat)
+        monkeypatch.setattr(
+            "view.custom_ui_components.remote_client.views.chat_view.QSettings", lambda *_: settings)
+        return settings
+
+    @pytest.fixture
+    def chat_theme(self, qapp):
+        palette = QtGui.QPalette(qapp.palette())
+        style = qapp.style().objectName()
+        stylesheet = qapp.styleSheet()
+        status_colors = qapp.property("statusColors")
+        yield qapp
+        qapp.setStyle(style)
+        qapp.setPalette(palette)
+        qapp.setStyleSheet(stylesheet)
+        qapp.setProperty("statusColors", status_colors)
+
     def test_push_reads_only_visible_room_and_never_polls(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
         controller = context.get_controller("chat_controller")
@@ -31,6 +52,7 @@ class TestChatView(BaseServerTestWithUi):
         first = {"id": 1, "roomId": 1, "fromUserId": 8, "message": "first", "createdAtEpochMs": 1}
         second = {**first, "id": 2, "message": "second", "createdAtEpochMs": 2}
         session.chat_model.append_messages_for_room("1", [first])
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
         qtbot.waitUntil(lambda: mark_read.call_count == 1)
         mark_read.assert_called_with(session.id, "1", 1)
         view.chat_action_completed(session.id, "MARK_ROOM_READ", "1", "OK", "")
@@ -77,11 +99,16 @@ class TestChatView(BaseServerTestWithUi):
         assert view.delete_room_button.isEnabled()
         assert "mine" in view.messages_list.item(0).text()
 
-    def test_super_admin_rooms_are_listed_and_opened_read_only(self, qtbot, context, monkeypatch):
+    def test_super_admin_can_join_selected_read_only_room_without_an_invitation(
+            self, qtbot, context, monkeypatch):
         session = context.get_local_session()
         controller = context.get_controller("chat_controller")
         for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
             monkeypatch.setattr(controller, action, Mock())
+        join = Mock()
+        monkeypatch.setattr(controller, "join_room", join)
+        dialog = Mock()
+        monkeypatch.setattr(QtWidgets.QInputDialog, "getText", dialog)
         session.chat_model.is_administrator = True
         session.chat_model.administrator_rooms = [
             {"id": 27, "roomName": "All room", "createdByUserId": 12, "ownerName": "Owner"}]
@@ -100,6 +127,95 @@ class TestChatView(BaseServerTestWithUi):
         controller.get_room_members.assert_called_with(session.id, "27")
         assert not view.send_button.isEnabled()
         assert not view.message_input.isEnabled()
+
+        join.side_effect = OSError("Connection lost")
+        qtbot.mouseClick(view.join_room_button, Qt.LeftButton)
+        assert view.status_label.text() == "Connection lost"
+        assert not view.send_button.isEnabled()
+        join.side_effect = None
+        join.reset_mock()
+
+        qtbot.mouseClick(view.join_room_button, Qt.LeftButton)
+        join.assert_called_once_with(session.id, "27")
+        dialog.assert_not_called()
+        assert not view.send_button.isEnabled()
+        view.chat_action_completed(session.id, "JOIN_ROOM", "27", "BAD_REQUEST", "Join refused")
+        assert view.status_label.text() == "Join refused"
+        assert not view.send_button.isEnabled()
+        view.chat_action_completed(session.id, "JOIN_ROOM", "27", "OK", "")
+        session.chat_model.joined_rooms = session.chat_model.administrator_rooms
+        view.chat_model_changed()
+        assert view.send_button.isEnabled()
+        assert view.message_input.isEnabled()
+
+    @pytest.mark.parametrize("joined", [False, True])
+    def test_super_admin_can_delete_another_owners_room_with_confirmation(
+            self, qtbot, context, monkeypatch, joined):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "delete_room"):
+            monkeypatch.setattr(controller, action, Mock())
+        question = Mock(return_value=QtWidgets.QMessageBox.No)
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", question)
+        session.chat_model.is_administrator = True
+        room = {"id": 27, "roomName": "Another owner's room", "createdByUserId": 12}
+        session.chat_model.administrator_rooms = [room]
+        if joined:
+            session.chat_model.joined_rooms = [room]
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.chat_model_changed()
+        assert not view.delete_room_button.isEnabled()
+        view.select_room("27")
+        assert view.delete_room_button.isEnabled()
+
+        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        question.assert_called_once()
+        assert "all of its messages" in question.call_args.args[2]
+        controller.delete_room.assert_not_called()
+
+        question.return_value = QtWidgets.QMessageBox.Yes
+        controller.delete_room.side_effect = OSError("Connection lost")
+        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        assert view.status_label.text() == "Connection lost"
+        assert view.delete_room_button.isEnabled()
+
+        controller.delete_room.side_effect = None
+        controller.delete_room.reset_mock()
+        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        controller.delete_room.assert_called_once_with(session.id, "27")
+        view.chat_action_completed(session.id, "DELETE_ROOM", "27", "NOT_AUTHORIZED", "Delete refused")
+        assert view.status_label.text() == "Delete refused"
+        assert view.delete_room_button.isEnabled()
+        view.chat_action_completed(session.id, "DELETE_ROOM", "27", "OK", "")
+        assert not view.delete_room_button.isEnabled()
+        assert not view.send_button.isEnabled()
+        assert view.messages_list.count() == 0
+
+    @pytest.mark.parametrize("case", ["ordinary-user", "no-selection", "already-joined"])
+    def test_join_room_keeps_id_dialog_when_selected_admin_shortcut_does_not_apply(
+            self, qtbot, context, monkeypatch, case):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "join_room"):
+            monkeypatch.setattr(controller, action, Mock())
+        dialog = Mock(return_value=(" 31 ", True))
+        monkeypatch.setattr(QtWidgets.QInputDialog, "getText", dialog)
+        session.chat_model.is_administrator = case != "ordinary-user"
+        room = {"id": 27, "roomName": "All room", "createdByUserId": 12}
+        session.chat_model.administrator_rooms = [room]
+        if case == "already-joined":
+            session.chat_model.joined_rooms = [room]
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.chat_model_changed()
+        if case != "no-selection":
+            view.select_room("27")
+
+        view.join_room()
+
+        dialog.assert_called_once()
+        controller.join_room.assert_called_once_with(session.id, "31")
 
     def test_can_create_name_already_joined_under_another_owner(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
@@ -306,6 +422,7 @@ class TestChatView(BaseServerTestWithUi):
         view.resize(700, 450)
         view.show()
         view.select_room("1")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
 
         def visible_bottom_message_id():
             item = view.messages_list.itemAt(
@@ -316,6 +433,240 @@ class TestChatView(BaseServerTestWithUi):
         view.messages_list.scrollToBottom()
         view.mark_displayed_messages_read()
         mark_read.assert_called_once_with(session.id, "1", 50)
+
+    def test_viewport_resize_keeps_the_restored_bottom_message_anchored(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        chat_controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read"):
+            monkeypatch.setattr(chat_controller, action, Mock())
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}, {"id": 2, "roomName": "other"}]
+        for room_id, last_read in (("1", 25), ("2", 50)):
+            session.chat_model.set_last_read_message_id_for_room(room_id, last_read)
+            session.chat_model.set_messages_for_room(room_id, [
+                {"id": message_id, "roomId": int(room_id), "fromUserId": 8,
+                 "message": "message {}".format(message_id), "createdAtEpochMs": message_id}
+                for message_id in range(1, 51)])
+        view = ChatView(session.id, context.get_controller("client_controller"), chat_controller)
+        qtbot.addWidget(view)
+        view.resize(700, 450)
+        view.show()
+
+        def bottom_id():
+            item = view.messages_list.itemAt(5, max(0, view.messages_list.viewport().height() - 2))
+            return item.data(Qt.UserRole) if item is not None else None
+
+        view.select_room("1")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        qtbot.waitUntil(lambda: bottom_id() == "25")
+        view.resize(700, 300)
+        qtbot.wait(20)
+        qtbot.waitUntil(lambda: bottom_id() == "25")
+
+        view.select_room("2")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "2", "OK", "")
+        qtbot.waitUntil(lambda: bottom_id() == "50")
+        view.resize(700, 500)
+        qtbot.wait(20)
+        qtbot.waitUntil(lambda: bottom_id() == "50")
+
+    def test_bookmark_preserves_scrollback_across_rooms_panels_and_recreated_views(
+            self, qtbot, context, monkeypatch, chat_settings):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read"):
+            monkeypatch.setattr(controller, action, Mock())
+        session.chat_model.joined_rooms = [
+            {"id": 1, "roomName": "lobby"}, {"id": 2, "roomName": "other"}]
+        messages = [{"id": number, "fromUserId": 7, "message": f"Message {number}"}
+                    for number in range(1, 81)]
+        session.chat_model.set_messages_for_room("1", messages)
+        session.chat_model.set_last_read_message_id_for_room("1", 80)
+
+        def open_view():
+            view = ChatView(session.id, context.get_controller("client_controller"), controller)
+            qtbot.addWidget(view)
+            view.resize(700, 450)
+            view.show()
+            view.select_room("1")
+            return view
+
+        def bottom_id(view):
+            item = view.messages_list.itemAt(5, view.messages_list.viewport().height() - 2)
+            return item.data(Qt.UserRole) if item else None
+
+        view = open_view()
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        qtbot.waitUntil(lambda: bottom_id(view) == "80")
+        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.PositionAtBottom)
+        assert bottom_id(view) == "25"
+        view.select_room("2")
+        assert chat_settings.value(chat_settings.allKeys()[0], type=int) == 25
+        view.select_room("1")
+        view.chat_action_completed(session.id, "GET_MESSAGES_AFTER_ID", "1", "OK", "")
+        qtbot.waitUntil(lambda: bottom_id(view) == "25")
+        view.hide()
+        session.chat_model.append_messages_for_room("1", [{**messages[-1], "id": 81}])
+        qtbot.wait(20)
+        view.show()
+        qtbot.waitUntil(lambda: bottom_id(view) == "25")
+        view.close()
+        view.deleteLater()
+        qtbot.wait(1)
+
+        session.chat_model.clear()
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
+        reopened = open_view()
+        # A pushed message can reach the cache before the stored read position and history.
+        session.chat_model.append_messages_for_room("1", [messages[-1]])
+        qtbot.wait(300)
+        assert chat_settings.value(chat_settings.allKeys()[0], type=int) == 25
+        controller.mark_room_read.assert_not_called()
+        session.chat_model.set_last_read_message_id_for_room("1", 80)
+        session.chat_model.append_messages_for_room("1", messages)
+        reopened.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        qtbot.waitUntil(lambda: bottom_id(reopened) == "25")
+        controller.mark_room_read.assert_not_called()
+        disk_settings = QtCore.QSettings(chat_settings.fileName(), QtCore.QSettings.IniFormat)
+        assert disk_settings.value(disk_settings.allKeys()[0], type=int) == 25
+
+    @pytest.mark.parametrize("count,position,corrupted", [
+        (1, 1, None), (3, 1, None), (80, 3, None), (80, 25, "invalid"), (80, 25, "9999"),
+    ])
+    def test_bookmarks_restore_within_history_bounds_and_handle_unavailable_positions(
+            self, qtbot, context, monkeypatch, chat_settings, caplog, count, position, corrupted):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read", "get_messages"):
+            monkeypatch.setattr(controller, action, Mock())
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
+        session.chat_model.set_messages_for_room("1", [
+            {"id": number, "fromUserId": 7, "message": f"Message {number}"}
+            for number in range(1, count + 1)])
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.resize(700, 450)
+        view.show()
+        view.select_room("1")
+        qtbot.wait(300)
+        assert not chat_settings.allKeys()
+        controller.mark_room_read.assert_not_called()
+        session.chat_model.set_last_read_message_id_for_room("1", position)
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+
+        def restored_within_bounds():
+            target = view.messages_list.visualItemRect(view.messages_list.item(position - 1))
+            height = view.messages_list.viewport().height()
+            return target.bottom() == height - 1 or (
+                view.messages_list.visualItemRect(view.messages_list.item(0)).top() == 0 and
+                0 <= target.top() and target.bottom() < height)
+
+        qtbot.waitUntil(restored_within_bounds)
+        first_rect = view.messages_list.visualItemRect(view.messages_list.item(0))
+        assert first_rect.height() < view.messages_list.viewport().height()
+        assert view.messages_list.verticalScrollBar().minimum() == 0
+        if count <= 3:
+            assert view.messages_list.verticalScrollBar().maximum() == 0
+            assert view.messages_list.verticalScrollBar().value() == 0
+        view.hide()
+        if corrupted is not None:
+            chat_settings.setValue(chat_settings.allKeys()[0], corrupted)
+        else:
+            position = chat_settings.value(chat_settings.allKeys()[0], type=int)
+        view.show()
+        qtbot.waitUntil(restored_within_bounds)
+        if corrupted == "invalid":
+            assert "Invalid saved chat position" in caplog.text
+
+    @pytest.mark.parametrize("changed", ["none", "host", "port", "user", "room"])
+    def test_bookmarks_are_scoped_by_endpoint_user_and_room(
+            self, qtbot, context, monkeypatch, changed):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read"):
+            monkeypatch.setattr(controller, action, Mock())
+        messages = [{"id": number, "fromUserId": 7, "message": f"Message {number}"}
+                    for number in range(1, 81)]
+
+        def open_view(target_session, room):
+            target_session.chat_model.joined_rooms = [{"id": int(room), "roomName": "lobby"}]
+            target_session.chat_model.set_messages_for_room(room, messages)
+            target_session.chat_model.set_last_read_message_id_for_room(room, 80)
+            view = ChatView(target_session.id, context.get_controller("client_controller"), controller)
+            qtbot.addWidget(view)
+            view.resize(700, 450)
+            view.show()
+            view.select_room(room)
+            view.chat_action_completed(
+                target_session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", room, "OK", "")
+            return view
+
+        view = open_view(session, "1")
+        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.PositionAtBottom)
+        view.hide()
+        factory = SessionFactory.instance()
+        new_id = factory.create_session(
+            "other-host" if changed == "host" else session.address,
+            str(session.port + 1 if changed == "port" else session.port),
+            "99" if changed == "user" else session.user_id, "", "", False, context.message_container)
+        reopened = open_view(factory.get_session(new_id), "2" if changed == "room" else "1")
+        expected = 25 if changed == "none" else 80
+        qtbot.waitUntil(lambda: reopened.messages_list.visualItemRect(
+            reopened.messages_list.item(expected - 1)).bottom() == reopened.messages_list.viewport().height() - 1)
+
+    def test_position_save_failure_is_logged_and_shown(
+            self, qtbot, context, monkeypatch, chat_settings, caplog):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read"):
+            monkeypatch.setattr(controller, action, Mock())
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
+        session.chat_model.set_messages_for_room("1", [{"id": 1, "fromUserId": 7, "message": "Message"}])
+        session.chat_model.set_last_read_message_id_for_room("1", 1)
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.show()
+        view.select_room("1")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        monkeypatch.setattr(chat_settings, "status", Mock(return_value=QtCore.QSettings.AccessError))
+        view.mark_displayed_messages_read()
+        assert "Could not save chat position" in view.status_label.text()
+        assert "Could not save chat view position" in caplog.text
+
+    @pytest.mark.parametrize("scheme", ["light", "dark", "brown", "colorful", "aurora", "earthy"])
+    def test_sender_colors_use_theme_without_early_repeats_and_align_messages(
+            self, qtbot, context, monkeypatch, chat_theme, scheme):
+        apply_color_scheme(chat_theme, scheme)
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        palette = chat_theme.palette()
+        colors = {palette.color(role).name() for role in (
+            QtGui.QPalette.Text, QtGui.QPalette.Link, QtGui.QPalette.LinkVisited, QtGui.QPalette.BrightText)}
+        colors.update(status_color(role).name() for role in ("attention", "outgoing"))
+        senders = [str(session.user_id)] + [str(number) for number in range(100, 100 + len(colors))]
+        senders += [senders[0], senders[1]]
+        messages = [{"id": index, "fromUserId": sender, "message": "Message"}
+                    for index, sender in enumerate(senders, 1)]
+        session.chat_model.set_messages_for_room("1", messages)
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.select_room("1")
+        assigned = {}
+        for index, sender in enumerate(senders):
+            item = view.messages_list.item(index)
+            color = item.foreground().color().name()
+            assert color in colors
+            if sender in assigned:
+                assert color == assigned[sender]
+            elif len(assigned) < len(colors):
+                assert color not in assigned.values()
+            assigned[sender] = color
+            alignment = Qt.AlignRight if sender == str(session.user_id) else Qt.AlignLeft
+            assert item.textAlignment() & Qt.AlignHorizontal_Mask == alignment
+        view.chat_model_changed()
+        assert [view.messages_list.item(index).foreground().color().name()
+                for index in range(len(senders))] == [assigned[sender] for sender in senders]
 
     def test_creator_can_kick_members_but_cannot_select_an_admin(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
@@ -393,6 +744,44 @@ class TestChatView(BaseServerTestWithUi):
         view.refresh_room_members()
         assert member_requests == ["1"]
         view.hide()
+
+    def test_member_selection_survives_refresh_but_not_removal_or_room_change(
+            self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        rooms = [{"id": 1, "roomName": "lobby"}, {"id": 2, "roomName": "other"}]
+        session.chat_model.created_rooms = rooms
+        session.chat_model.joined_rooms = rooms
+        members = [
+            {"userId": 7, "userName": "amy", "status": "ONLINE", "administrator": False},
+            {"userId": 8, "userName": "zed", "status": "OFFLINE", "administrator": False},
+        ]
+        session.chat_model.set_members_for_room("1", members)
+        session.chat_model.set_members_for_room("2", members)
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.select_room("1")
+        view.members_list.setCurrentItem(view.members_list.item(0))
+        assert view.kick_member_button.isEnabled()
+
+        updated = [{**members[0], "status": "OFFLINE", "administrator": True},
+                   {**members[1], "status": "ONLINE"}]
+        session.chat_model.set_members_for_room("1", updated)
+        qtbot.waitUntil(lambda: view.members_list.item(0).data(Qt.UserRole) == "8")
+        assert view.members_list.currentItem().data(Qt.UserRole) == "7"
+        assert view.members_list.currentItem().isSelected()
+        assert not view.kick_member_button.isEnabled()
+
+        view.select_room("2")
+        assert not view.members_list.selectedItems()
+        assert not view.kick_member_button.isEnabled()
+        view.members_list.setCurrentItem(view.members_list.item(0))
+        session.chat_model.set_members_for_room("2", [members[1]])
+        qtbot.waitUntil(lambda: view.members_list.count() == 1)
+        assert not view.members_list.selectedItems()
+        assert not view.kick_member_button.isEnabled()
 
     @pytest.mark.parametrize("push_enabled", [False, True])
     def test_member_timer_refreshes_presence_and_membership_only_while_visible(

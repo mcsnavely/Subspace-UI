@@ -49,6 +49,9 @@ def test_install_creates_only_admin_and_configures_colocated_server(payload, opt
     assert [value for value, text in progress] == [5, 20, 40, 60, 80, 95, 100]
     assert (destination / "ui" / "utils" / "example.py").is_file()
     assert (destination / "SubSpace-client").stat().st_mode & 0o777 == 0o700
+    assert (destination / "SubSpace-theme-builder").read_bytes() == b"mock theme builder"
+    assert (destination / "SubSpace-theme-builder").stat().st_mode & 0o777 == 0o700
+    assert (destination / "color_scheme").is_dir()
     assert destination.stat().st_mode & 0o777 == 0o700
     for name in ("server.jar", core.DATABASE_NAME, "application.properties", "installation.json"):
         assert (destination / name).stat().st_mode & 0o777 == 0o600
@@ -166,8 +169,9 @@ def test_source_archive_cannot_escape_installation(payload, options, name):
     assert not options.directory.exists()
 
 
-def test_client_archive_must_contain_exactly_one_expected_executable(payload, options):
-    with zipfile.ZipFile(payload / "client.zip", "w") as archive:
+@pytest.mark.parametrize("archive_name", ["client.zip", "theme-builder.zip"])
+def test_executable_archives_must_contain_exactly_one_expected_executable(payload, options, archive_name):
+    with zipfile.ZipFile(payload / archive_name, "w") as archive:
         archive.writestr("../outside", b"bad")
     refresh_manifest(payload)
     with pytest.raises(ValueError, match="exactly"):

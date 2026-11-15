@@ -15,6 +15,11 @@ def encode(value):
     return base64.b64encode(json.dumps(value).encode()).decode()
 
 
+def available_actions(client):
+    return {(entry["componentName"], entry["targetAction"])
+            for entry in client.command("available_services")}
+
+
 @pytest.fixture
 def live_database_seed(request):
     def seed(database, users):
@@ -22,6 +27,16 @@ def live_database_seed(request):
             return
         with sqlite3.connect(database) as connection:
             groups = dict(connection.execute("SELECT name, id FROM PropertyGroup"))
+            admin_role_id, value = connection.execute(
+                "SELECT id,value FROM Property WHERE name='SuperAdminRole' AND groupId=?",
+                (groups["roles"],)).fetchone()
+            admin_role = json.loads(base64.b64decode(value))
+            for field, value in admin_role.items():
+                if isinstance(value, bool) and field not in ("enabled", "superAdmin"):
+                    admin_role[field] = False
+            admin_role["accessiblePluginIds"] = []
+            connection.execute(
+                "UPDATE Property SET value=? WHERE id=?", (encode(admin_role), admin_role_id))
             for number in (1, 2):
                 role = {"name": f"plugin-user-{number}", "enabled": True,
                         "superAdmin": False, "connectRemotely": True,
@@ -79,6 +94,7 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
     assert not descriptor["active"]
     assert descriptor["restartRequired"]
     assert descriptor["server"]["component"] == "EchoPluginComponent"
+    assert ("EchoPluginComponent", "ECHO") not in available_actions(admin)
     assert (cluster.directory / "client-1/plugin-modules/example.echo/client/echo.py").is_file()
     peer.command("plugins_client_install", path=str(echo_bundle))
     for client in cluster.clients:
@@ -93,6 +109,7 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
         assert (cluster.directory / "client-1/plugin-modules/example.echo/client/echo.py").is_file()
         assert (cluster.directory / "client-2/plugin-modules/example.echo/client/echo.py").is_file()
         for client in clients[:2]:
+            assert ("EchoPluginComponent", "ECHO") in available_actions(client)
             loaded = client.command("plugins_list")
             assert len(loaded["descriptors"]) == 1
             assert loaded["selection_index"] == 0
@@ -116,6 +133,7 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
     final_directory.mkdir()
     with ExitStack() as cleanup:
         clients = new_clients(cluster, request, final_directory, cleanup)
+        assert ("EchoPluginComponent", "ECHO") not in available_actions(clients[0])
         assert clients[0].command("plugins_list")["descriptors"] == []
         assert not (cluster.directory / "plugins/example.echo").exists()
         assert not (cluster.directory / "plugins-data/example.echo").exists()
@@ -128,6 +146,9 @@ def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, liv
     admin, peer, denied = cluster.clients
     admin.command("plugins_install", path=str(echo_bundle))
     descriptor = admin.command("plugins_request", method="GET_PLUGINS")["result"][0]
+    unknown_management = admin.command(
+        "plugins_request", component="PluginComponent", method="UNKNOWN", payload={})
+    assert unknown_management["error"] == "ValueError: Unknown plugin action"
     for client in (peer, denied):
         assert client.command("plugins_request", method="GET_PLUGINS")["result"] == []
         attempted = client.command("plugins_request", method="BEGIN_INSTALL", payload={
@@ -162,6 +183,16 @@ def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, liv
     directory.mkdir()
     with ExitStack() as cleanup:
         clients = new_clients(cluster, request, directory, cleanup)
+        assert ("EchoPluginComponent", "ECHO") in available_actions(clients[1])
+        assert ("EchoPluginComponent", "ECHO") not in available_actions(clients[2])
+        assert ("PluginComponent", "BEGIN_INSTALL") not in available_actions(clients[1])
+        assert clients[0].command("plugins_echo", text="Super admin without permission flags")["text"] == (
+            "Super admin without permission flags")
+        for client, expected_error in (
+                (clients[0], "unknown echo action"), (clients[1], "not authorized")):
+            unknown_action = client.command("plugins_request", component="EchoPluginComponent",
+                                            method="UNKNOWN", payload={})
+            assert expected_error in unknown_action["error"].lower()
         assert clients[1].command("plugins_echo", text="Allowed by plugin ID")["text"] == "Allowed by plugin ID"
         assert clients[2].command("plugins_list")["descriptors"] == []
         denied_echo = clients[2].command("plugins_request", component="EchoPluginComponent",

@@ -8,12 +8,21 @@ import SubSpace_Installer as entry
 
 def test_packaged_bundle_verification_does_not_open_ui(payload, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["installer", "--payload", str(payload), "--verify-bundle"])
-    run = Mock()
+    run = Mock(return_value=Mock(stdout="brown\tbuilt-in\t/bundle/color_scheme/brown.properties\n"))
     monkeypatch.setattr(entry.subprocess, "run", run)
     assert entry.main() == 0
     assert json.loads(capsys.readouterr().out)["platform"] == sys.platform
-    assert run.call_args.args[0][1] == "--help"
-    assert run.call_args.kwargs["check"]
+    client, theme_builder = (call.args[0] for call in run.call_args_list)
+    assert client[0].endswith("SubSpace-client") and client[1] == "--help"
+    assert theme_builder[0].endswith("SubSpace-theme-builder") and theme_builder[1] == "--list"
+    assert all(call.kwargs["check"] for call in run.call_args_list)
+
+
+def test_bundle_verification_rejects_theme_builder_without_themes(payload, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["installer", "--payload", str(payload), "--verify-bundle"])
+    monkeypatch.setattr(entry.subprocess, "run", Mock(return_value=Mock(stdout="")))
+    with pytest.raises(ValueError, match="theme builder"):
+        entry.main()
 
 
 def test_installation_entry_opens_the_themed_wizard(monkeypatch):

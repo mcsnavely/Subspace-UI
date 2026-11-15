@@ -121,7 +121,7 @@ class LiveClient:
         from tests.live.ui_worker import run_client
 
         self.directory = directory
-        self.directory.mkdir()
+        self.directory.mkdir(exist_ok=True)
         spawn = multiprocessing.get_context("spawn")
         self.connection, child_connection = spawn.Pipe()
         self.process = spawn.Process(

@@ -38,6 +38,10 @@ QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_force_off
 # Exercise Admin > System image removal and replacement against the real server
 QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_system_images.py --live \
   --live-server-project /path/to/SubSpace-Server -q -s
+
+# Load every seed row unchanged, start the server, and log in as the bundled admin
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_seed_startup.py --live \
+  --live-server-project /path/to/SubSpace-Server --live-build -q -s
 ```
 
 | Option | Effect |
@@ -200,8 +204,10 @@ UI talks to the server.
 |---|---|---|
 | Lifecycle | `shutdown`, `screenshot` | Quit cleanly and save `dashboard.png`. |
 | System status | `status`, `system_statistics` | Main window counts and database statistics from `GET_SYSTEM_STATUS`. |
-| Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling` | Pushed chat delivery, room membership, read state, no polling. |
+| Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
 | Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
+| Super-admin chat joins | `admin_open_room`, `join_selected_room`, `join_room_rejected` | Read-only access before joining, joining without an invitation or at capacity, and visible rejection for invalid rooms or ordinary users without access. |
+| Chat room deletion | `room_delete_enabled`, `delete_selected_room` | Super-admin deletion without joining, confirmation cancellation, ordinary-user restrictions, and room/message/membership cleanup without affecting other rooms. |
 | User notifications | `notification_*` | Compose, send, reply, mark read or unread, delete. |
 | Addressed-message polling | `addressed_*` | The configurable poll, its alerts, and stopping while offline. |
 | Message board | `board_*` | Unread bolding of messages, threads and topics, and the From/To header lines. |
@@ -209,6 +215,11 @@ UI talks to the server.
 
 Most actions take an `expected` value and wait until the UI shows it, so the test does not
 race the network.
+
+Restart scenarios can construct a new `LiveClient` with the closed client's directory.
+This reuses its chat bookmark settings and appends to `client.log`, preserving the
+pre-restart log. Chat settings explicitly honor the harness's INI format and per-client
+settings path, including on macOS.
 
 ---
 
@@ -249,6 +260,12 @@ flowchart LR
 
 * The schema and seed data come **from the jar under test**, so the database always matches
   that server version.
+* `test_seed_startup.py` deliberately bypasses disposable-user seeding. It invokes the
+  real `--create-db --load-db` commands, verifies every seeded table against the bundled
+  scripts, and starts the server without replacing any seed records. The unchanged
+  bundled administrator logs in through the UI and performs admin-only maintenance.
+  Separate cases cover encrypted and plaintext transport, independent of
+  `--live-no-encryption`.
 * `seed_database` refuses to overwrite an existing database.
 * User Property names are `Live.1`..`Live.3` (what the user list shows). The UI's
   `user_name` is `Live 1`..`Live 3`.
@@ -361,13 +378,16 @@ Tips:
 
 | File | Scenarios |
 |---|---|
-| `test_multi_client_chat.py` | Three users log in at once and exchange pushed chat messages without polling. |
+| `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, and exclusion of admin-only actions for ordinary users. |
+| `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
+| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining, preserving ordinary-user restrictions; three users exchange pushed chat without polling; member selection survives refresh; short histories start at the top without leading scroll space; scrollback survives room/panel changes and process restart with the same settings; sender colors and alignment follow the active theme and local user. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
 | `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
 | `test_message_headers.py` | From and To lines in the Messages tab for single, multiple and "Everyone" recipients. |
 | `test_addressed_message_notifications.py` | Configurable addressed-message poll (1 s), alerts only when the count increases, stops while offline. |
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
 | `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. |
+| `test_role_permissions.py` | Saved normal/trial roles and authorization mappings load from the server seed into the admin UI; legacy roles receive false defaults; borderless permission controls fit; role creation persists the new permissions. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
 | `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |
@@ -375,6 +395,24 @@ Tips:
 File statistics coverage verifies published-file totals, today's completed upload/download
 counts (including review downloads), excluded cancellations/prior dates, dashboard
 rendering, and persistence across server restart.
+
+System property live tests save and reload every editable text field, verify the
+stored database values and another client's refreshed form, and repeat the flow
+with shifted legacy property-group IDs. Image removal/replacement tests verify
+that these saves preserve unchanged images.
+
+Plugin live tests also verify available-services discovery: pending installs are
+absent, active plugin actions require a plugin grant for non-admins, plugin management
+remains admin-only, and uninstalled actions disappear. The permission scenario disables
+every individual permission flag and plugin grant on the super-admin role, verifies
+plugin installation and execution still work, and confirms undeclared actions reach
+normal component validation for admins while remaining unauthorized for non-admins.
+
+`test_installer.py` also checks that a real installation contains the
+`SubSpace-theme-builder` executable and its writable `color_scheme/` folder. The
+theme builder never talks to the server, so its user flow is covered outside the
+live harness by `tests/theme_builder/test_end_to_end.py`, which drives the real
+tool in a pseudo-terminal and loads the saved theme with the client's loader.
 
 ---
 

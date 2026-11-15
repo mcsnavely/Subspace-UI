@@ -1,8 +1,8 @@
 # SubSpace installer
 
 The installer is a Python/PyQt5 wizard, distributed as a native executable with
-Python, Qt, the compiled desktop client, its source, and the server boot JAR
-embedded. It supports **fresh installs on macOS and Linux**, on the OS and CPU
+Python, Qt, the compiled desktop client, the terminal theme builder, the client
+source, and the server boot JAR embedded. It supports **fresh installs on macOS and Linux**, on the OS and CPU
 architecture where it was built. Java is **not bundled**: Java 19 or newer must
 be installed and available on `PATH`. No administrator/root privileges or
 background service are required. Choose a writable folder.
@@ -27,6 +27,8 @@ does not require a separate Python or Qt installation.
    **Logs** to inspect the full log or its latest 500 lines. The launcher
    temporarily stops and restarts its managed server for database and account
    changes when it is running.
+   The role editor includes **View Users**, **Chat Rooms**, and **Six Degrees**
+   permissions, all disabled by default for new roles.
    Click **Open client** to start the UI. Alternatively, run this in another
    Terminal window:
 
@@ -34,6 +36,17 @@ does not require a separate Python or Qt installation.
    cd "$HOME/SubSpace"
    ./SubSpace-client
    ```
+
+To create or change the client's color theme, run the curses theme builder in
+Terminal and restart the client after activating a theme. See
+[the theme builder guide](../theme_builder/README.md) (shipped as
+`THEME_BUILDER.md` in the release ZIP and as `ui/theme_builder/README.md` in the
+installation):
+
+```sh
+cd "$HOME/SubSpace"
+./SubSpace-theme-builder
+```
 
 The client uses the administrator account and connection settings saved during
 installation. Start the server before using the client. If the server is already
@@ -133,12 +146,14 @@ python -m installer.build --server-project /path/to/SubSpace-Server --output dis
 ```
 
 The tool runs Gradle's `bootJar`, asks Gradle for that task's exact artifact
-(rather than picking a stale JAR), freezes the client with PyInstaller, and
-embeds it with the server and allowlisted source in a second frozen executable.
+(rather than picking a stale JAR), freezes the client and the curses theme
+builder (`SubSpace-theme-builder`, with the bundled themes) with PyInstaller, and
+embeds them with the server and allowlisted source in a further frozen executable.
 The `dist` directory contains the native executable (for example
 `SubSpace-Installer-darwin-arm64`) and a versioned release ZIP such as
 `SubSpace-0.35.2-SNAPSHOT-darwin-arm64.zip`. The ZIP includes the executable,
-this README as `README.md`, and the server version in `VERSION.txt`, so the
+this README as `README.md`, the theme builder guide as `THEME_BUILDER.md`, and
+the server version in `VERSION.txt`, so the
 installation guide travels with the release artifact. Build separately on each
 target platform and architecture; PyInstaller is not a cross-compiler. On Linux, build on the
 oldest supported distribution to avoid requiring newer glibc on target machines.
@@ -264,11 +279,14 @@ chosen-folder/
   server.jar
   subspace_db.sqlite
   SubSpace-client
+  SubSpace-theme-builder    terminal color theme builder
   application.properties
   installation.json
   server.properties        created when server settings are saved
   server.pid               present while a launcher-managed server runs
   ui/                       Python UI source and sample configuration
+  color_scheme/             themes saved by the theme builder; override bundled themes
+  theme-builder.log         created when the theme builder runs
   downloads/
   client-plugins/
   server-plugins/
@@ -276,9 +294,9 @@ chosen-folder/
   server.log                created when the server is launched
 ```
 
-`client-plugins/`, `server-plugins/`, and `server-plugin-data/` are persistent
-application data, separate from the replaceable client executable and `server.jar`.
-When updating either executable in place, preserve these directories and the
+`client-plugins/`, `server-plugins/`, `server-plugin-data/` and `color_scheme/`
+are persistent application data, separate from the replaceable executables and
+`server.jar`. When updating an executable in place, preserve these directories and the
 installation configuration files. Installed plugins are discovered again at
 startup; they do not need to be installed again.
 
@@ -366,8 +384,9 @@ python ui/SubSpace_Gui_Main.py --config "$HOME/SubSpace/application.properties"
 
 ## Verification and tests
 
-Check the actual frozen installer's embedded checksums and frozen client startup,
-without creating a database or installing anything:
+Check the actual frozen installer's embedded checksums, frozen client startup,
+and that the frozen theme builder starts and lists its bundled themes, without
+creating a database or installing anything:
 
 ```sh
 ./dist/SubSpace-Installer-darwin-arm64 --verify-bundle
@@ -376,7 +395,7 @@ without creating a database or installing anything:
 Run focused installer/configuration tests:
 
 ```sh
-QT_QPA_PLATFORM=offscreen python -m pytest tests/installer tests/test_config.py -q
+QT_QPA_PLATFORM=offscreen python -m pytest tests/installer tests/test_config.py tests/theme_builder -q
 ```
 
 Run an isolated real-server test:

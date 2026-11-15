@@ -4,7 +4,7 @@ from PyQt5.QtCore import Qt, pyqtSlot
 from PyQt5.QtWidgets import QListWidgetItem
 
 from utils.utilities import extract_id_from_label, build_id_name_label
-from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
+from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
@@ -58,6 +58,7 @@ class UserRolesTab(QtWidgets.QWidget):
         role_group_box = QtWidgets.QGroupBox(self)
         role_group_box.setObjectName("role_group_box")
         role_group_box.setTitle("Role")
+        role_group_box.setStyleSheet("QGroupBox#role_group_box { border: none; }")
 
         role_name_label = QtWidgets.QLabel(role_group_box)
         role_name_label.setObjectName("role_name_label")
@@ -89,16 +90,6 @@ class UserRolesTab(QtWidgets.QWidget):
         date_created_value_label.setObjectName("date_created_value_label")
         date_created_value_label.setText("Never")
 
-        access_all_plugins_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.access_all_plugins_checkbox = access_all_plugins_checkbox
-        access_all_plugins_checkbox.setObjectName("access_all_plugins_checkbox")
-        access_all_plugins_checkbox.setText("Access All Plug-Ins")
-
-        subscribe_feeds_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.subscribe_feeds_checkbox = subscribe_feeds_checkbox
-        subscribe_feeds_checkbox.setObjectName("subscribe_feeds_checkbox")
-        subscribe_feeds_checkbox.setText("Feeds Subscribe")
-
         limit_daily_connections_checkbox = QtWidgets.QCheckBox(role_group_box)
         self.limit_daily_connections_checkbox = limit_daily_connections_checkbox
         limit_daily_connections_checkbox.setObjectName("limit_daily_connections_checkbox")
@@ -108,31 +99,6 @@ class UserRolesTab(QtWidgets.QWidget):
         self.limit_connection_time_checkbox = limit_connection_time_checkbox
         limit_connection_time_checkbox.setObjectName("limit_connection_time_checkbox")
         limit_connection_time_checkbox.setText("Limit Connection Time")
-
-        connect_remotely_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.connect_remotely_checkbox = connect_remotely_checkbox
-        connect_remotely_checkbox.setObjectName("connect_remotely_checkbox")
-        connect_remotely_checkbox.setText("Connect Remotely")
-
-        edit_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.edit_properties_checkbox = edit_properties_checkbox
-        edit_properties_checkbox.setObjectName("edit_properties_checkbox")
-        edit_properties_checkbox.setText("Edit Properties")
-
-        user_lookup_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.user_lookup_checkbox = user_lookup_checkbox
-        user_lookup_checkbox.setObjectName("user_lookup_checkbox")
-        user_lookup_checkbox.setText("User Lookup")
-
-        post_messages_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.post_messages_checkbox = post_messages_checkbox
-        post_messages_checkbox.setObjectName("post_messages_checkbox")
-        post_messages_checkbox.setText("Post Messages")
-
-        super_admin_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.super_admin_checkbox = super_admin_checkbox
-        super_admin_checkbox.setObjectName("super_admin_checkbox")
-        super_admin_checkbox.setText("Is Super Admin")
 
         max_daily_connections_label = QtWidgets.QLabel(role_group_box)
         max_daily_connections_label.setObjectName("max_daily_connections_label")
@@ -165,28 +131,20 @@ class UserRolesTab(QtWidgets.QWidget):
         accessible_plugins_label.setObjectName("accessible_plugins_label")
         accessible_plugins_label.setText("Accessible Plug-Ins: ")
 
-        view_properties_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_properties_checkbox = view_properties_checkbox
-        view_properties_checkbox.setObjectName("view_properties_checkbox")
-        view_properties_checkbox.setText("View Properties")
-
-        view_messages_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_messages_checkbox = view_messages_checkbox
-        view_messages_checkbox.setObjectName("view_messages_checkbox")
-        view_messages_checkbox.setText("View Messages")
-
-        view_feeds_checkbox = QtWidgets.QCheckBox(role_group_box)
-        self.view_feeds_checkbox = view_feeds_checkbox
-        view_feeds_checkbox.setObjectName("view_feeds_checkbox")
-        view_feeds_checkbox.setText("View Feeds")
-
-        for attribute, text in (
-                ("upload_files_checkbox", "Upload Files"),
-                ("download_files_checkbox", "Download Files"),
-                ("view_files_checkbox", "View Files")):
-            checkbox = QtWidgets.QCheckBox(text, role_group_box)
-            checkbox.setObjectName(attribute)
-            setattr(self, attribute, checkbox)
+        self.permission_checkboxes = {}
+        permissions = QtWidgets.QGridLayout()
+        for group_index, (group_name, group_permissions) in enumerate(RoleEditDialog.PERMISSION_GROUPS):
+            permission_group = RolePermissionGroup(group_name, role_group_box)
+            permission_layout = permission_group.permission_layout
+            for index, (_, attribute, text) in enumerate(group_permissions):
+                checkbox = QtWidgets.QCheckBox(text, permission_group)
+                checkbox.setObjectName(attribute)
+                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+                setattr(self, attribute, checkbox)
+                self.permission_checkboxes[attribute] = checkbox
+                permission_layout.addWidget(checkbox, 1 + index // 2, index % 2)
+            permissions.addWidget(
+                permission_group, group_index // 2, group_index % 2, Qt.AlignTop | Qt.AlignLeft)
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(role_selection_box)
@@ -202,16 +160,6 @@ class UserRolesTab(QtWidgets.QWidget):
         role_name_text.setMaximumHeight(36)
         group_layout.addLayout(form)
         group_layout.addWidget(role_access_modifiers_label)
-        permissions = QtWidgets.QGridLayout()
-        for index, checkbox in enumerate((
-                super_admin_checkbox, access_all_plugins_checkbox,
-                view_properties_checkbox, edit_properties_checkbox,
-                view_feeds_checkbox, subscribe_feeds_checkbox,
-                view_messages_checkbox, post_messages_checkbox,
-                user_lookup_checkbox, connect_remotely_checkbox,
-                self.upload_files_checkbox, self.download_files_checkbox, self.view_files_checkbox)):
-            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
-            permissions.addWidget(checkbox, index // 2, index % 2)
         group_layout.addLayout(permissions)
         limits = QtWidgets.QFormLayout()
         for checkbox in (limit_connection_time_checkbox, limit_daily_connections_checkbox):
@@ -229,15 +177,16 @@ class UserRolesTab(QtWidgets.QWidget):
         group_layout.addWidget(accessible_plugins_label)
         group_layout.addWidget(accessible_plugins_list, 1)
         compact_layout(self)
+        permissions.setHorizontalSpacing(24)
+        permissions.setVerticalSpacing(10)
+        for group in role_group_box.findChildren(RolePermissionGroup):
+            group.layout().setHorizontalSpacing(16)
+            group.layout().setVerticalSpacing(6)
 
         role_name_text.setReadOnly(True)
         minutes_per_connection_text.setReadOnly(True)
         daily_connections_text.setReadOnly(True)
-        for checkbox in (role_enabled_checkbox, super_admin_checkbox, access_all_plugins_checkbox,
-                         view_properties_checkbox, edit_properties_checkbox, view_feeds_checkbox,
-                         subscribe_feeds_checkbox, view_messages_checkbox, post_messages_checkbox,
-                         user_lookup_checkbox, connect_remotely_checkbox,
-                         self.upload_files_checkbox, self.download_files_checkbox, self.view_files_checkbox,
+        for checkbox in (*self.permission_checkboxes.values(), role_enabled_checkbox,
                          limit_connection_time_checkbox, limit_daily_connections_checkbox):
             checkbox.setEnabled(False)
 
@@ -286,19 +235,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_enabled_checkbox.setChecked(False)
         self.date_created_value_label.clear()
 
-        self.super_admin_checkbox.setChecked(False)
-        self.view_properties_checkbox.setChecked(False)
-        self.edit_properties_checkbox.setChecked(False)
-        self.view_feeds_checkbox.setChecked(False)
-        self.subscribe_feeds_checkbox.setChecked(False)
-        self.view_messages_checkbox.setChecked(False)
-        self.post_messages_checkbox.setChecked(False)
-        self.user_lookup_checkbox.setChecked(False)
-        self.access_all_plugins_checkbox.setChecked(False)
-        self.connect_remotely_checkbox.setChecked(False)
-        self.upload_files_checkbox.setChecked(False)
-        self.download_files_checkbox.setChecked(False)
-        self.view_files_checkbox.setChecked(False)
+        for checkbox in self.permission_checkboxes.values():
+            checkbox.setChecked(False)
 
         self.limit_connection_time_checkbox.setChecked(False)
         self.minutes_per_connection_text.clear()
@@ -327,19 +265,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_enabled_checkbox.setChecked(bool(selected_role.enabled))
         self.date_created_value_label.setText(selected_role.dateCreated)
 
-        self.super_admin_checkbox.setChecked(bool(selected_role.superAdmin))
-        self.view_properties_checkbox.setChecked(bool(selected_role.viewProps))
-        self.edit_properties_checkbox.setChecked(bool(selected_role.editProps))
-        self.view_feeds_checkbox.setChecked(bool(selected_role.viewFeeds))
-        self.subscribe_feeds_checkbox.setChecked(bool(selected_role.subscribeFeeds))
-        self.view_messages_checkbox.setChecked(bool(selected_role.viewMessages))
-        self.post_messages_checkbox.setChecked(bool(selected_role.postMessages))
-        self.user_lookup_checkbox.setChecked(bool(selected_role.userLookup))
-        self.access_all_plugins_checkbox.setChecked(bool(selected_role.allPlugins))
-        self.connect_remotely_checkbox.setChecked(bool(selected_role.connectRemotely))
-        self.upload_files_checkbox.setChecked(bool(selected_role.uploadFiles))
-        self.download_files_checkbox.setChecked(bool(selected_role.downloadFiles))
-        self.view_files_checkbox.setChecked(bool(selected_role.viewFiles))
+        for field, attribute, _ in RoleEditDialog.PERMISSIONS:
+            self.permission_checkboxes[attribute].setChecked(bool(getattr(selected_role, field)))
 
         self.limit_connection_time_checkbox.setChecked(bool(selected_role.limitConnTime))
         self.minutes_per_connection_text.setPlainText(selected_role.minutesLimit)

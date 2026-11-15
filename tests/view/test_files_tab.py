@@ -12,7 +12,7 @@ from controller.services.properties_service import PropertiesService
 from tests.view.test_role_authorization_tab import MappingNetwork
 from utils.file_catalog import validate_file_configuration
 from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
-from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
+from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
 from view.custom_ui_components.admin.tabs.files_tab_widget import FilesTab
 from view.custom_ui_components.admin.tabs.user_roles_tab_widget import UserRolesTab
 
@@ -479,10 +479,12 @@ def test_file_dialog_validation_and_directory_description(qtbot):
 def test_file_permissions_role_round_trip(qtbot):
     network = MappingNetwork()
     controller = AdminController(PropertiesService(network))
-    role = RoleBuilder().with_id("8").with_name("Files role").upload_files(True).download_files(True).view_files(True).build()
+    role = (RoleBuilder().with_id("8").with_name("Files role").upload_files(True).download_files(True)
+            .view_files(True).view_users(True).chat_rooms(True).six_degrees(True).build())
     controller.add_role(role)
     stored = json.loads(base64.b64decode(network.last_payload()["properties"][0]["value"]))
-    assert all(stored[key] is True for key in ("uploadFiles", "downloadFiles", "viewFiles"))
+    assert all(stored[key] is True for key in (
+        "uploadFiles", "downloadFiles", "viewFiles", "viewUsers", "chatRooms", "sixDegrees"))
     controller.get_roles()
     network.respond({"properties": [{"id": 8, "name": role.name, "value": encoded(stored)}]})
     loaded = controller.roles_model.contents["8"]
@@ -491,19 +493,31 @@ def test_file_permissions_role_round_trip(qtbot):
     assert dialog.upload_files_checkbox.isChecked()
     assert dialog.download_files_checkbox.isChecked()
     assert dialog.view_files_checkbox.isChecked()
+    assert dialog.view_users_checkbox.isChecked()
+    assert dialog.chat_rooms_checkbox.isChecked()
+    assert dialog.six_degrees_checkbox.isChecked()
     dialog.upload_files_checkbox.setChecked(False)
     controller.update_role(dialog.to_role())
     stored = json.loads(base64.b64decode(network.last_payload()["properties"][0]["value"]))
     assert stored["uploadFiles"] is False
     assert stored["downloadFiles"] is True and stored["viewFiles"] is True
+    assert all(stored[key] is True for key in ("viewUsers", "chatRooms", "sixDegrees"))
     tabs = QtWidgets.QTabWidget()
     qtbot.addWidget(tabs)
     tab = UserRolesTab(tabs, controller)
     tab.roles_change()
     assert tab.view_files_checkbox.isChecked() and not tab.view_files_checkbox.isEnabled()
+    assert tab.view_users_checkbox.isChecked() and not tab.view_users_checkbox.isEnabled()
+    assert tab.chat_rooms_checkbox.isChecked() and not tab.chat_rooms_checkbox.isEnabled()
+    assert tab.six_degrees_checkbox.isChecked() and not tab.six_degrees_checkbox.isEnabled()
+    assert {group.heading.text() for group in tab.findChildren(RolePermissionGroup)} >= {
+        "Administration", "Properties", "Feeds", "Messages", "Users", "Chat Rooms", "Files"}
     controller.received_roles_response(json.dumps({
         "payload": encoded({"properties": [{"id": 8, "name": role.name, "value": encoded({})}]})}))
     assert not tab.upload_files_checkbox.isChecked()
     assert not tab.download_files_checkbox.isChecked()
     assert not tab.view_files_checkbox.isChecked()
+    assert not tab.view_users_checkbox.isChecked()
+    assert not tab.chat_rooms_checkbox.isChecked()
+    assert not tab.six_degrees_checkbox.isChecked()
     assert RoleBuilder().upload_files(None).download_files(None).view_files(None).build().viewFiles is False

@@ -16,9 +16,10 @@ from installer.core import PAYLOAD_FILES, validate_java
 
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE_PACKAGES = ("controller", "model", "view", "tools", "utils", "plugins", "installer")
-SOURCE_FILES = ("SubSpace_Gui_Main.py", "application_context.py", "config.py", "requirements.txt",
-                "application.properties.example", "README.md", "installer/README.md")
+SOURCE_PACKAGES = ("controller", "model", "view", "tools", "utils", "plugins", "installer", "theme_builder")
+SOURCE_FILES = ("SubSpace_Gui_Main.py", "SubSpace_Theme_Builder.py", "application_context.py", "config.py",
+                "requirements.txt", "application.properties.example", "README.md", "installer/README.md",
+                "theme_builder/README.md")
 
 
 def client_sources(root):
@@ -115,6 +116,11 @@ def build(server_project, output):
         # PyInstaller otherwise rewrites its signature and invalidates checksums.
         with zipfile.ZipFile(payload / "client.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(client, "SubSpace-client")
+        logger.info("Freezing the curses theme builder.")
+        theme_builder = freeze(ROOT / "SubSpace_Theme_Builder.py", "SubSpace-theme-builder",
+                               work / "theme-builder", [(ROOT / "color_scheme", "color_scheme")])
+        with zipfile.ZipFile(payload / "theme-builder.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.write(theme_builder, "SubSpace-theme-builder")
         shutil.copyfile(jar, payload / "server.jar")
         package_sources(ROOT, payload / "ui.zip")
         checksums = {}
@@ -130,7 +136,7 @@ def build(server_project, output):
         for artifact in (target, archive_target):
             if artifact.exists():
                 raise FileExistsError(f"Installer output already exists: {artifact}")
-        logger.info("Embedding the client, server and source in the Qt installer.")
+        logger.info("Embedding the client, theme builder, server and source in the Qt installer.")
         executable = freeze(ROOT / "SubSpace_Installer.py", name, work / "installer",
                             [(ROOT / "color_scheme", "color_scheme"), (payload, "payload")])
         # Publish only the finished artifact, never an incomplete installer.
@@ -145,6 +151,7 @@ def build(server_project, output):
             with zipfile.ZipFile(result.name, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.write(target, target.name)
                 archive.write(ROOT / "installer" / "README.md", "README.md")
+                archive.write(ROOT / "theme_builder" / "README.md", "THEME_BUILDER.md")
                 archive.writestr("VERSION.txt", version + "\n")
             result.flush()
             os.fsync(result.fileno())

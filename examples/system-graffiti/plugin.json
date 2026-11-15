@@ -15,8 +15,8 @@
     "controls": ["ansi-terminal"]
   },
   "actions": {
-    "ADD": "postMessages",
-    "LIST_ALL": "viewMessages",
-    "SEARCH": "viewMessages"
+    "ADD": "connectRemotely",
+    "LIST_ALL": "connectRemotely",
+    "SEARCH": "connectRemotely"
   }
 }

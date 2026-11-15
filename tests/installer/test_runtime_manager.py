@@ -108,6 +108,7 @@ def test_user_records_round_trip_assignments_and_password_hash(runtime):
 
 def test_role_records_preserve_permissions_and_delete(runtime):
     role = default_role()
+    assert all(role[field] is False for field in ("viewUsers", "chatRooms", "sixDegrees"))
     role.update({"name": "Super Admin", "superAdmin": True, "accessiblePluginIds": ["42", "plugin-a"]})
     runtime.save_role(None, role)
     entry = runtime.roles()[0]
@@ -186,11 +187,16 @@ def test_role_editor_captures_permission_flags_and_plugin_ids(qtbot):
     qtbot.addWidget(dialog)
     dialog.name.setText("Plugin User")
     dialog.permission_checks["viewMessages"].setChecked(True)
+    for field in ("viewUsers", "chatRooms", "sixDegrees"):
+        assert not dialog.permission_checks[field].isChecked()
+        dialog.permission_checks[field].setChecked(True)
+        assert dialog.permission_checks[field].text()
     dialog.plugins.setText("1, plugin-a")
     dialog.accept()
     assert dialog.result() == QtWidgets.QDialog.Accepted
     assert dialog.role["enabled"] is True
     assert dialog.role["viewMessages"] is True
+    assert all(dialog.role[field] is True for field in ("viewUsers", "chatRooms", "sixDegrees"))
     assert dialog.role["accessiblePluginIds"] == ["1", "plugin-a"]
 
 

@@ -9,7 +9,7 @@ import tempfile
 from PyQt5 import QtWidgets
 
 from installer.wizard import InstallerWizard
-from installer.core import child_environment, extract_client, verify_payload
+from installer.core import child_environment, extract_executable, verify_payload
 from utils.color_scheme import apply_color_scheme
 
 
@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description="Install a new SubSpace server and desktop client.")
     parser.add_argument("--payload", type=Path, help="Development payload directory (bundled when frozen).")
     parser.add_argument("--verify-bundle", action="store_true",
-                        help="Verify embedded checksums and frozen client startup without installing.")
+                        help="Verify embedded checksums and frozen client/theme builder startup without installing.")
     arguments = parser.parse_args()
     if sys.platform not in ("darwin", "linux"):
         parser.error("This installer supports macOS and Linux.")
@@ -27,9 +27,17 @@ def main():
         manifest = verify_payload(payload)
         with tempfile.TemporaryDirectory(prefix="subspace-verify-") as temporary:
             client = Path(temporary) / "SubSpace-client"
-            extract_client(payload / "client.zip", client)
+            extract_executable(payload / "client.zip", client)
             subprocess.run([str(client), "--help"], check=True,
                            capture_output=True, env=child_environment(), timeout=60)
+            theme_builder = Path(temporary) / "SubSpace-theme-builder"
+            extract_executable(payload / "theme-builder.zip", theme_builder)
+            # --list proves the frozen builder starts and can read its bundled themes.
+            listing = subprocess.run([str(theme_builder), "--list", "--log-file", str(Path(temporary) / "log")],
+                                     check=True, capture_output=True, text=True,
+                                     env=child_environment(), timeout=60)
+            if not listing.stdout.strip():
+                raise ValueError("The embedded theme builder did not list any bundled themes.")
         print(json.dumps(manifest, indent=2))
         return 0
     app = QtWidgets.QApplication(sys.argv)

@@ -1,9 +1,10 @@
 # System Graffiti
 
 A shared, server-persisted wall of user-submitted site URLs, names, numeric IPv4
-or IPv6 addresses, ports, and descriptions. Everyone with plugin access can
-list/search; users with `postMessages` can add sites. List/search require
-`viewMessages`. The server also enforces the normal role plugin allowlist.
+or IPv6 addresses, ports, and descriptions. Every action is mapped to
+`connectRemotely`; plugin access is controlled by the role's **All Plug-ins** or
+**Accessible Plug-ins** setting, not separate `postMessages` or `viewMessages`
+permissions. The server enforces that plugin grant for every action.
 Entries are shared, newest first. Search is a case-insensitive literal substring
 across site, name, IP, port, and description. Empty search lists everything.
 

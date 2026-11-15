@@ -41,11 +41,18 @@ def test_remote_notification_event_refreshes_only_its_session_model(monkeypatch)
         }]},
     })
     event_response = json.dumps({
+        "processingKey": "no_reply",
+        "originator": "EventComponent",
+        "targetAction": "send",
         "payload": base64.b64encode(event.encode("utf-8")).decode("utf-8"),
     }).encode("utf-8")
-    event_listener = session.network.add_message_listener.call_args_list[-1].args[1]
+    matching_listeners = [
+        call.args[1] for call in session.network.add_message_listener.call_args_list
+        if call.args[0].matches(event_response)
+    ]
 
-    event_listener(event_response)
+    assert len(matching_listeners) == 1
+    matching_listeners[0](event_response)
 
     notifications = session.notification_model.contents
     assert len(notifications) == 1

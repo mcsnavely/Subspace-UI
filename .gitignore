@@ -21,3 +21,6 @@ messages_dump.txt
 /dist/
 /build/installer/
 *.spec
+
+# theme builder
+theme-builder.log

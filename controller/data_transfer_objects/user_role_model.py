@@ -11,6 +11,9 @@ class RoleBuilder:
         self.__subscribe_feeds = False
         self.__view_messages = False
         self.__post_messages = False
+        self.__view_users = False
+        self.__chat_rooms = False
+        self.__six_degrees = False
         self.__user_lookup = False
         self.__all_plugins = False
         self.__connect_remotely = False
@@ -76,6 +79,21 @@ class RoleBuilder:
     def post_messages(self, post_messages):
         if post_messages is not None:
             self.__post_messages = post_messages
+        return self
+
+    def view_users(self, view_users):
+        if view_users is not None:
+            self.__view_users = view_users
+        return self
+
+    def chat_rooms(self, chat_rooms):
+        if chat_rooms is not None:
+            self.__chat_rooms = chat_rooms
+        return self
+
+    def six_degrees(self, six_degrees):
+        if six_degrees is not None:
+            self.__six_degrees = six_degrees
         return self
 
     def user_lookup(self, user_lookup):
@@ -148,6 +166,9 @@ class RoleBuilder:
         role.subscribeFeeds = self.__subscribe_feeds
         role.viewMessages = self.__view_messages
         role.postMessages = self.__post_messages
+        role.viewUsers = self.__view_users
+        role.chatRooms = self.__chat_rooms
+        role.sixDegrees = self.__six_degrees
         role.userLookup = self.__user_lookup
         role.allPlugins = self.__all_plugins
         role.connectRemotely = self.__connect_remotely
@@ -175,6 +196,9 @@ class Role:
         self.subscribeFeeds = False
         self.viewMessages = False
         self.postMessages = False
+        self.viewUsers = False
+        self.chatRooms = False
+        self.sixDegrees = False
         self.userLookup = False
         self.allPlugins = False
         self.connectRemotely = False

@@ -12,7 +12,8 @@ MAX_EXPANDED_BYTES = 64 * 1024 * 1024
 KEY = re.compile(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*")
 IDENTIFIER = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 ACTION = re.compile(r"[A-Z][A-Z0-9_]*")
-PERMISSIONS = frozenset({
+PLUGIN_ACTION_PERMISSION = "connectRemotely"
+LEGACY_ACTION_PERMISSIONS = frozenset({
     "superAdmin", "viewProps", "editProps", "viewFeeds", "subscribeFeeds",
     "viewMessages", "postMessages", "userLookup", "connectRemotely",
     "uploadFiles", "downloadFiles", "viewFiles",
@@ -50,10 +51,23 @@ def validate_manifest(value):
     actions = value.get("actions")
     if not isinstance(actions, dict) or not actions or any(
             not isinstance(action, str) or not ACTION.fullmatch(action)
-            or not isinstance(permission, str) or permission not in PERMISSIONS
+            or permission != PLUGIN_ACTION_PERMISSION
             for action, permission in actions.items()):
-        raise ValueError("Plugin actions must map action names to existing role permission fields.")
+        raise ValueError(f"Every plugin action must map to {PLUGIN_ACTION_PERMISSION}.")
     return value
+
+
+def normalize_installed_manifest(value):
+    actions = value.get("actions") if isinstance(value, dict) else None
+    if isinstance(actions, dict) and any(
+            permission != PLUGIN_ACTION_PERMISSION for permission in actions.values()):
+        if any(not isinstance(permission, str) or permission not in LEGACY_ACTION_PERMISSIONS
+               for permission in actions.values()):
+            return validate_manifest(value)
+        value = {**value, "actions": {
+            action: PLUGIN_ACTION_PERMISSION for action in actions
+        }}
+    return validate_manifest(value)
 
 
 def validate_member(info):

@@ -21,7 +21,7 @@ from controller.data_transfer_objects.user_model import UserBuilder
 logger = logging.getLogger(__name__)
 JAVA_MINIMUM = 19
 DATABASE_NAME = "subspace_db.sqlite"
-PAYLOAD_FILES = ("server.jar", "client.zip", "ui.zip")
+PAYLOAD_FILES = ("server.jar", "client.zip", "theme-builder.zip", "ui.zip")
 
 
 @dataclass(frozen=True)
@@ -130,11 +130,12 @@ def extract_source(archive_path, directory):
                 target.chmod(0o600)
 
 
-def extract_client(archive_path, target):
+def extract_executable(archive_path, target):
+    """Extract an archive holding exactly one executable named like the target file."""
     with zipfile.ZipFile(archive_path) as archive:
-        if archive.namelist() != ["SubSpace-client"]:
-            raise ValueError("The embedded client archive must contain exactly the client executable.")
-        with archive.open("SubSpace-client") as source, target.open("xb") as output:
+        if archive.namelist() != [target.name]:
+            raise ValueError(f"The embedded archive must contain exactly the {target.name} executable.")
+        with archive.open(target.name) as source, target.open("xb") as output:
             shutil.copyfileobj(source, output)
     target.chmod(0o700)
 
@@ -224,14 +225,15 @@ def install(payload, options, progress):
             progress(20, "Installing server and client")
             shutil.copyfile(Path(payload) / "server.jar", stage / "server.jar")
             (stage / "server.jar").chmod(0o600)
-            extract_client(Path(payload) / "client.zip", stage / "SubSpace-client")
+            extract_executable(Path(payload) / "client.zip", stage / "SubSpace-client")
+            extract_executable(Path(payload) / "theme-builder.zip", stage / "SubSpace-theme-builder")
             progress(40, "Extracting client source")
             extract_source(Path(payload) / "ui.zip", stage / "ui")
             progress(60, "Creating database and sole super administrator")
             initialize_database(stage / "server.jar", stage / DATABASE_NAME, options)
             progress(80, "Saving client and server configuration")
             write_configuration(stage, destination, options, java)
-            for name in ("downloads", "client-plugins", "server-plugins", "server-plugin-data"):
+            for name in ("downloads", "client-plugins", "server-plugins", "server-plugin-data", "color_scheme"):
                 (stage / name).mkdir(mode=0o700)
             progress(95, "Completing installation")
             empty_destination(destination)

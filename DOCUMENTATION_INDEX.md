@@ -132,6 +132,18 @@ Comprehensive developer documentation for SubSpace UI application.
 
 ---
 
+### 6. **theme_builder/README.md**
+**Theme Builder Guide** | Curses tool for color themes
+
+**Contents**:
+- Creating, editing, saving and activating client color themes in a terminal
+- Mock-screen preview and the role of each of the 23 theme colors
+- Installed vs bundled theme folders, file format, packaging and tests
+
+**Best For**: Customizing the client's appearance
+
+---
+
 ## 🎯 How to Use This Documentation
 
 ### For New Developers

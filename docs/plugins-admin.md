@@ -38,8 +38,11 @@ do not repeatedly upload/reinstall the server half.
 ## Other users and roles
 
 In role CRUD, grant **All Plug-ins** or include the registered plugin in
-**Accessible Plug-ins**, and grant the permission required by its actions.
-Super Admin can operate any plugin; management is Super Admin only.
+**Accessible Plug-ins**. Every plugin action uses `connectRemotely`; the
+separate plugin grant controls which plugins the role can access.
+Super Admin bypasses every server authorization policy, including individual role
+flags, plugin grants, and activation/declaration checks; management is Super Admin
+only. This does not start inactive plugins or bypass normal request validation.
 
 Each user's UI must have its matching Python module installed:
 
@@ -114,8 +117,8 @@ version supports it.
 
 ## Troubleshooting
 
-- **Not authorized:** verify Super Admin for installation, and plugin access plus
-  action permissions for use.
+- **Not authorized:** verify Super Admin for installation, and the role's
+  **All Plug-ins** or **Accessible Plug-ins** grant plus `connectRemotely` for use.
 - **Restart required:** discovery runs on startup; reconnect alone does not load
   an installed JAR or a newly installed Python module.
 - **Client plugin unavailable:** install the exact matching bundle locally; inspect

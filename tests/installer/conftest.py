@@ -39,6 +39,8 @@ def payload(tmp_path, monkeypatch):
         archive.writestr("BOOT-INF/classes/script/init_db_load.sql", load)
     with zipfile.ZipFile(directory / "client.zip", "w") as archive:
         archive.writestr("SubSpace-client", b"mock executable")
+    with zipfile.ZipFile(directory / "theme-builder.zip", "w") as archive:
+        archive.writestr("SubSpace-theme-builder", b"mock theme builder")
     with zipfile.ZipFile(directory / "ui.zip", "w") as archive:
         archive.writestr("SubSpace_Gui_Main.py", "print('client source')")
         archive.writestr("utils/example.py", "example = True")
