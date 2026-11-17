@@ -16,14 +16,18 @@ from view.custom_ui_components.dashboard_edges import DashboardEdges
 from view.custom_ui_components.dashboard_panel import DashboardPanel
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import contain_layout
+from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES, tail_text_to_bytes
 
 
 class UiMainWindow(QtCore.QObject):
 
-    def __init__(self, main_window, context, message_container):
+    def __init__(self, main_window, context, message_container,
+                 max_log_size_bytes=DEFAULT_LOG_SIZE_BYTES):
         super().__init__(main_window)
         self.__context = context
         self.__message_container = message_container
+        self.max_log_size_bytes = max_log_size_bytes
+        self._application_log_size_bytes = 0
         self.__session = context.get_local_session()
         self.__controller = context.get_controller("main_controller")
         self.__notif_controller = self.__context.get_controller("notification_controller")
@@ -169,7 +173,7 @@ class UiMainWindow(QtCore.QObject):
         self.database_status_panel.setObjectName("database_status_panel")
         self.database_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
         database_layout = QHBoxLayout(self.database_status_panel)
-        database_layout.setContentsMargins(0, 0, 0, 0)
+        database_layout.setContentsMargins(6, 0, 0, 0)
         database_layout.setSpacing(10)
         database_size_label = QtWidgets.QLabel("Database size", self.database_status_panel)
         self.database_size_value = QtWidgets.QLabel(self.database_status_panel)
@@ -371,6 +375,14 @@ class UiMainWindow(QtCore.QObject):
         cursor = self.application_log.textCursor()
         cursor.movePosition(QtGui.QTextCursor.End)
         cursor.insertText(text)
+        self._application_log_size_bytes += len(text.encode("utf-8"))
+        if self._application_log_size_bytes > self.max_log_size_bytes:
+            retained = tail_text_to_bytes(
+                self.application_log.toPlainText(), max(1, self.max_log_size_bytes * 4 // 5))
+            self.application_log.setPlainText(retained)
+            self._application_log_size_bytes = len(retained.encode("utf-8"))
+            cursor = self.application_log.textCursor()
+            cursor.movePosition(QtGui.QTextCursor.End)
         self.application_log.setTextCursor(cursor)
         self.application_log.ensureCursorVisible()
 

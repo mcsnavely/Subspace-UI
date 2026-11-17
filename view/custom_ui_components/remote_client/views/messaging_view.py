@@ -72,6 +72,7 @@ class MessagingView(BaseView):
         topics_label = QLabel("Topics")
 
         new_topic_button = QPushButton("New")
+        self.new_topic_button = new_topic_button
         new_topic_button.setToolTip("New topic")
         new_topic_button.setAccessibleName("New topic")
         new_topic_button.clicked.connect(self.add_topic_dialog.show)
@@ -587,7 +588,6 @@ class MessagingView(BaseView):
                     is_private=is_private, thread_id=thread_id)
         except Exception as error:
             details = "{0}: {1}".format(type(error).__name__, error)
-            print("Unable to save message: " + details)
             self.__show_message_save_error(details)
             return False
 

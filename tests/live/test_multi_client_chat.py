@@ -15,6 +15,12 @@ def live_database_seed(request):
         if not getattr(request, "param", True):
             return
         with sqlite3.connect(database) as connection:
+            for action in ("GET_CHAT_CAPABILITIES", "GET_MESSAGES_AFTER_ID", "MARK_ROOM_READ", "KICK_ROOM_MEMBER"):
+                connection.execute(
+                    "INSERT INTO RoleFieldMapping (component,action,fieldName) "
+                    "SELECT 'ChatComponent',?,'ChatRooms' WHERE NOT EXISTS "
+                    "(SELECT 1 FROM RoleFieldMapping WHERE component='ChatComponent' AND action=?)",
+                    (action, action))
             groups = dict(connection.execute("SELECT name, id FROM PropertyGroup"))
             role_value, = connection.execute(
                 "SELECT value FROM Property WHERE groupId = ?", (groups["roles"],)).fetchone()

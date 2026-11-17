@@ -1,7 +1,9 @@
 import base64
 import json
+from pathlib import Path
 import sqlite3
 import subprocess
+import sys
 from unittest.mock import Mock
 import zipfile
 
@@ -9,6 +11,16 @@ import pytest
 
 from controller.data_transfer_objects.user_model import UserBuilder
 from tests.live.harness import LiveServer, discover_server_jar, seed_database, stop_process
+
+
+def test_complete_suite_accepts_live_options_before_collecting_nested_tests(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "tests/", "--live",
+         "--live-server-project", str(tmp_path), "--collect-only", "-q"],
+        cwd=Path(__file__).resolve().parents[1],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout
+    assert "tests collected" in result.stdout
 
 
 @pytest.fixture
@@ -35,7 +47,8 @@ def test_seed_creates_distinct_users_with_server_compatible_passwords(seed_jar, 
     assert len({user["password"] for user in users}) == 3
     with sqlite3.connect(database) as connection:
         rows = connection.execute(
-            "SELECT id, name, value FROM Property WHERE groupId = 1 ORDER BY id").fetchall()
+            "SELECT p.id, p.name, p.value FROM Property p JOIN PropertyGroup g ON g.id = p.groupId "
+            "WHERE g.name = 'users' ORDER BY p.id").fetchall()
     assert len(rows) == 3
     for row, user in zip(rows, users):
         user_id, name, encoded = row

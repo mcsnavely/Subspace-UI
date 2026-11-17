@@ -1,4 +1,5 @@
 import json
+import socket
 
 from PyQt5 import QtWidgets
 import pytest
@@ -7,12 +8,20 @@ from installer import wizard as module
 from installer.wizard import InstallerWizard
 
 
+def unused_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 def launcher_installation(directory):
+    # A real server on the default port would make the launcher report an unmanaged server.
+    port = unused_port()
     directory.mkdir(exist_ok=True)
     (directory / "installation.json").write_text(json.dumps({
         "java": "/usr/bin/java",
-        "port": 1776,
-        "spring": {"server.port": 1776, "spring.datasource.url": f"jdbc:sqlite:{directory / 'db.sqlite'}"},
+        "port": port,
+        "spring": {"server.port": port, "spring.datasource.url": f"jdbc:sqlite:{directory / 'db.sqlite'}"},
     }))
 
 

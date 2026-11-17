@@ -11,10 +11,96 @@ from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, USER_SEARCH_SINGLE_RESPONSE, \
-    USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, AVAILABLE_SERVICES_PAYLOAD
+    USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES, USER_SEARCH_RESPONSE_WITH_MATCH_SYSTEMS, USER_SEARCH_RESPONSE_WITH_TWIN_SYSTEMS, \
+    AVAILABLE_SERVICES_PAYLOAD, CLIENT_SERVICES_PAYLOAD
 
 
 class TestRemoteClientWidget(BaseServerTestWithUi):
+
+    @pytest.fixture()
+    def available_services_payload(self):
+        return CLIENT_SERVICES_PAYLOAD
+
+    def test_service_updates_hide_navigation_and_actions_only_in_client_window(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        browser = client.system_browser
+        remote = browser.remote_systems_tab_group.currentWidget()
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        assert remote.chat.isVisible()
+        assert remote.chat.new_room_button.isVisible()
+        outside = widget.notif_window
+        outside.compose_button.setEnabled(True)
+        outside.compose_button.show()
+
+        payload = {"availableServices": [
+            {"componentName": "WelcomeComponent", "targetAction": "GET_ALL_WELCOME_ENTRIES"},
+            {"componentName": "NotificationComponent", "targetAction": "GET_NOTIFICATIONS_FOR_USER"},
+            {"componentName": "OtherComponent", "targetAction": "START_ROOM"},
+        ]}
+        server_good_logon.send_to_client(self.create_response_message(
+            target_action="GET_AVAILABLE_SERVICES", payload=json.dumps(payload)))
+        qtbot.waitUntil(lambda: browser.button_bar.get_button("Chat").isHidden())
+        assert remote.chat.isHidden()
+        assert remote.welcome.isVisible()
+        assert remote.button_bar_selected_name == "Welcome"
+        assert browser.button_bar.get_button("Welcome").isVisible()
+        assert browser.button_bar.get_button("Notifications").isVisible()
+        assert remote.chat.new_room_button.isHidden()
+        assert remote.notifications.notifications_dash.compose_button.isHidden()
+        assert outside.compose_button.property("serviceAvailable") is None
+        assert not outside.compose_button.isHidden()
+        assert client.add_system_button.isHidden()
+        assert not client.tab_widget.isTabVisible(client.tab_widget.indexOf(client.search_tab))
+        remote.chat.new_room_button.setEnabled(False)
+        remote.chat.new_room_button.setEnabled(True)
+        remote.chat.new_room_button.show()
+        assert remote.chat.new_room_button.isHidden()
+        remote.select_content("Chat")
+        assert remote.welcome.isVisible()
+        assert remote.chat.isHidden()
+
+        server_good_logon.send_to_client(self.create_response_message(
+            target_action="GET_AVAILABLE_SERVICES", payload='{"availableServices":[]}'))
+        qtbot.waitUntil(lambda: browser.button_bar.get_button("Welcome").isHidden())
+        assert remote.welcome.isHidden()
+        assert remote.button_bar_selected_name is None
+
+    def test_switching_servers_uses_each_sessions_service_list(
+            self, qtbot, server_good_logon, remote_server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        browser = client.system_browser
+        tabs = browser.remote_systems_tab_group
+        administrator = tabs.currentWidget()
+        self.select_list_box_item(qtbot, client.systems_list, 0)
+        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: tabs.count() == 2)
+        remote = tabs.currentWidget()
+        session = SessionFactory.instance().get_session(remote.session_id)
+        qtbot.waitUntil(lambda: remote.can_select_content("Chat"))
+        session.available_services_model.contents = {"availableServices": [
+            {"componentName": "WelcomeComponent", "targetAction": "GET_ALL_WELCOME_ENTRIES"},
+            {"componentName": "ChatComponent", "targetAction": "GET_CREATED_ROOMS"},
+            {"componentName": "ChatComponent", "targetAction": "GET_JOINED_ROOMS"},
+        ]}
+        qtbot.waitUntil(remote.chat.new_room_button.isHidden)
+        assert browser.button_bar.get_button("Chat").isVisible()
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        assert remote.chat.isVisible()
+        assert remote.chat.new_room_button.isHidden()
+        assert client.add_system_button.isVisible()
+        tabs.setCurrentWidget(administrator)
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        assert administrator.chat.new_room_button.isVisible()
+        session.available_services_model.contents = {"availableServices": []}
+        qtbot.waitUntil(lambda: not remote.can_select_content("Chat"))
+        assert browser.button_bar.get_button("Chat").isVisible()
+        tabs.setCurrentWidget(remote)
+        assert browser.button_bar.get_button("Chat").isHidden()
+        tabs.setCurrentWidget(administrator)
+        assert browser.button_bar.get_button("Chat").isVisible()
 
     @staticmethod
     def wait_for_search_results(qtbot, widget, context, expected_count):
@@ -234,7 +320,6 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         add_message = json.loads(add_message)
         assert add_message["payload"] is not None
         payload = base64.b64decode(add_message["payload"])
-        print(f"payload: {payload}")
         payload = json.loads(payload)
         assert payload is not None
         assert payload["systemName"] == "Wizard of War"
@@ -318,7 +403,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         search_message = search_messages[0].decode("utf-8")
         search_message = json.loads(search_message)
         assert search_message["requestId"] == "system_search"
-        assert search_message["targetKey"] == "SixDegreesSearch"
+        assert search_message["targetKey"] == "SixDegreesComponent"
         assert search_message["payload"] is not None
         payload = base64.b64decode(search_message["payload"])
         payload = json.loads(payload)
@@ -356,7 +441,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         search_message = search_messages[0].decode("utf-8")
         search_message = json.loads(search_message)
         assert search_message["requestId"] == "system_search"
-        assert search_message["targetKey"] == "SixDegreesSearch"
+        assert search_message["targetKey"] == "SixDegreesComponent"
         assert search_message["payload"] == ""
 
         assert not widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
@@ -421,6 +506,47 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 2)
         assert widget.client_window.tab_widget.currentWidget().search_button.isEnabled()
 
+    def test_search_results_name_the_system_each_user_was_found_on(self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(0)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
+            target_action="FIND_USER", payload=USER_SEARCH_RESPONSE_WITH_MATCH_SYSTEMS, response_code="OK"))
+
+        TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 3)
+        results = widget.client_window.tab_widget.currentWidget().results_list
+        assert sorted(results.item(i).text() for i in range(results.count())) == [
+            "[ 10.0.0.2:1777 ]  [ Bravo ]  [ John,Smith:10.0.50.9 ]",
+            "[ 10.0.0.3:1778 ]  [ Charlie ]  [ John,Smith:10.0.50.9 ]",
+            "[ Responding System UNKNOWN ]  [ Responding System Name UNKNOWN ]  [ AdminGUI,User:10.0.0.1 ]",
+        ]
+
+    def test_search_results_keep_users_from_systems_sharing_a_name_and_address(self, qtbot, server_good_logon, widget,
+                                                                                main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+
+        widget.client_window.tab_widget.setCurrentIndex(0)
+        widget.client_window.tab_widget.currentWidget().search_input.setText("joe")
+        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qApp.processEvents()
+        qtbot.wait(100)
+
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="system_search", processing_key="no_reply", originator="SixDegreesComponent",
+            target_action="FIND_USER", payload=USER_SEARCH_RESPONSE_WITH_TWIN_SYSTEMS, response_code="OK"))
+
+        TestRemoteClientWidget.wait_for_search_results(qtbot, widget, context, 2)
+        results = widget.client_window.tab_widget.currentWidget().results_list
+        assert [results.item(i).system_id for i in range(results.count())] == ["id-1", "id-2"]
+
     def test_get_available_services(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
@@ -433,9 +559,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session is not None
         session = widget._UiMainWindow__context._ApplicationContext__controllers["main_controller"]._MainController__local_session
         assert session.available_services_model is not None
-        qtbot.waitUntil(lambda: "availableServices" in session.available_services_model.contents)
+        qtbot.waitUntil(lambda: len(session.available_services_model.contents.get("availableServices", [])) == 1)
         assert session.available_services_model.contents is not None
-        print(f"session.available_services_model.contents: {session.available_services_model.contents}")
         svcs = session.available_services_model.contents["availableServices"]
         print(f"available services in model: {svcs}")
         assert len(svcs) == 1

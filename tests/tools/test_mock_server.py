@@ -53,7 +53,6 @@ class TestServerTestCase(unittest.TestCase):
 
         client_protocol.send_all(client, b"{ \"action\": \"logon\" }")
         resp = client_protocol.recv_all(client)
-        print("response -> " + resp.decode("utf-8"))
 
         client.close()
         sleep(1)  # give time for server to process before shutting it down.

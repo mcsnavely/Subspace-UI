@@ -171,11 +171,9 @@ class ClientController(QObject):
         self.__client_service.request_all_remote_systems()
 
     def received_all_remote_systems(self, resp):
-        print("\n--== RECEIVED ALL REMOTE SYSTEMS ==--\n")
         resp_json = json.loads(resp)
         payload = decode_and_parse(resp_json["payload"])
         systems = {}
-        print(payload)
 
         if payload is not None:
             for i in range(len(payload)):

@@ -20,6 +20,10 @@ from view.custom_ui_components.main_control_bar import UiMainWindow
 
 class BaseServerTestWithUi:
     @pytest.fixture()
+    def available_services_payload(self):
+        return None
+
+    @pytest.fixture()
     def context(self):
         # ===== BEFORE =====
         SessionFactory.reset()
@@ -102,12 +106,17 @@ class BaseServerTestWithUi:
         sleep(0.1)
 
     @pytest.fixture()
-    def server_good_logon(self, context):
+    def server_good_logon(self, context, available_services_payload):
         # ===== BEFORE =====
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
+        if available_services_payload is not None:
+            matcher_response_list.append((
+                MessageMatcherBuilder(False).having("targetAction", "GET_AVAILABLE_SERVICES").build(),
+                self.create_response_message(
+                    target_action="GET_AVAILABLE_SERVICES", payload=available_services_payload)))
 
         ts = MockServer(Protocol(use_encryption=False))
         ts.startup(context.get_local_session().port, matcher_response_list)
@@ -117,12 +126,17 @@ class BaseServerTestWithUi:
         sleep(0.1)  # Allow OS to fully release the port
 
     @pytest.fixture()
-    def remote_server_good_logon(self):
+    def remote_server_good_logon(self, available_services_payload):
         # ===== BEFORE =====
         matcher_response_list = [
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
+        if available_services_payload is not None:
+            matcher_response_list.append((
+                MessageMatcherBuilder(False).having("targetAction", "GET_AVAILABLE_SERVICES").build(),
+                self.create_response_message(
+                    target_action="GET_AVAILABLE_SERVICES", payload=available_services_payload)))
 
         ts = MockServer(Protocol(use_encryption=False))
         ts.startup(800, matcher_response_list)

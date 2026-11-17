@@ -127,7 +127,6 @@ class WelcomeWidget(QtWidgets.QWidget):
 
     def render_failed(self, error):
         message = "Unable to render welcome content: " + error
-        print(message)
         self.remote_content_window.setPlainText(message)
 
     def render_finished(self):
@@ -146,5 +145,4 @@ class WelcomeWidget(QtWidgets.QWidget):
             self.__welcome_controller.get_all_welcome_assets(self.__session_id)
         except (OSError, RuntimeError) as error:
             message = "Unable to load welcome content: {}".format(error)
-            print(message)
             self.remote_content_window.setPlainText(message)

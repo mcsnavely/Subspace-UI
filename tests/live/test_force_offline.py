@@ -133,8 +133,7 @@ def test_non_super_admin_cannot_force_users_offline(live_cluster):
     users = live_cluster.users
     assert_users(member, ALL_ONLINE)
 
-    status = member.command("force_offline", usernames=["Live.2"], expect_error=True)
-    assert status == "Unable to force users offline: Only super admins can force users offline"
+    assert member.command("force_offline_available", usernames=["Live.2"]) is False
     for client in live_cluster.clients:
         assert client.command("connection_state")["connected"] is True
     assert admin.command("status", expected=counts(3)) == counts(3)

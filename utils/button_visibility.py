@@ -3,6 +3,11 @@ from weakref import WeakKeyDictionary
 from PyQt5 import QtCore, QtWidgets, sip
 
 
+# Stored on the widget because Qt-created buttons (e.g. QDialogButtonBox) have transient
+# Python wrappers that would drop out of a weak-keyed Python cache.
+RESTORE_PROPERTY = "_restoreWhenEnabled"
+
+
 def is_action_button(widget):
     # Disabled checkboxes and radio buttons still display values on read-only screens.
     return isinstance(widget, QtWidgets.QAbstractButton) and not isinstance(
@@ -12,7 +17,6 @@ def is_action_button(widget):
 class EnabledButtonVisibility(QtCore.QObject):
     def __init__(self, app):
         super().__init__(app)
-        self._restore = WeakKeyDictionary()
         self._updating = False
         self._grids = WeakKeyDictionary()
         self._reflow_timer = QtCore.QTimer(self)
@@ -21,12 +25,18 @@ class EnabledButtonVisibility(QtCore.QObject):
         app.installEventFilter(self)
 
     def eventFilter(self, widget, event):
-        if self._updating or not is_action_button(widget):
+        if self._updating or not isinstance(widget, QtWidgets.QWidget):
             return False
         event_type = event.type()
-        if event_type not in (QtCore.QEvent.EnabledChange, QtCore.QEvent.Show,
-                              QtCore.QEvent.ShowToParent, QtCore.QEvent.Hide,
-                              QtCore.QEvent.HideToParent, QtCore.QEvent.Polish):
+        if event_type == QtCore.QEvent.DynamicPropertyChange:
+            if event.propertyName() != b"serviceAvailable":
+                return False
+        elif event_type not in (QtCore.QEvent.EnabledChange, QtCore.QEvent.Show,
+                                QtCore.QEvent.ShowToParent, QtCore.QEvent.Hide,
+                                QtCore.QEvent.HideToParent, QtCore.QEvent.Polish):
+            return False
+        service_available = widget.property("serviceAvailable")
+        if not is_action_button(widget) and service_available is None:
             return False
         self._reflow_timer.start(0)
         policy = widget.sizePolicy()
@@ -35,16 +45,17 @@ class EnabledButtonVisibility(QtCore.QObject):
             widget.setSizePolicy(policy)
         self._updating = True
         try:
-            if not widget.isEnabled():
-                if widget not in self._restore:
-                    self._restore[widget] = (
+            if service_available is False or (is_action_button(widget) and not widget.isEnabled()):
+                if widget.property(RESTORE_PROPERTY) is None:
+                    widget.setProperty(RESTORE_PROPERTY, (
                         not widget.isHidden()
-                        or not widget.testAttribute(QtCore.Qt.WA_WState_ExplicitShowHide))
+                        or not widget.testAttribute(QtCore.Qt.WA_WState_ExplicitShowHide)))
                 if event_type in (QtCore.QEvent.Show, QtCore.QEvent.ShowToParent):
-                    self._restore[widget] = True
+                    widget.setProperty(RESTORE_PROPERTY, True)
                 widget.hide()
-            elif widget in self._restore:
-                restore = self._restore.pop(widget)
+            elif widget.property(RESTORE_PROPERTY) is not None:
+                restore = widget.property(RESTORE_PROPERTY)
+                widget.setProperty(RESTORE_PROPERTY, None)
                 if restore:
                     widget.show()
         finally:

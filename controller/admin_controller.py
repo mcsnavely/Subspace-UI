@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import re
 from uuid import uuid4
 
@@ -40,6 +41,7 @@ class AdminController(QObject):
         self.__properties_model = PropertiesModel()
         self.__plugins_model = PluginsModel()
         self.__users_model = UsersModel()
+        self.__group_ids = {}
         self.__roles_model = RolesModel()
         self.__file_configuration_id = None
         self.__pending_file_request = None
@@ -426,19 +428,20 @@ class AdminController(QObject):
         resp = json.loads(resp)
         payload = resp["payload"]
         payload = decode_and_parse(payload)
+        self._remember_group_id("properties", payload)
         if payload is not None:
             self.__properties_model.contents = payload["properties"]
         else:
             self.__properties_model.contents = []
 
     def add_property(self, name, value):
-        self.__prop_service.send_add_property(name, value)
+        self.__prop_service.send_add_property(name, value, self.__group_ids.get("properties"))
 
     def update_property(self, id, name, value):
-        self.__prop_service.send_update_property(id, name, value)
+        self.__prop_service.send_update_property(id, name, value, self.__group_ids.get("properties"))
 
     def delete_property(self, name):
-        self.__prop_service.send_delete_property(name)
+        self._delete_named("properties", name, self.__prop_service.send_delete_property)
 
     def get_plugins_when_updated(self, resp):
         print("GET plugins WHEN UPDATED controller")
@@ -452,7 +455,7 @@ class AdminController(QObject):
         payload = decode_and_parse(resp_json["payload"])
 
         plugins = {}
-        print(payload)
+        self._remember_group_id("plugins", payload)
         if payload["properties"] is not None:
             for i in range(len(payload["properties"])):
                 decoded_value = base64.b64decode(payload["properties"][i]["value"])
@@ -470,20 +473,24 @@ class AdminController(QObject):
             self.__plugins_model.contents = plugins
 
     def add_plugin(self, name, version, key, description):
-        self.__prop_service.send_add_plugin(name, version, key, description)
+        self.__prop_service.send_add_plugin(name, version, key, description, self.__group_ids.get("plugins"))
 
     def update_plugin(self, plugin_id, name, version, key, description):
-        print("updating plugins controller")
-        self.__prop_service.send_update_plugin(plugin_id, name, version, key, description)
+        self.__prop_service.send_update_plugin(plugin_id, name, version, key, description,
+                                               self.__group_ids.get("plugins"))
 
     def delete_plugin(self, name):
-        self.__prop_service.send_delete_plugin(name)
+        self._delete_named("plugins", name, self.__prop_service.send_delete_plugin)
 
     def get_users_when_updated(self, resp):
         response = json.loads(resp)
         success = response.get("responseCode") == "OK"
         error = "" if success else (
             response.get("errorMessage") or decode(response.get("payload")) or "Unable to save user.")
+        if success:
+            logging.getLogger(__name__).info("Server confirmed user save")
+        else:
+            logging.getLogger(__name__).warning("User save failed: %s", error)
         self.user_save_completed.emit(success, error)
         if success:
             self.get_users()
@@ -495,7 +502,7 @@ class AdminController(QObject):
         resp = json.loads(resp)
         payload = decode_and_parse(resp["payload"])
         users = []
-        print(payload)
+        self._remember_group_id("users", payload)
         if payload["properties"] is not None:
             for i in range(len(payload["properties"])):
                 decoded_value = base64.b64decode(payload["properties"][i]["value"])
@@ -516,13 +523,27 @@ class AdminController(QObject):
                     .build()
 
                 users.append(user)
+        logging.getLogger(__name__).debug("Loaded %s users in property group %s",
+                                         len(users), self.__group_ids.get("users"))
         self.__users_model.contents = users
 
     def add_user(self, new_user):
-        self.__prop_service.send_add_user(new_user)
+        self._save_user(new_user, create=True)
 
     def update_user(self, updated_user):
-        self.__prop_service.send_update_user(updated_user)
+        self._save_user(updated_user, create=False)
+
+    def _save_user(self, user, *, create):
+        group_id = self.__group_ids.get("users")
+        if group_id is None:
+            error = "Users have not loaded a valid property group. Reconnect to the server and retry."
+            logging.getLogger(__name__).warning("User save blocked: %s", error)
+            self.user_save_completed.emit(False, error)
+            return
+        if create:
+            self.__prop_service.send_add_user(user, group_id)
+        else:
+            self.__prop_service.send_update_user(user, group_id)
 
     def delete_user(self, id):
         self.__prop_service.send_delete_user(id)
@@ -538,7 +559,7 @@ class AdminController(QObject):
         resp_json = json.loads(resp)
         payload = decode_and_parse(resp_json["payload"])
         roles = {}
-        print(payload)
+        self._remember_group_id("roles", payload)
         if payload["properties"] is not None:
             for i in range(len(payload["properties"])):
                 decoded_value = base64.b64decode(payload["properties"][i]["value"])
@@ -576,13 +597,32 @@ class AdminController(QObject):
         self.__roles_model.contents = roles
 
     def add_role(self, new_role):
-        self.__prop_service.send_add_role(new_role)
+        self.__prop_service.send_add_role(new_role, self.__group_ids.get("roles"))
 
     def update_role(self, updated_role):
-        self.__prop_service.send_update_role(updated_role)
+        self.__prop_service.send_update_role(updated_role, self.__group_ids.get("roles"))
 
     def delete_role(self, name):
-        self.__prop_service.send_delete_role(name)
+        self._delete_named("roles", name, self.__prop_service.send_delete_role)
+
+    def _remember_group_id(self, group_name, payload):
+        properties = (payload or {}).get("properties") or []
+        group_ids = {prop.get("groupId") for prop in properties}
+        group_id = group_ids.pop() if len(group_ids) == 1 else None
+        if type(group_id) is int and group_id > 0:
+            self.__group_ids[group_name] = group_id
+        else:
+            self.__group_ids.pop(group_name, None)
+            if properties:
+                logging.getLogger(__name__).warning("Loaded %s without a single valid property-group ID", group_name)
+
+    def _delete_named(self, group_name, name, send_delete):
+        group_id = self.__group_ids.get(group_name)
+        if group_id is None:
+            logging.getLogger(__name__).warning(
+                "Delete from %s blocked: no loaded property-group ID. Reload and retry.", group_name)
+            return
+        send_delete(name, group_id)
 
     @property
     def system_props_model(self) -> SystemPropertiesModel:

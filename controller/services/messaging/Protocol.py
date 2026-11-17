@@ -87,7 +87,7 @@ class Protocol:
             plaintext = aes_cipher.decrypt_and_verify(ciphertext, auth_tag)
             return plaintext
         except Exception as e:
-            print(e)
+            print("Unable to decode protocol message:", type(e).__name__)
 
     def login_to_subspace(self, socket, user_id, user_name, password, req_id):
         login_message = MessageCreator.create_socket_message(req_id, "ConnectionHandler", "LOGON",

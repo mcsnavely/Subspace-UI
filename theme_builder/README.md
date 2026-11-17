@@ -1,25 +1,20 @@
 # SubSpace Theme Builder
 
-A stand-alone, terminal (curses) tool for building, editing and installing
-color themes for the SubSpace desktop client. It shows a live preview of a mock
-SubSpace screen that uses every theme color, so you can see a change before
-saving it.
-
-The theme builder does not need Qt, a graphical desktop or a running server.
-It works over SSH and in any terminal that supports curses (macOS Terminal,
-iTerm2, GNOME Terminal, Konsole, xterm, tmux, screen and so on).
+A stand-alone PyQt application for building, editing and installing color
+themes for the SubSpace desktop client. It includes a color picker and a live
+sample client window styled with all 23 theme colors.
 
 ## Contents
 
 - [Quick start](#quick-start)
-- [Screens and keys](#screens-and-keys)
+- [Using the editor](#using-the-editor)
 - [What the preview shows](#what-the-preview-shows)
 - [Theme colors](#theme-colors)
 - [Where themes are stored](#where-themes-are-stored)
 - [Installing and activating a theme](#installing-and-activating-a-theme)
 - [Command-line options](#command-line-options)
 - [Theme file format](#theme-file-format)
-- [Terminal requirements and color accuracy](#terminal-requirements-and-color-accuracy)
+- [Display requirements and color accuracy](#display-requirements-and-color-accuracy)
 - [Logging](#logging)
 - [Troubleshooting](#troubleshooting)
 - [Packaging](#packaging)
@@ -39,82 +34,36 @@ cd "$HOME/SubSpace"
 
 ### From the source checkout
 
-The tool uses only the Python standard library (Python 3.11 or newer on macOS
-or Linux):
+Install the project's Python dependencies, including PyQt5, then start the
+graphical application (Python 3.11 or newer on macOS or Linux):
 
 ```sh
 cd /path/to/SubSpace-UI-Quick-and-Dirty
+python -m pip install -r requirements.txt
 python SubSpace_Theme_Builder.py
 ```
 
-### Create a theme in five steps
+## Using the editor
 
-1. Use **Up/Down** to choose an existing theme to start from. The preview on
-   the right changes as you move.
-2. Press **n**, type a name such as `ocean`, and press **Enter**.
-3. Use **Up/Down** to select a color. Every preview component using that color
-   is underlined. Press **Enter** to type a `#RRGGBB` value, or use
-   **r/R**, **g/G** and **b/B** to nudge the red, green or blue channel.
-4. Press **s** to save the theme.
-5. Press **i** to save the theme and make it the client's active theme, then
-   restart `SubSpace-client`.
+The window shows the theme selector and all 23 colors on the left, with a live
+sample client window on the right. Select a theme to preview or edit it; the
+sample updates immediately whenever a color changes.
 
-To change an existing theme instead, select it in the list and press **Enter**.
+1. Select an existing theme to use as a starting point.
+2. Choose **New**, then enter a name such as `ocean`.
+3. Select a color and either enter its `#RRGGBB` value or choose **Pick…** to
+   open the native color dialog. **Undo color** restores that color's last
+   saved value.
+4. Choose **Save** (or **Save As…**) to write the theme.
+5. Choose **Activate** to select it in the client properties, then restart
+   `SubSpace-client`.
 
-## Screens and keys
-
-The screen is divided into a list on the left, a preview on the right, a status
-line showing messages and prompts, and a key-hint line at the bottom. On
-terminals narrower than 100 columns only one of the list and preview is shown
-at a time; press **Tab** to switch between them. Press **?** at any time for
-in-app help.
-
-### Theme list
-
-The theme list shows every theme the tool can find. Labels mark the theme
-currently selected in the client properties (`active`) and read-only themes
-bundled with SubSpace (`built-in`).
-
-| Key | Action |
-| --- | --- |
-| Up/Down, `k`/`j` | Select a theme; the preview follows the selection |
-| Enter, `e` | Edit the selected theme |
-| `n` | Create a new theme starting from the selected theme's colors |
-| `i` | Activate the selected theme in the client properties |
-| `r` | Reload themes from disk (for example after copying files in) |
-| Tab | Toggle between list and preview on narrow terminals |
-| `?` | Show or hide help |
-| `q`, Esc | Quit |
-
-### Theme editor
-
-The editor lists all 23 theme colors with their hex value and a color swatch.
-A `*` marks colors changed since the last save, and the title shows
-`(unsaved)` while there are unsaved changes. The line below the list describes
-where the selected color is used.
-
-| Key | Action |
-| --- | --- |
-| Up/Down, `k`/`j` | Select a color; preview components using it are underlined |
-| Enter, `e` | Type a new `#RRGGBB` value (Esc cancels) |
-| `r` / `R` | Decrease / increase red by 8 |
-| `g` / `G` | Decrease / increase green by 8 |
-| `b` / `B` | Decrease / increase blue by 8 |
-| `u` | Undo changes to the selected color (back to the last saved value) |
-| `s` | Save under the current name |
-| `a` | Save as a different name |
-| `i` | Save, then activate the theme in the client properties |
-| Tab | Toggle between list and preview on narrow terminals |
-| `?` | Show or hide help |
-| `q`, Esc | Return to the theme list (asks before discarding unsaved changes) |
-
-Prompts appear on the status line. Type the value, press **Enter** to accept or
-**Esc** to cancel; **Backspace** deletes. Confirmation prompts accept `y`; any
-other key answers no.
-
-Theme names may contain only letters, digits, `-` and `_`. Creating a new theme
-with the name of an existing theme is refused; edit that theme instead. Saving
-under another existing name with **a** asks before overwriting it.
+The editor marks unsaved changes in the **Save** button and asks before
+discarding them when switching themes, reloading or closing. Theme names may
+contain only letters, digits, `-` and `_`. Creating a theme with an existing
+name is refused; **Save As…** asks before overwriting an existing theme.
+**Reload** discovers theme files copied into the theme folder while the
+application is open.
 
 ## What the preview shows
 
@@ -261,41 +210,31 @@ The tool always writes the keys in the canonical order shown in
 [Theme colors](#theme-colors), with lowercase hex values. Files are written
 atomically, so an interrupted save never leaves a partial theme. A file that is
 missing a key or has an invalid value is listed but cannot be previewed or
-edited; the status line explains the problem. The client refuses to start with
+edited; the status bar explains the problem. The client refuses to start with
 such a theme selected.
 
-## Terminal requirements and color accuracy
+## Display requirements and color accuracy
 
-- Minimum terminal size: 60 columns × 16 rows. At least 100 × 25 shows the
-  list and the full preview side by side.
-- Best results come from a 256-color terminal (`TERM=xterm-256color`, the
-  default in most modern terminals). With 8 or 16 colors the preview uses the
-  nearest basic colors. Without color support the tool still edits and saves
-  themes, but the preview is monochrome.
-- The preview **approximates** each color with the nearest color the terminal
-  can show. The `#RRGGBB` values saved to the file, and used by the client, are
-  always exact. Check subtle differences in the client itself.
-- On Windows, use WSL; the installer and tool support macOS and Linux.
+The application requires a graphical desktop supported by PyQt5. The preview
+uses the exact `#RRGGBB` values saved to the theme file; subtle rendering
+differences can still vary with the platform's Qt style. The installer and tool
+support macOS and Linux.
 
 ## Logging
 
 Events such as starting and closing the tool, loading, saving and activating
-themes, and failures are logged to `theme-builder.log` (see `--log-file`). The
-log never contains client credentials. Logs are written to a file rather than
-the terminal so they do not disturb the curses screen.
+themes, and failures are logged to `theme-builder.log` (see `--log-file`).
+Logs are written to a file rather than displayed in the application.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| `the interactive theme builder needs a terminal` | Run it in a terminal, not with redirected input/output. Use `--list` in scripts. |
-| `Enlarge the terminal to at least 60x16.` | Resize the window, or press `q` to quit. |
-| Preview is monochrome | Use a color terminal, e.g. `TERM=xterm-256color ./SubSpace-theme-builder`. |
-| Preview colors look slightly off | Expected in 8/16/256-color terminals; saved values are exact. |
-| Arrow keys type letters or Esc is slow | Check `TERM` matches your terminal; `ESCDELAY` defaults to 25 ms. |
+| The application does not open | Run it in a graphical desktop session; use `--list` for scripts. |
+| Preview colors look slightly different in the client | The editor and client use the same color values, but Qt platform styles may render them differently. |
 | `Could not save … Permission denied` | Make the installed `color_scheme/` folder writable, or pass a writable `--theme-dir`. |
 | `Could not activate … Application properties file not found` | Pass the client's properties with `--config`. |
-| `Cannot load <name>` | Fix or remove the reported invalid theme file. |
+| `Cannot load <name>` | Fix or remove the reported invalid theme file, then choose **Reload**. |
 | Client still shows the old theme | Restart `SubSpace-client`; it reads the theme at startup. |
 
 ## Packaging
@@ -315,10 +254,11 @@ versioned release ZIP as `THEME_BUILDER.md`. See
 | Module | Responsibility |
 | --- | --- |
 | `SubSpace_Theme_Builder.py` | Command line, logging setup and startup |
-| `theme_builder/app.py` | Curses screens, key handling, prompts and layout |
-| `theme_builder/preview.py` | Mock SubSpace screen that uses every theme color |
-| `theme_builder/terminal_colors.py` | Nearest terminal color and color-pair allocation |
+| `theme_builder/app.py` | PyQt editor, color picker and live sample client preview |
 | `theme_builder/workspace.py` | Theme workspace (list, load, save, activate) and the edited draft |
+| `theme_builder/terminal_app.py` | Retained terminal interface and its compatibility tests |
+| `theme_builder/preview.py` | Terminal preview used by the retained terminal interface |
+| `theme_builder/terminal_colors.py` | Terminal color conversion used by the retained interface |
 | `utils/theme_files.py` | Qt-free theme file format, search order and activation, shared with the client |
 
 Run the tests from the repository root:
@@ -327,6 +267,7 @@ Run the tests from the repository root:
 QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/theme_builder tests/test_theme_files.py tests/test_color_scheme.py
 ```
 
-`tests/theme_builder/test_end_to_end.py` starts the real tool in a
-pseudo-terminal and drives it with key presses to create, edit, save and
-activate a theme, then checks that the Qt client loads the saved theme.
+`tests/theme_builder/test_end_to_end.py` exercises the GUI workflow to create,
+edit, save and activate a theme, then checks that the Qt client loads the saved
+theme. The theme builder is a standalone local UI/file workflow, so it does not
+use the live server harness.

@@ -182,6 +182,7 @@ class UserRolesTab(QtWidgets.QWidget):
         for group in role_group_box.findChildren(RolePermissionGroup):
             group.layout().setHorizontalSpacing(16)
             group.layout().setVerticalSpacing(6)
+            group.update_minimum_size()
 
         role_name_text.setReadOnly(True)
         minutes_per_connection_text.setReadOnly(True)

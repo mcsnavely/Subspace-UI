@@ -59,6 +59,15 @@ class RolePermissionGroup(QtWidgets.QWidget):
         self.permission_layout.setColumnStretch(1, 1)
         self.permission_layout.addWidget(self.heading, 0, 0, 1, 2)
 
+    def update_minimum_size(self):
+        for row in range(1, self.permission_layout.rowCount()):
+            row_height = max(
+                self.permission_layout.itemAtPosition(row, column).sizeHint().height()
+                for column in range(self.permission_layout.columnCount())
+                if self.permission_layout.itemAtPosition(row, column) is not None)
+            self.permission_layout.setRowMinimumHeight(row, row_height + 1)
+        self.setMinimumSize(self.permission_layout.sizeHint())
+
 
 class RoleEditDialog(QtWidgets.QDialog):
     PERMISSION_GROUPS = ROLE_PERMISSION_GROUPS
@@ -92,6 +101,7 @@ class RoleEditDialog(QtWidgets.QDialog):
                 checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
                 setattr(self, attribute, checkbox)
                 group_layout.addWidget(checkbox, 1 + permission_index // 2, permission_index % 2)
+            group_box.update_minimum_size()
             permissions.addWidget(group_box, index // 2, index % 2, Qt.AlignTop | Qt.AlignLeft)
         layout.addLayout(permissions)
 

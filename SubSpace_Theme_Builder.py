@@ -14,7 +14,7 @@ logger = logging.getLogger("theme_builder")
 
 def parse_arguments(argv):
     parser = argparse.ArgumentParser(
-        description="Build, edit and install SubSpace client color themes in a terminal.")
+        description="Build, edit and install SubSpace client color themes.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH,
                         help="Client properties whose [appearance] color_scheme is set when activating "
                              "(default: %(default)s).")
@@ -37,19 +37,17 @@ def print_themes(workspace):
 def main(argv=None):
     parser, arguments = parse_arguments(argv)
     log_file = arguments.log_file or arguments.config.parent / "theme-builder.log"
-    # Logging to the terminal would corrupt the curses screen.
+    # Keep application logs out of the graphical interface.
     logging.basicConfig(filename=log_file, level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     workspace = ThemeWorkspace(arguments.theme_dir, BUNDLED_THEME_DIRECTORY, arguments.config)
     if arguments.list:
         print_themes(workspace)
         return 0
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        parser.error("the interactive theme builder needs a terminal; use --list for scripts")
     try:
         return run(workspace)
-    except Exception:
-        logger.exception("Theme builder failed.")
+    except Exception as error:
+        logger.error("Theme builder failed (%s).", type(error).__name__)
         raise
 
 

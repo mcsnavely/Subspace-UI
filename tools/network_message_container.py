@@ -95,7 +95,7 @@ class MessageContainer(QObject):
                     del self._id_to_message_map[lowest_id]
 
         except Exception as e:
-            print("add_message FAILED:", e, raw_message)
+            print("add_message FAILED:", type(e).__name__)
         finally:
             self.__lock.release()
 
@@ -194,6 +194,6 @@ class MessageContainer(QObject):
 
             return result
         except Exception as e:
-            print("exception grouping:", e)
+            print("exception grouping:", type(e).__name__)
         finally:
             self.__lock.release()

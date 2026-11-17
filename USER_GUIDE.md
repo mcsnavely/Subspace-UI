@@ -1,0 +1,692 @@
+# 🚀 The SubSpace User Guide
+
+> **Your own little corner of the internet, run by you, for your people.**
+
+Welcome aboard, space cadet! 👩‍🚀 This guide walks you through everything SubSpace can do,
+one simple step at a time. You don't need to be a programmer. If you can click a button and
+type a message, you're ready.
+
+All screenshots come from a real SubSpace system called **Nebula Nook** 🌌, a cozy hangout for
+stargazers, retro gamers and movie-night fans. It's hosted by Ada, with her friends Grace and Alan.
+
+---
+
+## 📚 Table of Contents
+
+1. [Why SubSpace? 🤔](#why-subspace)
+2. [Installing SubSpace 🛠️](#installing-subspace)
+3. [The Server Launcher 🎛️](#the-server-launcher)
+4. [A Tour of the Dashboard 🗺️](#a-tour-of-the-dashboard)
+5. [Your Address Book 📇](#your-address-book)
+6. [Visiting a System 🛸](#visiting-a-system)
+7. [Messaging 💌](#messaging)
+8. [Chat 💬](#chat)
+9. [Notifications 🔔](#notifications)
+10. [Files 📁](#files)
+11. [Plug-ins 🧩 (Games and More!)](#plug-ins-games-and-more)
+12. [Finding People 🔎](#finding-people)
+13. [Running Your Own System: the Admin Panel 👑](#running-your-own-system)
+14. [System Status and Housekeeping 🧹](#system-status-and-housekeeping)
+15. [Make It Yours: Themes and the Theme Builder 🎨](#make-it-yours)
+16. [Troubleshooting and FAQ 🆘](#troubleshooting-and-faq)
+
+---
+
+<a id="why-subspace"></a>
+
+## 🤔 Why SubSpace?
+
+Remember when the internet felt like a bunch of friendly little clubhouses? SubSpace brings that back.
+
+- 🏠 **You own it.** Your system runs on *your* computer. No ads, no algorithms, no mysterious company reading your stuff.
+- 👯 **Built for small communities.** Families, clubs, game groups, book circles and neighborhoods all fit.
+- 💌 **Everything in one place.** Message boards, live chat rooms, notifications, shared files and games.
+- 🌍 **Visit other systems too.** Keep an address book of your friends' systems and hop between them in tabs.
+- 🛡️ **You make the rules.** Decide who gets in, what each person can do, and what's shared.
+- 🎨 **Make it look like you.** Pick a theme, or design your very own color scheme.
+- 🧩 **Add superpowers.** Install plug-ins like the classic text adventure *Zork* or a shared website directory.
+
+---
+
+<a id="installing-subspace"></a>
+
+## 🛠️ Installing SubSpace
+
+The installer sets up both halves of SubSpace in one go:
+
+- the **server**, which is your system's home base
+- the **client**, the window you look at
+
+> 💡 **Before you start:** the server needs **Java 19 or newer** installed on your computer.
+
+**Step 1: Start the installer.** Open `SubSpace_Installer.py`. You'll be greeted by the welcome page. Click **Next**.
+
+![Installer welcome page](docs/user-guide/images/installer-1-welcome.png)
+
+**Step 2: Fill in the basics.**
+
+1. **Installation folder:** where SubSpace should live on your computer.
+2. **Administrator:** that's you! 👑
+   - Pick a user ID (the default is `1000`).
+   - Type your first and last name.
+   - Type your password twice.
+3. **Port:** the "door number" other people use to reach your system. The default `1776` is fine.
+4. Click **Next**.
+
+![Installer settings page](docs/user-guide/images/installer-2-settings.png)
+
+**Step 3: Double-check.** Review your choices, then click **Install**.
+
+![Installer review page](docs/user-guide/images/installer-3-review.png)
+
+**Step 4: Blast off!** 🎉 When the install finishes, pick one:
+
+- **Start server and client:** opens everything right away (recommended!)
+- **Start server only:** runs your system in the background
+- **Finish:** close the installer and start later
+
+![Installer complete page](docs/user-guide/images/installer-4-complete.png)
+
+---
+
+<a id="the-server-launcher"></a>
+
+## 🎛️ The Server Launcher
+
+The launcher is your system's control room. It opens after installation, or whenever you start the client with the `--server` option.
+
+### Overview tab
+
+| Button | What it does |
+|---|---|
+| **Start server** / **Stop server** / **Restart server** | Turns your system on, off, or both |
+| **Create database** | Builds a fresh, empty database (first-time setup) |
+| **Load seed data** | Fills the database with starter roles and settings |
+| **Open client** | Opens the SubSpace window |
+
+![Launcher while the server is stopped](docs/user-guide/images/launcher-overview-stopped.png)
+
+Click **Start server** and watch the status turn to running. 🟢
+
+![Launcher while the server is running](docs/user-guide/images/launcher-overview-running.png)
+
+### The other tabs
+
+- **Settings:** change the port and other server options.
+
+  ![Launcher settings tab](docs/user-guide/images/launcher-settings.png)
+
+- **Users:** manage accounts with **Add user**, **Edit selected** and **Delete selected**.
+
+  ![Launcher users tab](docs/user-guide/images/launcher-users.png)
+
+- **Roles:** see which permission roles exist.
+
+  ![Launcher roles tab](docs/user-guide/images/launcher-roles.png)
+
+- **Logs:** peek at what the server is doing. This is handy if something goes wrong.
+
+  ![Launcher logs tab](docs/user-guide/images/launcher-logs.png)
+
+---
+
+<a id="a-tour-of-the-dashboard"></a>
+
+## 🗺️ A Tour of the Dashboard
+
+When SubSpace opens, you'll see the **dashboard**. It's made of four panels:
+
+| Panel | What lives there |
+|---|---|
+| 📊 **Main / System Status** | Who's online, totals, network messages and the application log |
+| 🔔 **Notifications** | Alerts, invitations and notes from other people |
+| 🛸 **Client** | Your address book and the systems you're visiting |
+| 👑 **Admin** | Settings for *your* system (administrators only) |
+
+![The full dashboard](docs/user-guide/images/dashboard-full.png)
+
+### Show or hide panels
+
+Look at the **tabs on the left and right edges** of the window.
+
+- A tab marked **+** shows that panel (for example **+ Notifications**).
+- A tab marked **−** hides it.
+
+Hide what you don't need and give the rest more room. 🧘
+
+![Main status panel](docs/user-guide/images/dashboard-main.png)
+
+![Notifications panel](docs/user-guide/images/dashboard-notifications.png)
+
+> 🪄 **Smart buttons:** SubSpace only shows the buttons you can actually use. If a button is missing, either that system doesn't offer the feature or your account isn't allowed to use it. The screen stays tidy either way!
+
+---
+
+<a id="your-address-book"></a>
+
+## 📇 Your Address Book
+
+The list on the left of the **Client** panel is your address book. Each entry is a system you can visit.
+
+### Add a system
+
+1. Click **Add System**.
+2. Fill in the form:
+   - **Name:** a friendly label, like "Nebula Nook".
+   - **Ip Address:Port:** the system's address, like `192.168.1.20:1776`. Ask the system's owner for this.
+   - **User Id**, **User Name** and **Password:** your account on that system.
+     - Leave them blank to visit as a guest. 👋
+3. Click **OK**.
+
+![Adding a system](docs/user-guide/images/address-add-system.png)
+
+### Edit or delete a system
+
+1. Click the system in the list. **Connect**, **Edit System** and **Delete System** appear once something is selected.
+2. Choose what to do:
+   - To change its details, click **Edit System**, make your changes, and click **OK**.
+   - To remove it, click **Delete System**.
+
+![Editing a system](docs/user-guide/images/address-edit-system.png)
+
+### Connect
+
+Select a system and click **Connect**. A new tab opens on the right with that system's name. You can be connected to several systems at once. Just switch tabs! 🛸🛸🛸
+
+If a system can't be reached, SubSpace tells you right away. Check the address, or ask the owner whether their system is turned on.
+
+![A failed connection](docs/user-guide/images/client-connection-failed.png)
+
+---
+
+<a id="visiting-a-system"></a>
+
+## 🛸 Visiting a System
+
+Each connected system has its own tab. The top shows when you connected, your previous visit, and how long you've been online. The buttons along the bottom take you to everything the system offers:
+
+**Disconnect · Welcome · Messaging · Chat · Notifications · List All Users · Files · Plug-ins**
+
+![A system's welcome page](docs/user-guide/images/client-remote-welcome.png)
+
+> 🏠 The **Administrator** tab is your *own* system. It can't be disconnected. It's home!
+
+### The Welcome page
+
+Click **Welcome** to see the system's front page: its banner, owner, description and news. Every system owner can design their own. (See [Design your Welcome page](#design-your-welcome-page).)
+
+### Visiting as a guest and requesting access 🙋
+
+New to a system? Connect without a password, as a guest. Guests see just two things: **Welcome** and **Request Access**.
+
+![What a guest sees](docs/user-guide/images/client-request-access-button.png)
+
+1. Click **Request Access**.
+2. Fill in **First Name**, **Last Name**, **eMail Address** and a friendly **Note to SysOp**.
+3. Click **Submit**. Click **Reset** if you want to start over.
+4. Wait for the owner to approve you. Then edit the address-book entry and add your login details.
+
+![Requesting access](docs/user-guide/images/client-request-access.png)
+
+### Disconnect
+
+Click **Disconnect** to leave the system. Its tab closes. See you next time! 👋
+
+---
+
+<a id="messaging"></a>
+
+## 💌 Messaging
+
+Messaging is a message board. Conversations are grouped into **topics** (like "Movie Night" or "Telescopes"). Each topic holds **threads** of messages and replies.
+
+![The messaging board](docs/user-guide/images/client-messaging.png)
+
+### Create a topic
+
+1. Click **Messaging**.
+2. Click **New** under the topic list.
+3. Type a **Name** and click **OK**.
+
+Use **Edit** to rename a topic and **Remove** to delete one.
+
+![Creating a topic](docs/user-guide/images/messaging-new-topic.png)
+
+### Write a message
+
+1. Select a topic.
+2. Click **New Message**.
+3. Fill in the message:
+   - Type a **Title** and **Body**.
+   - Choose **Recipients**. Use **Select All** or **Deselect All** for speed.
+   - Tick **Private** if only the recipients should see it. 🤫
+4. Click **Save**.
+
+![Writing a message](docs/user-guide/images/messaging-new-message.png)
+
+### Reply, edit or remove
+
+Select a message, then click:
+
+- **Reply** to answer it
+- **Edit Message** to fix a typo
+- **Remove Message** to delete it
+
+> 📬 **Never miss a message:** if someone adds you as a recipient, an alert pops up in **Notifications**.
+
+---
+
+<a id="chat"></a>
+
+## 💬 Chat
+
+Chat is for live, real-time conversation, like hanging out in the same room. 🛋️
+
+![A chat room](docs/user-guide/images/client-chat.png)
+
+### Start or join a room
+
+1. Click **Chat**.
+2. Either click **New Room** and give it a name, or pick a room from **Rooms** and click **Join Room**.
+3. Type in the box at the bottom and click **Send**.
+
+Your messages appear on the right and everyone else's on the left. Each person gets their own color. 🌈
+
+### Invite friends
+
+1. Click **Invite Users**.
+2. Pick who should join.
+
+They'll get an invitation in Notifications with **Join Chat Room** and **Ignore Invite** buttons.
+
+![A chat invitation](docs/user-guide/images/client-chat-invitation.png)
+
+### Leave or delete
+
+- **Leave Room:** step out of the room.
+- **Delete Room:** remove a room you own.
+
+> 📌 SubSpace remembers where you stopped reading in each room, even after you close the app.
+
+---
+
+<a id="notifications"></a>
+
+## 🔔 Notifications
+
+Notifications is your inbox for alerts, invitations and short notes.
+
+### Read and manage notifications
+
+1. Click a notification in the list to read it on the right.
+2. Use the buttons:
+   - **Delete:** throw it away.
+   - **Mark Un-read:** save it for later.
+   - **Refresh:** check for new ones.
+   - **Approve** / **Reject:** answer an access request (system owners only).
+
+### Send a notification
+
+1. Click **New Notification**.
+2. Tick the **Recipients**. Offline friends get it next time they log in. Use **Filter users...** to find someone fast.
+3. Type a **Subject** and **Message**.
+4. Click **Send**! 📨
+
+![Writing a notification](docs/user-guide/images/notification-compose.png)
+
+---
+
+<a id="files"></a>
+
+## 📁 Files
+
+Share photos, documents, game saves and anything else with the community.
+
+### Browse and download
+
+1. Click **Files**.
+2. **Double-click** a folder to open it. Click **Up** to go back.
+3. Select a file and click **Download Selected File**. The progress bar shows how it's going. ⏳
+
+![The files list](docs/user-guide/images/client-files-root.png)
+
+![Inside a folder](docs/user-guide/images/client-files-games.png)
+
+> 💡 Downloads go to the folder set as `download_path` in the `[files]` section of `application.properties`. SubSpace never overwrites a file you already have.
+
+### Upload a file
+
+1. Click **Upload File...**.
+2. Click **Choose Local File...** and pick your file.
+3. Add a friendly **Description**. This step is optional, but nice!
+4. Click **Upload**.
+
+![Uploading a file](docs/user-guide/images/files-upload-dialog.png)
+
+> 🛡️ Uploads wait for the owner's approval before anyone else can see them. That keeps the system safe and family-friendly.
+
+---
+
+<a id="plug-ins-games-and-more"></a>
+
+## 🧩 Plug-ins (Games and More!)
+
+Plug-ins add brand-new features to a system. Click **Plug-ins** and pick one from the **Select a plugin...** menu.
+
+![The plug-ins page](docs/user-guide/images/client-plugins.png)
+
+- **Refresh Plug-ins:** check for plug-ins the system has added.
+- **Install Client Module:** add a plug-in's screen to your SubSpace.
+- **Uninstall Client Module:** remove it again.
+
+### 🗺️ Graffiti: a shared website directory
+
+Keep a community list of favorite websites.
+
+1. Fill in **Site URL**, **Name**, **IP**, **port** and **Description**.
+2. Click **Add Site**.
+
+Use **List All** to see every site, or **Search** to find one.
+
+![The Graffiti plug-in](docs/user-guide/images/plugin-graffiti.png)
+
+### 🏰 Zork: a legendary text adventure
+
+*"You are standing in an open field west of a white house..."*
+
+1. Type a command, such as `open mailbox` or `read leaflet`.
+2. Click **Send**.
+3. Explore the game:
+   - Press **Up/Down** to recall earlier commands.
+   - Click **Resume** to continue a saved game.
+   - Click **New Game** to start over.
+
+Your progress is saved on the server, so you can pick up where you left off. Beware of grues! 👹
+
+![Playing Zork](docs/user-guide/images/plugin-zork.png)
+
+---
+
+<a id="finding-people"></a>
+
+## 🔎 Finding People
+
+### List All Users
+
+Click **List All Users** to see everyone on a system, when they last connected, and from where.
+
+![The user list](docs/user-guide/images/client-users.png)
+
+Administrators can select someone and click **Force Offline...** to disconnect them. Tick **Also ban** to keep them out. 🚫
+
+![Forcing a user offline](docs/user-guide/images/client-force-offline.png)
+
+### User System Search
+
+Looking for a friend somewhere in SubSpace?
+
+1. Click the **User System Search** tab.
+2. Type a name and click **Search**.
+3. Click **Update Search Results** to refresh.
+
+Results show where your friend can be found.
+
+![Searching for a user](docs/user-guide/images/client-user-system-search.png)
+
+---
+
+<a id="running-your-own-system"></a>
+
+## 👑 Running Your Own System: the Admin Panel
+
+If you own a system, the **Admin** panel is your command deck. It has seven tabs.
+
+### System: your system's identity
+
+1. Fill in your system's name, description and info.
+2. Add the system version, owner name, banner image and owner avatar.
+   - Drag and drop images onto the banner or avatar.
+   - Tick **Remove Image** to clear one.
+3. Click **Submit**. ✅
+
+![The System tab](docs/user-guide/images/admin-system.png)
+
+<a id="design-your-welcome-page"></a>
+
+### Design your Welcome page 🖼️
+
+1. Click **Edit Welcome**.
+2. Write your page in the editor.
+3. Double-click a **placeholder** (like `{{Name}}`) to drop in live details that update automatically.
+4. Click **Preview** to see the result.
+5. Click **Submit** to publish. Use **Clear** to start fresh or **Delete** to remove the entry.
+
+![The Welcome editor](docs/user-guide/images/welcome-editor.png)
+
+### Users: who's on board
+
+Pick a user from the selector, then:
+
+- Click **Edit User** to change them, or **New User** to add someone.
+  1. Set their names and password.
+  2. Set the flags you need: **Exclude from lookup**, **Banned** or **Black Listed**.
+  3. Give them roles. Move roles between **Available** and **Assigned** with the arrow buttons.
+- Click **Delete User** to remove someone.
+
+![The Users tab](docs/user-guide/images/admin-users.png)
+
+![Editing a user](docs/user-guide/images/admin-user-dialog.png)
+
+> 🙋 **Approving access requests:** when a guest clicks **Request Access**, you get a notification. Open it in **Notifications** and click **Approve** or **Reject**.
+
+### User Roles: what people can do
+
+Roles are permission bundles, like "Member" or "Moderator".
+
+1. Click **New Role**, or select a role and click **Edit Role**.
+2. Tick permissions in each group: Administration, Properties, Feeds, Messages, Users, Chat Rooms and Files.
+3. Set time limits if you like.
+4. Choose which plug-ins the role may use.
+5. Save.
+
+Use **Delete Role** to remove one.
+
+![The User Roles tab](docs/user-guide/images/admin-user-roles.png)
+
+![Editing a role](docs/user-guide/images/admin-role-dialog.png)
+
+### Role Authorization: fine-tuning
+
+This tab connects each feature (a **Component** and **Action**) to the role permission that unlocks it.
+
+1. Click **Add Row** to add a mapping.
+2. Click **Save Changes**.
+
+Most owners never need to touch this. It's here for power users. 🔧
+
+![The Role Authorization tab](docs/user-guide/images/admin-role-authorization.png)
+
+### Properties: system settings
+
+This tab lists named settings (Id / Name / Value). Click **Add** to create a new one.
+
+![The Properties tab](docs/user-guide/images/admin-properties.png)
+
+### Plug-ins: install new features
+
+1. Click **Install Server + Client** and choose a plug-in ZIP file.
+   - Use **Install Client Only** for plug-ins that only need a screen.
+2. Restart your server and SubSpace when asked. 🔄
+3. Click **Refresh Installed** to see the result.
+
+![Before installing plug-ins](docs/user-guide/images/admin-plugins-before.png)
+
+![After installing plug-ins](docs/user-guide/images/admin-plugins-installed.png)
+
+### Files: share and review
+
+**Set up sharing:**
+
+1. Type the folder you want to share, plus an optional **Exclude** pattern.
+2. Click **Import / Replace Catalog**.
+3. Review the list. Edit descriptions, use **New Entry** to add an entry, or **Remove Selected Entry** to drop one.
+4. Click **Submit / Save Changes**.
+
+**Review uploads:**
+
+1. Click **Load Settings / Review Queue**.
+2. Set the **Upload staging directory** and **Chunk size**, then click **Save Transfer Settings**.
+3. Select an upload and choose what to do:
+   - **Download for Review:** check the file first.
+   - **Approve / Move to Directory:** publish it.
+   - **Delete Uploaded File:** say no thanks.
+
+![The Files admin tab](docs/user-guide/images/admin-files.png)
+
+---
+
+<a id="system-status-and-housekeeping"></a>
+
+## 🧹 System Status and Housekeeping
+
+The **Main / System Status** panel is your mission-control readout: who's connected, totals, files and transfers.
+
+### Network Messages 🕵️
+
+Curious what's happening under the hood?
+
+1. Click **Network Messages**.
+2. Explore the traffic:
+   - **Search** to find a message.
+   - Filter by **Incoming**, **Outgoing** or matched **Req/Resp** pairs.
+   - **Decode Fields** to show readable details.
+   - **Export** to save what you see.
+
+![Network messages](docs/user-guide/images/main-network-messages.png)
+
+![Decoded message fields](docs/user-guide/images/main-network-messages-fields.png)
+
+### Compact Database
+
+Clean out old, quiet chat rooms. This is available to super-admins.
+
+1. Click **Compact Database**.
+2. Confirm. Rooms with no messages for 30 days (you can change this number) are removed.
+
+![Confirming the compact](docs/user-guide/images/main-compact-confirm.png)
+
+![Compact finished](docs/user-guide/images/main-compact-done.png)
+
+---
+
+<a id="make-it-yours"></a>
+
+## 🎨 Make It Yours: Themes and the Theme Builder
+
+### Pick a built-in theme
+
+SubSpace comes with six themes:
+
+| Aurora 🌌 | Dark 🌑 | Light ☀️ |
+|---|---|---|
+| ![Aurora theme](docs/user-guide/images/theme-aurora.png) | ![Dark theme](docs/user-guide/images/theme-dark.png) | ![Light theme](docs/user-guide/images/theme-light.png) |
+| **Colorful 🍭** | **Earthy 🌿** | **Brown 🍫** |
+| ![Colorful theme](docs/user-guide/images/theme-colorful.png) | ![Earthy theme](docs/user-guide/images/theme-earthy.png) | ![Brown theme](docs/user-guide/images/theme-brown.png) |
+
+To switch themes:
+
+1. Open `application.properties` in any text editor.
+2. Find the `[appearance]` section and set the theme name:
+
+   ```ini
+   [appearance]
+   color_scheme = aurora
+   ```
+
+3. Save the file and restart SubSpace. ✨
+
+### Build your own theme with the Theme Builder 🖌️
+
+The Theme Builder runs in a terminal window and is completely keyboard-driven. Start it with:
+
+```
+python SubSpace_Theme_Builder.py
+```
+
+**Step 1: Browse the themes.** Use **↑/↓** (or **j/k**) to move. Press **Tab** to preview the selected theme and **?** for help.
+
+![Theme list](docs/user-guide/images/tb-list.png)
+
+![Theme preview](docs/user-guide/images/tb-preview.png)
+
+![Theme Builder help](docs/user-guide/images/tb-help.png)
+
+**Step 2: Make a new theme.** Press **n** and type a name, like "sunset". It starts as a copy of the selected theme. 🌅
+
+![Naming a new theme](docs/user-guide/images/tb-new-prompt.png)
+
+**Step 3: Tweak the colors.** Each of the 23 colors has a live preview.
+
+- Press **Enter** to type an exact color like `#FF8800`.
+- Nudge colors with **r/R** (red), **g/G** (green) and **b/B** (blue).
+- Press **u** to undo.
+
+![The theme editor](docs/user-guide/images/tb-editor.png)
+
+![Adjusting a color](docs/user-guide/images/tb-editor-tweak.png)
+
+![Typing an exact color](docs/user-guide/images/tb-edit-color.png)
+
+**Step 4: Save and switch on.**
+
+- **s** saves the theme.
+- **a** saves it under a new name.
+- **i** saves it *and* makes it your active theme.
+
+Restart SubSpace to see your masterpiece! 🎉
+
+![Activating a theme](docs/user-guide/images/tb-activate.png)
+
+![Theme activated](docs/user-guide/images/tb-activated.png)
+
+### More ways to customize 🧰
+
+- 🗂️ **Arrange your dashboard:** show or hide panels with the edge tabs.
+- 🖼️ **Design your Welcome page:** use the Welcome editor and live placeholders.
+- 🧩 **Add plug-ins:** add games and tools from **Admin > Plug-ins**.
+- 🔐 **Shape your community:** use roles and permissions to decide exactly who can do what.
+- ⏱️ **Tune the timers:** change these in `application.properties`:
+  - how often status refreshes (`[system_status] refresh_interval_seconds`)
+  - how often new messages are checked (`[messaging] poll_interval_seconds`)
+  - how long quiet chat rooms are kept (`[maintenance] chat_room_retention_days`)
+
+---
+
+<a id="troubleshooting-and-faq"></a>
+
+## 🆘 Troubleshooting and FAQ
+
+**A button I expected is missing! 😕**
+That's on purpose. SubSpace hides buttons for features the system doesn't offer or your account can't use. Ask the system owner for more access. Guests only see **Welcome** and **Request Access**.
+
+**"Connection failed" when I click Connect.**
+Check the address and port in **Edit System**. Make sure the system's owner has their server running.
+
+**My login doesn't work.**
+Edit the system entry and re-type your User Id, User Name and Password carefully.
+
+**I uploaded a file but nobody can see it.**
+That's normal! The owner has to approve it in **Admin > Files** first.
+
+**Downloads don't work.**
+Make sure `download_path` in the `[files]` section of `application.properties` points to a folder that exists.
+
+**My new theme didn't appear.**
+Restart SubSpace after activating it. Check that `color_scheme` matches the theme's name.
+
+**I installed a plug-in but can't see it.**
+Restart the server and SubSpace, then click **Refresh Plug-ins**. Also check that your role is allowed to use it in **Admin > User Roles**.
+
+---
+
+🌟 **That's it! You're now a certified SubSpace navigator.** Go build your clubhouse, invite your crew, and have fun out there among the stars. 🚀✨

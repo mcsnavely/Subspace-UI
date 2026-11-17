@@ -284,7 +284,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         else:
             message = "Save failed: {}. Changes retained; check the connection and retry.".format(error)
             self.save_status.setText(message)
-            print(message)
 
     def open_welcome_editor(self):
         self.welcome_editor.setVisible(True)

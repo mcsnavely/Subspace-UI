@@ -39,7 +39,8 @@ def main(config_path=None):
     window_placement = WindowPlacementManager(app)
     MainWindow = QtWidgets.QMainWindow()
 
-    ui = UiMainWindow(MainWindow, context, context.message_container)
+    ui = UiMainWindow(MainWindow, context, context.message_container,
+                      max_log_size_bytes=config.max_log_size_bytes)
     ui.dashboard_edges.remember_state()
     original_stdout = sys.stdout
     original_stderr = sys.stderr

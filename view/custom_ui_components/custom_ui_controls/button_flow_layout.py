@@ -47,7 +47,7 @@ class ButtonFlowLayout(QtWidgets.QLayout):
         size = QtCore.QSize(0, 0)
         for item in self._items:
             if not item.isEmpty():
-                size = size.expandedTo(item.sizeHint())
+                size = size.expandedTo(self._item_size_hint(item))
         margins = self.contentsMargins()
         size += QtCore.QSize(margins.left() + margins.right(),
                              margins.top() + margins.bottom())
@@ -66,16 +66,26 @@ class ButtonFlowLayout(QtWidgets.QLayout):
         for item in self._items:
             if item.isEmpty():
                 continue
-            size = item.sizeHint()
+            size = self._item_size_hint(item)
             if x > area.x() and x + size.width() > area.x() + area.width():
                 x = area.x()
                 y += row_height + spacing
                 row_height = 0
             if apply:
                 position = QtCore.QRect(QtCore.QPoint(x, y), size)
-                item.setGeometry(QtWidgets.QStyle.visualRect(
+                geometry = QtWidgets.QStyle.visualRect(
                     self.parentWidget().layoutDirection() if self.parentWidget() else QtCore.Qt.LeftToRight,
-                    area, position))
+                    area, position)
+                widget = item.widget()
+                if widget is None:
+                    item.setGeometry(geometry)
+                else:
+                    widget.setGeometry(geometry)
             x += size.width() + spacing
             row_height = max(row_height, size.height())
         return y + row_height - rect.y() + margins.bottom()
+
+    @staticmethod
+    def _item_size_hint(item):
+        widget = item.widget()
+        return widget.sizeHint() if widget is not None else item.sizeHint()

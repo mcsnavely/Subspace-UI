@@ -58,6 +58,29 @@ def test_available_services_lists_every_authorized_action_for_each_seeded_role(l
         actual = [(entry["componentName"], entry["targetAction"]) for entry in services]
         assert actual == sorted(expected), role_name
         assert all(entry["id"] > 0 and entry["description"] for entry in services)
+        visibility = client.command("client_service_visibility")
+        for label, component, action in (
+                ("Welcome", "WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"),
+                ("Messaging", "MessageBoardComponent", "GET_TOPICS"),
+                ("Notifications", "NotificationComponent", "GET_NOTIFICATIONS_FOR_USER"),
+                ("List All Users", "AdminComponent", "GET_ALL_USERS_WITH_STATUS"),
+                ("Files", "FileComponent", "GET_FILE_ENTRIES"),
+                ("Plug-ins", "PluginComponent", "GET_PLUGINS")):
+            assert visibility["navigation"][label] == ((component, action) in expected), (role_name, label)
+        assert visibility["navigation"]["Chat"] == {
+            ("ChatComponent", "GET_CREATED_ROOMS"), ("ChatComponent", "GET_JOINED_ROOMS")
+        }.issubset(expected)
+        assert not visibility["navigation"]["Request Access"]
+        for name, label, component, action in (
+                ("new_room", "Chat", "ChatComponent", "START_ROOM"),
+                ("new_topic", "Messaging", "MessageBoardComponent", "ADD_TOPIC"),
+                ("compose_notification", "Notifications", "NotificationComponent", "CREATE_NOTIFICATION")):
+            requirements = {(component, action)}
+            if name == "compose_notification":
+                requirements.add(("AdminComponent", "GET_ALL_USERS_WITH_STATUS"))
+            assert visibility["controls"][name] == (
+                visibility["navigation"][label] and requirements.issubset(expected)), (role_name, name)
+        assert not visibility["outside_client_filtered"]
 
     normal = live_cluster.clients[1].command("available_services")
     normal_actions = {(entry["componentName"], entry["targetAction"]) for entry in normal}

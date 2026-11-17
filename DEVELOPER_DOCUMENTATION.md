@@ -242,10 +242,9 @@ SubSpace-UI/
 │   ├── color_scheme.py            # Applies a theme to the Qt application
 │   └── theme_files.py             # Qt-free theme files, search order, activation
 │
-├── theme_builder/                 # Stand-alone curses theme builder (see its README.md)
-│   ├── app.py                     # Screens, keys and prompts
-│   ├── preview.py                 # Mock screen using every theme color
-│   ├── terminal_colors.py         # Nearest terminal colors and color pairs
+├── theme_builder/                 # Stand-alone PyQt theme builder (see its README.md)
+│   ├── app.py                     # Theme editor, color picker and live preview
+│   ├── workspace.py               # Theme listing, file operations and draft editing
 │   └── workspace.py               # Theme workspace and edited draft
 │
 ├── color_scheme/                  # Bundled themes (<name>.properties)

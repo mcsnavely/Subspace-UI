@@ -1,3 +1,5 @@
+import pytest
+
 from PyQt5.QtWidgets import QMainWindow, qApp
 from pytestqt.qt_compat import qt_api
 from pytestqt.qtbot import QtBot
@@ -6,12 +8,16 @@ from application_context import ApplicationContext
 from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.tools.mock_server import MockServer
-from tests.view.view_data import REMOTE_ALL_SYSTEMS_PAYLOAD, WELCOME_ALL_ASSETS_PAYLOAD
+from tests.view.view_data import CLIENT_SERVICES_PAYLOAD, REMOTE_ALL_SYSTEMS_PAYLOAD, WELCOME_ALL_ASSETS_PAYLOAD
 from view.custom_ui_components.main_control_bar import UiMainWindow
 from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
 
 
 class TestWelcomeWidget(BaseServerTestWithUi):
+
+    @pytest.fixture()
+    def available_services_payload(self):
+        return CLIENT_SERVICES_PAYLOAD
 
     def test_welcome_scroll_position_survives_reload_and_resets_on_connection(
             self, qtbot, context, monkeypatch):

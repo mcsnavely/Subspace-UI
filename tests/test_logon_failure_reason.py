@@ -35,3 +35,24 @@ def test_rejected_logon_reports_server_reason(qtbot, response, reason):
     assert failures == ["Unable to connect to 127.0.0.1:1 -- response code is {0}\n{1}".format(
         response["responseCode"], reason)]
     assert not session.network_status_model.connected
+
+
+def test_guest_connection_uses_guest_services_without_requesting_them(qtbot, monkeypatch):
+    session = RemoteSession("127.0.0.1", 1, "", "", "", False, None)
+    network = session._RemoteSession__network
+    sent = []
+    monkeypatch.setattr(network, "connect", lambda address, port: None)
+    monkeypatch.setattr(network, "send_bytes", sent.append)
+    monkeypatch.setattr(session, "delayed_connection_emit", lambda: None)
+
+    with qtbot.waitSignal(session.available_services_model.available_services_model_changed):
+        session.connect()
+
+    assert session.network_status_model.connected
+    assert sent == []
+    assert {(service["componentName"], service["targetAction"])
+            for service in session.available_services_model.contents["availableServices"]} == {
+        ("WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"),
+        ("AdminComponent", "REQUEST_REGISTRATION_FORM"),
+        ("AdminComponent", "PROCESS_REGISTRATION_FORM"),
+    }

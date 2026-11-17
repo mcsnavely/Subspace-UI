@@ -48,7 +48,6 @@ class AccessRequestController:
 
     def received_access_request_form(self, resp):
         resp = resp.decode("utf-8")
-        print("received access request form: ", resp)
 
         resp = json.loads(resp)
         session_id = resp["requestId"]
@@ -60,17 +59,14 @@ class AccessRequestController:
 
     def received_access_request_form_response(self, resp):
         resp = resp.decode("utf-8")
-        print("received access request form response: ", resp)
 
         resp = json.loads(resp)
         session_id = resp["requestId"]
         session = SessionFactory.instance().get_session(session_id)
 
         if resp["responseCode"] == "OK":
-            print("good response code")
             session.registration_form_model.is_accepted = True
         else:
-            print("error response code")
             session.registration_form_model.error_message = decode_error_text(resp["payload"])
             session.registration_form_model.is_accepted = False
 

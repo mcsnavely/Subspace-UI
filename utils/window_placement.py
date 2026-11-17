@@ -157,5 +157,11 @@ class WindowPlacementManager(QtCore.QObject):
 
     def __centered_on_primary_screen(self, size: QtCore.QSize) -> QtCore.QRect:
         available = self.__app.primaryScreen().availableGeometry()
-        return QtWidgets.QStyle.alignedRect(
-            QtCore.Qt.LeftToRight, QtCore.Qt.AlignCenter, size.boundedTo(available.size()), available)
+        size = size.boundedTo(available.size())
+        center = available.center()
+        return QtCore.QRect(
+            center.x() - (size.width() - 1) // 2,
+            center.y() - (size.height() - 1) // 2,
+            size.width(),
+            size.height(),
+        )

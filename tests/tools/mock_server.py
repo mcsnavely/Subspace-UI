@@ -87,7 +87,7 @@ class MockServer:
                             message = self.__protocol.recv_all(inSock)
                             if not message:
                                 break
-                            print("Received message from client: " + message.decode("utf-8"))
+                            print("Received message from client.")
                             self.__check_matches(con, message)
                             self.__received_messages.append(message)
                 finally:
@@ -140,5 +140,5 @@ class MockServer:
                 print("Match NOT found!")
 
     def send_to_client(self, message):
-        print("Sending Message ---> ", message)
+        print("Sending message to client.")
         self.__protocol.send_all(self.__con, message.encode("utf-8"))

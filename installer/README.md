@@ -1,7 +1,7 @@
 # SubSpace installer
 
 The installer is a Python/PyQt5 wizard, distributed as a native executable with
-Python, Qt, the compiled desktop client, the terminal theme builder, the client
+Python, Qt, the compiled desktop client, the PyQt theme builder, the client
 source, and the server boot JAR embedded. It supports **fresh installs on macOS and Linux**, on the OS and CPU
 architecture where it was built. Java is **not bundled**: Java 19 or newer must
 be installed and available on `PATH`. No administrator/root privileges or
@@ -24,9 +24,11 @@ does not require a separate Python or Qt installation.
    create the database schema, or load seed data. Opening the launcher alone
    does not start the server.
 3. Use **Settings**, **Users** and **Roles** for editable server forms, and
-   **Logs** to inspect the full log or its latest 500 lines. The launcher
+   **Logs** to inspect the retained log or its latest 500 lines. The launcher
    temporarily stops and restarts its managed server for database and account
    changes when it is running.
+   The Settings tab controls the server log size in bytes (default 5 MiB);
+   older log contents are truncated as new output exceeds the configured limit.
    The role editor includes **View Users**, **Chat Rooms**, and **Six Degrees**
    permissions, all disabled by default for new roles.
    Click **Open client** to start the UI. Alternatively, run this in another
@@ -37,8 +39,8 @@ does not require a separate Python or Qt installation.
    ./SubSpace-client
    ```
 
-To create or change the client's color theme, run the curses theme builder in
-Terminal and restart the client after activating a theme. See
+To create or change the client's color theme, run the graphical theme builder
+and restart the client after activating a theme. See
 [the theme builder guide](../theme_builder/README.md) (shipped as
 `THEME_BUILDER.md` in the release ZIP and as `ui/theme_builder/README.md` in the
 installation):
@@ -51,6 +53,9 @@ cd "$HOME/SubSpace"
 The client uses the administrator account and connection settings saved during
 installation. Start the server before using the client. If the server is already
 running, open only the client; do not start a second server on the same port.
+The dashboard's in-memory application log is limited to 5 MiB by default.
+Configure `[logging] max_size_bytes` in the client's `application.properties`
+to change that limit; oversized content is trimmed from the beginning.
 Closing the UI or server launcher does **not** stop the server. No automatic
 startup service is installed; stop a launcher-managed server from the
 **Overview** tab. If the launcher cannot be used, verify the PID before stopping
@@ -146,7 +151,7 @@ python -m installer.build --server-project /path/to/SubSpace-Server --output dis
 ```
 
 The tool runs Gradle's `bootJar`, asks Gradle for that task's exact artifact
-(rather than picking a stale JAR), freezes the client and the curses theme
+(rather than picking a stale JAR), freezes the client and the PyQt theme
 builder (`SubSpace-theme-builder`, with the bundled themes) with PyInstaller, and
 embeds them with the server and allowlisted source in a further frozen executable.
 The `dist` directory contains the native executable (for example

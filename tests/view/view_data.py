@@ -1,3 +1,31 @@
+import json
+
+
+CLIENT_SERVICES_PAYLOAD = json.dumps({"availableServices": [
+    {"componentName": component, "targetAction": action}
+    for component, actions in {
+        "WelcomeComponent": ("GET_ALL_WELCOME_ENTRIES",),
+        "AdminComponent": ("GET_ALL_USERS", "GET_ALL_USERS_WITH_STATUS", "DISCONNECT_USERS",
+                           "REQUEST_REGISTRATION_FORM", "PROCESS_REGISTRATION_FORM",
+                           "REGISTRATION_ACCEPTED", "REGISTRATION_REJECTED"),
+        "AddressBookComponent": ("GET_ALL_ENTRIES", "ADD_ENTRY", "REMOVE_ENTRY", "UPDATE_ENTRY"),
+        "SixDegreesComponent": ("FIND_USER", "FIND_USER_RESPONSE"),
+        "MessageBoardComponent": ("GET_TOPICS", "GET_MESSAGES_BY_TOPIC", "ADD_TOPIC", "UPDATE_TOPIC", "DELETE_TOPIC",
+                                  "ADD_MESSAGE", "UPDATE_MESSAGE", "DELETE_MESSAGE"),
+        "ChatComponent": ("GET_CREATED_ROOMS", "GET_JOINED_ROOMS", "START_ROOM", "JOIN_ROOM",
+                          "INVITE_TO_ROOM", "LEAVE_ROOM", "DELETE_ROOM", "KICK_ROOM_MEMBER",
+                          "SEND_MESSAGE", "IGNORE_ROOM_INVITE"),
+        "NotificationComponent": ("GET_NOTIFICATIONS_FOR_USER", "CREATE_NOTIFICATION",
+                                  "DELETE_USER_NOTIFICATION", "MARK_NOTIFICATION"),
+        "FileComponent": ("GET_FILE_ENTRIES", "BEGIN_FILE_DOWNLOAD", "READ_FILE_CHUNK",
+                          "CANCEL_FILE_DOWNLOAD", "BEGIN_FILE_UPLOAD", "WRITE_FILE_CHUNK",
+                          "COMPLETE_FILE_UPLOAD", "CANCEL_FILE_UPLOAD"),
+        "PluginComponent": ("GET_PLUGINS",),
+    }.items()
+    for action in actions
+]})
+
+
 SYSTEM_PROPS_RESPONSE = '{"properties":[{"id":1,"name":"SystemName","groupId":2,"groupName":"system",' \
                         '"value":"Electric Gypsy"},{"id":2,"name":"SystemDescription","groupId":2,' \
                         '"groupName":"system","value":"De-Centralize!"},{"id":3,"name":"SystemInfo",' \
@@ -100,6 +128,24 @@ WELCOME_ALL_ASSETS_PAYLOAD = '[{"id":1,"sequence":1,"contentType":1,"content":"R
 USER_SEARCH_SINGLE_RESPONSE = '{"respondingIpAddress":"","respondingSystemName":"","matchingIps":["AdminGUI,User:10.0.0.1"]}'
 
 USER_SEARCH_MULTIPLE_RESPONSE_WITH_DUPES = '{"respondingIpAddress":"","respondingSystemName":"","matchingIps":["AdminGUI,User:10.0.0.1", "AdminGUI,User:10.0.0.1", "Coyote,Wiley:10.0.50.9"]}'
+
+# same user on two systems, plus a match without a known system (falls back to the UNKNOWN labels)
+USER_SEARCH_RESPONSE_WITH_MATCH_SYSTEMS = ('{"respondingIpAddress":"10.0.0.1:1776","respondingSystemName":"Alpha",'
+                                           '"matchingIps":["John,Smith:10.0.50.9","AdminGUI,User:10.0.0.1"],"matches":['
+                                           '{"firstName":"John","lastName":"Smith","ipAddress":"10.0.50.9",'
+                                           '"systemName":"Bravo","systemAddress":"10.0.0.2:1777"},'
+                                           '{"firstName":"John","lastName":"Smith","ipAddress":"10.0.50.9",'
+                                           '"systemName":"Charlie","systemAddress":"10.0.0.3:1778"},'
+                                           '{"firstName":"AdminGUI","lastName":"User","ipAddress":"10.0.0.1",'
+                                           '"systemName":"","systemAddress":""}]}')
+
+# the same user on two servers sharing the default name and address, told apart only by their system ids
+USER_SEARCH_RESPONSE_WITH_TWIN_SYSTEMS = ('{"respondingIpAddress":"127.0.0.1:1776","respondingSystemName":"Electric Gypsy",'
+                                          '"matchingIps":["Joe,Schmoe:127.0.0.1"],"matches":['
+                                          '{"firstName":"Joe","lastName":"Schmoe","ipAddress":"127.0.0.1",'
+                                          '"systemName":"Electric Gypsy","systemAddress":"127.0.0.1:1776","systemId":"id-1"},'
+                                          '{"firstName":"Joe","lastName":"Schmoe","ipAddress":"127.0.0.1",'
+                                          '"systemName":"Electric Gypsy","systemAddress":"127.0.0.1:1776","systemId":"id-2"}]}')
 
 AVAILABLE_SERVICES_PAYLOAD = '{"availableServices":[{"id":1,"componentName":"SixDegreesComponent","targetAction":"FIND_USER","description":"Search for users across known systems."}]}'
 

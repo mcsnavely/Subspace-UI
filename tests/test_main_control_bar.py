@@ -12,7 +12,7 @@ from SubSpace_Gui_Main import QtLogStream
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import ProtocolFramingError
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import NOTIFICATION_EVENT
+from tests.view.view_data import CLIENT_SERVICES_PAYLOAD, NOTIFICATION_EVENT
 from utils.window_placement import WindowPlacementManager
 from utils.color_scheme import status_color
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
@@ -414,6 +414,18 @@ class TestMainControlBar(BaseServerTestWithUi):
         qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.LeftButton)
         assert not widget.application_log.isHidden()
 
+    def test_application_log_respects_configured_utf8_byte_limit(self, qtbot, widget):
+        widget.application_log.clear()
+        widget.max_log_size_bytes = 12
+        widget._application_log_size_bytes = 0
+
+        widget.append_log_text("abcdefghij")
+        widget.append_log_text("ééé")
+
+        content = widget.application_log.toPlainText()
+        assert len(content.encode("utf-8")) <= 12
+        assert content.endswith("éé")
+
     def test_dashboard_dividers_are_dark_and_opt_in_to_persistence(self, qtbot, widget, main_window):
         qtbot.addWidget(main_window)
         main_window.show()
@@ -460,6 +472,10 @@ class TestMainControlBar(BaseServerTestWithUi):
     def test_dashboard_tiles_are_contained_and_resizable(
             self, qtbot, server_good_logon, widget, main_window, context, size):
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        server_good_logon.send_to_client(self.create_response_message(
+            target_action="GET_AVAILABLE_SERVICES", payload=CLIENT_SERVICES_PAYLOAD))
+        welcome = widget.client_window.system_browser.remote_systems_tab_group.widget(0).welcome
+        qtbot.waitUntil(welcome.isVisible)
         context.get_controller("main_controller").system_status_model.contents = {
             "connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2}
         main_window.resize(*size)
@@ -485,7 +501,6 @@ class TestMainControlBar(BaseServerTestWithUi):
         browser = widget.client_window.system_browser
         widget.client_window.tab_widget.setCurrentWidget(browser)
         qt_api.QtWidgets.QApplication.processEvents()
-        welcome = browser.remote_systems_tab_group.widget(0).welcome
         assert welcome.layout().itemAt(0).widget() is welcome.welcome_view
         assert welcome.welcome_view.remote_content_window.height() >= \
             welcome.welcome_view.remote_content_window.minimumHeight()

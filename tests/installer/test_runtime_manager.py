@@ -41,6 +41,7 @@ def test_server_settings_validate_and_write_only_server_properties(runtime):
     values = runtime.read_properties()
     values.update({
         "logging.level.root": "debug",
+        "logging.max-size-bytes": "1024",
         "tosser.maxAgeMillis": "30000",
         "tosser.cleanupIntervalMillis": "5000",
         "server.port": "2888",
@@ -49,6 +50,7 @@ def test_server_settings_validate_and_write_only_server_properties(runtime):
     assert runtime.save_properties(values) == values
     assert runtime.properties_path.read_text() == (
         "logging.level.root=debug\n"
+        "logging.max-size-bytes=1024\n"
         "tosser.maxAgeMillis=30000\n"
         "tosser.cleanupIntervalMillis=5000\n"
         "server.port=2888\n"
@@ -59,6 +61,7 @@ def test_server_settings_validate_and_write_only_server_properties(runtime):
 
 @pytest.mark.parametrize(("key", "value"), [
     ("logging.level.root", "verbose"),
+    ("logging.max-size-bytes", "0"),
     ("tosser.maxAgeMillis", "0"),
     ("server.port", "65536"),
     ("useEncryption", "sometimes"),

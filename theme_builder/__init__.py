@@ -1,1 +1,1 @@
-"""Stand-alone curses tool for building and installing SubSpace color themes."""
+"""Stand-alone PyQt tool for building and installing SubSpace color themes."""

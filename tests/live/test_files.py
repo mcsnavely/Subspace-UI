@@ -264,7 +264,7 @@ def test_files_transfers_permissions_and_review(live_cluster):
         ("CANCEL_FILE_UPLOAD", {"transferId": "x"}),
         ("CANCEL_FILE_DOWNLOAD", {"transferId": "x"})):
         assert denied.command("files_api", target_action=action, payload=payload)["code"] == "NOT_AUTHORIZED"
-    assert not denied.command("client_files_list")["upload_enabled"]
+    assert denied.command("client_files_available") is False
     queue = admin.command("files_review_list")
     assert queue["entries"][0]["description"] == "Binary upload for review"
     review_directory = local / "review"

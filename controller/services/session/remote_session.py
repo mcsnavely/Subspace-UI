@@ -1,4 +1,5 @@
 import json
+import logging
 import threading
 import time
 from uuid import uuid4
@@ -20,6 +21,20 @@ from model.users_model import UsersModel
 from model.welcome_asset_model import WelcomeAssetModel
 from model.welcome_placeholder_model import WelcomePlaceholderModel
 from utils.utilities import decode, decode_and_parse, decode_error_text
+
+
+logger = logging.getLogger(__name__)
+
+# Servers only list services for logged-on users, so guest (no password) sessions
+# are limited to what an unregistered visitor needs: the welcome page and the access request form.
+GUEST_SERVICES = {"availableServices": [
+    {"componentName": component, "targetAction": action}
+    for component, action in (
+        ("WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"),
+        ("AdminComponent", "REQUEST_REGISTRATION_FORM"),
+        ("AdminComponent", "PROCESS_REGISTRATION_FORM"),
+    )
+]}
 
 
 class RemoteSession(QObject):
@@ -65,13 +80,13 @@ class RemoteSession(QObject):
     def connect(self):
         self.__network.connect(self.__address, self.__port)
 
-        # skip logon if no password, but still retrieve available services and set to connected.
+        # skip logon if no password; guests get the fixed guest services and are set to connected.
         if self.__password is None or len(self.__password) == 0:
-            print("skipping logon")
+            logger.info("Connecting to %s:%s as a guest; limiting services to welcome and access requests",
+                        self.__address, self.__port)
 
             self.__network_status_model.connected = True
-            # retrieve the services provided to the user by the remote system...
-            self.get_available_services()
+            self.available_services_model.contents = GUEST_SERVICES
             threading.Thread(target=self.delayed_connection_emit).start()
 
         else:
@@ -95,7 +110,6 @@ class RemoteSession(QObject):
             reason = resp.get("errorMessage") or decode_error_text(resp.get("payload"))
             if reason:
                 error_message += "\n" + reason
-            print(error_message)
             self.remote_system_connection_failed.emit(error_message)
 
     def get_available_services(self):

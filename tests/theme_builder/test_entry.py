@@ -1,4 +1,3 @@
-import sys
 from unittest.mock import Mock
 
 import pytest
@@ -18,16 +17,7 @@ def test_list_prints_names_flags_and_paths(workspace, capsys):
     assert lines["mine"] == "installed\t{}".format(workspace.theme_directory / "mine.properties")
 
 
-def test_interactive_mode_requires_a_terminal(workspace, monkeypatch):
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
-    with pytest.raises(SystemExit) as raised:
-        entry.main(arguments(workspace))
-    assert raised.value.code == 2
-
-
-def test_interactive_mode_runs_and_logs_failures(workspace, monkeypatch, caplog):
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
-    monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+def test_gui_mode_runs_without_a_terminal_and_logs_failures(workspace, monkeypatch, caplog):
     run = Mock(return_value=0)
     monkeypatch.setattr(entry, "run", run)
     assert entry.main(arguments(workspace)) == 0
@@ -35,4 +25,4 @@ def test_interactive_mode_runs_and_logs_failures(workspace, monkeypatch, caplog)
     run.side_effect = RuntimeError("terminal closed")
     with pytest.raises(RuntimeError):
         entry.main(arguments(workspace))
-    assert "Theme builder failed." in caplog.text
+    assert "Theme builder failed (RuntimeError)." in caplog.text

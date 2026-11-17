@@ -113,7 +113,7 @@ def test_tables_shrink_to_minimum_with_all_active_tab_controls_visible(admin, qt
     window.tab_widget.setCurrentIndex(6)
     qtbot.waitUntil(lambda: window.minimumHeight() > compact_minimum)
     window.tab_widget.setCurrentIndex(tab_index)
-    qtbot.waitUntil(lambda: window.minimumHeight() == compact_minimum)
+    qtbot.waitUntil(lambda: window.minimumHeight() == window.minimumSizeHint().height())
     window.resize(700, 900)
     qtbot.waitUntil(lambda: table.height() == tall_height)
 

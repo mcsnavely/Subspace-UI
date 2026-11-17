@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import sys
 
+from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES
+
 
 DEFAULT_CONFIG_PATH = (Path(sys.executable) if getattr(sys, "frozen", False)
                        else Path(__file__)).with_name("application.properties")
@@ -23,12 +25,15 @@ class AppConfig:
     plugin_path: str = "~/.subspace/client-plugins"
     chat_room_retention_days: int = 30
     server_jar_path: str = ""
+    max_log_size_bytes: int = DEFAULT_LOG_SIZE_BYTES
 
     def __post_init__(self):
         if type(self.message_poll_interval_seconds) is not int or not 1 <= self.message_poll_interval_seconds <= 2147483:
             raise ValueError("messaging.poll_interval_seconds must be between 1 and 2147483")
         if type(self.chat_room_retention_days) is not int or not 1 <= self.chat_room_retention_days <= 36500:
             raise ValueError("maintenance.chat_room_retention_days must be between 1 and 36500")
+        if type(self.max_log_size_bytes) is not int or not 1 <= self.max_log_size_bytes <= 2147483647:
+            raise ValueError("logging.max_size_bytes must be between 1 and 2147483647")
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -54,4 +59,5 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         plugin_path=parser.get("plugins", "path", fallback="~/.subspace/client-plugins"),
         chat_room_retention_days=parser.getint("maintenance", "chat_room_retention_days", fallback=30),
         server_jar_path=parser.get("server", "jar_path", fallback=""),
+        max_log_size_bytes=parser.getint("logging", "max_size_bytes", fallback=DEFAULT_LOG_SIZE_BYTES),
     )

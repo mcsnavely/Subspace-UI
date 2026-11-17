@@ -1,0 +1,99 @@
+from contextlib import closing
+import hmac
+import sqlite3
+
+import pytest
+
+from tests.live.harness import LiveClient
+
+
+@pytest.fixture
+def live_database_seed():
+    def seed(database, users):
+        with sqlite3.connect(database) as connection:
+            connection.execute("DELETE FROM RemoteLogin")
+            connection.execute("DELETE FROM AddressBook")
+            connection.execute(
+                "INSERT INTO AddressBook (id, systemName, ipAddress) VALUES (?, ?, ?)",
+                (10, "Visible System", "127.0.0.1:800"))
+            connection.executemany(
+                "INSERT INTO RemoteLogin (addressId, userId, userName, password) VALUES (?, ?, ?, ?)",
+                ((address_id, "orphan-user", "Orphan Login", "orphan-password")
+                 for address_id in (101, 102, 103)))
+    return seed
+
+
+def test_remote_system_add_and_update_persist_through_ui(live_cluster):
+    admin = live_cluster.clients[0]
+    database = live_cluster.directory / "subspace_db.sqlite"
+    request = {
+        "name": 'Live "Remote" Station',
+        "ip_address": 'host:"quoted"',
+        "user_id": 'user"\\id',
+        "user_name": 'name "quoted" \\ value',
+        "password": 'pass"\\word',
+        "updated_name": 'Live "Remote" Station Updated',
+        "updated_ip_address": 'updated:"host"',
+        "updated_user_id": 'updated"\\id',
+        "updated_user_name": 'updated "name" \\ value',
+        "updated_password": 'updated"\\pass',
+    }
+
+    assert admin.command("remote_system_crud", **request) == {"updated": True}
+
+    for client in live_cluster.clients:
+        client.close()
+    live_cluster.server.close()
+    live_cluster.server.start()
+
+    restarted_client = LiveClient({
+        **live_cluster.users[0],
+        "host": "127.0.0.1",
+        "port": live_cluster.server.port,
+        "use_encryption": live_cluster.server.encrypted,
+        "system_status_refresh_interval_seconds": 1,
+        "color_scheme": "light",
+        "message_poll_interval_seconds": 300,
+        "plugin_path": str(live_cluster.directory / "client-restarted" / "plugin-modules"),
+    }, live_cluster.directory / "client-restarted")
+    try:
+        assert restarted_client.ready()["connected"] is True
+        loaded = restarted_client.command(
+            "remote_system_loaded", name=request["updated_name"], password=request["updated_password"])
+    finally:
+        restarted_client.close()
+
+    assert loaded == {
+        "name": request["updated_name"],
+        "ip_address": request["updated_ip_address"],
+        "user_id": request["updated_user_id"],
+        "user_name": request["updated_user_name"],
+        "password_matches": True,
+    }
+
+    with closing(sqlite3.connect(database)) as connection:
+        address, = connection.execute(
+            "SELECT id FROM AddressBook WHERE systemName = ?",
+            (request["updated_name"],)).fetchone()
+        stored_address, stored_user_id, stored_user_name, stored_password = connection.execute(
+            "SELECT a.ipAddress, r.userId, r.userName, r.password "
+            "FROM AddressBook a JOIN RemoteLogin r ON r.addressId = a.id WHERE a.id = ?",
+            (address,)).fetchone()
+
+    assert stored_address == request["updated_ip_address"]
+    assert stored_user_id == request["updated_user_id"]
+    assert stored_user_name == request["updated_user_name"]
+    assert hmac.compare_digest(stored_password, request["updated_password"])
+
+
+def test_unlinked_logins_do_not_hide_address_book_fields(live_cluster):
+    result = live_cluster.clients[0].command(
+        "remote_system_loaded", name="Visible System", password="")
+
+    assert result == {
+        "name": "Visible System",
+        "ip_address": "127.0.0.1:800",
+        "user_id": "",
+        "user_name": "",
+        "password_matches": True,
+    }

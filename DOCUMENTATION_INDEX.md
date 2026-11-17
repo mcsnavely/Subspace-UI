@@ -4,6 +4,8 @@ Comprehensive developer documentation for SubSpace UI application.
 
 ## 📚 Documentation Files
 
+> 🧑‍🚀 **Not a developer?** The illustrated [User Guide](USER_GUIDE.md) explains every end-user feature step by step, including themes and the Theme Builder.
+
 ### 1. **DEVELOPER_DOCUMENTATION.md** ⭐ START HERE
 **Comprehensive Guide** | ~1100 lines | All-in-one resource
 

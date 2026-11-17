@@ -124,10 +124,8 @@ class TestNotificationWidget(BaseServerTestWithUi):
         mark_payload = mark_payload.decode("utf-8")
         mark_payload = json.loads(mark_payload)
 
-        print(f"Mark Payload: {mark_payload}")
-
         assert mark_payload["id"] == 1
-        assert mark_payload["toUserId"] == 8
+        assert mark_payload["toUserId"] == int(context.get_local_session().user_id)
         assert not mark_payload["unread"]
 
         mark_message = json.loads(mark_messages[1])
@@ -136,7 +134,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         mark_payload = json.loads(mark_payload)
 
         assert mark_payload["id"] == 2
-        assert mark_payload["toUserId"] == 8
+        assert mark_payload["toUserId"] == int(context.get_local_session().user_id)
         assert not mark_payload["unread"]
 
     def test_mark_unread_button(self, qtbot, server_good_logon, widget, main_window, context):
@@ -163,12 +161,11 @@ class TestNotificationWidget(BaseServerTestWithUi):
         assert len(mark_messages) == 1
         mark_message = json.loads(mark_messages[0])
         mark_payload = decode_and_parse(mark_message["payload"])
-        print(f'mark_payload: {mark_payload}')
         # mark_payload = mark_payload.decode("utf-8")
         # mark_payload = json.loads(mark_payload)
 
         assert mark_payload["id"] == 1
-        assert mark_payload["toUserId"] == 8
+        assert mark_payload["toUserId"] == int(context.get_local_session().user_id)
         assert mark_payload["unread"]
 
     def test_delete_notification_button(self, qtbot, server_good_logon, widget, main_window, context):
@@ -197,7 +194,7 @@ class TestNotificationWidget(BaseServerTestWithUi):
         delete_payload = decode_and_parse(delete_message["payload"])
 
         assert delete_payload["id"] == 1
-        assert delete_payload["toUserId"] == 8
+        assert delete_payload["toUserId"] == int(context.get_local_session().user_id)
 
     def test_sysop_reject_access_request(self, qtbot, server_good_logon, widget, main_window, context):
         TestNotificationWidget.connect_and_login(qtbot, main_window, widget, context)

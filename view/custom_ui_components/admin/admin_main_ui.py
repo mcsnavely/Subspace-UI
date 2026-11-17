@@ -48,4 +48,18 @@ class UiAdminWindow(QWidget):
         FilesTab(self.tab_widget, admin_controller)
 
         self.tab_widget.setCurrentIndex(0)
+        self.tab_widget.currentChanged.connect(lambda _index: self.schedule_minimum_height_sync())
+        for index in range(self.tab_widget.count()):
+            controller = getattr(self.tab_widget.widget(index), "_compact_layout", None)
+            if controller is not None:
+                controller.minimum_size_changed.connect(self.schedule_minimum_height_sync)
+        self.sync_minimum_height()
         QtCore.QMetaObject.connectSlotsByName(self)
+
+    def schedule_minimum_height_sync(self):
+        QtCore.QTimer.singleShot(0, self.sync_minimum_height)
+
+    def sync_minimum_height(self):
+        minimum_height = self.minimumSizeHint().height()
+        if self.minimumHeight() != minimum_height:
+            self.setMinimumHeight(minimum_height)

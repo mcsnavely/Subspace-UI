@@ -8,12 +8,14 @@ import subprocess
 from pathlib import Path
 
 from installer import launch
+from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES
 
 
 logger = logging.getLogger(__name__)
 
 PROPERTY_DEFAULTS = {
     "logging.level.root": "info",
+    "logging.max-size-bytes": str(DEFAULT_LOG_SIZE_BYTES),
     "tosser.maxAgeMillis": "20000",
     "tosser.cleanupIntervalMillis": "5000",
     "server.port": "1776",
@@ -72,6 +74,9 @@ class RuntimeManager:
             if key == "logging.level.root" and value.lower() not in {
                     "trace", "debug", "info", "warn", "error"}:
                 raise ValueError("Choose a valid logging level.")
+            if key == "logging.max-size-bytes" and (
+                    not value.isdigit() or not 1 <= int(value) <= 2147483647):
+                raise ValueError("logging.max-size-bytes must be between 1 and 2147483647.")
             if key in {"tosser.maxAgeMillis", "tosser.cleanupIntervalMillis"}:
                 if not value.isdigit() or int(value) <= 0:
                     raise ValueError(f"{key} must be a positive number.")

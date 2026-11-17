@@ -8,6 +8,7 @@ from controller.chat_controller import ChatController
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.messaging_controller import MessagingController
 from controller.notification_controller import NotificationController
+from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from model.system_properties_model import SystemPropertiesModel
 from model.remote_systems_model import RemoteSystemsModel
@@ -15,6 +16,7 @@ from view.custom_ui_components.custom_ui_controls.custom_buttons import create_b
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
+from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
 
@@ -102,7 +104,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
-        SearchTab(self.tab_widget, self.__controller)
+        self.search_tab = SearchTab(self.tab_widget, self.__controller)
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
                                                self.__access_request_controller, self.__welcome_controller,
                                                self.__messaging_controller, self.__chat_controller)
@@ -120,6 +122,27 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.get_remote_systems()
 
         self.systems_list.currentItemChanged.connect(self.systems_selection_changed)
+        if administrator_session_id is not None:
+            session = SessionFactory.instance().get_session(administrator_session_id)
+            self.services = ServiceVisibility(session.available_services_model, self)
+            for widget, action in (
+                    (self.add_system_button, "ADD_ENTRY"),
+                    (self.update_system_button, "UPDATE_ENTRY"),
+                    (self.delete_system_button, "REMOVE_ENTRY"),
+                    (self.systems_list, "GET_ALL_ENTRIES"),
+                    (self.connect_button, "GET_ALL_ENTRIES")):
+                self.services.bind(widget, ("AddressBookComponent", action))
+            self.services.bind(self.search_tab.search_button, ("SixDegreesComponent", "FIND_USER"))
+            self.services.bind(self.search_tab.update_search_button,
+                               ("SixDegreesComponent", "FIND_USER_RESPONSE"))
+            self.services.changed.connect(self.update_search_visibility)
+            self.update_search_visibility()
+
+    @pyqtSlot()
+    def update_search_visibility(self):
+        self.tab_widget.setTabVisible(
+            self.tab_widget.indexOf(self.search_tab),
+            self.services.allows(("SixDegreesComponent", "FIND_USER")))
 
     @pyqtSlot()
     def update_administrator_tab_name(self):

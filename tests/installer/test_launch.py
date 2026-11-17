@@ -1,3 +1,4 @@
+from io import BytesIO
 import json
 from unittest.mock import Mock
 
@@ -16,6 +17,7 @@ def installed(tmp_path):
 
 def test_server_launch_uses_saved_java_configuration_and_checks_readiness(installed, monkeypatch):
     process = Mock(pid=4321)
+    process.stdout = BytesIO()
     process.poll.return_value = None
     popen = Mock(return_value=process)
     monkeypatch.setattr(launch.subprocess, "Popen", popen)
@@ -34,9 +36,22 @@ def test_server_launch_uses_saved_java_configuration_and_checks_readiness(instal
     assert json.loads(kwargs["env"]["SPRING_APPLICATION_JSON"])["spring.datasource.url"].endswith(
         "subspace_db.sqlite")
     assert kwargs["start_new_session"]
+    assert kwargs["stdout"] == launch.subprocess.PIPE
     assert progress == [(0, "Waiting for the server to listen"), (100, "Server ready")]
     assert (installed / "server.log").stat().st_mode & 0o777 == 0o600
     process.terminate.assert_not_called()
+
+
+def test_server_log_capture_truncates_to_configured_size(installed):
+    log_path = installed / "server.log"
+    log_path.write_bytes(b"0123456789")
+    process = Mock(stdout=BytesIO(b"abcdefghij"))
+
+    capture = launch._capture_process_log(process, log_path, 10)
+    capture.join(timeout=1)
+
+    assert not capture.is_alive()
+    assert log_path.read_bytes() == b"cdefghij"
 
 
 def test_server_port_in_use_is_not_mistaken_for_a_successful_launch(installed, monkeypatch):
@@ -54,6 +69,7 @@ def test_server_port_in_use_is_not_mistaken_for_a_successful_launch(installed, m
 @pytest.mark.parametrize("failure", ["exit", "timeout", "connection_error"])
 def test_failed_server_start_surfaces_error_and_stops_only_launched_process(installed, monkeypatch, failure):
     process = Mock()
+    process.stdout = BytesIO()
     process.poll.return_value = 1 if failure == "exit" else None
     process.returncode = 1
     monkeypatch.setattr(launch.subprocess, "Popen", Mock(return_value=process))

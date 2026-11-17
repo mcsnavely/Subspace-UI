@@ -364,26 +364,21 @@ class MessagingController(QObject):
     # This can be called from multiple sessions.  All models must be placed into each remote_session object.  When updated,
     # retrieve the session by id, and set the model.
     def received_list_topics_response(self, resp) -> None:
-        print("received list topics response: " + str(resp))
         resp = json.loads(resp)
         session_id = resp["requestId"]
         session = SessionFactory.instance().get_session(session_id)
 
         payload = decode_and_parse(resp["payload"])
         topics = []
-        print(f"decoded and parsed payload: {payload}")
         if payload is not None:
             print(f"payload length: {len(payload)}")
             for i in range(len(payload)):
-                print(f"payload {i}: {payload[i]}")
                 topic = ((TopicBuilder()
                     .with_id(str(payload[i]["id"]))
                     .with_name(payload[i]["name"])
                     .with_requires_role_id(payload[i]["requiresRoleId"]))
                     .build())
-                print(f"topic number {i} built")
                 topics.append(topic)
-            print(f"Topics size: {len(topics)}")
             session.topics_model.contents = topics
         else:
             session.topics_model.contents = []

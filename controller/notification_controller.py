@@ -164,11 +164,8 @@ class NotificationController(QObject):
             self.populate_notification_model(session_id, payload)
 
     def receive_events(self, session_id: str, events_dictionary):
-        print("inside receive_events")
         data = events_dictionary["data"]
-        print(f"received data {data}")
         data = decode_and_parse(data)
-        print(f"decoded data: {data}")
 
         #data = json.loads(data)
         self.populate_notification_model(session_id, data)

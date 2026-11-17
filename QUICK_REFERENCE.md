@@ -1,6 +1,6 @@
 # SubSpace UI - Developer Quick Reference
 
-Quick lookup guide for SubSpace UI developers.
+Quick lookup guide for SubSpace UI developers. End users should read the [User Guide](USER_GUIDE.md).
 
 ## Project Structure at a Glance
 

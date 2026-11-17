@@ -17,93 +17,99 @@ class PropertiesService(BaseService):
         message = MessageCreator.create_socket_message(request_id, "AdminComponent", action, payload)
         self._local_network.send_bytes(message)
 
-    def send_add_role(self, new_role):
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + new_role.name + '","groupId":5,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(new_role, default=lambda obj: obj.__dict__).encode("utf-8")) \
-                      .decode("utf-8") + '"}]}'
+    def send_add_role(self, new_role, group_id=None):
+        self._send_property("add_role_1", "CREATE_NAMED_PROPERTIES", "roles", group_id, 0,
+                            new_role.name, self._encode_json(new_role))
 
-        add_role_message = \
-            MessageCreator.create_socket_message("add_role_1", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(add_role_message)
+    def send_update_role(self, updated_role, group_id=None):
+        self._send_property("update_role_1", "SET_PROPERTIES_BY_ID", "roles", group_id, int(updated_role.id),
+                            updated_role.name, self._encode_json(updated_role))
 
-    def send_update_role(self, updated_role):
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":' + updated_role.id + ',"name":"' + updated_role.name + \
-                  '","groupId":5,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(updated_role, default=lambda obj: obj.__dict__).encode("utf-8")) \
-                      .decode("utf-8") + '"}]}'
+    def send_delete_role(self, name, group_id: int):
+        self._send_delete_by_name("del_role_1", "roles", group_id, name)
 
-        update_role_message = MessageCreator.create_socket_message("update_role_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
-        self._local_network.send_bytes(update_role_message)
+    def send_add_property(self, name, value, group_id=None):
+        self._send_property("add_prop", "CREATE_NAMED_PROPERTIES", "properties", group_id, 0, name, value)
 
-    def send_delete_role(self, name):
-        payload = '{"propertyName":"","groupId":5,"groupName":"","properties":[{' \
-                  '"id":0,"name":"' + name + '","groupId":0,"groupName":"","value":""}]}'
-        del_role_message = MessageCreator.create_socket_message("del_role_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(del_role_message)
+    def send_delete_property(self, name, group_id: int):
+        self._send_delete_by_name("del_prop_1", "properties", group_id, name)
 
-    def send_add_property(self, name, value):
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + name + '","groupId":1,"groupName":"","value":"' + value + '"}]}'
-        add_property_message = MessageCreator.create_socket_message("add_prop", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(add_property_message)
+    def send_update_property(self, prop_id, name, value, group_id=None):
+        self._send_property("chg_prop", "SET_PROPERTIES_BY_ID", "properties", group_id, int(prop_id), name, value)
 
-    def send_delete_property(self, name):
-        payload = '{"propertyName":"","groupId":1,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + name + '","groupId":0,"groupName":"","value":""}]}'
-        del_property_message = MessageCreator.create_socket_message("del_prop_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(del_property_message)
-
-    def send_update_property(self, prop_id, name, value):
-        payload = '{"propertyName":"","groupId":0,"groupName":"properties","properties":[{' \
-                  '"id":' + prop_id + ',"name":"' + name + '","groupId":1,"groupName":"","value":"' + value + '"}]}'
-        chg_property_message = MessageCreator.create_socket_message("chg_prop", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
-        self._local_network.send_bytes(chg_property_message)
-
-    def send_add_plugin(self, name, version, key, description):
+    def send_add_plugin(self, name, version, key, description, group_id=None):
         plugin_data = {"version": version, "key": key, "description": description}
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + name + '","groupId":3,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(plugin_data).encode("utf-8")).decode("utf-8") + '"}]}'
-        add_property_message = \
-            MessageCreator.create_socket_message("add_plugin_1", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(add_property_message)
+        self._send_property("add_plugin_1", "CREATE_NAMED_PROPERTIES", "plugins", group_id, 0,
+                            name, self._encode_json(plugin_data))
 
-    def send_delete_plugin(self, name):
-        payload = '{"propertyName":"","groupId":3,"groupName":"","properties":[{' \
-                  '"id":0,"name":"' + name + '","groupId":0,"groupName":"","value":""}]}'
-        del_property_message = MessageCreator.create_socket_message("del_plugin_1", "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(del_property_message)
+    def send_delete_plugin(self, name, group_id: int):
+        self._send_delete_by_name("del_plugin_1", "plugins", group_id, name)
 
-    def send_update_plugin(self, plugin_id, name, version, key, description):
+    def send_update_plugin(self, plugin_id, name, version, key, description, group_id=None):
         plugin_data = {"version": version, "key": key, "description": description}
-        payload = '{"propertyName":"","groupId":0,"groupName":"Properties","properties":[{' \
-                  '"id":' + plugin_id + ',"name":"' + name + '","groupId":3,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(plugin_data).encode("utf-8")).decode("utf-8") + '"}]}'
+        self._send_property("chg_plugin_1", "SET_PROPERTIES_BY_ID", "plugins", group_id, int(plugin_id),
+                            name, self._encode_json(plugin_data))
 
-        chg_property_message = MessageCreator.create_socket_message("chg_plugin_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
-        self._local_network.send_bytes(chg_property_message)
+    @staticmethod
+    def _is_group_id(group_id) -> bool:
+        return type(group_id) is int and group_id > 0
 
-    def send_add_user(self, new_user):
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":0,"name":"' + new_user.firstName + "." + new_user.lastName + '","groupId":4,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(new_user, default=lambda obj: obj.__dict__).encode("utf-8")) \
-                      .decode("utf-8") + '"}]}'
+    @staticmethod
+    def _encode_json(value) -> str:
+        return base64.b64encode(json.dumps(value, default=lambda obj: obj.__dict__).encode("utf-8")).decode("ascii")
 
-        add_user_message = \
-            MessageCreator.create_socket_message("add_user_1", "AdminComponent", "CREATE_NAMED_PROPERTIES", payload)
-        self._local_network.send_bytes(add_user_message)
+    def _send_property(self, request_id, action, group_name, group_id, prop_id: int, name, value):
+        # Without a loaded ID (e.g. an empty group), the server resolves the group by name.
+        resolved_group_id = group_id if self._is_group_id(group_id) else 0
+        payload = json.dumps({
+            "propertyName": "", "groupId": resolved_group_id, "groupName": group_name,
+            "properties": [{
+                "id": prop_id, "name": name,
+                "groupId": resolved_group_id, "groupName": group_name, "value": value,
+            }],
+        })
+        message = MessageCreator.create_socket_message(request_id, "AdminComponent", action, payload)
+        logger = logging.getLogger(__name__)
+        logger.info("Sending %s for property group %s (id %s)", action, group_name, resolved_group_id or "by name")
+        self._local_network.send_bytes(message)
+        logger.info("%s sent for property group %s; awaiting server confirmation", action, group_name)
 
-    def send_update_user(self, updated_user):
-        payload = '{"propertyName":"","groupId":0,"groupName":"Testing","properties":[{' \
-                  '"id":' + updated_user.id + ',"name":"' + updated_user.firstName + "." + updated_user.lastName + \
-                  '","groupId":4,"groupName":"","value":"' + \
-                  base64.b64encode(json.dumps(updated_user, default=lambda obj: obj.__dict__).encode("utf-8")) \
-                      .decode("utf-8") + '"}]}'
+    def _send_delete_by_name(self, request_id, group_name, group_id: int, name):
+        if not self._is_group_id(group_id):
+            raise ValueError(f"A loaded {group_name} property-group ID is required.")
+        payload = json.dumps({
+            "propertyName": "", "groupId": group_id, "groupName": group_name,
+            "properties": [{"id": 0, "name": name, "groupId": group_id, "groupName": group_name, "value": ""}],
+        })
+        message = MessageCreator.create_socket_message(request_id, "AdminComponent", "DELETE_NAMED_PROPERTIES", payload)
+        logger = logging.getLogger(__name__)
+        logger.info("Sending delete from property group %s (id %s)", group_name, group_id)
+        self._local_network.send_bytes(message)
+        logger.info("Delete sent for property group %s; awaiting server confirmation", group_name)
 
-        update_user_message = MessageCreator.create_socket_message("update_user_1", "AdminComponent", "SET_PROPERTIES_BY_ID", payload)
-        self._local_network.send_bytes(update_user_message)
+    def send_add_user(self, new_user, group_id: int):
+        self._send_user("add_user_1", "CREATE_NAMED_PROPERTIES", new_user, group_id)
+
+    def send_update_user(self, updated_user, group_id: int):
+        self._send_user("update_user_1", "SET_PROPERTIES_BY_ID", updated_user, group_id)
+
+    def _send_user(self, request_id, action, user, group_id: int):
+        if not self._is_group_id(group_id):
+            raise ValueError("A loaded users property-group ID is required.")
+        payload = json.dumps({
+            "propertyName": "", "groupId": group_id, "groupName": "users",
+            "properties": [{
+                "id": int(user.id) if action == "SET_PROPERTIES_BY_ID" else 0,
+                "name": user.firstName + "." + user.lastName,
+                "groupId": group_id, "groupName": "users",
+                "value": self._encode_json(user.__dict__),
+            }],
+        })
+        message = MessageCreator.create_socket_message(request_id, "AdminComponent", action, payload)
+        logger = logging.getLogger(__name__)
+        logger.info("Sending user %s for property group %s", action, group_id)
+        self._local_network.send_bytes(message)
+        logger.info("User save sent; awaiting server confirmation")
 
     def send_delete_user(self, id):
         payload = '{"propertyName":"","groupId":0,"groupName":"","properties":[{' \

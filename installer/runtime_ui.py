@@ -272,6 +272,10 @@ class ServerLauncher(QtWidgets.QDialog):
         form = QtWidgets.QFormLayout()
         self.log_level = QtWidgets.QComboBox()
         self.log_level.addItems(["trace", "debug", "info", "warn", "error"])
+        self.max_log_size = QtWidgets.QLineEdit()
+        self.max_log_size.setValidator(QtGui.QRegularExpressionValidator(
+            QtCore.QRegularExpression("[1-9][0-9]{0,9}"), self.max_log_size))
+        self.max_log_size.setPlaceholderText("Positive number of bytes")
         self.encryption = QtWidgets.QComboBox()
         self.encryption.addItem("Enabled", "true")
         self.encryption.addItem("Disabled", "false")
@@ -284,6 +288,7 @@ class ServerLauncher(QtWidgets.QDialog):
         self.port = QtWidgets.QSpinBox()
         self.port.setRange(1, 65535)
         form.addRow("Root log level", self.log_level)
+        form.addRow("Maximum log size (bytes)", self.max_log_size)
         form.addRow("Maximum message age (ms)", self.max_age)
         form.addRow("Cleanup interval (ms)", self.cleanup_interval)
         form.addRow("Server port", self.port)
@@ -300,6 +305,7 @@ class ServerLauncher(QtWidgets.QDialog):
         try:
             values = self.manager.read_properties()
             self.log_level.setCurrentText(values["logging.level.root"].lower())
+            self.max_log_size.setText(values["logging.max-size-bytes"])
             self.max_age.setText(values["tosser.maxAgeMillis"])
             self.cleanup_interval.setText(values["tosser.cleanupIntervalMillis"])
             self.port.setValue(int(values["server.port"]))
@@ -479,6 +485,7 @@ class ServerLauncher(QtWidgets.QDialog):
     def save_settings(self):
         values = {
             "logging.level.root": self.log_level.currentText(),
+            "logging.max-size-bytes": self.max_log_size.text(),
             "tosser.maxAgeMillis": self.max_age.text(),
             "tosser.cleanupIntervalMillis": self.cleanup_interval.text(),
             "server.port": str(self.port.value()),

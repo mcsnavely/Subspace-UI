@@ -25,6 +25,21 @@ def test_disabled_buttons_hide_and_return_when_enabled(qtbot, qapp, button_type)
     qtbot.waitUntil(button.isVisible)
 
 
+def test_qt_owned_dialog_button_returns_when_enabled_after_wrapper_is_collected(qtbot, qapp):
+    import gc
+    install_button_visibility(qapp)
+    dialog = QtWidgets.QDialog()
+    qtbot.addWidget(dialog)
+    box = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok, dialog)
+    QtWidgets.QVBoxLayout(dialog).addWidget(box)
+    box.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(False)
+    dialog.show()
+    gc.collect()
+    assert box.button(QtWidgets.QDialogButtonBox.Ok).isHidden()
+    box.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(True)
+    qtbot.waitUntil(box.button(QtWidgets.QDialogButtonBox.Ok).isVisible)
+
+
 def test_disabled_parent_hides_buttons_until_parent_enabled(qtbot, qapp):
     install_button_visibility(qapp)
     parent = QtWidgets.QWidget()
@@ -83,9 +98,9 @@ def test_box_layout_hidden_buttons_reserve_no_space(qtbot, qapp, layout_type):
     parent = QtWidgets.QWidget()
     qtbot.addWidget(parent)
     layout = layout_type(parent)
+    layout.setSpacing(6)
     buttons = [QtWidgets.QPushButton(str(index), parent) for index in range(3)]
     for button in buttons:
-        button.setFixedSize(70, 30)
         layout.addWidget(button)
     layout.addStretch()
     parent.show()
@@ -95,14 +110,25 @@ def test_box_layout_hidden_buttons_reserve_no_space(qtbot, qapp, layout_type):
     buttons[1].setEnabled(False)
     horizontal = layout_type is QtWidgets.QHBoxLayout
 
+    def item(button):
+        return layout.itemAt(layout.indexOf(button))
+
     def gap():
+        first = item(buttons[0]).geometry()
+        last = item(buttons[2]).geometry()
         if horizontal:
-            return buttons[2].x() - (buttons[0].x() + buttons[0].width())
-        return buttons[2].y() - (buttons[0].y() + buttons[0].height())
+            return last.left() - first.right() - 1
+        return last.top() - first.bottom() - 1
 
     qtbot.waitUntil(lambda: gap() == layout.spacing())
     buttons[1].setEnabled(True)
-    qtbot.waitUntil(lambda: gap() == (70 if horizontal else 30) + 2 * layout.spacing())
+
+    def restored_gap():
+        middle = item(buttons[1]).geometry()
+        button_size = middle.width() if horizontal else middle.height()
+        return gap() == button_size + 2 * layout.spacing()
+
+    qtbot.waitUntil(restored_gap)
 
 
 def test_mixed_form_grid_positions_are_not_rearranged(qtbot, qapp):

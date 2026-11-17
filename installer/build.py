@@ -116,7 +116,7 @@ def build(server_project, output):
         # PyInstaller otherwise rewrites its signature and invalidates checksums.
         with zipfile.ZipFile(payload / "client.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(client, "SubSpace-client")
-        logger.info("Freezing the curses theme builder.")
+        logger.info("Freezing the PyQt theme builder.")
         theme_builder = freeze(ROOT / "SubSpace_Theme_Builder.py", "SubSpace-theme-builder",
                                work / "theme-builder", [(ROOT / "color_scheme", "color_scheme")])
         with zipfile.ZipFile(payload / "theme-builder.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:

@@ -27,6 +27,10 @@ unit-test run is unaffected.
 Prerequisites: Java 19+, the UI virtualenv (`.venv`), and a checkout of SubSpace-Server.
 
 ```bash
+# Run regular and live tests together, without skipping the live suite
+QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/ --live \
+  --live-server-project ~/IdeaProjects/SubSpace-Server -q
+
 # Build the server jar first, then run every live test
 QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live --live \
   --live-server-project /path/to/SubSpace-Server --live-build -v -s
@@ -37,6 +41,10 @@ QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_force_off
 
 # Exercise Admin > System image removal and replacement against the real server
 QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_system_images.py --live \
+  --live-server-project /path/to/SubSpace-Server -q -s
+
+# Run cross-server searches, including repeated searches with separate and shared UI/peer logins
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/live/test_six_degrees_search.py --live \
   --live-server-project /path/to/SubSpace-Server -q -s
 
 # Load every seed row unchanged, start the server, and log in as the bundled admin
@@ -113,7 +121,8 @@ for example whether a user is banned.
 
 | File | Responsibility |
 |---|---|
-| [tests/live/conftest.py](tests/live/conftest.py) | Command-line options, skip-unless-`--live`, the `live_cluster` fixture and the overridable `live_database_seed` / `live_message_poll_interval` fixtures. |
+| [tests/conftest.py](tests/conftest.py) | Live command-line options, registered before collection so `pytest tests/ --live` works as well as running only `tests/live/`. |
+| [tests/live/conftest.py](tests/live/conftest.py) | Skip-unless-`--live`, the `live_cluster` fixture and the overridable `live_database_seed` / `live_message_poll_interval` fixtures. |
 | [tests/live/harness.py](tests/live/harness.py) | `discover_server_jar`, `seed_database`, `LiveServer`, `LiveClient`. |
 | [tests/live/ui_worker.py](tests/live/ui_worker.py) | `run_client` (child-process entry point) and `UiDriver`, which turns commands into real widget interactions. |
 | `tests/live/test_*.py` | Scenarios. |
@@ -212,6 +221,7 @@ UI talks to the server.
 | Addressed-message polling | `addressed_*` | The configurable poll, its alerts, and stopping while offline. |
 | Message board | `board_*` | Unread bolding of messages, threads and topics, and the From/To header lines. |
 | User administration | `user_list`, `force_offline`, `connection_state` | Client → List All Users, Force Offline… (with optional ban), and the dashboard's connection state. |
+| Six-degrees search | `six_degrees_search` | Search tab query, the rendered result rows (system address, system name and match), and the raw `FIND_USER` response payloads (`matchingIps`, per-match `matches`) and elapsed time. |
 
 Most actions take an `expected` value and wait until the UI shows it, so the test does not
 race the network.
@@ -273,6 +283,13 @@ flowchart LR
   or to change role assignments. For example, `test_force_offline.py` adds a non-super-admin
   `live-member` role for one test. Rows are stored the way the server stores them
   (base64-encoded JSON for Property values).
+* The ordinary-member chat scenarios explicitly grant `ChatRooms` access to
+  `GET_CHAT_CAPABILITIES`, `GET_MESSAGES_AFTER_ID`, `MARK_ROOM_READ`, and `KICK_ROOM_MEMBER`
+  in their disposable database. Those actions have no ordinary-role mapping in the
+  server's default seed; production authorization is not changed by the test setup.
+* Denied Client actions are tested through their visibility: a user without file access
+  cannot open Files, and a non-super-admin cannot see Force Offline even after selecting
+  an online user. File protocol tests separately verify server-side permission denials.
 
 ---
 
@@ -378,7 +395,7 @@ Tips:
 
 | File | Scenarios |
 |---|---|
-| `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, and exclusion of admin-only actions for ordinary users. |
+| `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, exclusion of admin-only actions, and Client-only navigation/action visibility exercised through real UI clicks. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
 | `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining, preserving ordinary-user restrictions; three users exchange pushed chat without polling; member selection survives refresh; short histories start at the top without leading scroll space; scrollback survives room/panel changes and process restart with the same settings; sender colors and alignment follow the active theme and local user. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
@@ -388,9 +405,18 @@ Tips:
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
 | `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. |
 | `test_role_permissions.py` | Saved normal/trial roles and authorization mappings load from the server seed into the admin UI; legacy roles receive false defaults; borderless permission controls fit; role creation persists the new permissions. |
+| `test_admin_property_groups.py` | Create, edit, and delete items in Admin Properties, Plug-ins, and User Roles with seeded and shifted legacy property-group IDs, including creation in an empty group by name; verifies stored group, value, stable IDs, and deletion. |
+| `test_admin_users.py` | Create and edit users through Admin dialogs with seeded and shifted legacy property-group IDs; escaped names, assigned roles, password hashes, stable user IDs, and database persistence. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
+| `test_six_degrees_search.py` | Three servers in a full mesh, each named through `LiveServer(properties={"subspace.system.name": ...})`, with address-book entries plus remote logins for per-peer accounts that have only the normal role. Each server is seeded with similarly named users. A normal-role client on Alpha searches the Search tab and receives every matching user from all servers exactly once, each attributed to its home system, before the search timeout. The test checks that each server forwards once per peer (systems already on a search's path recognise their own search-path id and answer at once), and that no server log contains ISC socket, authorization, request-matching or remote-failure errors. A second test mimics servers installed on separate machines with default settings: three servers all named `Electric Gypsy` with the same `subspace.system.address`, peers and the client connecting over this machine's LAN address (falling back to `127.0.0.1` without a network), an address-book entry pointing back at the server's own address, and the same user on two servers. The search must return every match, including both copies of the shared user (distinguished by `systemId`), forward to each peer's LAN address, and skip the self entry. |
 | `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |
+
+Repeated-search coverage in `test_six_degrees_search.py` runs five searches on the same connection, with both
+separate peer accounts and peers sharing the UI account on the searched server. It checks changed queries,
+an empty result, and identical repeated queries, including the rendered rows, exact response matches and
+completion before the search timeout. This catches replies being misrouted after a peer login replaces the
+cached account address.
 
 File statistics coverage verifies published-file totals, today's completed upload/download
 counts (including review downloads), excluded cancellations/prior dates, dashboard
@@ -410,9 +436,9 @@ normal component validation for admins while remaining unauthorized for non-admi
 
 `test_installer.py` also checks that a real installation contains the
 `SubSpace-theme-builder` executable and its writable `color_scheme/` folder. The
-theme builder never talks to the server, so its user flow is covered outside the
-live harness by `tests/theme_builder/test_end_to_end.py`, which drives the real
-tool in a pseudo-terminal and loads the saved theme with the client's loader.
+theme builder never talks to the server, so its PyQt workflow is covered outside
+the live harness by `tests/theme_builder/test_end_to_end.py`, which creates,
+edits, saves and activates a theme in a temporary workspace.
 
 ---
 

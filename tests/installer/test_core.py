@@ -21,7 +21,7 @@ def test_install_creates_only_admin_and_configures_colocated_server(payload, opt
     destination = core.install(payload, options, lambda value, text: progress.append((value, text)))
     assert destination == options.directory
     with sqlite3.connect(destination / core.DATABASE_NAME) as database:
-        users = database.execute("SELECT id, value FROM Property WHERE groupId = 4").fetchall()
+        users = database.execute("SELECT p.id, p.value FROM Property p JOIN PropertyGroup g ON g.id = p.groupId WHERE g.name = 'users'").fetchall()
         assert len(users) == 1
         assert users[0][0] == options.user_id
         user = json.loads(base64.b64decode(users[0][1]))

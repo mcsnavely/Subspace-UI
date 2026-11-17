@@ -261,15 +261,14 @@ class UsersTab(QtWidgets.QWidget):
         self.ip_address_value_label.setText(selected_user.ipAddress)
         self.password_hash_label.setPlainText(selected_user.passwordHash)
 
-        try:
-            self.first_log_in_value_label.clear()
-            self.last_log_in_value_label.clear()
-            if selected_user.firstLogIn is not None and len(selected_user.firstLogIn) > 0:
-                self.first_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.firstLogIn))))
-            if selected_user.lastLogIn is not None and len(selected_user.lastLogIn) > 0:
-                self.last_log_in_value_label.setText("{}".format(datetime.datetime.fromtimestamp(int(selected_user.lastLogIn))))
-        except Exception as e:
-            print(e)
+        for value, label in ((selected_user.firstLogIn, self.first_log_in_value_label),
+                             (selected_user.lastLogIn, self.last_log_in_value_label)):
+            label.clear()
+            if value:
+                try:
+                    label.setText(str(datetime.datetime.fromtimestamp(int(value))))
+                except (OSError, ValueError, TypeError):
+                    label.setText("Unknown")
 
         self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.excludeFromLookup))
         self.black_listed_checkbox.setChecked(bool(selected_user.blackListed))

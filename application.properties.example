@@ -18,5 +18,8 @@ poll_interval_seconds = 300
 [maintenance]
 chat_room_retention_days = 30
 
+[logging]
+max_size_bytes = 5242880
+
 [appearance]
 color_scheme = brown

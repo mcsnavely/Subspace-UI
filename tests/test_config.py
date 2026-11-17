@@ -35,6 +35,7 @@ def test_load_config_reads_connection_and_status_properties(tmp_path, appearance
     assert config.color_scheme == expected_scheme
     assert config.message_poll_interval_seconds == 300
     assert config.chat_room_retention_days == 30
+    assert config.max_log_size_bytes == 5 * 1024 * 1024
 
 
 @pytest.mark.parametrize("interval", [1, 300, 600])
@@ -80,4 +81,22 @@ def test_invalid_chat_retention_property(tmp_path, days):
         "[system_status]\nrefresh_interval_seconds=15\n"
         "[maintenance]\nchat_room_retention_days={}\n".format(days))
     with pytest.raises(ValueError):
+        load_config(path)
+
+
+def test_log_size_is_configurable_and_must_be_positive(tmp_path):
+    path = tmp_path / "application.properties"
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[logging]\nmax_size_bytes=2048\n")
+    assert load_config(path).max_log_size_bytes == 2048
+
+    path.write_text(
+        "[connection]\nhost=localhost\nport=700\nuse_encryption=true\n"
+        "user_id=1\nuser_name=Test\npassword=test\n"
+        "[system_status]\nrefresh_interval_seconds=15\n"
+        "[logging]\nmax_size_bytes=0\n")
+    with pytest.raises(ValueError, match="logging.max_size_bytes"):
         load_config(path)

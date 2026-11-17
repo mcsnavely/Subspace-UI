@@ -1,384 +1,581 @@
-"""Interactive curses screens: the theme picker and the theme editor."""
-from configparser import Error as ConfigError
-import curses
+"""PyQt theme editor and live SubSpace-style preview."""
+import configparser
 import logging
-import os
 
-from theme_builder.preview import PREVIEW_WIDTH, draw_preview
-from theme_builder.terminal_colors import TerminalPalette, contrast_text
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor, QPalette
+from PyQt5.QtWidgets import (QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                             QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+                             QPushButton, QScrollArea, QSplitter, QStatusBar, QTableWidget,
+                             QTableWidgetItem, QVBoxLayout, QWidget, QInputDialog)
+
 from theme_builder.workspace import ThemeDraft
-from utils.theme_files import COLOR_DESCRIPTIONS, COLOR_KEYS, validate_theme_name
+from utils.theme_files import COLOR_DESCRIPTIONS, COLOR_KEYS, normalize_color, validate_theme_name
 
 
 logger = logging.getLogger(__name__)
-LIST_WIDTH = 38
-MIN_WIDTH = 60
-MIN_HEIGHT = 16
-CHANNEL_STEP = 8
-MAX_INPUT = 40
-ENTER_KEYS = (10, 13, curses.KEY_ENTER)
-BACKSPACE_KEYS = (8, 127, curses.KEY_BACKSPACE)
-ESCAPE = 27
-UP_KEYS = (curses.KEY_UP, ord("k"))
-DOWN_KEYS = (curses.KEY_DOWN, ord("j"))
-CHANNEL_KEYS = {
-    ord("r"): ("red", -CHANNEL_STEP), ord("R"): ("red", CHANNEL_STEP),
-    ord("g"): ("green", -CHANNEL_STEP), ord("G"): ("green", CHANNEL_STEP),
-    ord("b"): ("blue", -CHANNEL_STEP), ord("B"): ("blue", CHANNEL_STEP),
-}
-PICKER_HINTS = "Up/Down select  Enter edit  n new  i activate  r reload  Tab preview  ? help  q quit"
-EDITOR_HINTS = "Enter set hex  r/R g/G b/B -/+  u undo  s save  a save as  i save+activate  ? help  q back"
-HELP_LINES = (
-    "Theme list",
-    "  Up/Down, j/k  Select a theme (the preview follows)",
-    "  Enter, e      Edit the selected theme",
-    "  n             New theme based on the selected theme",
-    "  i             Activate the selected theme in the client",
-    "  r             Reload themes from disk",
-    "  q, Esc        Quit",
-    "Theme editor",
-    "  Up/Down, j/k  Select a color; its preview uses are underlined",
-    "  Enter, e      Type a #RRGGBB value",
-    "  r/R g/G b/B   Decrease/increase red, green or blue by 8",
-    "  u             Undo changes to the selected color",
-    "  s / a         Save / save under a new name",
-    "  i             Save, then activate in the client",
-    "  q, Esc        Return to the theme list",
-    "Anywhere: Tab toggles list/preview on narrow terminals; ? closes help",
-)
 
 
-def scroll_offset(offset, selected, visible):
-    """Keep the selected row inside a scrolled list window."""
-    if visible <= 0:
-        return 0
-    if selected < offset:
-        return selected
-    if selected >= offset + visible:
-        return selected - visible + 1
-    return offset
+def _contrast_color(value):
+    color = QColor(value)
+    luminance = (299 * color.red() + 587 * color.green() + 114 * color.blue()) / 1000
+    return "#000000" if luminance > 150 else "#ffffff"
 
 
-class ThemeBuilderApp:
-    def __init__(self, screen, curses_module, workspace):
-        self.screen = screen
-        self.curses = curses_module
+class ThemePreviewWidget(QWidget):
+    """A sample client window styled with the draft's complete theme palette."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("previewRoot")
+        self.setMinimumWidth(560)
+        self.colors = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(9)
+
+        header = QHBoxLayout()
+        title = QLabel("SubSpace - Dashboard")
+        title.setObjectName("previewTitle")
+        title.setStyleSheet("font-weight: bold; font-size: 16px;")
+        self.connection_status = QLabel("[ Connected ]")
+        self.connection_status.setObjectName("connected")
+        header.addWidget(title)
+        header.addStretch(1)
+        header.addWidget(self.connection_status)
+        layout.addLayout(header)
+
+        navigation = QHBoxLayout()
+        for text, object_name in (("Welcome", "selected"), ("Messages", "normal"),
+                                  ("Alerts*", "attention"), ("Chat*", "attentionSelected"),
+                                  ("Admin", "disabled")):
+            button = QPushButton(text)
+            button.setObjectName(object_name)
+            button.setEnabled(object_name != "disabled")
+            navigation.addWidget(button)
+        layout.addLayout(navigation)
+
+        tabs = QHBoxLayout()
+        for text, selected in (("Chat", True), ("Files", False), ("Users", False)):
+            tab = QLabel(" " + text + " ")
+            tab.setObjectName("sampleTabSelected" if selected else "sampleTab")
+            tabs.addWidget(tab)
+        tabs.addStretch(1)
+        layout.addLayout(tabs)
+
+        search_row = QHBoxLayout()
+        search_row.addWidget(QLabel("Search:"))
+        self.search_field = QLineEdit("status report")
+        search_row.addWidget(self.search_field, 1)
+        search_row.addWidget(QLabel("Disabled:"))
+        disabled_field = QLineEdit("n/a")
+        disabled_field.setEnabled(False)
+        disabled_field.setMaximumWidth(95)
+        search_row.addWidget(disabled_field)
+        layout.addLayout(search_row)
+
+        self.file_table = QTableWidget(4, 3)
+        self.file_table.setHorizontalHeaderLabels(("Name", "Size", "Owner"))
+        self.file_table.setAlternatingRowColors(True)
+        self.file_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.file_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.file_table.verticalHeader().hide()
+        self.file_table.horizontalHeader().setStretchLastSection(True)
+        for row, values in enumerate((("report.txt", "4 KB", "admin"),
+                                      ("notes.md", "12 KB", "pilot"),
+                                      ("map.png", "1 MB", "pilot"),
+                                      ("log.zip", "8 MB", "admin"))):
+            for column, value in enumerate(values):
+                self.file_table.setItem(row, column, QTableWidgetItem(value))
+        self.file_table.setCurrentCell(1, 0)
+        self.file_table.selectRow(1)
+        self.file_table.setMaximumHeight(150)
+        layout.addWidget(self.file_table)
+
+        links = QHBoxLayout()
+        help_link = QLabel('<a href="https://subspace.local/help">Docs: subspace.local/help</a>')
+        help_link.setObjectName("helpLink")
+        visited_link = QLabel('<a href="https://subspace.local/faq">Visited: subspace.local/faq</a>')
+        visited_link.setObjectName("visitedLink")
+        for link in (help_link, visited_link):
+            link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+            link.setOpenExternalLinks(False)
+            links.addWidget(link)
+        links.addStretch(1)
+        layout.addLayout(links)
+
+        self.warning = QLabel("! Server offline - retrying")
+        self.warning.setObjectName("warning")
+        layout.addWidget(self.warning)
+
+        sample_details = QGridLayout()
+        sample_details.setColumnStretch(1, 1)
+        tooltip_frame = QFrame()
+        tooltip_frame.setObjectName("tooltipCard")
+        tooltip_layout = QVBoxLayout(tooltip_frame)
+        tooltip_layout.setContentsMargins(10, 7, 10, 7)
+        tooltip_title = QLabel("Tooltip preview")
+        tooltip_title.setStyleSheet("font-weight: bold;")
+        tooltip_text = QLabel("Click a contact to open a chat.")
+        tooltip_layout.addWidget(tooltip_title)
+        tooltip_layout.addWidget(tooltip_text)
+        sample_details.addWidget(tooltip_frame, 0, 0, 2, 1)
+
+        bevel = QFrame()
+        bevel.setObjectName("bevelPanel")
+        bevel.setFrameShape(QFrame.Panel)
+        bevel.setFrameShadow(QFrame.Raised)
+        bevel_layout = QVBoxLayout(bevel)
+        bevel_layout.setContentsMargins(12, 8, 12, 8)
+        bevel_title = QLabel("3D bevel panel")
+        bevel_title.setObjectName("bevelTitle")
+        bevel_body = QLabel("light / midlight / dark / shadow")
+        bevel_layout.addWidget(bevel_title)
+        bevel_layout.addWidget(bevel_body)
+        sample_details.addWidget(bevel, 0, 1, 2, 1)
+        layout.addLayout(sample_details)
+
+        network_row = QHBoxLayout()
+        network_row.addWidget(QLabel("Network log"))
+        self.network_log = QListWidget()
+        self.network_log.addItems(("<- GET  /system/status", "-> POST /chat/message"))
+        self.network_log.setMaximumHeight(68)
+        network_row.addWidget(self.network_log, 1)
+        layout.addLayout(network_row)
+        layout.addStretch(1)
+
+    def set_theme(self, colors):
+        self.colors = None if colors is None else dict(colors)
+        if self.colors is None:
+            self.setStyleSheet("")
+            self.setEnabled(False)
+            return
+        self.setEnabled(True)
+        colors = self.colors
+        palette = QPalette()
+        role_keys = {
+            QPalette.Window: "window",
+            QPalette.WindowText: "window_text",
+            QPalette.Base: "base",
+            QPalette.AlternateBase: "alternate_base",
+            QPalette.Text: "text",
+            QPalette.Button: "button",
+            QPalette.ButtonText: "button_text",
+            QPalette.Highlight: "highlight",
+            QPalette.HighlightedText: "highlighted_text",
+            QPalette.ToolTipBase: "tooltip_base",
+            QPalette.ToolTipText: "tooltip_text",
+            QPalette.Link: "link",
+            QPalette.LinkVisited: "link_visited",
+            QPalette.Light: "light",
+            QPalette.Midlight: "midlight",
+            QPalette.Mid: "mid",
+            QPalette.Dark: "dark",
+            QPalette.Shadow: "shadow",
+            QPalette.BrightText: "bright_text",
+        }
+        for role, key in role_keys.items():
+            palette.setColor(QPalette.Active, role, QColor(colors[key]))
+            palette.setColor(QPalette.Inactive, role, QColor(colors[key]))
+        for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText,
+                     QPalette.HighlightedText, QPalette.Link):
+            palette.setColor(QPalette.Disabled, role, QColor(colors["disabled_text"]))
+        palette.setColor(QPalette.Disabled, QPalette.Base, QColor(colors["window"]))
+        palette.setColor(QPalette.Disabled, QPalette.Button, QColor(colors["button"]))
+        palette.setColor(QPalette.Disabled, QPalette.Highlight, QColor(colors["mid"]))
+        self.setPalette(palette)
+
+        css = """
+            QWidget#previewRoot { background-color: %(window)s; color: %(window_text)s; }
+            QLineEdit, QTableWidget, QListWidget {
+                background-color: %(base)s; color: %(text)s;
+                selection-background-color: %(highlight)s;
+                selection-color: %(highlighted_text)s;
+                border: 1px solid %(mid)s;
+            }
+            QLineEdit:disabled { color: %(disabled_text)s; }
+            QTableWidget { alternate-background-color: %(alternate_base)s; gridline-color: %(mid)s; }
+            QHeaderView::section { background-color: %(button)s; color: %(button_text)s;
+                                   border: 1px solid %(mid)s; padding: 3px; }
+            QPushButton { background-color: %(button)s; color: %(button_text)s;
+                          border: 1px solid %(mid)s; padding: 5px 9px; }
+            QPushButton#selected { background-color: %(highlight)s; color: %(highlighted_text)s; }
+            QPushButton#attention { color: %(attention)s; }
+            QPushButton#attentionSelected { background-color: %(highlight)s;
+                                            color: %(attention_selected)s; }
+            QPushButton:disabled { color: %(disabled_text)s; }
+            QLabel#connected, QLabel#outgoing { color: %(outgoing)s; }
+            QLabel#warning { color: %(bright_text)s; font-weight: bold; }
+            QLabel#helpLink, QLabel#helpLink a { color: %(link)s; }
+            QLabel#visitedLink, QLabel#visitedLink a { color: %(link_visited)s; }
+            QLabel#sampleTab { background-color: %(button)s; color: %(button_text)s;
+                               border: 1px solid %(mid)s; padding: 3px; }
+            QLabel#sampleTabSelected { background-color: %(highlight)s;
+                                       color: %(highlighted_text)s; padding: 3px; }
+            QFrame#tooltipCard { background-color: %(tooltip_base)s;
+                                 color: %(tooltip_text)s; border: 1px solid %(mid)s; }
+            QFrame#tooltipCard QLabel { color: %(tooltip_text)s; }
+            QFrame#bevelPanel { background-color: %(midlight)s;
+                                border-top: 3px solid %(light)s;
+                                border-left: 3px solid %(light)s;
+                                border-right: 3px solid %(dark)s;
+                                border-bottom: 3px solid %(shadow)s; }
+            QFrame#bevelPanel QLabel { background-color: %(button)s; color: %(button_text)s; }
+        """ % colors
+        self.setStyleSheet(css)
+        self.network_log.item(0).setForeground(QColor(colors["attention"]))
+        self.network_log.item(1).setForeground(QColor(colors["outgoing"]))
+
+
+class ThemeBuilderWindow(QMainWindow):
+    """Edit a theme draft, save or activate it, and preview changes immediately."""
+
+    def __init__(self, workspace, parent=None):
+        super().__init__(parent)
         self.workspace = workspace
-        self.palette = TerminalPalette(curses_module)
         self.themes = []
-        self.active = None
-        self.picker_index = 0
-        self.picker_offset = 0
-        self.editor_offset = 0
-        self.preview_cache = {}
         self.draft = None
-        self.message = ""
-        self.prompt_text = None
-        self.show_preview = False
-        self.show_help = False
-        self.running = True
-        self.reload_themes()
+        self.current_name = None
+        self.active_name = None
+        self.setWindowTitle("SubSpace Theme Builder")
+        self.resize(1240, 820)
+        self._build_ui()
+        self._refresh_theme_list()
+        logger.info("Theme builder window opened.")
 
-    def run(self):
-        logger.info("Theme builder started for %s.", self.workspace.theme_directory)
-        self._set_cursor(0)
-        self.screen.keypad(True)
-        while self.running:
-            self.render()
-            self.handle_key(self.screen.getch())
-        logger.info("Theme builder closed.")
-        return 0
+    def _build_ui(self):
+        container = QWidget()
+        root = QVBoxLayout(container)
+        actions = QHBoxLayout()
+        self.new_button = QPushButton("New")
+        self.save_button = QPushButton("Save")
+        self.save_as_button = QPushButton("Save As…")
+        self.activate_button = QPushButton("Activate")
+        self.reload_button = QPushButton("Reload")
+        for button in (self.new_button, self.save_button, self.save_as_button,
+                       self.activate_button, self.reload_button):
+            actions.addWidget(button)
+        actions.addStretch(1)
+        root.addLayout(actions)
 
-    # Theme list --------------------------------------------------------
+        splitter = QSplitter(Qt.Horizontal)
+        editor = QWidget()
+        editor_layout = QVBoxLayout(editor)
+        editor_layout.addWidget(QLabel("Theme"))
+        self.theme_combo = QComboBox()
+        self.theme_combo.setObjectName("themeSelector")
+        editor_layout.addWidget(self.theme_combo)
+        self.active_label = QLabel()
+        editor_layout.addWidget(self.active_label)
+        editor_layout.addWidget(QLabel("Theme colors"))
+        self.color_list = QListWidget()
+        self.color_list.setObjectName("colorList")
+        editor_layout.addWidget(self.color_list, 1)
+        self.color_description = QLabel()
+        self.color_description.setWordWrap(True)
+        editor_layout.addWidget(self.color_description)
 
-    def reload_themes(self, select=None):
-        self.themes = self.workspace.themes()
-        self.active = self.workspace.active_theme()
-        self.preview_cache.clear()
-        names = [theme.name for theme in self.themes]
-        if select in names:
-            self.picker_index = names.index(select)
-        self.picker_index = max(0, min(self.picker_index, len(self.themes) - 1))
+        color_editor = QHBoxLayout()
+        self.color_swatch = QLabel()
+        self.color_swatch.setFixedSize(34, 28)
+        self.color_swatch.setFrameShape(QFrame.Box)
+        self.color_edit = QLineEdit()
+        self.color_edit.setObjectName("colorHex")
+        self.color_edit.setMaxLength(7)
+        self.color_edit.setMaximumWidth(100)
+        self.choose_color_button = QPushButton("Pick…")
+        self.reset_color_button = QPushButton("Undo color")
+        color_editor.addWidget(self.color_swatch)
+        color_editor.addWidget(self.color_edit)
+        color_editor.addWidget(self.choose_color_button)
+        editor_layout.addLayout(color_editor)
+        editor_layout.addWidget(self.reset_color_button)
 
-    @property
-    def selected_theme(self):
-        return self.themes[self.picker_index] if self.themes else None
+        preview_panel = QWidget()
+        preview_layout = QVBoxLayout(preview_panel)
+        preview_layout.addWidget(QLabel("Live example"))
+        self.preview = ThemePreviewWidget()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.preview)
+        preview_layout.addWidget(scroll, 1)
+        splitter.addWidget(editor)
+        splitter.addWidget(preview_panel)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 2)
+        splitter.setSizes((360, 760))
+        root.addWidget(splitter, 1)
+        self.setCentralWidget(container)
+        self.setStatusBar(QStatusBar())
 
-    def picker_colors(self):
-        theme = self.selected_theme
-        if theme is None:
-            return None
-        if theme.name not in self.preview_cache:
-            try:
-                self.preview_cache[theme.name] = self.workspace.load(theme.name)
-            except (OSError, ValueError, ConfigError) as error:
-                logger.warning("Cannot load color theme %s: %s", theme.name, error)
-                self.preview_cache[theme.name] = None
-                self.message = "Cannot load {}: {}".format(theme.name, error)
-        return self.preview_cache[theme.name]
+        self.theme_combo.currentIndexChanged.connect(self._theme_selection_changed)
+        self.color_list.currentRowChanged.connect(self._color_selection_changed)
+        self.color_edit.editingFinished.connect(self._apply_typed_color)
+        self.choose_color_button.clicked.connect(self._choose_color)
+        self.reset_color_button.clicked.connect(self._reset_color)
+        self.new_button.clicked.connect(lambda: self.create_theme())
+        self.save_button.clicked.connect(lambda: self.save_theme())
+        self.save_as_button.clicked.connect(lambda: self.save_theme_as())
+        self.activate_button.clicked.connect(lambda: self.activate_theme())
+        self.reload_button.clicked.connect(self.reload_themes)
 
-    def handle_key(self, key):
-        if key == ord("?"):
-            self.show_help = not self.show_help
-        elif key == ord("\t"):
-            self.show_preview = not self.show_preview
-        elif self.show_help:
-            self.show_help = False
-        elif self.draft is None:
-            self.handle_picker_key(key)
+    def _refresh_theme_list(self, select_name=None):
+        try:
+            self.themes = self.workspace.themes()
+            self.active_name = self.workspace.active_theme()
+        except (OSError, ValueError, configparser.Error) as error:
+            self.themes = []
+            self.active_name = None
+            self._show_message("Could not load themes: {}".format(error))
+            logger.warning("Could not load theme list (%s).", type(error).__name__)
+
+        self.active_label.setText(
+            "Active theme: {}".format(self.active_name or "not set"))
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.clear()
+        for theme in self.themes:
+            labels = []
+            if theme.name == self.active_name:
+                labels.append("active")
+            if theme.built_in:
+                labels.append("built-in")
+            label = theme.name + (" ({})".format(", ".join(labels)) if labels else "")
+            self.theme_combo.addItem(label, theme.name)
+        if not self.themes:
+            self.theme_combo.addItem("(No themes found)", None)
+        index = self.theme_combo.findData(select_name) if select_name else -1
+        self.theme_combo.setCurrentIndex(index if index >= 0 else (0 if self.themes else -1))
+        self.theme_combo.blockSignals(False)
+        name = self.theme_combo.currentData()
+        if name:
+            self._load_theme(name)
         else:
-            self.handle_editor_key(key)
+            self.current_name = None
+            self.draft = None
+            self._show_draft()
+            self._show_message("No valid theme selected.")
 
-    def handle_picker_key(self, key):
-        if key in UP_KEYS and self.themes:
-            self.picker_index = (self.picker_index - 1) % len(self.themes)
-        elif key in DOWN_KEYS and self.themes:
-            self.picker_index = (self.picker_index + 1) % len(self.themes)
-        elif key in ENTER_KEYS or key == ord("e"):
-            self.edit_selected()
-        elif key == ord("n"):
-            self.new_theme()
-        elif key == ord("i") and self.selected_theme is not None:
-            self.activate(self.selected_theme.name)
-        elif key == ord("r"):
-            self.reload_themes()
-            self.message = "Reloaded {} themes.".format(len(self.themes))
-        elif key in (ord("q"), ESCAPE):
-            self.running = False
-
-    def edit_selected(self):
-        colors = self.picker_colors()
-        if colors is None:
-            self.message = self.message or "No theme selected."
+    def _theme_selection_changed(self, index):
+        name = self.theme_combo.itemData(index)
+        if name is None or name == self.current_name:
             return
-        self.draft = ThemeDraft(self.selected_theme.name, colors)
-        self.editor_offset = 0
-        self.message = "Editing {}.".format(self.draft.name)
-
-    def new_theme(self):
-        base = self.picker_colors()
-        if base is None:
-            self.message = "Select a valid theme to base the new theme on."
+        if self.draft is not None and self.draft.dirty and not self._confirm_discard():
+            self.theme_combo.blockSignals(True)
+            previous = self.theme_combo.findData(self.current_name)
+            self.theme_combo.setCurrentIndex(previous)
+            self.theme_combo.blockSignals(False)
             return
-        name = self.prompt("New theme name (letters, digits, - or _): ")
-        if name is None:
-            self.message = "New theme cancelled."
+        self._load_theme(name)
+
+    def _load_theme(self, name):
+        try:
+            colors = self.workspace.load(name)
+        except (OSError, ValueError, KeyError, configparser.Error) as error:
+            self.current_name = name
+            self.draft = None
+            self._show_draft()
+            self._show_message("Cannot load {}: {}".format(name, error))
+            logger.warning("Could not load theme %s (%s).", name, type(error).__name__)
+            return
+        self.current_name = name
+        self.draft = ThemeDraft(name, colors)
+        self._show_draft()
+        self._show_message("Loaded {}.".format(name))
+
+    def _show_draft(self):
+        self.color_list.blockSignals(True)
+        self.color_list.clear()
+        if self.draft is not None:
+            for key in COLOR_KEYS:
+                color = self.draft.colors[key]
+                item = QListWidgetItem("{}    {}".format(key, color))
+                item.setData(Qt.UserRole, key)
+                item.setBackground(QColor(color))
+                item.setForeground(QColor(_contrast_color(color)))
+                self.color_list.addItem(item)
+            self.color_list.setCurrentRow(self.draft.selected)
+            key = self.draft.selected_key
+            color = self.draft.colors[key]
+            self.color_description.setText(COLOR_DESCRIPTIONS[key])
+            self.color_edit.setText(color)
+            self.color_swatch.setStyleSheet("background-color: {};".format(color))
+        else:
+            self.color_description.clear()
+            self.color_edit.clear()
+            self.color_swatch.setStyleSheet("")
+        self.color_list.blockSignals(False)
+        self.preview.set_theme(None if self.draft is None else self.draft.colors)
+        enabled = self.draft is not None
+        for button in (self.save_button, self.save_as_button, self.activate_button,
+                       self.color_list, self.color_edit, self.choose_color_button,
+                       self.reset_color_button):
+            button.setEnabled(enabled)
+        self.save_button.setText("Save" if self.draft is None or not self.draft.dirty else "Save*")
+
+    def _color_selection_changed(self, row):
+        if self.draft is None or not 0 <= row < len(COLOR_KEYS):
+            return
+        self.draft.selected = row
+        key = self.draft.selected_key
+        color = self.draft.colors[key]
+        self.color_description.setText(COLOR_DESCRIPTIONS[key])
+        self.color_edit.setText(color)
+        self.color_swatch.setStyleSheet("background-color: {};".format(color))
+
+    def _apply_typed_color(self):
+        value = self.color_edit.text().strip()
+        if value and not value.startswith("#"):
+            value = "#" + value
+        self._set_color(value)
+
+    def _choose_color(self):
+        if self.draft is None:
+            return
+        key = self.draft.selected_key
+        selected = QColorDialog.getColor(QColor(self.draft.colors[key]), self,
+                                         "Choose {}".format(key))
+        if selected.isValid():
+            self._set_color(selected.name())
+
+    def _set_color(self, value):
+        if self.draft is None:
             return
         try:
-            validate_theme_name(name)
-        except ValueError as error:
-            self.message = str(error)
+            self.draft.set_color(normalize_color(value))
+        except ValueError:
+            self.color_edit.setText(self.draft.colors[self.draft.selected_key])
+            self._show_message("Invalid color: enter a value in #RRGGBB format.")
+            return
+        self._show_draft()
+        self.color_list.setCurrentRow(self.draft.selected)
+        self._show_message("Updated {}.".format(self.draft.selected_key))
+
+    def _reset_color(self):
+        if self.draft is None:
+            return
+        self.draft.revert_selected()
+        self._show_draft()
+        self._show_message("Restored {} to its last saved value.".format(self.draft.selected_key))
+
+    def create_theme(self, name=None):
+        if self.draft is None:
+            self._show_message("Select a valid theme to use as a starting point.")
+            return
+        if self.draft.dirty and not self._confirm_discard():
+            return
+        if name is None:
+            name, accepted = QInputDialog.getText(self, "New theme", "Theme name:")
+            if not accepted:
+                return
+        try:
+            name = validate_theme_name(name.strip())
+        except (AttributeError, ValueError):
+            self._show_message("Theme name must be a base filename using letters, digits, - or _.")
             return
         if name in self.workspace.names():
-            self.message = "{} already exists; select it and press Enter to edit it.".format(name)
+            self._show_message("{} already exists. Select it to edit.".format(name))
             return
-        self.draft = ThemeDraft(name, base, saved=False)
-        self.editor_offset = 0
-        self.message = "New theme {} based on {}. Press s to save.".format(name, self.selected_theme.name)
-        logger.info("Started new color theme %s based on %s.", name, self.selected_theme.name)
+        self.draft = ThemeDraft(name, self.draft.colors, saved=False)
+        self.current_name = name
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.addItem("{} (unsaved)".format(name), name)
+        self.theme_combo.setCurrentIndex(self.theme_combo.count() - 1)
+        self.theme_combo.blockSignals(False)
+        self._show_draft()
+        self._show_message("Created {} from the selected theme.".format(name))
 
-    # Theme editor ------------------------------------------------------
-
-    def handle_editor_key(self, key):
-        draft = self.draft
-        if key in UP_KEYS:
-            draft.move(-1)
-        elif key in DOWN_KEYS:
-            draft.move(1)
-        elif key in ENTER_KEYS or key == ord("e"):
-            self.edit_color()
-        elif key in CHANNEL_KEYS:
-            draft.adjust(*CHANNEL_KEYS[key])
-        elif key == ord("u"):
-            draft.revert_selected()
-        elif key == ord("s"):
-            self.save(draft.name)
-        elif key == ord("a"):
-            name = self.prompt("Save as: ", draft.name)
-            if name is None:
-                self.message = "Save cancelled."
-            else:
-                self.save(name)
-        elif key == ord("i"):
-            if self.save(draft.name):
-                self.activate(draft.name)
-        elif key in (ord("q"), ESCAPE):
-            self.close_editor()
-
-    def edit_color(self):
-        key = self.draft.selected_key
-        value = self.prompt("{} (#RRGGBB): ".format(key), self.draft.colors[key])
-        if value is None:
-            return
-        try:
-            self.draft.set_color(value)
-        except ValueError as error:
-            self.message = str(error)
-
-    def save(self, name):
-        draft = self.draft
-        try:
-            validate_theme_name(name)
-        except ValueError as error:
-            self.message = str(error)
+    def save_theme(self, name=None, confirm_overwrite=True):
+        if self.draft is None:
             return False
-        is_other_theme = name != draft.name or draft.saved_colors is None
-        if is_other_theme and name in self.workspace.names() and not self.confirm(
-                "{} already exists. Overwrite it? (y/n) ".format(name)):
-            self.message = "Save cancelled."
+        if name is None:
+            name = self.draft.name
+        try:
+            name = validate_theme_name(name)
+        except ValueError:
+            self._show_message("Theme name must be a base filename using letters, digits, - or _.")
+            return False
+        is_existing_target = name in self.workspace.names() and (
+            name != self.draft.name or self.draft.saved_colors is None)
+        if (is_existing_target and confirm_overwrite
+                and QMessageBox.question(
+                    self, "Overwrite theme",
+                    "{} already exists. Overwrite it?".format(name),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes):
+            self._show_message("Save cancelled.")
             return False
         try:
-            path = self.workspace.save(name, draft.colors)
-        except OSError as error:
-            self.message = "Could not save {}: {}".format(name, error)
+            path = self.workspace.save(name, self.draft.colors)
+        except (OSError, ValueError) as error:
+            self._show_message("Could not save {}: {}".format(name, error))
+            logger.warning("Could not save theme %s (%s).", name, type(error).__name__)
             return False
-        draft.mark_saved(name)
-        self.preview_cache.pop(name, None)
-        self.message = "Saved {} to {}.".format(name, path)
+        self.draft.mark_saved(name)
+        logger.info("Saved color theme %s to %s.", name, path)
+        self._refresh_theme_list(select_name=name)
+        self._show_message("Saved {} to {}.".format(name, path))
         return True
 
-    def activate(self, name):
+    def save_theme_as(self, name=None):
+        if self.draft is None:
+            return False
+        if name is None:
+            name, accepted = QInputDialog.getText(self, "Save theme as", "Theme name:",
+                                                  text=self.draft.name)
+            if not accepted:
+                return False
+        return self.save_theme(name.strip(), confirm_overwrite=True)
+
+    def activate_theme(self):
+        if self.draft is None:
+            self._show_message("Select a valid theme to activate.")
+            return False
+        if self.draft.dirty and not self.save_theme():
+            return False
         try:
-            self.workspace.activate(name)
-        except (OSError, ValueError, ConfigError) as error:
-            logger.warning("Could not activate color theme %s: %s", name, error)
-            self.message = "Could not activate {}: {}".format(name, error)
+            self.workspace.activate(self.draft.name)
+        except (OSError, ValueError, configparser.Error) as error:
+            self._show_message("Could not activate {}: {}".format(self.draft.name, error))
+            logger.warning("Could not activate theme %s (%s).",
+                           self.draft.name, type(error).__name__)
+            return False
+        self.active_name = self.draft.name
+        logger.info("Activated color theme %s.", self.active_name)
+        self._refresh_theme_list(select_name=self.active_name)
+        self._show_message(
+            "{} is now active. Restart SubSpace-client to apply it.".format(self.active_name))
+        return True
+
+    def reload_themes(self):
+        if self.draft is not None and self.draft.dirty and not self._confirm_discard():
             return
-        self.active = name
-        self.message = "{} is now the active theme. Restart SubSpace-client to apply it.".format(name)
+        name = self.current_name
+        self._refresh_theme_list(select_name=name)
+        self._show_message("Reloaded themes.")
 
-    def close_editor(self):
-        if self.draft.dirty and not self.confirm("Discard unsaved changes to {}? (y/n) ".format(self.draft.name)):
+    def _confirm_discard(self):
+        result = QMessageBox.question(
+            self, "Discard changes",
+            "Discard unsaved changes to {}?".format(self.draft.name),
+            QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Cancel)
+        return result == QMessageBox.Discard
+
+    def _show_message(self, message):
+        self.statusBar().showMessage(message)
+
+    def closeEvent(self, event):
+        if self.draft is not None and self.draft.dirty and not self._confirm_discard():
+            event.ignore()
             return
-        name = self.draft.name
-        self.draft = None
-        self.reload_themes(select=name)
-        self.message = ""
-
-    # Input -------------------------------------------------------------
-
-    def prompt(self, label, initial=""):
-        """Read a line in the status bar; returns None when cancelled with Esc."""
-        text = initial
-        self._set_cursor(1)
-        try:
-            while True:
-                self.prompt_text = label + text
-                self.render()
-                key = self.screen.getch()
-                if key in ENTER_KEYS:
-                    return text.strip()
-                if key == ESCAPE:
-                    return None
-                if key in BACKSPACE_KEYS:
-                    text = text[:-1]
-                elif 32 <= key < 127 and len(text) < MAX_INPUT:
-                    text += chr(key)
-        finally:
-            self.prompt_text = None
-            self._set_cursor(0)
-
-    def confirm(self, question):
-        self.prompt_text = question
-        try:
-            self.render()
-            return self.screen.getch() in (ord("y"), ord("Y"))
-        finally:
-            self.prompt_text = None
-
-    # Rendering ---------------------------------------------------------
-
-    def render(self):
-        self.screen.erase()
-        self.palette.reset()
-        height, width = self.screen.getmaxyx()
-        if height < MIN_HEIGHT or width < MIN_WIDTH:
-            self._put(0, 0, "Enlarge the terminal to at least {}x{}.".format(MIN_WIDTH, MIN_HEIGHT), width)
-            self._put(1, 0, "Press q to quit.", width)
-            self.screen.refresh()
-            return
-        header = " SubSpace Theme Builder  |  Themes: {}".format(self.workspace.theme_directory)
-        self._put(0, 0, header.ljust(width), width, self.curses.A_REVERSE)
-        side_by_side = width >= LIST_WIDTH + 2 + PREVIEW_WIDTH
-        list_width = LIST_WIDTH if side_by_side else width
-        if side_by_side or not self.show_preview:
-            if self.draft is None:
-                self._draw_picker(height, list_width)
-            else:
-                self._draw_editor(height, list_width)
-        if side_by_side or self.show_preview:
-            self._draw_preview_area(height, width, LIST_WIDTH + 2 if side_by_side else 0)
-        if self.show_help:
-            self._draw_help(width)
-        status = self.prompt_text if self.prompt_text is not None else self.message
-        self._put(height - 2, 0, status, width, self.curses.A_BOLD)
-        self._put(height - 1, 0, PICKER_HINTS if self.draft is None else EDITOR_HINTS, width, self.curses.A_DIM)
-        if self.prompt_text is not None:
-            try:
-                self.screen.move(height - 2, min(len(self.prompt_text), width - 1))
-            except curses.error:
-                pass
-        self.screen.refresh()
-
-    def _draw_picker(self, height, width):
-        self._put(1, 0, "Select a theme to edit", width, self.curses.A_BOLD)
-        visible = height - 4
-        self.picker_offset = scroll_offset(self.picker_offset, self.picker_index, visible)
-        if not self.themes:
-            self._put(2, 1, "No themes found.", width)
-        for row, theme in enumerate(self.themes[self.picker_offset:self.picker_offset + visible]):
-            index = self.picker_offset + row
-            labels = (" active" if theme.name == self.active else "") + (" built-in" if theme.built_in else "")
-            line = "{} {:<20}{}".format(">" if index == self.picker_index else " ", theme.name, labels)
-            attribute = self.curses.A_REVERSE if index == self.picker_index else self.curses.A_NORMAL
-            self._put(2 + row, 0, line, width, attribute)
-
-    def _draw_editor(self, height, width):
-        draft = self.draft
-        title = "Editing {}{}".format(draft.name, " (unsaved)" if draft.dirty else "")
-        self._put(1, 0, title, width, self.curses.A_BOLD)
-        visible = height - 5
-        self.editor_offset = scroll_offset(self.editor_offset, draft.selected, visible)
-        for row, key in enumerate(COLOR_KEYS[self.editor_offset:self.editor_offset + visible]):
-            index = self.editor_offset + row
-            value = draft.colors[key]
-            line = "{}{}{:<18} {}".format(">" if index == draft.selected else " ",
-                                         "*" if draft.is_changed(key) else " ", key, value)
-            attribute = self.curses.A_REVERSE if index == draft.selected else self.curses.A_NORMAL
-            self._put(2 + row, 0, line, width, attribute)
-            self._put(2 + row, 30, "      ", width, self.palette.attribute(contrast_text(value), value))
-        self._put(height - 3, 0, COLOR_DESCRIPTIONS[draft.selected_key], width, self.curses.A_DIM)
-
-    def _draw_preview_area(self, height, width, left):
-        if self.draft is not None:
-            colors, focus = self.draft.colors, self.draft.selected_key
-        else:
-            colors, focus = self.picker_colors(), None
-        if colors is None:
-            self._put(2, left, "No preview available.", width)
-            return
-        draw_preview(self.screen, 1, left, height - 3, width - left, colors, self.palette, focus)
-
-    def _draw_help(self, width):
-        help_width = min(width - 4, max(len(line) for line in HELP_LINES) + 2)
-        for row, line in enumerate(HELP_LINES):
-            self._put(2 + row, 2, " " + line.ljust(help_width - 1), width, self.curses.A_REVERSE)
-
-    def _put(self, row, column, text, width, attribute=0):
-        if column >= width:
-            return
-        try:
-            self.screen.addstr(row, column, text[:width - column], attribute)
-        except curses.error:
-            pass  # Writing the bottom-right cell raises after a successful write.
-
-    def _set_cursor(self, visibility):
-        try:
-            self.curses.curs_set(visibility)
-        except curses.error:
-            pass
+        logger.info("Theme builder window closed.")
+        event.accept()
 
 
 def run(workspace):
-    os.environ.setdefault("ESCDELAY", "25")
-    return curses.wrapper(lambda screen: ThemeBuilderApp(screen, curses, workspace).run())
+    from PyQt5.QtWidgets import QApplication
+    import sys
+
+    application = QApplication.instance() or QApplication(sys.argv[:1])
+    application.setApplicationName("SubSpace Theme Builder")
+    window = ThemeBuilderWindow(workspace)
+    window.show()
+    return application.exec_()

@@ -24,6 +24,8 @@ class CompactTabWidget(QtWidgets.QTabWidget):
 class CompactLayout(QtCore.QObject):
     """Keep width-dependent action rows inside a compact, non-scrolling page."""
 
+    minimum_size_changed = QtCore.pyqtSignal()
+
     def __init__(self, page, minimum=None):
         super().__init__(page)
         self.page = page
@@ -60,6 +62,7 @@ class CompactLayout(QtCore.QObject):
         if self.page.minimumSize() != minimum:
             self.page.setMinimumSize(minimum)
             self.page.updateGeometry()
+        self.minimum_size_changed.emit()
 
 
 def _inside_content_viewport(widget, page):

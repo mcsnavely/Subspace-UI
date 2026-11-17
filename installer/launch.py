@@ -6,12 +6,32 @@ import re
 import signal
 import socket
 import subprocess
+import threading
 import time
 
 from installer.core import child_environment
+from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES, append_bounded_log
 
 
 logger = logging.getLogger(__name__)
+
+
+def _capture_process_log(process, log_path, max_size_bytes):
+    def capture():
+        try:
+            with process.stdout, log_path.open("r+b") as log:
+                append_bounded_log(log, b"", max_size_bytes)
+                while True:
+                    chunk = process.stdout.read1(8192)
+                    if not chunk:
+                        break
+                    append_bounded_log(log, chunk, max_size_bytes)
+        except OSError:
+            logger.exception("Unable to capture installed server output in %s.", log_path)
+
+    thread = threading.Thread(target=capture, name="subspace-server-log", daemon=True)
+    thread.start()
+    return thread
 
 
 def _read_server_properties(directory, spring):
@@ -25,6 +45,7 @@ def _read_server_properties(directory, spring):
                 values[key.strip()] = value.strip()
     defaults = {
         "logging.level.root": "info",
+        "logging.max-size-bytes": DEFAULT_LOG_SIZE_BYTES,
         "tosser.maxAgeMillis": "20000",
         "tosser.cleanupIntervalMillis": "5000",
         "server.port": 1776,
@@ -116,12 +137,18 @@ def start_server(directory, progress, timeout=60):
     environment = child_environment()
     environment.update(server_environment(directory, settings))
     logger.info("Starting the installed SubSpace server.")
-    with (directory / "server.log").open("a", encoding="utf-8") as log:
-        (directory / "server.log").chmod(0o600)
-        process = subprocess.Popen(
-            [settings["java"], "-jar", str(directory / "server.jar")],
-            cwd=directory, env=environment, stdout=log, stderr=subprocess.STDOUT,
-            start_new_session=True)
+    log_path = directory / "server.log"
+    raw_log_size = _read_server_properties(directory, settings["spring"])["logging.max-size-bytes"]
+    if not str(raw_log_size).isdigit() or int(raw_log_size) <= 0:
+        raise ValueError("logging.max-size-bytes must be greater than zero.")
+    log_size = int(raw_log_size)
+    log_path.touch(exist_ok=True)
+    log_path.chmod(0o600)
+    process = subprocess.Popen(
+        [settings["java"], "-jar", str(directory / "server.jar")],
+        cwd=directory, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        start_new_session=True)
+    _capture_process_log(process, log_path, log_size)
     try:
         deadline = time.monotonic() + timeout
         progress(0, "Waiting for the server to listen")

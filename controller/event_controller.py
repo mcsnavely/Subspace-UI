@@ -26,7 +26,6 @@ class EventController:
 
     def received_event(self, event):
         event = event.decode("utf-8")
-        print("received EVENT message: ", event)
 
         resp = json.loads(event)
         payload = resp["payload"]

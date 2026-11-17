@@ -68,10 +68,12 @@ def stop_process(process, timeout=10):
 
 
 class LiveServer:
-    def __init__(self, jar, directory, encrypted=True):
+    def __init__(self, jar, directory, encrypted=True, properties=None):
         self.jar = jar.resolve()
         self.directory = directory
         self.encrypted = encrypted
+        # extra Spring properties, e.g. {"subspace.system.name": "Alpha"}
+        self.properties = dict(properties or {})
         self.process = None
         self.log = None
         with socket.socket() as listener:
@@ -86,6 +88,7 @@ class LiveServer:
             "server.port": self.port,
             "useEncryption": self.encrypted,
             "logging.level.root": "info",
+            **self.properties,
         })
         self.log = (self.directory / "server.log").open("w", encoding="utf-8")
         try:

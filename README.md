@@ -1,4 +1,6 @@
 
+> 🚀 **New to SubSpace?** Start with the illustrated, step-by-step [User Guide](USER_GUIDE.md).
+
 ## Connectivity
 Peer-to-Peer (P2P) in all cases.  While private connections will search to connect thru contacts sharing the same name
 across multiple instances (if the saved IP in the contact doesn't work), Some instances may choose to serve only as 
@@ -10,6 +12,13 @@ User names in **Admin > Users** must be unique, ignoring capitalization and
 surrounding spaces in first/last names. Duplicate saves are rejected. The
 access-request form displays an existing-name error without clearing entries;
 correct the name and submit again. Approval rechecks the name on the server.
+Creating and editing users uses the users property-group ID returned by the server,
+not a fixed database ID. Wait for the user list to load before saving; if the group
+cannot be resolved, the client reports an error without sending the save.
+**Admin > Properties**, **Plug-ins**, and **User Roles** also use the loaded server
+group IDs. Creating the first item in an empty group sends the group name instead,
+which the server resolves (server 0.39.3 or newer). Deleting an item uses the
+group ID from the loaded list.
 
 For a self-contained fresh server/client installation, see the
 [Python/Qt installer and automatic packaging guide](installer/README.md).
@@ -64,6 +73,10 @@ chat_room_retention_days = 30
 ```
 
 Valid values are 1–36500 days; missing settings default to 30.
+The dashboard's in-memory application log is limited to 5 MiB by default.
+Set `[logging] max_size_bytes` in `application.properties` to change this
+limit; old entries are trimmed when new output exceeds it.
+Passwords, file contents, and raw network payloads are not written to logs.
 **Last compact** displays this UI's last successfully confirmed cleanup for the
 connected server, saved locally using Qt settings and displayed in local time.
 Failed, denied, timed-out or disconnected requests do not update it. A timeout
@@ -126,11 +139,21 @@ messages received while offline can alert after login's first scheduled poll.
 Requires server 0.28.0+ and the addressed-message polling permissions migration
 described in the backend README. Poll errors appear in Messaging.
 
-to run all tests from command line:
+To run the regular tests (live tests are skipped unless explicitly enabled):
 
 ```
 python3 -m pytest tests/
 ```
+
+To run the complete suite, including the opt-in live tests, against an existing backend build:
+
+```bash
+QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/ --live \
+  --live-server-project ~/IdeaProjects/SubSpace-Server -q
+```
+
+Add `--live-build` to rebuild the backend first. Live tests use disposable databases and
+processes, so the opt-in remains required for ordinary runs.
 
 Coverage tooling (`pytest-cov` and its `coverage` dependency) is included in
 `requirements.txt`. To run tests with line and branch coverage:
@@ -198,7 +221,8 @@ Force-offline tests use Client → List All Users to force one or several users 
 They verify that forced clients disconnect while other clients stay connected, and
 that the online counts and status text update. They check that forcing yourself
 offline is rejected and that banned users cannot log back on ("User is banned").
-Unbanned users can reconnect. A seeded non-super-admin role is refused permission.
+Unbanned users can reconnect. A seeded non-super-admin role cannot see the Force Offline action,
+even after selecting an online user.
 
 With Java 19+ and both projects' dependencies available:
 
@@ -502,8 +526,8 @@ Or individually:
   Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
   selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme,
   or use the [theme builder](theme_builder/README.md) (`python SubSpace_Theme_Builder.py`, or
-  `./SubSpace-theme-builder` in an installation), a curses tool that previews every color on a mock screen and
-  saves, edits and activates themes. Themes in the `color_scheme/` folder beside the client executable override
+  `./SubSpace-theme-builder` in an installation), a PyQt tool with a color picker and live preview that edits,
+  saves and activates themes. Themes in the `color_scheme/` folder beside the client executable override
   bundled themes of the same name. An omitted appearance setting uses `light`; missing files and invalid colors
   produce explicit startup errors.
   Every scheme also defines `attention`, `attention_selected`, and `outgoing` colors. Network Messages uses
@@ -554,6 +578,15 @@ Or individually:
 * The Remote Client's System Browser includes the configured startup connection as an `Administrator` tab.
   It reuses the main window's session and supports the normal client features, but does not allow user registration
   (`Request Access`) or disconnect. Other connected systems retain their own tabs and controls.
+* Inside the Client window only, server-backed navigation and action controls are hidden until their session's
+  available-services list arrives, and remain hidden unless their exact component/action pairs are advertised.
+  Switching servers applies that server's list; refreshed lists also hide revoked actions and move an unavailable
+  open page to the first available page (or leave the content area empty when none is available).
+  Guest connections (address-book entries without a password) cannot fetch a list, because servers only list
+  services for logged-on users; they show just **Welcome** and **Request Access**.
+  Address-book and user-search controls use the startup session's list. Local-only controls remain unchanged,
+  as do Admin, dashboard, and standalone notification windows. This is a presentation filter, not a replacement
+  for server authorization.
 * The read-only message display shows the author's name under `From:` and, on the line directly below, other
   recipients under `To:` (`Everyone` for public messages with no listed recipients, `No recipients` for private
   ones). Both lines stay visible and are filled in when a message is selected.

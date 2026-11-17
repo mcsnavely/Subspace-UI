@@ -99,7 +99,6 @@ class MainController(QObject):
     def finish_compact(self, success, message):
         self.__compact_timer.stop()
         self.__compact_request = None
-        print(message)
         self.compact_completed.emit(success, message)
 
     def compact_timed_out(self):
@@ -117,8 +116,8 @@ class MainController(QObject):
             "system_status", "AdminComponent", "GET_SYSTEM_STATUS", "")
         try:
             self.__local_session.network.send_bytes(message)
-        except OSError as error:
-            print("System status refresh failed; restart the UI to reconnect: {}".format(error))
+        except OSError:
+            print("System status refresh failed; restart the UI to reconnect.")
             self.__local_session.network_status_model.connected = False
 
     def received_system_status(self, response):

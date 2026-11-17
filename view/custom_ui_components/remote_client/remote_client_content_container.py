@@ -23,6 +23,19 @@ from view.custom_ui_components.remote_client.views.welcome_view import WelcomeVi
 from view.custom_ui_components.remote_client.views.user_list_view import UserListView
 from view.custom_ui_components.remote_client.views.files_view import FilesView
 from view.custom_ui_components.remote_client.views.plugins_view import PluginsView
+from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
+
+
+CLIENT_VIEW_SERVICES = {
+    "Welcome": (("WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"),),
+    "Request Access": (("AdminComponent", "REQUEST_REGISTRATION_FORM"),),
+    "Messaging": (("MessageBoardComponent", "GET_TOPICS"),),
+    "Chat": (("ChatComponent", "GET_CREATED_ROOMS"), ("ChatComponent", "GET_JOINED_ROOMS")),
+    "Notifications": (("NotificationComponent", "GET_NOTIFICATIONS_FOR_USER"),),
+    "List All Users": (("AdminComponent", "GET_ALL_USERS_WITH_STATUS"),),
+    "Files": (("FileComponent", "GET_FILE_ENTRIES"),),
+    "Plug-ins": (("PluginComponent", "GET_PLUGINS"),),
+}
 
 """
 This component will contain all the remote system controls and sessions.  Each session will get its own tab.
@@ -101,18 +114,31 @@ class SearchTab(QtWidgets.QWidget):
             self.search_button.setEnabled(True)
 
         model = self.__client_controller.search_model.contents
-        for i in range(0, len(model)):
-            for j in range(0, len(model[i]["matchingIps"])):
-                new_item = SearchResultListItem(model[i]["respondingIpAddress"], model[i]["respondingSystemName"],
-                                                model[i]["matchingIps"][j])
+        for result in model:
+            for new_item in self.__search_result_items(result):
                 items = [self.results_list.item(x) for x in range(self.results_list.count())]
                 if new_item not in items:
                     self.results_list.addItem(new_item)
 
+    @staticmethod
+    def __search_result_items(result) -> list:
+        """One item per match, labelled with the system the user was found on when the server reports it."""
+        matches = result.get("matches") or []
+        if matches:
+            return [SearchResultListItem(match.get("systemAddress") or "", match.get("systemName") or "",
+                                         "{0},{1}:{2}".format(match.get("firstName", ""), match.get("lastName", ""),
+                                                              match.get("ipAddress", "")),
+                                         match.get("systemId") or "")
+                    for match in matches]
+        return [SearchResultListItem(result["respondingIpAddress"], result["respondingSystemName"], matching_ip)
+                for matching_ip in result["matchingIps"]]
+
 
 class SearchResultListItem(QListWidgetItem):
-    def __init__(self, responding_system_ip, responding_system_name, matching_ip):
+    def __init__(self, responding_system_ip, responding_system_name, matching_ip, system_id=""):
         super().__init__()
+        # servers on different hosts can share a name and address; the id tells their users apart
+        self.__system_id = system_id
 
         self.__responding_system_ip = "Responding System UNKNOWN"
         if len(responding_system_ip) > 0:
@@ -134,7 +160,13 @@ class SearchResultListItem(QListWidgetItem):
         if not isinstance(other, SearchResultListItem):
             return NotImplemented
 
-        return self.__matching_ip == other.matching_ip
+        return (self.__matching_ip == other.matching_ip
+                and self.__responding_system_ip == other.responding_system_ip
+                and self.__system_id == other.system_id)
+
+    @property
+    def system_id(self) -> str:
+        return self.__system_id
 
     @property
     def responding_system_ip(self) -> str:
@@ -202,6 +234,8 @@ class SystemBrowserTab(QtWidgets.QWidget):
         if self.remote_systems_tab_group.currentWidget() is None:
             self.button_bar.highlight_button(None)
             self.enable_all_buttons(False)
+            for label in CLIENT_VIEW_SERVICES:
+                self.button_bar.get_button(label).setProperty("serviceAvailable", False)
         else:
             current_tab = self.remote_systems_tab_group.currentWidget()
             self.button_bar.set_notification_unread(
@@ -210,6 +244,9 @@ class SystemBrowserTab(QtWidgets.QWidget):
             self.enable_all_buttons(True)
             self.button_bar.set_state(not current_tab.is_administrator, "Disconnect")
             self.__update_request_access_button(current_tab)
+            for label in CLIENT_VIEW_SERVICES:
+                self.button_bar.get_button(label).setProperty(
+                    "serviceAvailable", current_tab.can_select_content(label))
 
     @pyqtSlot(str, bool)
     def notification_status_changed(self, session_id: str, unread: bool) -> None:
@@ -235,16 +272,18 @@ class SystemBrowserTab(QtWidgets.QWidget):
         remote_tab.notification_status_changed.connect(self.notification_status_changed)
         remote_tab.chat_navigation_requested.connect(
             lambda room_key, tab=remote_tab: self.__show_chat_room(tab, room_key))
+        remote_tab.services.changed.connect(self.tab_changed)
         tab_index = self.remote_systems_tab_group.addTab(remote_tab, remote_name)
         self.remote_systems_tab_group.setCurrentIndex(tab_index)
-        remote_tab.select_content("Welcome")
-        remote_tab.button_bar_selected_name = "Welcome"
-        self.button_bar.highlight_button("Welcome")
+        remote_tab.show_available_content()
+        self.tab_changed()
 
     def button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if button is None or not button.isEnabled():
             return
         current_tab = self.remote_systems_tab_group.currentWidget()
+        if current_tab is None or not current_tab.can_select_content(button.text()):
+            return
         if button.text() == "Notifications":
             current_tab.clear_notification_indicator()
         # - change view displayed
@@ -254,6 +293,8 @@ class SystemBrowserTab(QtWidgets.QWidget):
         current_tab.button_bar_selected_name = button.text()
 
     def __show_chat_room(self, remote_tab, room_key: str) -> None:
+        if not remote_tab.can_select_content("Chat"):
+            return
         tab_index = self.remote_systems_tab_group.indexOf(remote_tab)
         if tab_index >= 0:
             self.remote_systems_tab_group.setCurrentIndex(tab_index)
@@ -420,6 +461,80 @@ class RemoteTab(QtWidgets.QWidget):
         self.notifications.chat_invite_ignore_requested.connect(self.ignore_chat_invite)
         self.__chat_controller.action_completed.connect(self.chat_action_completed)
         self.__pending_chat_notifications = {}
+        self.services = ServiceVisibility(self.welcome.session.available_services_model, self)
+        self.__bind_service_controls()
+        self.services.changed.connect(self.show_available_content)
+        self.show_available_content()
+
+    def __bind_service_controls(self) -> None:
+        bindings = {
+            "ChatComponent": {
+                "START_ROOM": (self.chat.new_room_button,),
+                "JOIN_ROOM": (self.chat.join_room_button,
+                              self.notifications.notifications_dash.join_chat_room_button),
+                "INVITE_TO_ROOM": (self.chat.invite_users_button,),
+                "LEAVE_ROOM": (self.chat.leave_room_button,),
+                "DELETE_ROOM": (self.chat.delete_room_button,),
+                "KICK_ROOM_MEMBER": (self.chat.kick_member_button,),
+                "SEND_MESSAGE": (self.chat.send_button, self.chat.message_input),
+                "IGNORE_ROOM_INVITE": (self.notifications.notifications_dash.ignore_chat_invite_button,),
+            },
+            "MessageBoardComponent": {
+                "GET_MESSAGES_BY_TOPIC": (self.messaging.topics_list,),
+                "ADD_TOPIC": (self.messaging.new_topic_button,),
+                "UPDATE_TOPIC": (self.messaging.edit_topic_button,),
+                "DELETE_TOPIC": (self.messaging.remove_topic_button,),
+                "ADD_MESSAGE": (self.messaging.new_message_button, self.messaging.reply_message_button),
+                "UPDATE_MESSAGE": (self.messaging.edit_message_button,),
+                "DELETE_MESSAGE": (self.messaging.remove_message_button,),
+            },
+            "NotificationComponent": {
+                "CREATE_NOTIFICATION": (self.notifications.notifications_dash.compose_button,),
+                "DELETE_USER_NOTIFICATION": (self.notifications.notifications_dash.delete_button,),
+                "MARK_NOTIFICATION": (self.notifications.notifications_dash.mark_unread_button,),
+            },
+            "AdminComponent": {
+                "PROCESS_REGISTRATION_FORM": (self.access_request.submit_button,),
+                "DISCONNECT_USERS": (self.user_list.force_offline_button,),
+                "REGISTRATION_ACCEPTED": (self.notifications.notifications_dash.approve_button,),
+                "REGISTRATION_REJECTED": (self.notifications.notifications_dash.reject_button,),
+            },
+            "FileComponent": {
+                "GET_FILE_ENTRIES": (self.files.refresh_button,),
+                "BEGIN_FILE_DOWNLOAD": (self.files.download_button,),
+                "BEGIN_FILE_UPLOAD": (self.files.upload_button,),
+            },
+            "PluginComponent": {
+                "GET_PLUGINS": (self.plugins.refresh_button, self.plugins.selection),
+            },
+        }
+        for component, actions in bindings.items():
+            for action, widgets in actions.items():
+                for widget in widgets:
+                    self.services.bind(widget, (component, action))
+        for widget in (self.messaging.new_message_button, self.messaging.reply_message_button,
+                       self.messaging.edit_message_button, self.chat.invite_users_button):
+            self.services.bind(widget, ("AdminComponent", "GET_ALL_USERS"))
+        self.services.bind(self.notifications.notifications_dash.compose_button,
+                           ("AdminComponent", "GET_ALL_USERS_WITH_STATUS"))
+        for action in ("WRITE_FILE_CHUNK", "COMPLETE_FILE_UPLOAD", "CANCEL_FILE_UPLOAD"):
+            self.services.bind(self.files.upload_button, ("FileComponent", action))
+        for action in ("READ_FILE_CHUNK", "CANCEL_FILE_DOWNLOAD"):
+            self.services.bind(self.files.download_button, ("FileComponent", action))
+
+    def can_select_content(self, label: str) -> bool:
+        return (label in CLIENT_VIEW_SERVICES
+                and not (label == "Request Access" and self.is_administrator)
+                and self.services.allows(*CLIENT_VIEW_SERVICES[label]))
+
+    @QtCore.pyqtSlot()
+    def show_available_content(self) -> None:
+        label = self.button_bar_selected_name
+        if label is not None and self.can_select_content(label):
+            return
+        label = next((name for name in CLIENT_VIEW_SERVICES if self.can_select_content(name)), None)
+        self.select_content(label)
+        self.button_bar_selected_name = label
 
     @pyqtSlot()
     def new_notifications_received(self) -> None:
@@ -473,8 +588,8 @@ class RemoteTab(QtWidgets.QWidget):
         elif action in {"JOIN_ROOM", "IGNORE_ROOM_INVITE"} and response_code not in {"", "OK"}:
             QtWidgets.QMessageBox.warning(self, "Chat invitation", error_message or response_code)
 
-    def select_content(self, label: str) -> None:
-        if label == "Request Access" and self.is_administrator:
+    def select_content(self, label: str | None) -> None:
+        if label is not None and not self.can_select_content(label):
             return
         self.welcome.setVisible(False)
         self.layout().removeWidget(self.welcome)

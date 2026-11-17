@@ -1,273 +1,154 @@
-import curses
 from unittest.mock import Mock
 
-import pytest
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import QColorDialog, QMessageBox
 
-from theme_builder import app as module
-from theme_builder.app import ThemeBuilderApp, scroll_offset
-from tests.theme_builder.conftest import FakeCurses, FakeScreen, keys
-from utils.theme_files import COLOR_KEYS, read_active_theme, read_theme
-
-ENTER = 10
-ESC = 27
-DOWN = curses.KEY_DOWN
-UP = curses.KEY_UP
+from theme_builder.app import ThemeBuilderWindow
+from utils.theme_files import COLOR_KEYS, read_theme
 
 
-def run_app(workspace, fake_curses, *pressed, size=(30, 110)):
-    screen = FakeScreen(keys(*pressed), size)
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    assert application.run() == 0
-    assert not screen.keys, "every scripted key should be consumed"
-    return application, screen
+def create_window(workspace, qtbot):
+    window = ThemeBuilderWindow(workspace)
+    qtbot.addWidget(window)
+    window.show()
+    window._confirm_discard = lambda: True
+    return window
 
 
-def select(application_names, name):
-    return [DOWN] * application_names.index(name)
+def test_window_lists_themes_and_displays_all_theme_colors(workspace, qtbot):
+    window = create_window(workspace, qtbot)
+
+    assert window.theme_combo.count() == len(workspace.themes())
+    assert window.color_list.count() == len(COLOR_KEYS)
+    assert window.preview.colors == window.draft.colors
+    for key in COLOR_KEYS:
+        assert window.draft.colors[key] in window.preview.styleSheet()
 
 
-def names(workspace):
-    return [theme.name for theme in workspace.themes()]
+def test_color_picker_updates_draft_swatch_and_preview(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
+    selected_row = COLOR_KEYS.index("window_text")
+    window.color_list.setCurrentRow(selected_row)
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args, **kwargs: QColor("#123456"))
+
+    qtbot.mouseClick(window.choose_color_button, Qt.LeftButton)
+
+    assert window.draft.colors["window_text"] == "#123456"
+    assert window.color_edit.text() == "#123456"
+    assert "#123456" in window.preview.styleSheet()
+    assert window.draft.dirty
 
 
-def test_picker_lists_installed_and_built_in_themes_with_preview(workspace, fake_curses):
-    application, screen = run_app(workspace, fake_curses, "q")
-    text = screen.text()
-    assert "Select a theme to edit" in text
-    assert "brown                active built-in" in text
-    assert "mine" in text and "mine                 built-in" not in text
-    assert "SubSpace - Dashboard" in text
-    assert fake_curses.pairs, "the preview should allocate theme color pairs"
+def test_invalid_hex_keeps_previous_color_and_reports_error(workspace, qtbot):
+    window = create_window(workspace, qtbot)
+    original = window.draft.colors[window.draft.selected_key]
+    window.color_edit.setText("not-a-color")
+
+    window.color_edit.editingFinished.emit()
+
+    assert window.draft.colors[window.draft.selected_key] == original
+    assert window.color_edit.text() == original
+    assert "Invalid color" in window.statusBar().currentMessage()
 
 
-def test_picker_navigation_wraps_and_previews_each_theme(workspace, fake_curses):
-    application, screen = run_app(workspace, fake_curses, UP, "k", DOWN, "j", "j", ESC)
-    assert application.picker_index == 1
-    assert set(application.preview_cache) == {names(workspace)[-1], names(workspace)[-2],
-                                              names(workspace)[0], names(workspace)[1]}
+def test_reset_color_restores_saved_value(workspace, qtbot):
+    window = create_window(workspace, qtbot)
+    key = window.draft.selected_key
+    original = window.draft.colors[key]
+    window._set_color("#123456")
+
+    qtbot.mouseClick(window.reset_color_button, Qt.LeftButton)
+
+    assert window.draft.colors[key] == original
+    assert not window.draft.dirty
 
 
-def test_edit_existing_theme_saves_typed_and_adjusted_colors(workspace, fake_curses):
-    path = workspace.theme_directory / "mine.properties"
-    application, screen = run_app(
-        workspace, fake_curses, *select(names(workspace), "mine"), ENTER,
-        DOWN, ENTER, [curses.KEY_BACKSPACE] * 7, "#123456", ENTER,
-        "R", "g", "B", "B", "s", "q", "q")
-    colors = read_theme(path)
-    assert colors["window_text"] == "#1a2c66"
-    assert application.draft is None
-    assert application.themes[application.picker_index].name == "mine"
+def test_new_theme_rejects_invalid_and_existing_names(workspace, qtbot):
+    window = create_window(workspace, qtbot)
+    original_name = window.draft.name
+
+    window.create_theme("bad name")
+    assert "base filename" in window.statusBar().currentMessage()
+    assert window.draft.name == original_name
+
+    window.create_theme("mine")
+    assert "already exists" in window.statusBar().currentMessage()
+    assert window.draft.name == original_name
+
+    window.create_theme("ocean")
+    assert window.draft.name == "ocean"
+    assert window.draft.dirty
 
 
-def test_new_theme_is_based_on_selection_saved_and_activated(workspace, fake_curses, config_path):
-    application, screen = run_app(workspace, fake_curses, *select(names(workspace), "aurora"),
-                                  "n", "ocean", ENTER, "i", "q", "q")
-    saved = read_theme(workspace.theme_directory / "ocean.properties")
-    assert saved == workspace.load("aurora")
-    assert read_active_theme(config_path) == "ocean"
-    assert "# chosen theme" in config_path.read_text()
-    assert "ocean" in names(workspace)
-
-
-@pytest.mark.parametrize("typed, expected", [
-    (["bad name", ENTER], "base filename"),
-    (["mine", ENTER], "already exists"),
-    ([ESC], "cancelled"),
-])
-def test_new_theme_rejections_keep_the_picker_open(workspace, fake_curses, typed, expected):
-    screen = FakeScreen(keys("n", *typed))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.render()
-    application.handle_key(screen.getch())
-    assert application.draft is None
-    assert expected in application.message
-
-
-def test_save_as_existing_name_asks_before_overwriting(workspace, fake_curses):
+def test_save_as_requires_confirmation_before_overwriting(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
     original = read_theme(workspace.theme_directory / "mine.properties")
-    application, screen = run_app(
-        workspace, fake_curses, *select(names(workspace), "brown"), ENTER,
-        "a", [127] * 5, "mine", ENTER, "n",
-        "a", ESC,
-        "a", [127] * 5, "mine", ENTER, "y", "q", "q")
-    assert read_theme(workspace.theme_directory / "mine.properties") == workspace.load("brown")
-    assert read_theme(workspace.theme_directory / "mine.properties") != original
+    window._set_color("#123456")
+    question = Mock(return_value=QMessageBox.No)
+    monkeypatch.setattr(QMessageBox, "question", question)
+
+    assert not window.save_theme_as("mine")
+    assert read_theme(workspace.theme_directory / "mine.properties") == original
+
+    question.return_value = QMessageBox.Yes
+    assert window.save_theme_as("mine")
+    assert read_theme(workspace.theme_directory / "mine.properties")["window"] == "#123456"
 
 
-def test_saving_a_built_in_theme_creates_an_installed_override(workspace, fake_curses):
-    application, screen = run_app(workspace, fake_curses, *select(names(workspace), "light"),
-                                  ENTER, "R", "s", "q", "q")
-    override = workspace.theme_directory / "light.properties"
-    assert override.is_file()
-    entry = next(theme for theme in workspace.themes() if theme.name == "light")
-    assert not entry.built_in and entry.path == override
+def test_discard_prompt_can_cancel_theme_switch(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
+    current_name = window.current_name
+    window._set_color("#123456")
+    monkeypatch.setattr(
+        window, "_confirm_discard", lambda: ThemeBuilderWindow._confirm_discard(window))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.Cancel))
+
+    window.theme_combo.setCurrentIndex(window.theme_combo.findData("brown"))
+
+    assert window.current_name == current_name
+    assert window.theme_combo.currentData() == current_name
+    assert window.draft.colors[window.draft.selected_key] == "#123456"
 
 
-def test_unsaved_changes_require_confirmation_and_undo_restores(workspace, fake_curses):
-    path = workspace.theme_directory / "mine.properties"
-    original = read_theme(path)
-    application, screen = run_app(
-        workspace, fake_curses, *select(names(workspace), "mine"), ENTER,
-        "R", "u", "B", "q", "n", "q", "y", "q")
-    assert read_theme(path) == original
-
-
-def test_undo_restores_selected_color(workspace, fake_curses):
-    screen = FakeScreen(keys("e", "R", "u"))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    for _ in range(3):
-        application.handle_key(screen.getch())
-    assert not application.draft.dirty
-
-
-def test_invalid_hex_and_cancelled_edit_leave_color_unchanged(workspace, fake_curses):
-    screen = FakeScreen(keys(ENTER, ENTER, "zz", ENTER, ENTER, ESC))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(screen.getch())
-    before = dict(application.draft.colors)
-    application.handle_key(screen.getch())
-    assert "expected #RRGGBB" in application.message
-    application.handle_key(screen.getch())
-    assert application.draft.colors == before
-
-
-def test_save_and_activation_failures_are_reported(workspace, fake_curses, monkeypatch):
-    screen = FakeScreen(keys("e", "s", "i"))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(screen.getch())
-    monkeypatch.setattr(workspace, "save", Mock(side_effect=PermissionError("read-only")))
-    application.handle_key(screen.getch())
-    assert "Could not save" in application.message and "read-only" in application.message
-    monkeypatch.undo()
-    workspace.config_path.unlink()
-    application.handle_key(screen.getch())
-    assert "Could not activate" in application.message
-
-
-def test_save_rejects_invalid_names(workspace, fake_curses):
-    screen = FakeScreen(keys("e", "a", "x" * 3, "!", ENTER))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(screen.getch())
-    application.handle_key(screen.getch())
-    assert "base filename" in application.message
-
-
-def test_picker_activation_marks_theme_active(workspace, fake_curses, config_path):
-    application, screen = run_app(workspace, fake_curses, *select(names(workspace), "dark"), "i", "q")
-    assert read_active_theme(config_path) == "dark"
-    assert "dark                 active built-in" in screen.text()
-    assert "Restart SubSpace-client" in screen.text()
-
-
-def test_unreadable_theme_is_reported_and_cannot_be_edited(workspace, fake_curses):
+def test_invalid_theme_load_is_reported(workspace, qtbot):
     (workspace.theme_directory / "broken.properties").write_text("[colors]\nwindow = #000000\n")
-    order = names(workspace)
-    application, screen = run_app(workspace, fake_curses, *select(order, "broken"), ENTER, "n", "q")
-    assert application.draft is None
-    assert "No preview available." in screen.text()
-    assert "Select a valid theme" in application.message
+    window = create_window(workspace, qtbot)
+
+    window.theme_combo.setCurrentIndex(window.theme_combo.findData("broken"))
+
+    assert window.draft is None
+    assert "Cannot load broken" in window.statusBar().currentMessage()
 
 
-def test_reload_picks_up_new_files(workspace, fake_curses):
-    screen = FakeScreen(keys("r"))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    (workspace.theme_directory / "zzz.properties").write_text(
+def test_activation_failure_is_shown_to_the_user(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
+    monkeypatch.setattr(workspace, "activate", Mock(side_effect=PermissionError("read-only")))
+
+    assert not window.activate_theme()
+    assert "Could not activate" in window.statusBar().currentMessage()
+    assert "read-only" in window.statusBar().currentMessage()
+
+
+def test_activation_does_not_overwrite_a_new_theme_without_confirmation(
+        workspace, qtbot, monkeypatch, config_path):
+    window = create_window(workspace, qtbot)
+    window.create_theme("ocean")
+    (workspace.theme_directory / "ocean.properties").write_text(
         (workspace.theme_directory / "mine.properties").read_text())
-    application.handle_key(screen.getch())
-    assert "zzz" in [theme.name for theme in application.themes]
-    assert application.message.startswith("Reloaded")
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.No))
+
+    assert not window.activate_theme()
+    assert "Save cancelled" in window.statusBar().currentMessage()
+    assert window.workspace.active_theme() == "brown"
 
 
-def test_empty_workspace_still_runs(tmp_path, fake_curses, config_path):
-    from theme_builder.workspace import ThemeWorkspace
+def test_save_failure_is_shown_to_the_user(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
+    window._set_color("#123456")
+    monkeypatch.setattr(workspace, "save", Mock(side_effect=PermissionError("read-only")))
 
-    empty = ThemeWorkspace(tmp_path / "none", tmp_path / "also-none", config_path)
-    application, screen = run_app(empty, fake_curses, ENTER, "i", DOWN, "q")
-    assert "No themes found." in screen.text()
-    assert "No theme selected." in application.message
+    qtbot.mouseClick(window.save_button, Qt.LeftButton)
 
-
-def test_help_overlay_toggles_and_any_key_closes_it(workspace, fake_curses):
-    screen = FakeScreen(keys("?", "x", "?", "?", "q"))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(screen.getch())
-    application.render()
-    assert "Theme editor" in screen.text()
-    application.handle_key(screen.getch())
-    assert not application.show_help and application.running
-    application.run()
-    assert not application.running
-
-
-def test_small_terminal_asks_for_more_space(workspace, fake_curses):
-    application, screen = run_app(workspace, fake_curses, "q", size=(10, 40))
-    assert "Enlarge the terminal" in screen.text()
-
-
-def test_narrow_terminal_toggles_between_list_and_preview(workspace, fake_curses):
-    screen = FakeScreen(keys("\t"), size=(24, 70))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.render()
-    assert "Select a theme to edit" in screen.text()
-    assert "SubSpace - Dashboard" not in screen.text()
-    application.handle_key(screen.getch())
-    application.render()
-    assert "SubSpace - Dashboard" in screen.text()
-    application.handle_key(ENTER)
-    application.render()
-    assert "Editing" not in screen.text().splitlines()[1]
-    application.handle_key(ord("\t"))
-    application.render()
-    assert "window_text" in screen.text()
-    assert "Window and panel background" in screen.text()
-
-
-def test_editor_list_scrolls_to_keep_selection_visible(workspace, fake_curses):
-    screen = FakeScreen(size=(16, 110))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(ENTER)
-    application.handle_key(UP)
-    application.render()
-    assert application.draft.selected_key == COLOR_KEYS[-1]
-    assert "outgoing" in screen.text()
-    assert application.editor_offset > 0
-
-
-def test_monochrome_terminal_without_cursor_support(workspace):
-    plain = FakeCurses(has_colors=False)
-    application, screen = run_app(workspace, plain, "n", "mono", ENTER, "q", "y", "q")
-    assert not plain.pairs
-    assert "SubSpace - Dashboard" in screen.text()
-
-
-@pytest.mark.parametrize("offset, selected, visible, expected", [
-    (0, 3, 5, 0), (4, 2, 5, 2), (0, 9, 5, 5), (3, 1, 0, 0),
-])
-def test_scroll_offset(offset, selected, visible, expected):
-    assert scroll_offset(offset, selected, visible) == expected
-
-
-def test_run_uses_curses_wrapper(workspace, monkeypatch):
-    wrapper = Mock(return_value=0)
-    monkeypatch.setattr(module.curses, "wrapper", wrapper)
-    monkeypatch.delenv("ESCDELAY", raising=False)
-    assert module.run(workspace) == 0
-    assert module.os.environ["ESCDELAY"] == "25"
-    wrapper.assert_called_once()
-
-
-def test_save_and_activate_does_not_activate_when_save_is_cancelled(workspace, fake_curses, config_path):
-    screen = FakeScreen(keys("n", "fresh", ENTER, "i", "n"))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    application.handle_key(screen.getch())
-    (workspace.theme_directory / "fresh.properties").write_text(
-        (workspace.theme_directory / "mine.properties").read_text())
-    application.handle_key(screen.getch())
-    assert application.message == "Save cancelled."
-    assert read_active_theme(config_path) == "brown"
-
-
-def test_prompt_ignores_non_printable_keys(workspace, fake_curses):
-    screen = FakeScreen(keys(curses.KEY_LEFT, "ab", curses.KEY_F1, ENTER))
-    application = ThemeBuilderApp(screen, fake_curses, workspace)
-    assert application.prompt("Name: ") == "ab"
+    assert "Could not save" in window.statusBar().currentMessage()
+    assert "read-only" in window.statusBar().currentMessage()

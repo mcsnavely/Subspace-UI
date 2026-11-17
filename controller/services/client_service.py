@@ -33,10 +33,13 @@ class ClientService(BaseService):
         self._local_network.send_bytes(get_systems_message)
 
     def add_new_remote_system(self, new_remote_system) -> None:
-        payload = '{"systemName":"' + new_remote_system.systemName + '","ipAddress":"' + new_remote_system.ipAddress + (
-            '",'
-            '"userId":"') + new_remote_system.userId + '", "userName":"' + new_remote_system.userName + ('", '
-                                                                                                         '"password":"' + new_remote_system.password + '"}')
+        payload = json.dumps({
+            "systemName": new_remote_system.systemName,
+            "ipAddress": new_remote_system.ipAddress,
+            "userId": new_remote_system.userId,
+            "userName": new_remote_system.userName,
+            "password": new_remote_system.password,
+        })
 
         add_system_message = MessageCreator.create_socket_message(
             "add_system", "AddressBookComponent", "ADD_ENTRY", payload)
@@ -50,28 +53,32 @@ class ClientService(BaseService):
         self._local_network.send_bytes(delete_system_message)
 
     def update_remote_system(self, updated_remote_system) -> None:
-        payload = ('{"remoteLoginId":' + str(updated_remote_system.remoteLoginId) +
-                   ',"addressBookId":' + str(updated_remote_system.addressBookId) +
-                   ',"systemName":"' + updated_remote_system.systemName +
-                   '","ipAddress":"' + updated_remote_system.ipAddress + ('",'
-                                                                          '"userId":"') + updated_remote_system.userId +
-                   '", "userName":"' + updated_remote_system.userName + ('", '
-                                                                         '"password":"' + updated_remote_system.password + '"}'))
+        payload = json.dumps({
+            "remoteLoginId": None if updated_remote_system.remoteLoginId in (None, "", "None")
+            else int(updated_remote_system.remoteLoginId),
+            "addressBookId": int(updated_remote_system.addressBookId),
+            "systemName": updated_remote_system.systemName,
+            "ipAddress": updated_remote_system.ipAddress,
+            "userId": updated_remote_system.userId,
+            "userName": updated_remote_system.userName,
+            "password": updated_remote_system.password,
+        })
 
         update_system_message = MessageCreator.create_socket_message(
             "update_system", "AddressBookComponent", "UPDATE_ENTRY", payload)
         self._local_network.send_bytes(update_system_message)
 
     def send_search_request(self, search_for) -> None:
+        # the server replaces the origin with its own identity; the fields are still required by its validator
         payload = ('{"originIpAddress":"192.168.0.0.1","originSystemName":"Electric Gypsy","currentDepth":0,"maxDepth":6,'
                    '"searchTerms":["'+search_for+'"]}')
 
         search_message = MessageCreator.create_socket_message(
-            "system_search", "SixDegreesSearch", "FIND_USER", payload)
+            "system_search", "SixDegreesComponent", "FIND_USER", payload)
         self._local_network.send_bytes(search_message)
 
     def get_updated_search_results(self) -> None:
         search_message = MessageCreator.create_socket_message_extended("",
-                                                                       "system_search", "SixDegreesSearch",
+                                                                       "system_search", "SixDegreesComponent",
                                                                        "FIND_USER_RESPONSE", "")
         self._local_network.send_bytes(search_message)
