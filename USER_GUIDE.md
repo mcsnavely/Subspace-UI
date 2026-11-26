@@ -73,17 +73,21 @@ The installer sets up both halves of SubSpace in one go:
 3. **Port:** the "door number" other people use to reach your system. The default `1776` is fine.
 4. Click **Next**.
 
+To upgrade an existing installation, stop its server first and choose its folder.
+The installer preserves and migrates the database when possible, applies the
+entered settings and administrator login, and keeps the original installation in
+a neighboring backup folder. If it cannot safely migrate the database, it stops
+without replacing the old installation. A fresh install elsewhere will not include
+your old data.
+
 ![Installer settings page](docs/user-guide/images/installer-2-settings.png)
 
 **Step 3: Double-check.** Review your choices, then click **Install**.
 
 ![Installer review page](docs/user-guide/images/installer-3-review.png)
 
-**Step 4: Blast off!** 🎉 When the install finishes, pick one:
-
-- **Start server and client:** opens everything right away (recommended!)
-- **Start server only:** runs your system in the background
-- **Finish:** close the installer and start later
+**Step 4: Finish.** 🎉 Click **Finish** to close the installer. When you're
+ready, open the installed SubSpace client to start the server.
 
 ![Installer complete page](docs/user-guide/images/installer-4-complete.png)
 
@@ -176,6 +180,9 @@ The list on the left of the **Client** panel is your address book. Each entry is
    - **Ip Address:Port:** the system's address, like `192.168.1.20:1776`. Ask the system's owner for this.
    - **User Id**, **User Name** and **Password:** your account on that system.
      - Leave them blank to visit as a guest. 👋
+     - **User Name** shows `first last` as a hint when empty.
+     - Passwords are masked in both Add and Edit System. Click the eye icon
+       inside the password field to show or hide the value; reopening masks it again.
 3. Click **OK**.
 
 ![Adding a system](docs/user-guide/images/address-add-system.png)
@@ -186,6 +193,8 @@ The list on the left of the **Client** panel is your address book. Each entry is
 2. Choose what to do:
    - To change its details, click **Edit System**, make your changes, and click **OK**.
    - To remove it, click **Delete System**.
+     The first remaining system is selected; if none remain, the list is empty.
+     Your selection is retained when the list refreshes and that system still exists.
 
 ![Editing a system](docs/user-guide/images/address-edit-system.png)
 
@@ -455,6 +464,12 @@ If you own a system, the **Admin** panel is your command deck. It has seven tabs
 
 ### Design your Welcome page 🖼️
 
+For a retro BBS-style starting point, open one of the standalone Electric Gypsy
+designs in [asserts/welcome](asserts/welcome/), copy its HTML source into a
+welcome asset with content type **HTMLContent**, and customize it in the editor.
+Each file is an alternative complete page; the designs are not installed
+automatically.
+
 1. Click **Edit Welcome**.
 2. Write your page in the editor.
 3. Double-click a **placeholder** (like `{{Name}}`) to drop in live details that update automatically.
@@ -550,6 +565,11 @@ This tab lists named settings (Id / Name / Value). Click **Add** to create a new
 ## 🧹 System Status and Housekeeping
 
 The **Main / System Status** panel is your mission-control readout: who's connected, totals, files and transfers.
+**Server version** shows the server's build version (read-only).
+
+> ⚠️ **Incompatible server version?** The UI checks the server's version before logging on. The first two
+> numbers (major and minor, e.g. `0.40` in `0.40.2`) must match the UI's. If they don't, the UI won't connect
+> and shows a message naming both versions — install a matching SubSpace server or UI.
 
 ### Network Messages 🕵️
 

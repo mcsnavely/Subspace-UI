@@ -469,6 +469,58 @@ class TestChatView(BaseServerTestWithUi):
         qtbot.wait(20)
         qtbot.waitUntil(lambda: bottom_id() == "50")
 
+    def test_restore_while_collapsed_keeps_the_read_message_once_laid_out(
+            self, qtbot, context, monkeypatch, chat_settings):
+        session = context.get_local_session()
+        chat_controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(chat_controller, action, Mock())
+        mark_read = Mock()
+        monkeypatch.setattr(chat_controller, "mark_room_read", mark_read)
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
+        session.chat_model.set_last_read_message_id_for_room("1", 25)
+        session.chat_model.set_messages_for_room("1", [
+            {"id": message_id, "roomId": 1, "fromUserId": 8,
+             "message": "message {}".format(message_id), "createdAtEpochMs": message_id}
+            for message_id in range(1, 51)])
+        view = ChatView(session.id, context.get_controller("client_controller"), chat_controller)
+        qtbot.addWidget(view)
+        view.resize(700, 450)
+        view.messages_list.setFixedHeight(0)
+        view.show()
+        qtbot.waitUntil(lambda: view.messages_list.viewport().height() == 0)
+
+        def bottom_id():
+            item = view.messages_list.itemAt(5, max(0, view.messages_list.viewport().height() - 2))
+            return item.data(Qt.UserRole) if item is not None else None
+
+        def saved_positions():
+            return [chat_settings.value(key) for key in chat_settings.allKeys()]
+
+        view.select_room("1")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        view.mark_displayed_messages_read()
+        # A collapsed list shows no message, so it must not bookmark or mark anything read.
+        assert saved_positions() == []
+        mark_read.assert_not_called()
+
+        view.messages_list.setMinimumHeight(0)
+        view.messages_list.setMaximumHeight(QtWidgets.QWIDGETSIZE_MAX)
+        view.messages_list.resize(view.messages_list.width(), 100)
+        assert view.messages_list.viewport().height() > 0
+        assert bottom_id() != "25"
+        view.mark_displayed_messages_read()
+        assert saved_positions() == []
+        mark_read.assert_not_called()
+        qtbot.waitUntil(lambda: bottom_id() == "25")
+
+        # Layout-driven range clamps are not user scrolls and must not move the bookmark.
+        view.messages_list.verticalScrollBar().setMaximum(0)
+        qtbot.waitUntil(lambda: bottom_id() == "25")
+        view.mark_displayed_messages_read()
+        assert [str(position) for position in saved_positions()] == ["25"]
+        mark_read.assert_not_called()
+
     def test_bookmark_preserves_scrollback_across_rooms_panels_and_recreated_views(
             self, qtbot, context, monkeypatch, chat_settings):
         session = context.get_local_session()

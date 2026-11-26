@@ -6,6 +6,7 @@ import pytest
 from PyQt5 import QtWidgets
 
 from installer.runtime_manager import RuntimeManager, default_role, hash_password
+from installer.server_properties import PROPERTY_DEFAULTS
 from installer.runtime_ui import RoleEditorDialog, UserEditorDialog
 
 
@@ -16,6 +17,10 @@ def runtime(tmp_path):
         "spring": {
             "server.port": 1776,
             "spring.datasource.url": f"jdbc:sqlite:{tmp_path / 'subspace_db.sqlite'}",
+            "email.smtp.host": "smtp.example.invalid",
+            "email.smtp.port": "587",
+            "email.smtp.username": "installer-test@example.invalid",
+            "email.smtp.password": "installer-test-password",
         },
     }
     (tmp_path / "installation.json").write_text(json.dumps(settings))
@@ -48,15 +53,10 @@ def test_server_settings_validate_and_write_only_server_properties(runtime):
         "useEncryption": "false",
     })
     assert runtime.save_properties(values) == values
-    assert runtime.properties_path.read_text() == (
-        "logging.level.root=debug\n"
-        "logging.max-size-bytes=1024\n"
-        "tosser.maxAgeMillis=30000\n"
-        "tosser.cleanupIntervalMillis=5000\n"
-        "server.port=2888\n"
-        "useEncryption=false\n"
-    )
+    assert runtime.properties_path.read_text() == "".join(
+        f"{key}={values[key]}\n" for key in PROPERTY_DEFAULTS)
     assert runtime.properties_path.stat().st_mode & 0o777 == 0o600
+    assert not any(key.startswith(("spring.datasource.", "spring.jpa.")) for key in values)
 
 
 @pytest.mark.parametrize(("key", "value"), [
@@ -65,6 +65,9 @@ def test_server_settings_validate_and_write_only_server_properties(runtime):
     ("tosser.maxAgeMillis", "0"),
     ("server.port", "65536"),
     ("useEncryption", "sometimes"),
+    ("spring.main.allow-bean-definition-overriding", "sometimes"),
+    ("subspace.system.name", ""),
+    ("spring.datasource.url", "jdbc:sqlite:unexpected.sqlite"),
 ])
 def test_invalid_server_settings_are_rejected_without_writing(runtime, key, value):
     settings = runtime.read_properties()
@@ -159,6 +162,28 @@ def test_launcher_exposes_management_screens_without_manual_refresh(qtbot, runti
     assert "Refresh" not in visible_text
     launcher.client()
     assert launcher.status.text() == "SubSpace client opened."
+
+
+def test_launcher_settings_edit_all_non_database_server_properties(qtbot, runtime, monkeypatch):
+    from installer import launch
+    from installer.wizard import ServerLauncher
+
+    monkeypatch.setattr(launch, "server_status", lambda directory: ("stopped", None, False))
+    launcher = ServerLauncher(runtime.directory)
+    qtbot.addWidget(launcher)
+    assert set(launcher.property_fields) == set(PROPERTY_DEFAULTS)
+    assert launcher.property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.Password
+    assert launcher.property_fields["spring.application.name"].isReadOnly()
+    launcher.property_fields["spring.main.allow-bean-definition-overriding"].setCurrentIndex(1)
+    launcher.property_fields["subspace.system.name"].setText("Test System")
+    launcher.property_fields["plugins.directory"].setText(str(runtime.directory / "custom-plugins"))
+    launcher.save_settings()
+    saved = runtime.read_properties()
+    assert saved["spring.application.name"] == PROPERTY_DEFAULTS["spring.application.name"]
+    assert saved["spring.main.allow-bean-definition-overriding"] == "false"
+    assert saved["subspace.system.name"] == "Test System"
+    assert saved["plugins.directory"] == str(runtime.directory / "custom-plugins")
+    assert not any(key.startswith(("spring.datasource.", "spring.jpa.")) for key in saved)
 
 
 def test_user_editor_uses_a_single_form_and_hashes_new_password(qtbot):

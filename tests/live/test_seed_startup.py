@@ -19,6 +19,10 @@ def test_server_starts_with_complete_seed_and_seeded_admin_can_log_in(
     environment["SPRING_APPLICATION_JSON"] = json.dumps({
         "subspace.home": str(tmp_path),
         "spring.datasource.url": f"jdbc:sqlite:{database}",
+        "email.smtp.host": "smtp.example.invalid",
+        "email.smtp.port": "587",
+        "email.smtp.username": "live-test@example.invalid",
+        "email.smtp.password": "live-test-password",
     })
     print(f"\nUnmodified-seed startup logs, database, and UI screenshots: {tmp_path}", flush=True)
     with (tmp_path / "database-setup.log").open("w", encoding="utf-8") as log:

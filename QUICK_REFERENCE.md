@@ -324,6 +324,7 @@ qtbot.waitUntil(lambda: condition_true)
 | `AttributeError: 'NoneType' object` | Listener not registered | Check MessageMatcher pattern matches |
 | `RuntimeError: no running event loop` | PyQt5 context issue | Ensure QApplication initialized |
 | `ModuleNotFoundError` | Missing dependency | Run `pip install -r requirements.txt` |
+| `Incompatible server version ...` | Server and UI major.minor differ, or server predates `GET_SERVER_VERSION` | Install matching versions; keep `UI_VERSION` in `utils/version.py` in step with the server's `build.gradle` |
 | `assertion failed in qtbot.wait` | UI not updating | Increase wait time or use `waitUntil` |
 
 ## Security Checklist

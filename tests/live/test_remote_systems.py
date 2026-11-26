@@ -8,7 +8,7 @@ from tests.live.harness import LiveClient
 
 
 @pytest.fixture
-def live_database_seed():
+def live_database_seed(request):
     def seed(database, users):
         with sqlite3.connect(database) as connection:
             connection.execute("DELETE FROM RemoteLogin")
@@ -16,11 +16,32 @@ def live_database_seed():
             connection.execute(
                 "INSERT INTO AddressBook (id, systemName, ipAddress) VALUES (?, ?, ?)",
                 (10, "Visible System", "127.0.0.1:800"))
+            if getattr(request, "param", False):
+                connection.executemany(
+                    "INSERT INTO AddressBook (id, systemName, ipAddress) VALUES (?, ?, ?)",
+                    [(11, "Second System", "127.0.0.1:801"),
+                     (12, "Third System", "127.0.0.1:802")])
             connection.executemany(
                 "INSERT INTO RemoteLogin (addressId, userId, userName, password) VALUES (?, ?, ?, ?)",
                 ((address_id, "orphan-user", "Orphan Login", "orphan-password")
                  for address_id in (101, 102, 103)))
     return seed
+
+
+@pytest.mark.parametrize("live_database_seed", [True], indirect=True)
+def test_deleting_remote_systems_selects_first_and_clears_last(live_cluster):
+    client = live_cluster.clients[0]
+    with closing(sqlite3.connect(live_cluster.directory / "subspace_db.sqlite")) as connection:
+        for remaining in (2, 1, 0):
+            result = client.command("remote_system_delete", index=1 if remaining == 2 else 0,
+                                    initial_count=remaining + 1)
+            assert result["count"] == remaining
+            assert result["selected"] == (result["first"] if remaining else None)
+            assert result["selected"] != result["removed"]
+            assert result["actions_enabled"] == [bool(remaining)] * 3
+            assert connection.execute("SELECT COUNT(*) FROM AddressBook").fetchone()[0] == remaining
+            assert connection.execute("SELECT COUNT(*) FROM AddressBook WHERE id = ?",
+                                      (int(result["removed"].split(": ", 1)[0]),)).fetchone()[0] == 0
 
 
 def test_remote_system_add_and_update_persist_through_ui(live_cluster):

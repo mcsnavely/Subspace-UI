@@ -2,6 +2,42 @@ import pytest
 from pytestqt.qt_compat import qt_api
 
 from view.dialog.add_system_dialog import AddSystemDialog
+from view.dialog.update_system_dialog import UpdateSystemDialog
+from controller.data_transfer_objects.remote_system_dto import SystemBuilder
+
+
+@pytest.mark.parametrize("editing", [False, True])
+def test_remote_login_hint_and_password_visibility(qtbot, editing):
+    dialog = (UpdateSystemDialog(SystemBuilder().with_name("Remote")
+                                .with_ip_address("localhost:1776")
+                                .with_user_id("1000").with_user_name("")
+                                .with_password("existing secret").build())
+              if editing else AddSystemDialog())
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert dialog.user_name_input.placeholderText() == "first last"
+    assert dialog.user_name_input.text() == ""
+    password = dialog.password_input
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    password.setText("test secret")
+    action = password.visibility_action
+    button = next(button for button in password.findChildren(qt_api.QtWidgets.QToolButton)
+                  if button.defaultAction() is action)
+    assert not action.icon().isNull()
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Normal
+    assert password.displayText() == "test secret"
+    assert action.text() == "Hide password"
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    assert password.text() == "test secret"
+    assert password.displayText() != "test secret"
+    assert action.text() == "Show password"
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+    dialog.hide()
+    dialog.show()
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    assert not action.isChecked()
 
 
 class TestSystemAddWindow:

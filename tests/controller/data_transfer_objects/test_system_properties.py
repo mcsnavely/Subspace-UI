@@ -14,7 +14,6 @@ class TestSystemProperties(unittest.TestCase):
             .with_system_name(1, "")\
             .with_description(2, "")\
             .with_system_information(3, "")\
-            .with_subspace_version(4, "")\
             .with_system_banner(5, "")\
             .with_owner_name(6, "")\
             .with_owner_avatar(7, "")\
@@ -24,7 +23,6 @@ class TestSystemProperties(unittest.TestCase):
         self.assertEqual(sp.get_system_name(), (1, ""))
         self.assertEqual(sp.get_description(), (2, ""))
         self.assertEqual(sp.get_system_information(), (3, ""))
-        self.assertEqual(sp.get_subspace_version(), (4, ""))
         self.assertEqual(sp.get_system_banner(), (5, ""))
         self.assertEqual(sp.get_owner_name(), (6, ""))
         self.assertEqual(sp.get_owner_avatar(), (7, ""))
@@ -34,7 +32,6 @@ class TestSystemProperties(unittest.TestCase):
             .with_system_name(1, "abc")\
             .with_description(2, "def")\
             .with_system_information(3, "ghi")\
-            .with_subspace_version(4, "jkl")\
             .with_system_banner(5, "mno")\
             .with_owner_name(6, "pqr")\
             .with_owner_avatar(7, "stu")\
@@ -44,7 +41,6 @@ class TestSystemProperties(unittest.TestCase):
         self.assertEqual(sp.get_system_name(), (1, "abc"))
         self.assertEqual(sp.get_description(), (2, "def"))
         self.assertEqual(sp.get_system_information(), (3, "ghi"))
-        self.assertEqual(sp.get_subspace_version(), (4, "jkl"))
         self.assertEqual(sp.get_system_banner(), (5, "mno"))
         self.assertEqual(sp.get_owner_name(), (6, "pqr"))
         self.assertEqual(sp.get_owner_avatar(), (7, "stu"))
@@ -54,7 +50,6 @@ class TestSystemProperties(unittest.TestCase):
             .with_system_name(1, None)\
             .with_description(2, None)\
             .with_system_information(3, None)\
-            .with_subspace_version(4, None)\
             .with_system_banner(5, None)\
             .with_owner_name(6, None)\
             .with_owner_avatar(7, None)\
@@ -64,7 +59,6 @@ class TestSystemProperties(unittest.TestCase):
         self.assertEqual(sp.get_system_name(), (-1, ""))
         self.assertEqual(sp.get_description(), (-1, ""))
         self.assertEqual(sp.get_system_information(), (-1, ""))
-        self.assertEqual(sp.get_subspace_version(), (-1, ""))
         self.assertEqual(sp.get_system_banner(), (5, None))
         self.assertEqual(sp.get_owner_name(), (-1, ""))
         self.assertEqual(sp.get_owner_avatar(), (7, None))

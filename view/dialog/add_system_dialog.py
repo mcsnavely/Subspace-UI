@@ -2,6 +2,7 @@ from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import pyqtSignal, pyqtSlot
 from PyQt5.QtWidgets import QFormLayout, QWidget, QVBoxLayout, QLineEdit
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.password_line_edit import PasswordLineEdit
 
 
 class AddSystemDialog(QWidget):
@@ -43,11 +44,12 @@ class AddSystemDialog(QWidget):
 
         user_name_input = QLineEdit()
         self.user_name_input = user_name_input
+        user_name_input.setPlaceholderText("first last")
         user_name_input.setMaxLength(1024)
         user_name_input.setMinimumSize(280, 20)
         user_name_input.setMaximumSize(480, 20)
 
-        password_input = QLineEdit()
+        password_input = PasswordLineEdit()
         self.password_input = password_input
         password_input.setMaxLength(1024)
         password_input.setMinimumSize(280, 20)

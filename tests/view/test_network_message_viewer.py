@@ -136,7 +136,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         widget.message_viewer.incoming_checkbox.setChecked(True)
         widget.message_viewer.incoming_checkbox_clicked()
         sleep(1)
-        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)  # version, logon and test responses
 
         assert widget.message_viewer.incoming_checkbox.isChecked()
         assert not widget.message_viewer.outgoing_checkbox.isChecked()
@@ -183,7 +183,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         sleep(1)
         widget.message_viewer.incoming_checkbox.setChecked(True)
         widget.message_viewer.incoming_checkbox_clicked()
-        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 2)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)  # version, logon and test responses
 
         assert widget.message_viewer.incoming_checkbox.isChecked()
         assert not widget.message_viewer.outgoing_checkbox.isChecked()
@@ -289,7 +289,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         sleep(1)
         qtbot.keyClicks(widget.message_viewer.search_text, "responseCode")
         qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
-        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 3)
+        qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 4)
 
     def test_message_browse_search_finds_in_value(self, qtbot, server_good_logon, widget, main_window, context):
         TestNetworkMessageViewer.connect_and_login(qtbot, main_window, widget, context)

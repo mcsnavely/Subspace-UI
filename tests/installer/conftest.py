@@ -13,7 +13,14 @@ from installer.core import InstallOptions, PAYLOAD_FILES
 
 @pytest.fixture
 def options(tmp_path):
-    return InstallOptions(tmp_path / "Installed SubSpace", 1000, "Test", "Admin", "test%secret")
+    return InstallOptions(
+        tmp_path / "Installed SubSpace", 1000, "Test", "Admin", "test%secret",
+        server_properties={
+            "email.smtp.host": "smtp.example.invalid",
+            "email.smtp.port": "587",
+            "email.smtp.username": "installer-test@example.invalid",
+            "email.smtp.password": "installer-test-password",
+        })
 
 
 @pytest.fixture
@@ -28,7 +35,7 @@ def payload(tmp_path, monkeypatch):
     CREATE TABLE Member (id INTEGER PRIMARY KEY, userId INTEGER);
     CREATE TABLE RemoteLogin (id INTEGER PRIMARY KEY, userId TEXT);
     """
-    role = base64.b64encode(json.dumps({"superAdmin": True}).encode()).decode()
+    role = base64.b64encode(json.dumps({"superAdmin": True, "enabled": True}).encode()).decode()
     load = f"""
     INSERT INTO PropertyGroup VALUES (4, 'users'), (5, 'roles');
     INSERT INTO Property VALUES (9, 5, 'SuperAdminRole', '{role}');

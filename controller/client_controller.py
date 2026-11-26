@@ -1,4 +1,5 @@
 import json
+import logging
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -8,6 +9,8 @@ from controller.services.session.session_factory import SessionFactory
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
 from utils.utilities import decode_and_parse, decode_error_text
+
+logger = logging.getLogger(__name__)
 
 
 class ClientController(QObject):
@@ -171,24 +174,34 @@ class ClientController(QObject):
         self.__client_service.request_all_remote_systems()
 
     def received_all_remote_systems(self, resp):
-        resp_json = json.loads(resp)
-        payload = decode_and_parse(resp_json["payload"])
-        systems = {}
-
-        if payload is not None:
-            for i in range(len(payload)):
+        try:
+            resp_json = json.loads(resp)
+            code = resp_json["responseCode"]
+            if code == "NOT_FOUND":
+                self.__remote_systems_model.contents = {}
+                return
+            if code != "OK":
+                logger.warning("Unable to refresh remote systems: server returned %s.", code)
+                return
+            payload = decode_and_parse(resp_json["payload"])
+            if not isinstance(payload, list):
+                raise ValueError("Remote systems response is not a list")
+            systems = {}
+            for entry in payload:
                 system = SystemBuilder() \
-                    .with_id(str(payload[i]["addressBookId"])) \
-                    .with_name(payload[i]["systemName"]) \
-                    .with_ip_address(payload[i]["ipAddress"]) \
-                    .with_remote_login_id(str(payload[i]["remoteLoginId"])) \
-                    .with_user_id(payload[i]["userId"]) \
-                    .with_user_name(payload[i]["userName"]) \
-                    .with_password(payload[i]["password"]) \
+                    .with_id(str(entry["addressBookId"])) \
+                    .with_name(entry["systemName"]) \
+                    .with_ip_address(entry["ipAddress"]) \
+                    .with_remote_login_id(str(entry["remoteLoginId"])) \
+                    .with_user_id(entry["userId"]) \
+                    .with_user_name(entry["userName"]) \
+                    .with_password(entry["password"]) \
                     .build()
-
                 systems[system.addressBookId] = system
-            self.__remote_systems_model.contents = systems
+        except (ValueError, TypeError, KeyError, UnicodeError):
+            logger.exception("Unable to read remote systems response.")
+            return
+        self.__remote_systems_model.contents = systems
 
     def add_remote_system(self, new_system):
         self.__client_service.add_new_remote_system(new_system)

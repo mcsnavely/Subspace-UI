@@ -27,7 +27,14 @@ def test_qt_launcher_starts_and_stops_an_installed_server(request, tmp_path, qtb
     monkeypatch.setattr(core, "validate_java", validate_java)
     installation = install(
         payload,
-        InstallOptions(tmp_path / "Qt Managed SubSpace", 1000, "Qt", "Admin", "live-password", port),
+        InstallOptions(
+            tmp_path / "Qt Managed SubSpace", 1000, "Qt", "Admin", "live-password", port,
+            {
+                "email.smtp.host": "smtp.example.invalid",
+                "email.smtp.port": "587",
+                "email.smtp.username": "launcher-test@example.invalid",
+                "email.smtp.password": "launcher-test-password",
+            }),
         lambda *_: None,
     )
     clients = []
@@ -74,6 +81,10 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
         "spring": {
             "server.port": port,
             "spring.datasource.url": f"jdbc:sqlite:{database}",
+            "email.smtp.host": "smtp.example.invalid",
+            "email.smtp.port": "587",
+            "email.smtp.username": "launcher-test@example.invalid",
+            "email.smtp.password": "launcher-test-password",
         },
     }))
     from PyQt5 import QtWidgets

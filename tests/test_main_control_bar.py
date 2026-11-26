@@ -15,6 +15,7 @@ from tests.base_server_test_with_ui import BaseServerTestWithUi
 from tests.view.view_data import CLIENT_SERVICES_PAYLOAD, NOTIFICATION_EVENT
 from utils.window_placement import WindowPlacementManager
 from utils.color_scheme import status_color
+from utils.version import UI_VERSION
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
@@ -283,6 +284,7 @@ class TestMainControlBar(BaseServerTestWithUi):
     def test_startup_progress_rejected_login_shows_error(
             self, qtbot, server_good_logon, widget, main_window, context):
         server_good_logon.matcher_response = [
+            BaseServerTestWithUi.server_version_matcher_response(),
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              self.create_response_message(target_action="LOGON", response_code="BAD_REQUEST",
                                           error_message="Invalid credentials"))
@@ -338,6 +340,7 @@ class TestMainControlBar(BaseServerTestWithUi):
     def test_rejected_login_keeps_window_open(
             self, qtbot, server_good_logon, widget, main_window, context):
         server_good_logon.matcher_response = [
+            BaseServerTestWithUi.server_version_matcher_response(),
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              self.create_response_message(target_action="LOGON", response_code="BAD_REQUEST",
                                           error_message="Invalid credentials"))
@@ -349,6 +352,28 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert "Invalid credentials" in widget.application_log.toPlainText()
         assert not context.get_local_session().network.is_ready()
         assert not widget.system_status_refresh_timer.isActive()
+
+    def test_incompatible_server_version_aborts_before_logon(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        server_good_logon.matcher_response = [BaseServerTestWithUi.server_version_matcher_response("999.0.0")] + \
+            server_good_logon.matcher_response[1:]
+        qtbot.addWidget(main_window)
+        main_window.show()
+        qtbot.waitUntil(lambda: "Connection failed:" in widget.statusbar.currentMessage())
+        qtbot.waitUntil(lambda: widget.version_incompatible_dialog is not None
+                        and widget.version_incompatible_dialog.isVisible())
+        message = widget.version_incompatible_dialog.text()
+        assert widget.version_incompatible_dialog.icon() == QtWidgets.QMessageBox.Critical
+        assert "the server is version 999.0.0 but this UI is version " + UI_VERSION in message
+        assert "major and minor numbers must match" in message
+        assert "Incompatible server version" in widget.application_log.toPlainText()
+        assert server_good_logon.get_received_messages(
+            MessageMatcherBuilder(False).having("targetAction", "LOGON").build()) == []
+        assert not context.get_local_session().network.is_ready()
+        assert not widget.admin_panel.isEnabled()
+        assert not widget.system_status_refresh_timer.isActive()
+        widget.show_version_incompatible("second failure")
+        assert widget.version_incompatible_dialog.text() == "second failure"
 
     def test_status_refresh_after_closed_socket_stops_polling(
             self, qtbot, server_good_logon, widget, main_window, context):
@@ -584,12 +609,15 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert widget.total_files_value.text() == "18"
         assert widget.uploads_today_value.text() == "4"
         assert widget.downloads_today_value.text() == "7"
+        assert widget.server_version_value.text() == UI_VERSION
+        assert isinstance(widget.server_version_value, QtWidgets.QLabel)
         layout = widget.system_status_panel.layout()
+        assert layout.itemAtPosition(2, 6).widget().text() == "Server version"
         for column, values in (
                 (1, (widget.connected_users_value, widget.logged_in_users_value, widget.not_logged_in_users_value)),
                 (4, (widget.total_users_value, widget.total_messages_value,
                      widget.total_chat_rooms_value, widget.total_files_value)),
-                (7, (widget.uploads_today_value, widget.downloads_today_value))):
+                (7, (widget.uploads_today_value, widget.downloads_today_value, widget.server_version_value))):
             for row, value in enumerate(values):
                 assert layout.itemAtPosition(row, column).widget() is value
         assert widget.database_size_value.text() == "5.5 MB"
@@ -601,7 +629,7 @@ class TestMainControlBar(BaseServerTestWithUi):
                       widget.not_logged_in_users_value, widget.total_users_value,
                       widget.total_messages_value, widget.total_chat_rooms_value,
                       widget.total_files_value, widget.uploads_today_value, widget.downloads_today_value,
-                      widget.database_size_value, widget.database_path_value):
+                      widget.database_size_value, widget.database_path_value, widget.server_version_value):
             assert value.isVisible()
             assert value.parentWidget().rect().contains(value.geometry())
         # Metric groups share rows beside the rocket.

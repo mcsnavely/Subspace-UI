@@ -1,6 +1,6 @@
 import pytest
 
-from config import load_config
+from config import AppConfig, load_config
 
 
 @pytest.mark.parametrize("appearance,expected_scheme", [
@@ -36,6 +36,12 @@ def test_load_config_reads_connection_and_status_properties(tmp_path, appearance
     assert config.message_poll_interval_seconds == 300
     assert config.chat_room_retention_days == 30
     assert config.max_log_size_bytes == 5 * 1024 * 1024
+
+
+def test_app_config_repr_masks_password():
+    config = AppConfig("localhost", 1776, True, "1", "Test User", "sensitive-password", 15)
+
+    assert "sensitive-password" not in repr(config)
 
 
 @pytest.mark.parametrize("interval", [1, 300, 600])

@@ -351,6 +351,47 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert payload is not None
         assert payload["addressBookId"] == 2
 
+    def test_remote_system_refresh_preserves_selection_then_selects_first_after_removal(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        model = context.get_controller("client_controller").remote_systems_model
+        self.select_list_box_item(qtbot, client.systems_list, 1)
+
+        model.contents = model.contents
+        assert client.get_current_system_id() == "2"
+        remaining = model.contents
+        del remaining["2"]
+        model.contents = remaining
+        assert client.get_current_system_id() == "1"
+        assert client.delete_system_button.isEnabled()
+
+        context.get_controller("client_controller").received_all_remote_systems(self.create_response_message(
+            request_id="get_all_systems", target_action="GET_ALL_ENTRIES",
+            payload="No address books entries found", response_code="NOT_FOUND"))
+        assert model.contents == {}
+        assert client.systems_list.count() == 0
+        assert client.systems_list.currentItem() is None
+        assert not any(button.isEnabled() for button in (
+            client.connect_button, client.delete_system_button, client.update_system_button))
+
+    @pytest.mark.parametrize(("code", "payload", "message"), [
+        ("INTERNAL_ERROR", "Server error", "server returned INTERNAL_ERROR"),
+        ("OK", "not-json", "Unable to read remote systems response"),
+        ("OK", "{}", "Unable to read remote systems response"),
+        ("OK", "[{}]", "Unable to read remote systems response"),
+    ])
+    def test_remote_system_refresh_failure_retains_the_existing_list(
+            self, qtbot, server_good_logon, widget, main_window, context, caplog, code, payload, message):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        controller = context.get_controller("client_controller")
+        controller.received_all_remote_systems(self.create_response_message(
+            request_id="get_all_systems", target_action="GET_ALL_ENTRIES",
+            payload=payload, response_code=code))
+        assert len(controller.remote_systems_model.contents) == 3
+        assert widget.client_window.systems_list.count() == 3
+        assert message in caplog.text
+
     def test_update_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
         TestRemoteClientWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 1)

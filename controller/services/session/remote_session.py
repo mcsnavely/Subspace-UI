@@ -21,6 +21,7 @@ from model.users_model import UsersModel
 from model.welcome_asset_model import WelcomeAssetModel
 from model.welcome_placeholder_model import WelcomePlaceholderModel
 from utils.utilities import decode, decode_and_parse, decode_error_text
+from utils.version import UI_VERSION, is_compatible, parse_version
 
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class RemoteSession(QObject):
 
     remote_system_connected = pyqtSignal()  # notifies listeners of a new remote system connection initiated by this UI.
     remote_system_connection_failed = pyqtSignal(str)
+    server_version_incompatible = pyqtSignal(str)  # emitted before remote_system_connection_failed on a version mismatch
 
     def __init__(self, address, port, user_id, user_name, password, use_encryption, message_container):
         super().__init__()
@@ -50,6 +52,7 @@ class RemoteSession(QObject):
         self.__user_id = user_id
         self.__user_name = user_name
         self.__password = password
+        self.__server_version = None
 
         self.__network = NetworkService(Protocol(use_encryption=use_encryption, message_container=message_container))
 
@@ -77,9 +80,55 @@ class RemoteSession(QObject):
             .having("targetAction", "LOGON")
             .build(), self.received_logon_response)
 
+        self.__network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("targetAction", "GET_SERVER_VERSION")
+            .build(), self.received_server_version_response)
+
     def connect(self):
+        self.__server_version = None
         self.__network.connect(self.__address, self.__port)
 
+        # the server must prove it is compatible before any logon is attempted
+        logger.info("Requesting the server version from %s:%s before logon", self.__address, self.__port)
+        self.__network.send_bytes(MessageCreator.create_socket_message(
+            self.id, "AdminComponent", "GET_SERVER_VERSION", ""))
+
+    def received_server_version_response(self, resp):
+        try:
+            response = json.loads(resp)
+            if response.get("responseCode") != "OK":
+                reason = response.get("errorMessage") or decode_error_text(response.get("payload")) \
+                    or response.get("responseCode")
+                self.__reject_server_version("the server did not report its version ({0})".format(reason))
+                return
+            reported = decode_and_parse(response["payload"])["version"]
+            server_version = parse_version(reported)
+        except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            self.__reject_server_version("the server version response could not be read ({0})".format(error))
+            return
+
+        ui_version = parse_version(UI_VERSION)
+        if not is_compatible(ui_version, server_version):
+            self.__reject_server_version(
+                "the server is version {0} but this UI is version {1}; the major and minor numbers must match "
+                "({2}.{3} vs {4}.{5})".format(reported, UI_VERSION, server_version.major, server_version.minor,
+                                              ui_version.major, ui_version.minor))
+            return
+
+        self.__server_version = reported
+        logger.info("Server %s:%s version %s is compatible with UI version %s",
+                    self.__address, self.__port, reported, UI_VERSION)
+        self.__log_on()
+
+    def __reject_server_version(self, detail):
+        message = "Incompatible server version at {0}:{1}: {2}. Install matching SubSpace server and UI versions."\
+            .format(self.__address, self.__port, detail)
+        logger.error(message)
+        self.server_version_incompatible.emit(message)
+        self.remote_system_connection_failed.emit(message)
+
+    def __log_on(self):
         # skip logon if no password; guests get the fixed guest services and are set to connected.
         if self.__password is None or len(self.__password) == 0:
             logger.info("Connecting to %s:%s as a guest; limiting services to welcome and access requests",
@@ -90,7 +139,13 @@ class RemoteSession(QObject):
             threading.Thread(target=self.delayed_connection_emit).start()
 
         else:
-            self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name, password=self.__password)
+            try:
+                self.__network.login(self.id, user_id=self.__user_id, user_name=self.__user_name,
+                                     password=self.__password)
+            except OSError as error:
+                logger.error("Unable to send logon to %s:%s: %s", self.__address, self.__port, error)
+                self.remote_system_connection_failed.emit(
+                    "Unable to connect to {0}:{1} -- {2}".format(self.__address, self.__port, error))
 
     def delayed_connection_emit(self):
         time.sleep(1)
@@ -130,6 +185,7 @@ class RemoteSession(QObject):
 
     def disconnect(self):
         self.__network_status_model.connected = False
+        self.__server_version = None
         self.__network.close()
         self.clear_all_data()
 
@@ -150,6 +206,11 @@ class RemoteSession(QObject):
     @property
     def id(self) -> str:
         return str(self.__id)
+
+    @property
+    def server_version(self):
+        """Build version reported by the server before logon, or None until it has been verified."""
+        return self.__server_version
 
     @property
     def network_status_model(self) -> NetworkStatusModel:

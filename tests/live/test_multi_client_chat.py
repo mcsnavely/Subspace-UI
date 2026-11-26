@@ -321,7 +321,8 @@ def test_three_clients_login_and_exchange_chat(live_cluster):
         assert reconnected.ready()["connected"]
         reconnected.command("open_room", room_id=room_id)
         assert reconnected.command("messages", room_id=room_id, expected=messages) == messages
-        read_position = reconnected.command("visible_read_position", room_id=room_id)
+        read_position = reconnected.command(
+            "visible_read_position", room_id=room_id, expected=restored_position)
         assert read_position["stored"] == restored_position
         assert read_position["visible"] == restored_position
         assert reconnected.command("no_polling")

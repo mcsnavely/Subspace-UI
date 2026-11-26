@@ -5,6 +5,7 @@ import pytest
 
 from controller.services.session.remote_session import RemoteSession
 from utils.utilities import decode_error_text
+from utils.version import UI_VERSION
 
 
 @pytest.mark.parametrize("payload, expected", [
@@ -45,11 +46,16 @@ def test_guest_connection_uses_guest_services_without_requesting_them(qtbot, mon
     monkeypatch.setattr(network, "send_bytes", sent.append)
     monkeypatch.setattr(session, "delayed_connection_emit", lambda: None)
 
+    session.connect()
+    assert [json.loads(message)["targetAction"] for message in sent] == ["GET_SERVER_VERSION"]
+    assert not session.network_status_model.connected
+
+    version_payload = base64.b64encode(json.dumps({"version": UI_VERSION}).encode("utf-8")).decode("ascii")
     with qtbot.waitSignal(session.available_services_model.available_services_model_changed):
-        session.connect()
+        session.received_server_version_response(json.dumps({"responseCode": "OK", "payload": version_payload}))
 
     assert session.network_status_model.connected
-    assert sent == []
+    assert len(sent) == 1
     assert {(service["componentName"], service["targetAction"])
             for service in session.available_services_model.contents["availableServices"]} == {
         ("WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"),

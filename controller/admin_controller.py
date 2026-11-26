@@ -391,7 +391,6 @@ class AdminController(QObject):
             .with_description(*AdminController.find_value_in_properties(payload["properties"], "SystemDescription")) \
             .with_owner_name(*AdminController.find_value_in_properties(payload["properties"], "OwnerName")) \
             .with_owner_avatar(*AdminController.find_value_in_properties(payload["properties"], "OwnerAvatar")) \
-            .with_subspace_version(*AdminController.find_value_in_properties(payload["properties"], "SubspaceVersion"))\
             .build()
 
     def get_system_properties_when_updated(self, resp):

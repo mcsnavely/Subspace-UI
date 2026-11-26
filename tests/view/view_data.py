@@ -29,8 +29,7 @@ CLIENT_SERVICES_PAYLOAD = json.dumps({"availableServices": [
 SYSTEM_PROPS_RESPONSE = '{"properties":[{"id":1,"name":"SystemName","groupId":2,"groupName":"system",' \
                         '"value":"Electric Gypsy"},{"id":2,"name":"SystemDescription","groupId":2,' \
                         '"groupName":"system","value":"De-Centralize!"},{"id":3,"name":"SystemInfo",' \
-                        '"groupId":2,"groupName":"system","value":"mac pro"},{"id":4,"name":"SubspaceVersion",' \
-                        '"groupId":2,"groupName":"system","value":"0.1.0 alpha, April 2022"},{"id":5,' \
+                        '"groupId":2,"groupName":"system","value":"mac pro"},{"id":5,' \
                         '"name":"SystemBanner","groupId":2,"groupName":"system","value":""},{"id":6,' \
                         '"name":"OwnerName","groupId":2,"groupName":"system","value":"jane owner"},{"id":15,' \
                         '"name":"OwnerAvatar","groupId":2,"groupName":"system","value":" "}]}'

@@ -88,6 +88,10 @@ class LiveServer:
             "server.port": self.port,
             "useEncryption": self.encrypted,
             "logging.level.root": "info",
+            "email.smtp.host": "smtp.example.invalid",
+            "email.smtp.port": "587",
+            "email.smtp.username": "live-test@example.invalid",
+            "email.smtp.password": "live-test-password",
             **self.properties,
         })
         self.log = (self.directory / "server.log").open("w", encoding="utf-8")
@@ -119,8 +123,19 @@ class LiveServer:
                 self.log.close()
 
 
+def server_build_version(jar):
+    """Version Spring Boot recorded from build.gradle in the jar's build-info.properties."""
+    with zipfile.ZipFile(jar) as archive:
+        names = set(archive.namelist())
+        entry = next(name for name in ("BOOT-INF/classes/META-INF/build-info.properties",
+                                       "META-INF/build-info.properties") if name in names)
+        lines = archive.read(entry).decode("utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))["build.version"]
+
+
 class LiveClient:
-    def __init__(self, config, directory, visible=False):
+    def __init__(self, config, directory, visible=False, ui_version=None):
+        """ui_version overrides the worker's UI_VERSION to simulate an incompatible UI build."""
         from tests.live.ui_worker import run_client
 
         self.directory = directory
@@ -128,7 +143,7 @@ class LiveClient:
         spawn = multiprocessing.get_context("spawn")
         self.connection, child_connection = spawn.Pipe()
         self.process = spawn.Process(
-            target=run_client, args=(child_connection, config, str(directory), visible))
+            target=run_client, args=(child_connection, config, str(directory), visible, ui_version))
         try:
             self.process.start()
         finally:

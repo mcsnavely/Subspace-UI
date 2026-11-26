@@ -319,7 +319,12 @@ BaseTcpService establishes TCP connection
     ↓
 Protocol handshake (optional AES-GCM key exchange)
     ↓
-NetworkService.login(req_id, user_id, user_name, password)
+RemoteSession sends AdminComponent / GET_SERVER_VERSION (open, no logon needed)
+    ↓
+RemoteSession.received_server_version_response() compares MAJOR.MINOR with utils.version.UI_VERSION
+    ├─ mismatch / no version → server_version_incompatible + remote_system_connection_failed (no logon)
+    ↓
+Guest: GUEST_SERVICES, connected  |  User: NetworkService.login(req_id, user_id, user_name, password)
     ↓
 SocketMonitor starts listening in daemon thread
     ↓

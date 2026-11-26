@@ -4,6 +4,12 @@ import sqlite3
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from installer.runtime_manager import ROLE_BOOLEAN_FIELDS, RuntimeManager, hash_password
+from installer.server_properties import PROPERTY_DEFAULTS, PROPERTY_LABELS
+from installer.server_property_widgets import (
+    create_property_editor,
+    property_editor_value,
+    set_property_editor_value,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -270,29 +276,17 @@ class ServerLauncher(QtWidgets.QDialog):
             "Changes are saved to this installation's server settings. The client connection "
             "settings are kept separately."))
         form = QtWidgets.QFormLayout()
-        self.log_level = QtWidgets.QComboBox()
-        self.log_level.addItems(["trace", "debug", "info", "warn", "error"])
-        self.max_log_size = QtWidgets.QLineEdit()
-        self.max_log_size.setValidator(QtGui.QRegularExpressionValidator(
-            QtCore.QRegularExpression("[1-9][0-9]{0,9}"), self.max_log_size))
-        self.max_log_size.setPlaceholderText("Positive number of bytes")
-        self.encryption = QtWidgets.QComboBox()
-        self.encryption.addItem("Enabled", "true")
-        self.encryption.addItem("Disabled", "false")
-        self.max_age = QtWidgets.QLineEdit()
-        self.cleanup_interval = QtWidgets.QLineEdit()
-        for field in (self.max_age, self.cleanup_interval):
-            field.setValidator(QtGui.QRegularExpressionValidator(
-                QtCore.QRegularExpression("[1-9][0-9]*"), field))
-            field.setPlaceholderText("Positive number of milliseconds")
-        self.port = QtWidgets.QSpinBox()
-        self.port.setRange(1, 65535)
-        form.addRow("Root log level", self.log_level)
-        form.addRow("Maximum log size (bytes)", self.max_log_size)
-        form.addRow("Maximum message age (ms)", self.max_age)
-        form.addRow("Cleanup interval (ms)", self.cleanup_interval)
-        form.addRow("Server port", self.port)
-        form.addRow("Encrypted connections", self.encryption)
+        self.property_fields = {}
+        for key in PROPERTY_DEFAULTS:
+            editor = create_property_editor(key, page)
+            self.property_fields[key] = editor
+            form.addRow(PROPERTY_LABELS[key], editor)
+        self.log_level = self.property_fields["logging.level.root"]
+        self.max_log_size = self.property_fields["logging.max-size-bytes"]
+        self.max_age = self.property_fields["tosser.maxAgeMillis"]
+        self.cleanup_interval = self.property_fields["tosser.cleanupIntervalMillis"]
+        self.port = self.property_fields["server.port"]
+        self.encryption = self.property_fields["useEncryption"]
         layout.addLayout(form)
         self.save_settings_button = QtWidgets.QPushButton("Save settings")
         self.save_settings_button.clicked.connect(self.save_settings)
@@ -304,12 +298,8 @@ class ServerLauncher(QtWidgets.QDialog):
     def _load_settings(self):
         try:
             values = self.manager.read_properties()
-            self.log_level.setCurrentText(values["logging.level.root"].lower())
-            self.max_log_size.setText(values["logging.max-size-bytes"])
-            self.max_age.setText(values["tosser.maxAgeMillis"])
-            self.cleanup_interval.setText(values["tosser.cleanupIntervalMillis"])
-            self.port.setValue(int(values["server.port"]))
-            self.encryption.setCurrentIndex(0 if values["useEncryption"].lower() == "true" else 1)
+            for key, editor in self.property_fields.items():
+                set_property_editor_value(key, editor, values[key])
         except (OSError, ValueError, KeyError) as error:
             logger.exception("Unable to load installed server settings.")
             self.status.setText(f"Unable to load server settings: {error}")
@@ -483,14 +473,8 @@ class ServerLauncher(QtWidgets.QDialog):
         self._run(lambda progress: self.manager.database_command(argument, progress), complete)
 
     def save_settings(self):
-        values = {
-            "logging.level.root": self.log_level.currentText(),
-            "logging.max-size-bytes": self.max_log_size.text(),
-            "tosser.maxAgeMillis": self.max_age.text(),
-            "tosser.cleanupIntervalMillis": self.cleanup_interval.text(),
-            "server.port": str(self.port.value()),
-            "useEncryption": self.encryption.currentData(),
-        }
+        values = {key: property_editor_value(key, editor)
+                  for key, editor in self.property_fields.items()}
         try:
             saved = self.manager.save_properties(values)
         except (OSError, ValueError) as error:

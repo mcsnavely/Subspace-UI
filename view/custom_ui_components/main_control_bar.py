@@ -142,6 +142,8 @@ class UiMainWindow(QtCore.QObject):
         self.connected_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
         self.not_logged_in_users_value = QtWidgets.QLabel("0", self.system_status_panel)
+        self.server_version_value = QtWidgets.QLabel(self.system_status_panel)
+        self.server_version_value.setObjectName("server_version_value")
         self.total_users_value = QtWidgets.QLabel(self.system_status_panel)
         self.total_messages_value = QtWidgets.QLabel(self.system_status_panel)
         self.total_chat_rooms_value = QtWidgets.QLabel(self.system_status_panel)
@@ -157,7 +159,9 @@ class UiMainWindow(QtCore.QObject):
              ("Total chat rooms", self.total_chat_rooms_value),
              ("Total files", self.total_files_value)),
             (("Uploads today", self.uploads_today_value),
-             ("Downloads today", self.downloads_today_value)))
+             ("Downloads today", self.downloads_today_value),
+             # Third row of the shortest column so the panel height (and the dashboard layout) is unchanged.
+             ("Server version", self.server_version_value)))
         status_labels = []
         for column, metrics in zip((0, 3, 6), status_columns):
             for row, (title, value) in enumerate(metrics):
@@ -297,6 +301,8 @@ class UiMainWindow(QtCore.QObject):
         self.__controller.network_status_model.network_status_model_changed.connect(self.connected_status_change)
         self.__controller.system_status_model.system_status_model_changed.connect(self.system_status_change)
         self.__session.remote_system_connection_failed.connect(self.connection_failed)
+        self.__session.server_version_incompatible.connect(self.show_version_incompatible)
+        self.version_incompatible_dialog = None
         self.update_main_panel_size()
         self.startup_connection_timer = QtCore.QTimer(self)
         self.startup_connection_timer.setSingleShot(True)
@@ -420,6 +426,7 @@ class UiMainWindow(QtCore.QObject):
         self.logged_in_users_value.setText(str(status.get("loggedInUsers", 0)))
         self.not_logged_in_users_value.setText(str(status.get("notLoggedInUsers", 0)))
         unavailable = "Unavailable"
+        self.server_version_value.setText(self.__controller.server_version or unavailable)
         for key, value in (("totalUsers", self.total_users_value),
                            ("totalMessages", self.total_messages_value),
                            ("totalChatRooms", self.total_chat_rooms_value),
@@ -522,6 +529,17 @@ class UiMainWindow(QtCore.QObject):
         message = "Connection failed: {}. Check the server and connection settings, then restart the UI.".format(error)
         self.statusbar.showMessage(message)
         self.append_log_text(message + "\n")
+
+    @QtCore.pyqtSlot(str)
+    def show_version_incompatible(self, message):
+        if self.version_incompatible_dialog is not None:
+            self.version_incompatible_dialog.close()
+        dialog = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Critical, "Incompatible Server Version", message,
+                                       QtWidgets.QMessageBox.Ok, self.parent())
+        dialog.setObjectName("version_incompatible_dialog")
+        dialog.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.version_incompatible_dialog = dialog
+        dialog.show()
 
     def client_on_click(self):
         if self.client_window is None:

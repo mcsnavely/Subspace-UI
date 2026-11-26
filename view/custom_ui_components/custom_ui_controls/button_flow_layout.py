@@ -2,7 +2,7 @@ from PyQt5 import QtCore, QtWidgets
 
 
 class ButtonFlowLayout(QtWidgets.QLayout):
-    """Keep related actions at their natural size and wrap them in insertion order."""
+    """Keep actions natural-sized on one row and equal-width when they wrap."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -63,10 +63,19 @@ class ButtonFlowLayout(QtWidgets.QLayout):
         area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
         x, y, row_height = area.x(), area.y(), 0
         spacing = max(0, self.spacing())
-        for item in self._items:
-            if item.isEmpty():
-                continue
-            size = self._item_size_hint(item)
+        items = [item for item in self._items if not item.isEmpty()]
+        sizes = [QtCore.QSize(self._item_size_hint(item)) for item in items]
+        button_widths = [
+            size.width() for item, size in zip(items, sizes)
+            if isinstance(item.widget(), QtWidgets.QAbstractButton)
+        ]
+        uniform_button_width = max(button_widths, default=0)
+        wraps = self._has_wrapped_rows(sizes, area, spacing)
+
+        for item, size in zip(items, sizes):
+            widget = item.widget()
+            if wraps and isinstance(widget, QtWidgets.QAbstractButton):
+                size.setWidth(uniform_button_width)
             if x > area.x() and x + size.width() > area.x() + area.width():
                 x = area.x()
                 y += row_height + spacing
@@ -76,7 +85,6 @@ class ButtonFlowLayout(QtWidgets.QLayout):
                 geometry = QtWidgets.QStyle.visualRect(
                     self.parentWidget().layoutDirection() if self.parentWidget() else QtCore.Qt.LeftToRight,
                     area, position)
-                widget = item.widget()
                 if widget is None:
                     item.setGeometry(geometry)
                 else:
@@ -84,6 +92,15 @@ class ButtonFlowLayout(QtWidgets.QLayout):
             x += size.width() + spacing
             row_height = max(row_height, size.height())
         return y + row_height - rect.y() + margins.bottom()
+
+    @staticmethod
+    def _has_wrapped_rows(sizes, area, spacing):
+        x = area.x()
+        for size in sizes:
+            if x > area.x() and x + size.width() > area.x() + area.width():
+                return True
+            x += size.width() + spacing
+        return False
 
     @staticmethod
     def _item_size_hint(item):

@@ -8,7 +8,7 @@ import time
 import traceback
 
 
-def run_client(connection, config_values, directory, visible):
+def run_client(connection, config_values, directory, visible, ui_version=None):
     directory = Path(directory)
     with (directory / "client.log").open("a", encoding="utf-8", buffering=1) as log:
         os.dup2(log.fileno(), 1)
@@ -28,6 +28,9 @@ def run_client(connection, config_values, directory, visible):
             from config import AppConfig
             from utils.color_scheme import apply_color_scheme
             from view.custom_ui_components.main_control_bar import UiMainWindow
+            if ui_version is not None:
+                import controller.services.session.remote_session as remote_session
+                remote_session.UI_VERSION = ui_version
 
             QtCore.QSettings.setDefaultFormat(QtCore.QSettings.IniFormat)
             QtCore.QSettings.setPath(
@@ -453,6 +456,19 @@ class UiDriver:
         tab = browser.remote_systems_tab_group.currentWidget()
         view = tab.messaging
         controller = self.context.get_controller("messaging_controller")
+        if request["action"] == "board_create_topic":
+            client.tab_widget.setCurrentWidget(browser)
+            button = next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                          if button.text() == "Messaging")
+            self.click(button)
+            self.wait(lambda: view.isVisible(), "message-board view")
+            self.click(view.new_topic_button)
+            self.test.QTest.keyClicks(view.add_topic_dialog.name_input, request["name"])
+            self.click(view.add_topic_dialog.ok_button)
+            self.wait(lambda: any(view.topics_list.item(index).text() == request["name"]
+                                  for index in range(view.topics_list.count())),
+                      "new topic in message-board list")
+            return [view.topics_list.item(index).text() for index in range(view.topics_list.count())]
         if request["action"] == "board_snapshot":
             tab.select_content("Welcome")
             self.wait(lambda: view.topics_list.count() == 2, "message-board topics")
@@ -932,7 +948,10 @@ class UiDriver:
                 self.wait(lambda: completed or tab.save_status.text().startswith(("Save failed:", "No changes")),
                           "System image save confirmation")
                 if completed and completed[0][0]:
-                    self.wait(lambda: tab.system_properties is not previous, "Saved system image refresh")
+                    self.wait(lambda: tab.system_properties is not previous and all(
+                        getattr(tab, name + "_edit").toPlainText() == value
+                        for name, value in request.get("fields", {}).items()),
+                        "Saved system properties refresh")
                     if request.get("noise"):
                         assert welcome is not None
                         self.wait(lambda: welcome.remote_content_window.document() is not welcome_document
@@ -1124,8 +1143,12 @@ class UiDriver:
                                if isinstance(button, self.widgets.QPushButton) and button.isVisible()]
                     if not buttons:
                         continue
+                    wrapped = len({button.y() for button in buttons}) > 1
+                    widest = max(button.sizeHint().width() for button in buttons)
                     for button in buttons:
-                        assert button.size() == button.sizeHint(), (button.text(), button.size(), button.sizeHint())
+                        expected_width = widest if wrapped else button.sizeHint().width()
+                        assert button.width() == expected_width, (button.text(), button.size(), button.sizeHint())
+                        assert button.height() == button.sizeHint().height()
                         assert parent.rect().contains(button.geometry()), (button.text(), button.geometry())
                     for previous, button in zip(buttons, buttons[1:]):
                         if button.y() == previous.y():
@@ -1379,11 +1402,20 @@ class UiDriver:
 
         self.click(client.add_system_button)
         dialog = client.add_system_dialog
+        assert dialog.user_name_input.placeholderText() == "first last"
+        assert not dialog.user_name_input.text()
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
         dialog.name_input.setText(request["name"])
         dialog.ip_input.setText(request["ip_address"])
         dialog.user_id_input.setText(request["user_id"])
         dialog.user_name_input.setText(request["user_name"])
         dialog.password_input.setText(request["password"])
+        eye_button = next(button for button in dialog.password_input.findChildren(self.widgets.QToolButton)
+                          if button.defaultAction() is dialog.password_input.visibility_action)
+        self.click(eye_button)
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Normal
+        self.click(eye_button)
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
         self.click(dialog.ok_button)
         self.wait(lambda: entry_named(request["name"]) is not None,
                   "server-confirmed remote system add")
@@ -1392,11 +1424,17 @@ class UiDriver:
         self.wait(lambda: client.update_system_button.isEnabled(), "remote system selection")
         self.click(client.update_system_button)
         dialog = client.update_system_dialog
+        assert dialog.user_name_input.placeholderText() == "first last"
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
         dialog.name_input.setText(request["updated_name"])
         dialog.ip_input.setText(request["updated_ip_address"])
         dialog.user_id_input.setText(request["updated_user_id"])
         dialog.user_name_input.setText(request["updated_user_name"])
         dialog.password_input.setText(request["updated_password"])
+        eye_button = next(button for button in dialog.password_input.findChildren(self.widgets.QToolButton)
+                          if button.defaultAction() is dialog.password_input.visibility_action)
+        self.click(eye_button)
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Normal
         self.click(dialog.ok_button)
         self.wait(lambda: entry_named(request["updated_name"]) is not None,
                   "server-confirmed remote system update")
@@ -1417,6 +1455,7 @@ class UiDriver:
         self.wait(lambda: client.update_system_button.isEnabled(), "remote system selection")
         self.click(client.update_system_button)
         dialog = client.update_system_dialog
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
         result = {
             "name": dialog.name_input.text(),
             "ip_address": dialog.ip_input.text(),
@@ -1426,6 +1465,30 @@ class UiDriver:
         }
         dialog.close()
         return result
+
+    def remote_system_delete(self, request):
+        client = self.ui.client_window
+        self.ui.client_on_click()
+        entries = client.systems_list
+        self.wait(lambda: entries.count() == request["initial_count"], "remote systems loaded")
+        item = entries.item(request["index"])
+        removed = item.text()
+        self.test.QTest.mouseClick(entries.viewport(), self.core.Qt.LeftButton,
+                                   pos=entries.visualItemRect(item).center())
+        self.wait(client.delete_system_button.isEnabled, "remote system selected")
+        self.click(client.delete_system_button)
+        self.wait(lambda: entries.count() == request["initial_count"] - 1,
+                  "deleted system removed from list")
+        self.wait(lambda: entries.currentRow() == (0 if entries.count() else -1),
+                  "first remaining remote system selected")
+        return {
+            "count": entries.count(),
+            "removed": removed,
+            "selected": entries.currentItem().text() if entries.currentItem() else None,
+            "first": entries.item(0).text() if entries.count() else None,
+            "actions_enabled": [button.isEnabled() for button in (
+                client.connect_button, client.update_system_button, client.delete_system_button)],
+        }
 
     def six_degrees_search(self, request):
         client = self.ui.client_window
@@ -1592,6 +1655,8 @@ class UiDriver:
             return self.remote_system_crud(request)
         if action == "remote_system_loaded":
             return self.remote_system_loaded(request)
+        if action == "remote_system_delete":
+            return self.remote_system_delete(request)
         if action == "six_degrees_search":
             return self.six_degrees_search(request)
 
@@ -1700,6 +1765,13 @@ class UiDriver:
                 "notLoggedInUsers": int(self.ui.not_logged_in_users_value.text()),
             } == expected, "rendered server counts")
             return expected
+        if action == "server_version":
+            self.wait(lambda: self.ui.system_status_panel.isVisible()
+                      and self.ui.server_version_value.text() == request["expected"],
+                      f"server version {request['expected']}")
+            controller = self.context.get_controller("main_controller")
+            return {"rendered": self.ui.server_version_value.text(), "session": controller.server_version,
+                    "is_label": isinstance(self.ui.server_version_value, self.widgets.QLabel)}
         if action == "system_statistics":
             expected = request["expected"]
             file_keys = ("totalFiles", "uploadsToday", "downloadsToday")

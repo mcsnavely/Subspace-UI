@@ -123,7 +123,7 @@ for example whether a user is banned.
 |---|---|
 | [tests/conftest.py](tests/conftest.py) | Live command-line options, registered before collection so `pytest tests/ --live` works as well as running only `tests/live/`. |
 | [tests/live/conftest.py](tests/live/conftest.py) | Skip-unless-`--live`, the `live_cluster` fixture and the overridable `live_database_seed` / `live_message_poll_interval` fixtures. |
-| [tests/live/harness.py](tests/live/harness.py) | `discover_server_jar`, `seed_database`, `LiveServer`, `LiveClient`. |
+| [tests/live/harness.py](tests/live/harness.py) | `discover_server_jar`, `server_build_version`, `seed_database`, `LiveServer`, `LiveClient` (optional `ui_version` override for compatibility tests). |
 | [tests/live/ui_worker.py](tests/live/ui_worker.py) | `run_client` (child-process entry point) and `UiDriver`, which turns commands into real widget interactions. |
 | `tests/live/test_*.py` | Scenarios. |
 
@@ -212,7 +212,7 @@ UI talks to the server.
 | Group | Actions | What it exercises |
 |---|---|---|
 | Lifecycle | `shutdown`, `screenshot` | Quit cleanly and save `dashboard.png`. |
-| System status | `status`, `system_statistics` | Main window counts and database statistics from `GET_SYSTEM_STATUS`. |
+| System status | `status`, `system_statistics`, `server_version` | Main window counts and database statistics from `GET_SYSTEM_STATUS`; the read-only server version verified before logon. |
 | Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
 | Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
 | Super-admin chat joins | `admin_open_room`, `join_selected_room`, `join_room_rejected` | Read-only access before joining, joining without an invitation or at capacity, and visible rejection for invalid rooms or ordinary users without access. |
@@ -395,6 +395,8 @@ Tips:
 
 | File | Scenarios |
 |---|---|
+| `test_local_manager_status.py` | Drives the server project's terminal manager to edit installer-equivalent properties, verify password masking and persistence, and start a real server; checks room and topic creation after replacing the source jar, and failed-startup status even when another process owns the configured port. Requires `--live-server-project` and `lsof`. |
+| `test_remote_systems.py` | Exercises remote-system persistence and deletion through the UI, including selection after deletion and removing the final entry. |
 | `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, exclusion of admin-only actions, and Client-only navigation/action visibility exercised through real UI clicks. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
 | `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining, preserving ordinary-user restrictions; three users exchange pushed chat without polling; member selection survives refresh; short histories start at the top without leading scroll space; scrollback survives room/panel changes and process restart with the same settings; sender colors and alignment follow the active theme and local user. |
@@ -408,6 +410,7 @@ Tips:
 | `test_admin_property_groups.py` | Create, edit, and delete items in Admin Properties, Plug-ins, and User Roles with seeded and shifted legacy property-group IDs, including creation in an empty group by name; verifies stored group, value, stable IDs, and deletion. |
 | `test_admin_users.py` | Create and edit users through Admin dialogs with seeded and shifted legacy property-group IDs; escaped names, assigned roles, password hashes, stable user IDs, and database persistence. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
+| `test_server_version.py` | Every client shows the server build version from the jar's `build-info.properties` in Main / System Status; a client launched with an incompatible `UI_VERSION` (`LiveClient(..., ui_version=...)`) is refused before logon with both versions named, and the server log shows the version request but no logon. Needs a jar built from server 0.40.0-SNAPSHOT or newer (`--live-build`). |
 | `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
 | `test_six_degrees_search.py` | Three servers in a full mesh, each named through `LiveServer(properties={"subspace.system.name": ...})`, with address-book entries plus remote logins for per-peer accounts that have only the normal role. Each server is seeded with similarly named users. A normal-role client on Alpha searches the Search tab and receives every matching user from all servers exactly once, each attributed to its home system, before the search timeout. The test checks that each server forwards once per peer (systems already on a search's path recognise their own search-path id and answer at once), and that no server log contains ISC socket, authorization, request-matching or remote-failure errors. A second test mimics servers installed on separate machines with default settings: three servers all named `Electric Gypsy` with the same `subspace.system.address`, peers and the client connecting over this machine's LAN address (falling back to `127.0.0.1` without a network), an address-book entry pointing back at the server's own address, and the same user on two servers. The search must return every match, including both copies of the shared user (distinguished by `systemId`), forward to each peer's LAN address, and skip the self entry. |
 | `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |
@@ -434,7 +437,9 @@ every individual permission flag and plugin grant on the super-admin role, verif
 plugin installation and execution still work, and confirms undeclared actions reach
 normal component validation for admins while remaining unauthorized for non-admins.
 
-`test_installer.py` also checks that a real installation contains the
+`test_installer.py` drives a wizard upgrade of an older database layout, verifies
+preserved data and backup, then logs in and uses the upgraded server through the UI.
+It also checks that a real installation contains the
 `SubSpace-theme-builder` executable and its writable `color_scheme/` folder. The
 theme builder never talks to the server, so its PyQt workflow is covered outside
 the live harness by `tests/theme_builder/test_end_to_end.py`, which creates,

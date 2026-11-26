@@ -32,6 +32,11 @@ def read_ids(cluster, user_id):
             "SELECT messageId FROM MessageRead WHERE userId = ? ORDER BY messageId", (user_id,))]
 
 
+def test_new_topic_appears_immediately_in_creator_list(live_cluster):
+    topics = live_cluster.clients[0].command("board_create_topic", name="New live topic")
+    assert "New live topic" in topics
+
+
 def test_bold_message_thread_topic_reads_are_per_user_and_survive_reconnect(live_cluster):
     first, second, third = live_cluster.clients
     for client in (first, second, third):

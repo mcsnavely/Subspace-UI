@@ -18,20 +18,27 @@ def group(qtbot, labels=("New", "Edit Selected", "Delete Selected")):
     return widget, layout, buttons
 
 
-def test_full_text_buttons_wrap_at_exact_width_and_rejoin_without_stretching(qtbot):
+def test_full_text_buttons_wrap_at_exact_width_and_match_widest_when_stacked(qtbot):
     widget, layout, buttons = group(qtbot)
     hints = [button.sizeHint() for button in buttons]
     width = sum(size.width() for size in hints) + 2 * layout.spacing()
     height = max(size.height() for size in hints)
     assert layout.heightForWidth(width) == height
-    assert layout.heightForWidth(width - 1) == height * 2 + layout.spacing()
+    widest = max(size.width() for size in hints)
+    columns = max(1, (width - 1 + layout.spacing()) // (widest + layout.spacing()))
+    rows = (len(buttons) + columns - 1) // columns
+    assert layout.heightForWidth(width - 1) == rows * height + (rows - 1) * layout.spacing()
     for available in (width + 500, width - 1, width):
         widget.resize(available, 200)
         qtbot.wait(1)
         layout.activate()
-        assert all(button.size() == hint for button, hint in zip(buttons, hints))
-        assert buttons[1].x() == buttons[0].width() + layout.spacing()
-        assert buttons[2].y() > buttons[1].y() if available < width else buttons[2].y() == buttons[1].y()
+        if available < width:
+            assert all(button.width() == widest for button in buttons)
+            assert buttons[2].y() > buttons[1].y()
+        else:
+            assert all(button.size() == hint for button, hint in zip(buttons, hints))
+            assert buttons[1].x() == buttons[0].width() + layout.spacing()
+            assert buttons[2].y() == buttons[1].y()
     assert layout.hasHeightForWidth()
     assert not layout.expandingDirections()
 

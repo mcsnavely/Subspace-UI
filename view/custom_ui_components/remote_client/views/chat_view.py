@@ -75,6 +75,7 @@ class ChatView(BaseView):
         self.__unused_sender_colors = []
         # Message shown at the bottom of the viewport; None follows the newest message.
         self.__bottom_anchor = None
+        self.__position_pending_layout = False
 
         self.__chat_controller.register_session(self.session)
         self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.QueuedConnection)
@@ -168,6 +169,8 @@ class ChatView(BaseView):
         self.__reanchor_timer.setSingleShot(True)
         self.__reanchor_timer.setInterval(0)
         self.__reanchor_timer.timeout.connect(self.__restore_bottom_anchor)
+        # Layout changes alter the scroll range (and clamp the value) without a user scroll; re-apply the anchor.
+        self.messages_list.verticalScrollBar().rangeChanged.connect(self.__schedule_reanchor)
         self.messages_list.verticalScrollBar().valueChanged.connect(self.__remember_bottom_anchor)
         self.messages_list.viewport().installEventFilter(self)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self.__save_on_shutdown)
@@ -250,6 +253,7 @@ class ChatView(BaseView):
             self.__save_if_visible()
             self.mark_displayed_messages_read()
             self.__pending_room_restore = room_key
+            self.__position_pending_layout = False
         self.__active_room_key = room_key
         item = next((self.rooms_list.item(index) for index in range(self.rooms_list.count())
                      if self.rooms_list.item(index).room_key == room_key), None)
@@ -347,6 +351,8 @@ class ChatView(BaseView):
                 (Qt.AlignRight if user_id == str(self.session.user_id) else Qt.AlignLeft) | Qt.AlignBottom)
             self.messages_list.addItem(item)
         self.messages_list.doItemsLayout()
+        if self.messages_list.count() and self.messages_list.viewport().height() <= 0:
+            self.__position_pending_layout = True
         saved_message_id = self.__saved_message_id()
         last_read_message_id = self.__chat_model.last_read_message_id_for_room(self.__active_room_key)
         target_message_id = visible_message_id if visible_message_id is not None else \
@@ -358,16 +364,19 @@ class ChatView(BaseView):
                                 if str(self.messages_list.item(index).data(Qt.UserRole)) ==
                                 str(last_read_message_id)), None)
         anchor = None
+        if target_item is not None and not was_at_bottom and \
+                self.messages_list.row(target_item) < self.messages_list.count() - 1:
+            # Keep the target even when the viewport is not laid out yet; the next resize scrolls to it.
+            anchor = target_item.data(Qt.UserRole)
         if self.messages_list.verticalScrollBar().maximum() > 0:
-            if target_item is not None and not was_at_bottom:
+            if anchor is not None:
                 self.messages_list.scrollToItem(target_item, QListWidget.PositionAtBottom)
-                if self.messages_list.row(target_item) < self.messages_list.count() - 1:
-                    anchor = target_item.data(Qt.UserRole)
             else:
                 self.messages_list.scrollToBottom()
         self.__bottom_anchor = anchor
-        logger.debug("Displaying chat room %s through message %s.",
-                     self.__active_room_key, self.__last_visible_message_id())
+        logger.debug("Displaying chat room %s through message %s (messages=%s, saved=%s, read=%s, pending=%s).",
+                     self.__active_room_key, self.__last_visible_message_id(), self.messages_list.count(),
+                     saved_message_id, last_read_message_id, self.__pending_room_restore)
         self.__rendered_room_key = self.__active_room_key
         if self.isVisible() and self.__pending_room_restore is None:
             self.__read_timer.start()
@@ -398,7 +407,8 @@ class ChatView(BaseView):
         return int(stored)
 
     def __save_view_position(self):
-        if self.__closing or self.__active_room_key is None or self.__pending_room_restore is not None:
+        if self.__closing or self.__active_room_key is None or self.__pending_room_restore is not None \
+                or self.__position_pending_layout:
             return
         message_id = self.__last_visible_message_id()
         if message_id is None:
@@ -431,8 +441,12 @@ class ChatView(BaseView):
             self.__reanchor_timer.start()
         return super().eventFilter(watched, event)
 
+    def __schedule_reanchor(self, *_range):
+        if self.messages_list.count() > 0:
+            self.__reanchor_timer.start()
+
     def __remember_bottom_anchor(self, _value=None):
-        if self.__reanchor_timer.isActive() or self.messages_list.count() == 0 or \
+        if self.__position_pending_layout or self.__reanchor_timer.isActive() or self.messages_list.count() == 0 or \
                 self.messages_list.viewport().height() <= 0:
             return
         scrollbar = self.messages_list.verticalScrollBar()
@@ -440,7 +454,7 @@ class ChatView(BaseView):
             self.__last_visible_message_id()
 
     def __restore_bottom_anchor(self):
-        if self.messages_list.count() == 0:
+        if self.messages_list.count() == 0 or self.messages_list.viewport().height() <= 0:
             return
         self.messages_list.doItemsLayout()
         anchor = self.__bottom_anchor
@@ -451,13 +465,15 @@ class ChatView(BaseView):
             self.messages_list.scrollToItem(item, QListWidget.PositionAtBottom)
         else:
             self.messages_list.scrollToBottom()
+        self.__position_pending_layout = False
         logger.debug("Kept chat room %s anchored at message %s after a resize.",
                      self.__active_room_key, anchor or "latest")
 
     def __last_visible_message_id(self):
-        if self.messages_list.count() == 0:
-            return None
         viewport = self.messages_list.viewport()
+        # A collapsed viewport shows nothing, so it must not be saved or marked read as a position.
+        if self.messages_list.count() == 0 or viewport.height() <= 0:
+            return None
         item = self.messages_list.itemAt(5, max(0, viewport.height() - 2))
         if item is None:
             item = self.messages_list.item(self.messages_list.count() - 1)
@@ -484,7 +500,7 @@ class ChatView(BaseView):
     @pyqtSlot()
     def mark_displayed_messages_read(self):
         room = self.__active_room_key
-        if not self.isVisible() or self.__pending_room_restore is not None:
+        if not self.isVisible() or self.__pending_room_restore is not None or self.__position_pending_layout:
             return
         self.__save_view_position()
         if not self.__active_room_joined:

@@ -5,16 +5,13 @@ import re
 from datetime import datetime
 from typing import Any
 
-_base64_pattern = re.compile("^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$")
+_base64_pattern = re.compile(r"[A-Za-z0-9+/]*={0,2}")
 
 
 def is_base64_encoded(s) -> bool:
     if not isinstance(s, str):
         return False
-    if not s or len(s) < 1:
-        return False
-    else:
-        return _base64_pattern.fullmatch(s) is not None
+    return bool(s) and len(s) % 4 == 0 and _base64_pattern.fullmatch(s) is not None
 
 def encode(value: str) -> str:
     if value is None or value == '':

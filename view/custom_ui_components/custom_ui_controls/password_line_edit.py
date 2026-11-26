@@ -1,0 +1,36 @@
+from PyQt5 import QtCore, QtGui, QtWidgets
+
+
+class PasswordLineEdit(QtWidgets.QLineEdit):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setEchoMode(QtWidgets.QLineEdit.Password)
+        self.visibility_action = self.addAction(
+            self._eye_icon(), QtWidgets.QLineEdit.TrailingPosition)
+        self.visibility_action.setText("Show password")
+        self.visibility_action.setCheckable(True)
+        self.visibility_action.toggled.connect(self._set_password_visible)
+
+    def showEvent(self, event):
+        self.visibility_action.setChecked(False)
+        self.visibility_action.setIcon(self._eye_icon())
+        super().showEvent(event)
+
+    def _set_password_visible(self, visible):
+        self.setEchoMode(QtWidgets.QLineEdit.Normal if visible else QtWidgets.QLineEdit.Password)
+        self.visibility_action.setText("Hide password" if visible else "Show password")
+
+    def _eye_icon(self):
+        pixmap = QtGui.QPixmap(16, 16)
+        pixmap.fill(QtCore.Qt.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.setPen(QtGui.QPen(self.palette().color(QtGui.QPalette.Text), 1.5))
+        outline = QtGui.QPainterPath()
+        outline.moveTo(1, 8)
+        outline.quadTo(8, 0, 15, 8)
+        outline.quadTo(8, 16, 1, 8)
+        painter.drawPath(outline)
+        painter.drawEllipse(QtCore.QPointF(8, 8), 2, 2)
+        painter.end()
+        return QtGui.QIcon(pixmap)

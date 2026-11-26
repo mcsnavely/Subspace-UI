@@ -26,11 +26,20 @@ def test_server_uses_runtime_database_from_unrelated_working_directory(request, 
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
+    email_properties = {
+        "email.smtp.host": "smtp.example.invalid",
+        "email.smtp.port": "587",
+        "email.smtp.username": "runtime-home-test@example.invalid",
+        "email.smtp.password": "runtime-home-test-password",
+    }
     command = ["java", "-jar"]
     if mode == "installed-jar":
         shutil.copyfile(jar, home / "server.jar")
         (home / "installation.json").write_text(json.dumps({
-            "spring": {"server.port": port, "spring.datasource.url": "jdbc:sqlite:subspace_db.sqlite"}}))
+            "spring": {
+                "server.port": port, "spring.datasource.url": "jdbc:sqlite:subspace_db.sqlite",
+                **email_properties,
+            }}))
         command.append(str(home / "server.jar"))
     else:
         # CLI configuration must not be mistaken for a database-command exit.
@@ -41,6 +50,7 @@ def test_server_uses_runtime_database_from_unrelated_working_directory(request, 
         try:
             environment = child_environment()
             environment.pop("SUBSPACE_HOME", None)
+            environment["SPRING_APPLICATION_JSON"] = json.dumps(email_properties)
             process = subprocess.Popen(command, cwd=unrelated, env=environment,
                                        stdout=log, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 60

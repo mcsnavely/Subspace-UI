@@ -291,6 +291,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     @pyqtSlot()
     def remote_systems_change(self):
+        selected_id = self.get_current_system_id()
         self.systems_list.clear()
         self.__systems_model = self.__controller.remote_systems_model.contents
         if self.__systems_model is None:
@@ -300,9 +301,11 @@ class RemoteClientWindow(QtWidgets.QWidget):
             system = self.__systems_model[system_id]
             self.systems_list.addItem(system_id + ": " + system.systemName)
 
-        # Do not auto-select a row; action buttons should remain disabled until explicit selection.
-        self.systems_list.clearSelection()
-        self.enable_system_related_buttons(False)
+        if selected_id and self.systems_list.count():
+            row = next((index for index in range(self.systems_list.count())
+                        if self.systems_list.item(index).text().split(": ")[0] == selected_id), 0)
+            self.systems_list.setCurrentRow(row)
+        self.systems_selection_changed()
 
     def systems_selection_changed(self):
         if self.systems_list.currentItem() is not None:

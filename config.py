@@ -1,5 +1,5 @@
 from configparser import ConfigParser
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import sys
 
@@ -17,7 +17,7 @@ class AppConfig:
     use_encryption: bool
     user_id: str
     user_name: str
-    password: str
+    password: str = field(repr=False)
     system_status_refresh_interval_seconds: int
     color_scheme: str = "light"
     message_poll_interval_seconds: int = 300

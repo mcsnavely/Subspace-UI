@@ -3,9 +3,20 @@ from pathlib import Path
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from installer.core import InstallOptions, install
+from installer.core import InstallOptions, install, installation_destination
 from installer.launch import start_client, start_server
 from installer.runtime_ui import ServerLauncher as QtServerLauncher
+from installer.server_properties import (
+    PASSWORD_PROPERTIES,
+    PROPERTY_DEFAULTS,
+    PROPERTY_LABELS,
+    default_server_properties,
+)
+from installer.server_property_widgets import (
+    create_property_editor,
+    property_editor_value,
+    set_property_editor_value,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -40,11 +51,15 @@ def description(text):
 class SettingsPage(QtWidgets.QWizardPage):
     def __init__(self):
         super().__init__()
-        self.setTitle("Installation folder and administrator")
-        layout = QtWidgets.QVBoxLayout(self)
+        self.setTitle("Installation folder, administrator and server settings")
+        page_layout = QtWidgets.QVBoxLayout(self)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(content)
         layout.addWidget(description(
-            "Choose a new or empty folder. The server JAR, SQLite database, client executable, "
-            "client source and configuration will all be installed there. No existing files are replaced."))
+            "Choose a new or empty folder, or an existing SubSpace installation to upgrade. "
+            "Stop the existing server and close programs using its database before upgrading."))
         form = QtWidgets.QFormLayout()
         self.directory = QtWidgets.QLineEdit(str(Path.home() / "SubSpace"))
         browse = QtWidgets.QPushButton("Choose folder...")
@@ -65,25 +80,52 @@ class SettingsPage(QtWidgets.QWizardPage):
         self.confirm_password = QtWidgets.QLineEdit()
         for field in (self.password, self.confirm_password):
             field.setEchoMode(QtWidgets.QLineEdit.Password)
-        self.port = QtWidgets.QSpinBox()
-        self.port.setRange(1024, 65535)
-        self.port.setValue(1776)
         for name, field in (("Administrator user ID:", self.user_id), ("First name:", self.first_name),
                             ("Last name:", self.last_name), ("Password:", self.password),
-                            ("Confirm password:", self.confirm_password), ("Server port:", self.port)):
+                            ("Confirm password:", self.confirm_password)):
             form.addRow(name, field)
         layout.addLayout(form)
         layout.addWidget(description(
-            "User IDs are numeric in SubSpace. This account will be the only database user and "
-            "will have the super-admin role. The server stores a password hash. The client stores "
+            "User IDs are numeric in SubSpace. A fresh install creates this sole super administrator. "
+            "An upgrade preserves other users and updates this existing super administrator or creates "
+            "one if the ID is unused. The server stores a password hash. The client stores "
             "the password in its properties file, readable by your operating-system account; "
             "the installer restricts folder and file permissions. Java 19 or newer must be on PATH."))
+        layout.addWidget(description(
+            "Set the server's non-database application properties below. Database connection and "
+            "JPA properties are managed by the installer and are not editable here."))
+        server_group = QtWidgets.QGroupBox("Server properties")
+        server_form = QtWidgets.QFormLayout(server_group)
+        self.server_property_fields = {}
+        self._automatic_plugin_paths = {}
+        defaults = default_server_properties(Path(self.directory.text()).expanduser(), 1776)
+        for key in PROPERTY_DEFAULTS:
+            editor = create_property_editor(key, server_group, installation=True)
+            set_property_editor_value(key, editor, defaults[key])
+            self.server_property_fields[key] = editor
+            server_form.addRow(PROPERTY_LABELS[key] + ":", editor)
+        self.port = self.server_property_fields["server.port"]
+        self._automatic_plugin_paths = {
+            key: defaults[key] for key in ("plugins.directory", "plugins.data-directory")}
+        self.directory.textChanged.connect(self._update_default_plugin_paths)
+        layout.addWidget(server_group)
         self.error = description("")
         layout.addWidget(self.error)
         layout.addStretch()
+        scroll.setWidget(content)
+        page_layout.addWidget(scroll)
+
+    def _update_default_plugin_paths(self, directory):
+        defaults = default_server_properties(Path(directory).expanduser(),
+                                             self.server_property_fields["server.port"].value())
+        for key, previous in self._automatic_plugin_paths.items():
+            editor = self.server_property_fields[key]
+            if editor.text() == previous:
+                editor.setText(defaults[key])
+            self._automatic_plugin_paths[key] = defaults[key]
 
     def browse(self):
-        folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose an empty installation folder",
+        folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose an installation folder",
                                                            self.directory.text())
         if folder:
             self.directory.setText(folder)
@@ -95,7 +137,9 @@ class SettingsPage(QtWidgets.QWizardPage):
             raise ValueError("Administrator user ID must be a positive numeric ID.")
         return InstallOptions(Path(self.directory.text()).expanduser().absolute(),
                               int(self.user_id.text()), self.first_name.text(), self.last_name.text(),
-                              self.password.text(), self.port.value())
+                              self.password.text(), self.port.value(),
+                              {key: property_editor_value(key, editor)
+                               for key, editor in self.server_property_fields.items()})
 
     def validatePage(self):
         try:
@@ -118,21 +162,34 @@ class ReviewPage(QtWidgets.QWizardPage):
         self.setButtonText(QtWidgets.QWizard.CommitButton, "Install")
         layout = QtWidgets.QVBoxLayout(self)
         self.summary = description("")
+        self.upgrading = False
         layout.addWidget(self.summary)
         layout.addStretch()
 
     def initializePage(self):
         options = self.wizard().settings.options()
+        _, self.upgrading = installation_destination(options.directory)
+        server_properties = options.resolved_server_properties()
+        settings_summary = "\n".join(
+            f"{PROPERTY_LABELS[key]}: "
+            f"{'(hidden)' if key in PASSWORD_PROPERTIES else server_properties[key]}"
+            for key in PROPERTY_DEFAULTS)
         self.summary.setText(
             f"Folder: {options.directory}\n\n"
             f"Administrator user ID: {options.user_id}\n"
             f"Administrator name: {options.first_name.strip()} {options.last_name.strip()}\n"
-            f"Role: super administrator (the only user)\n"
-            f"Client connects to: 127.0.0.1:{options.port}, with encryption\n\n"
+            f"Role: super administrator ({'existing users preserved' if self.upgrading else 'the only user'})\n"
+            f"Client connects to: 127.0.0.1:{server_properties['server.port']}, "
+            f"{'with' if server_properties['useEncryption'] == 'true' else 'without'} encryption\n\n"
+            f"Server properties:\n{settings_summary}\n\n"
             "The password is set and is not displayed here. The server will store its hash; "
             "the client will store the password in owner-only properties.\n\n"
-            "Click Back to edit these entries, or Install to create the database using the "
-            "server's init_db_create.sql and init_db_load.sql. Java is not bundled. "
+            + ("Click Install to upgrade a copy of the database and retain a backup of the original "
+               "installation next to this folder. Unsupported migrations stop without replacing it. "
+               if self.upgrading else
+               "Click Back to edit these entries, or Install to create the database using the "
+               "server's init_db_create.sql and init_db_load.sql. ")
+            + "Java is not bundled. "
             "No server is started until you explicitly choose to launch it after installation.")
 
     def validatePage(self):
@@ -147,18 +204,12 @@ class InstallPage(QtWidgets.QWizardPage):
         layout = QtWidgets.QVBoxLayout(self)
         self.status = description("")
         self.bar = QtWidgets.QProgressBar()
-        self.launch_button = QtWidgets.QPushButton("Start server and client")
-        self.server_button = QtWidgets.QPushButton("Start server only")
-        self.launch_button.clicked.connect(lambda: self.launch(True))
-        self.server_button.clicked.connect(lambda: self.launch(False))
         layout.addWidget(self.status)
         layout.addWidget(self.bar)
-        layout.addWidget(self.launch_button)
-        layout.addWidget(self.server_button)
         layout.addStretch()
         self.complete = False
         self.directory = None
-        self.server_process = None
+        self.upgrading = False
 
     def isComplete(self):
         return self.complete and not self.wizard().busy
@@ -166,12 +217,11 @@ class InstallPage(QtWidgets.QWizardPage):
     def initializePage(self):
         self.complete = False
         self.directory = None
-        self.launch_button.hide()
-        self.server_button.hide()
         self.bar.setValue(0)
         wizard = self.wizard()
         options = wizard.settings.options()
-        wizard.run_operation(lambda progress: install(wizard.payload, options, progress),
+        self.upgrading = wizard.review.upgrading
+        wizard.run_operation(lambda progress: install(wizard.payload, options, progress, self.upgrading),
                              self.installed, self.install_failed)
 
     def installed(self, directory):
@@ -180,14 +230,13 @@ class InstallPage(QtWidgets.QWizardPage):
         self.setTitle("Installation complete")
         self.status.setText(
             f"Installed in {directory}\n\n"
-            "The database contains exactly one super administrator. Start the server and client "
-            "now, or click Finish and launch SubSpace-client later. Its --server option opens "
-            "the server launcher. No background service was installed. The server keeps running "
-            "if you close the installer or client; stop it using the PID reported at launch.")
+            + ("The existing database was upgraded. A backup of the original installation is next to this folder. "
+               if self.upgrading else "The database contains exactly one super administrator. ")
+            + "Click Finish to close this "
+            "installer, then use the installed SubSpace client to start the server when ready. "
+            "No background service was installed.")
         self.wizard().settings.password.clear()
         self.wizard().settings.confirm_password.clear()
-        self.launch_button.show()
-        self.server_button.show()
         self.completeChanged.emit()
 
     def install_failed(self, error):
@@ -197,31 +246,6 @@ class InstallPage(QtWidgets.QWizardPage):
         self.wizard().button(QtWidgets.QWizard.CancelButton).setEnabled(True)
         self.completeChanged.emit()
 
-    def launch(self, client):
-        self.launch_button.setEnabled(False)
-        self.server_button.setEnabled(False)
-
-        def launched(process):
-            self.server_process = process
-            self.status.setText(f"Server is ready (PID {process.pid}). Log: {self.directory / 'server.log'}")
-            if client:
-                try:
-                    start_client(self.directory)
-                except OSError as error:
-                    logger.exception("Installed client launch failed.")
-                    self.status.setText(f"Server is ready (PID {process.pid}), but client launch failed: {error}")
-            self.completeChanged.emit()
-
-        def failed(error):
-            self.status.setText(f"Launch failed: {error}. The installation remains intact.")
-            self.launch_button.setEnabled(True)
-            self.server_button.setEnabled(True)
-            self.completeChanged.emit()
-
-        self.wizard().run_operation(lambda progress: start_server(self.directory, progress),
-                                    launched, failed)
-
-
 class InstallerWizard(QtWidgets.QWizard):
     def __init__(self, payload):
         super().__init__()
@@ -230,6 +254,7 @@ class InstallerWizard(QtWidgets.QWizard):
         self.worker = None
         self.setWindowTitle("SubSpace Installer")
         self.setWizardStyle(QtWidgets.QWizard.ModernStyle)
+        self.setOption(QtWidgets.QWizard.NoBackButtonOnLastPage)
         self.resize(680, 560)
         intro = QtWidgets.QWizardPage()
         intro.setTitle("Welcome to SubSpace")
@@ -238,10 +263,10 @@ class InstallerWizard(QtWidgets.QWizard):
             "SubSpace is a desktop community application with messaging, chat rooms, "
             "notifications, file sharing and administrator tools, backed by its own Java server.\n\n"
             "This installer contains the server JAR and Python/Qt client. It will install them "
-            "in your chosen folder, create a colocated SQLite database from the bundled SQL "
-            "scripts, replace the seed login with your sole super-admin account, and configure "
+            "in your chosen folder, create or upgrade a colocated SQLite database, and configure "
             "the client to connect to the local server. Python and Qt are bundled; Java is not.\n\n"
-            "This is a fresh installation only. Existing databases and files are never overwritten. "
+            "For an upgrade, stop the server first. Existing data is migrated when safe and the original "
+            "installation is kept as a backup. Unsupported database layouts stop the upgrade. "
             "You will review all entries before installation begins."))
         layout.addStretch()
         self.settings = SettingsPage()
@@ -269,7 +294,9 @@ class InstallerWizard(QtWidgets.QWizard):
 
     def operation_finished(self):
         self.busy = False
-        self.button(QtWidgets.QWizard.CancelButton).setEnabled(not self.install_page.complete)
+        cancel_button = self.button(QtWidgets.QWizard.CancelButton)
+        cancel_button.setEnabled(not self.install_page.complete)
+        cancel_button.setVisible(not self.install_page.complete)
         self.install_page.completeChanged.emit()
 
     def reject(self):

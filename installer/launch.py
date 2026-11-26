@@ -10,6 +10,7 @@ import threading
 import time
 
 from installer.core import child_environment
+from installer.server_properties import default_server_properties
 from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES, append_bounded_log
 
 
@@ -43,14 +44,7 @@ def _read_server_properties(directory, spring):
             if line and not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
                 values[key.strip()] = value.strip()
-    defaults = {
-        "logging.level.root": "info",
-        "logging.max-size-bytes": DEFAULT_LOG_SIZE_BYTES,
-        "tosser.maxAgeMillis": "20000",
-        "tosser.cleanupIntervalMillis": "5000",
-        "server.port": 1776,
-        "useEncryption": True,
-    }
+    defaults = default_server_properties(directory)
     return {key: values.get(key, str(spring.get(key, default)).lower()
                              if isinstance(spring.get(key, default), bool)
                              else str(spring.get(key, default)))

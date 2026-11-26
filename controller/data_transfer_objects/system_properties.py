@@ -6,7 +6,6 @@ class SystemPropertiesBuilder:
         self.__system_name = self.default_tuple
         self.__description = self.default_tuple
         self.__system_information = self.default_tuple
-        self.__subspace_version = self.default_tuple
         self.__system_banner = self.default_tuple
 
         self.__owner_name = self.default_tuple
@@ -31,11 +30,6 @@ class SystemPropertiesBuilder:
             self.__system_information = (item_id, info)
         return self
 
-    def with_subspace_version(self, item_id, version):
-        if version is not None:
-            self.__subspace_version = (item_id, version)
-        return self
-
     def with_system_banner(self, item_id, banner):
         self.__system_banner = (item_id, banner)
         return self
@@ -57,7 +51,6 @@ class SystemPropertiesBuilder:
         sp.set_system_name(*self.__system_name)
         sp.set_description(*self.__description)
         sp.set_system_information(*self.__system_information)
-        sp.set_subspace_version(*self.__subspace_version)
         sp.set_system_banner(*self.__system_banner)
         sp.set_owner_name(*self.__owner_name)
         sp.set_owner_avatar(*self.__owner_avatar)
@@ -70,7 +63,6 @@ class SystemProperties:
         self.__system_name = SystemPropertiesBuilder.default_tuple
         self.__description = SystemPropertiesBuilder.default_tuple
         self.__system_information = SystemPropertiesBuilder.default_tuple
-        self.__subspace_version = SystemPropertiesBuilder.default_tuple
         self.__system_banner = SystemPropertiesBuilder.default_tuple
 
         self.__owner_name = SystemPropertiesBuilder.default_tuple
@@ -93,12 +85,6 @@ class SystemProperties:
 
     def get_system_information(self):
         return self.__system_information
-
-    def set_subspace_version(self, item_id, subspace_version):
-        self.__subspace_version = (item_id, subspace_version)
-
-    def get_subspace_version(self):
-        return self.__subspace_version
 
     def set_system_banner(self, item_id, system_banner):
         self.__system_banner = (item_id, system_banner)

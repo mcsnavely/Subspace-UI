@@ -476,11 +476,11 @@ class TestAdminWindow(BaseServerTestWithUi):
             assert table_widget.item(row, 4).text() == description
 
     @staticmethod
-    def verify_system_props_ui(props_widget, sys_name, sys_desc, sys_info, version, owner):
+    def verify_system_props_ui(props_widget, sys_name, sys_desc, sys_info, owner):
         assert props_widget.system_name_edit.toPlainText() == sys_name
         assert props_widget.system_description_edit.toPlainText() == sys_desc
         assert props_widget.system_info_edit.toPlainText() == sys_info
-        assert props_widget.version_text.text() == version
+        assert not hasattr(props_widget, "version_text")
         assert props_widget.owner_name_edit.toPlainText() == owner
 
     def test_admin_show(self, qtbot, server_good_logon, widget, main_window, context):
@@ -497,7 +497,7 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         assert widget.admin_window is not None
         TestAdminWindow.verify_system_props_ui(widget.admin_window.tab_widget.currentWidget(), "Electric Gypsy",
-                                               "De-Centralize!", "mac pro", "0.1.0 alpha, April 2022", "jane owner")
+                                               "De-Centralize!", "mac pro", "jane owner")
 
     def test_system_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -785,17 +785,18 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(0, 2).text() == "Electric Gypsy"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(1, 2).text() == "De-Centralize!"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(2, 2).text() == "mac pro"
-        assert widget.admin_window.tab_widget.currentWidget().table_widget.item(3, 2).text() == "0.1.0 alpha, April 2022"
-        assert widget.admin_window.tab_widget.currentWidget().table_widget.item(5, 2).text() == "jane owner"
+        assert widget.admin_window.tab_widget.currentWidget().table_widget.item(4, 2).text() == "jane owner"
+        table = widget.admin_window.tab_widget.currentWidget().table_widget
+        assert "SubspaceVersion" not in [table.item(row, 1).text() for row in range(table.rowCount())]
 
     def test_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
                                                payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
-        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 4, 2)
+        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 3, 2)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -816,7 +817,7 @@ class TestAdminWindow(BaseServerTestWithUi):
                                                request_id="properties", action="GET_GROUP_PROPERTIES",
                                                payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=2)
 
-        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 5, 2)
+        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 4, 2)
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 

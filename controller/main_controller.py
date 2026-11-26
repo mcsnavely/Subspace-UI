@@ -125,6 +125,10 @@ class MainController(QObject):
         self.__system_status_model.contents = decode_and_parse(response["payload"])
 
     @property
+    def server_version(self):
+        return self.__local_session.server_version
+
+    @property
     def network_status_model(self):
         return self.__local_session.network_status_model
 

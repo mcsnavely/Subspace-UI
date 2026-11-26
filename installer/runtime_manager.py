@@ -8,19 +8,15 @@ import subprocess
 from pathlib import Path
 
 from installer import launch
-from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES
+from installer.server_properties import (
+    PROPERTY_DEFAULTS,
+    default_server_properties,
+    validate_server_properties,
+)
 
 
 logger = logging.getLogger(__name__)
 
-PROPERTY_DEFAULTS = {
-    "logging.level.root": "info",
-    "logging.max-size-bytes": str(DEFAULT_LOG_SIZE_BYTES),
-    "tosser.maxAgeMillis": "20000",
-    "tosser.cleanupIntervalMillis": "5000",
-    "server.port": "1776",
-    "useEncryption": "true",
-}
 ROLE_BOOLEAN_FIELDS = (
     "enabled", "superAdmin", "viewProps", "editProps", "viewFeeds", "subscribeFeeds",
     "viewMessages", "postMessages", "viewUsers", "chatRooms", "sixDegrees",
@@ -58,33 +54,16 @@ class RuntimeManager:
                     key, value = line.split("=", 1)
                     values[key.strip()] = value.strip()
         spring = self.settings.get("spring", {})
+        defaults = default_server_properties(self.directory)
         return {
-            key: values.get(key, str(spring.get(key, default)).lower()
-                            if isinstance(spring.get(key, default), bool)
-                            else str(spring.get(key, default)))
-            for key, default in PROPERTY_DEFAULTS.items()
+            key: str(values.get(key, spring.get(key, default))).lower()
+            if isinstance(values.get(key, spring.get(key, default)), bool)
+            else str(values.get(key, spring.get(key, default)))
+            for key, default in defaults.items()
         }
 
     def save_properties(self, values):
-        validated = {}
-        for key in PROPERTY_DEFAULTS:
-            value = str(values[key]).strip()
-            if "\n" in value or "\r" in value or "\0" in value:
-                raise ValueError(f"{key} cannot contain line breaks.")
-            if key == "logging.level.root" and value.lower() not in {
-                    "trace", "debug", "info", "warn", "error"}:
-                raise ValueError("Choose a valid logging level.")
-            if key == "logging.max-size-bytes" and (
-                    not value.isdigit() or not 1 <= int(value) <= 2147483647):
-                raise ValueError("logging.max-size-bytes must be between 1 and 2147483647.")
-            if key in {"tosser.maxAgeMillis", "tosser.cleanupIntervalMillis"}:
-                if not value.isdigit() or int(value) <= 0:
-                    raise ValueError(f"{key} must be a positive number.")
-            if key == "server.port" and (not value.isdigit() or not 1 <= int(value) <= 65535):
-                raise ValueError("Server port must be between 1 and 65535.")
-            if key == "useEncryption" and value.lower() not in {"true", "false"}:
-                raise ValueError("Encryption must be enabled or disabled.")
-            validated[key] = value.lower() if key == "useEncryption" else value
+        validated = validate_server_properties(values)
         content = "".join(f"{key}={validated[key]}\n" for key in PROPERTY_DEFAULTS)
         temporary = self.properties_path.with_suffix(".properties.tmp")
         temporary.write_text(content, encoding="utf-8")

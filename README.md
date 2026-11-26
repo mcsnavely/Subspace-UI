@@ -6,6 +6,17 @@ Peer-to-Peer (P2P) in all cases.  While private connections will search to conne
 across multiple instances (if the saved IP in the contact doesn't work), Some instances may choose to serve only as 
 public directories where users can auto connect once they are on-line.  
 
+### Version compatibility
+The UI version lives in [utils/version.py](utils/version.py) (`UI_VERSION`, format `MAJOR.MINOR.PATCH`). Before
+every logon, including guest connections to remote systems, the UI calls the open
+`AdminComponent` / `GET_SERVER_VERSION` endpoint (server 0.40.0-SNAPSHOT or newer) and compares the major and
+minor numbers with the server's build version; the patch number and suffixes such as `-SNAPSHOT` are ignored.
+On a mismatch, or when the server cannot report its version (older servers answer `NOT_AUTHORIZED`), the UI
+does not log on: the connection fails, an **Incompatible server version** dialog and status-bar message name
+both versions, and the error is logged. Keep `UI_VERSION` in step with the server's `build.gradle` major and
+minor numbers. The verified server version is shown read-only as **Server version** in Main / System Status.
+The old `SubspaceVersion` system property is no longer shown in Admin > System.
+
 ## Run Application
 
 User names in **Admin > Users** must be unique, ignoring capitalization and
@@ -20,7 +31,7 @@ group IDs. Creating the first item in an empty group sends the group name instea
 which the server resolves (server 0.39.3 or newer). Deleting an item uses the
 group ID from the loaded list.
 
-For a self-contained fresh server/client installation, see the
+For a self-contained server/client installation or upgrade, see the
 [Python/Qt installer and automatic packaging guide](installer/README.md).
 
 The client opens on **System Browser**. System banner and owner-avatar previews
@@ -419,7 +430,10 @@ Or individually:
   and are separate for each server, user, and room; scrolling back does not move the
   server's furthest-read marker backward. A new profile falls back to the server's
   saved read position. If the bookmarked message is no longer available, the server's
-  read position (or the newest available message) is used instead.
+  read position (or the newest available message) is used instead. While the chat
+  view is still collapsed or being laid out (for example right after startup), no
+  bookmark is saved and nothing is marked read; the restored message is applied once
+  the view has a size.
   Messages from other users are left-aligned; your messages are right-aligned.
   Each sender gets a random text color from the active scheme, kept consistent during
   the login. Available colors are used once before any are reused.
@@ -465,6 +479,7 @@ Or individually:
   server does not send show as "Unavailable". The path is selectable, and its tooltip shows the full path.
   Session counts and server totals sit side by side in two columns next to the rocket, with the database
   size and path on one full-width line below, leaving the rest of the tile to the application log.
+  The transfers column also shows the read-only **Server version** reported by the server before logon.
   A compact, fixed-size **Network Messages** button opens network diagnostics.
   **Refresh** in the Notifications tile reloads notifications and clears its accented
   new-notification indicator.

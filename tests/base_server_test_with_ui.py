@@ -14,6 +14,7 @@ from controller.services.messaging.Protocol import Protocol
 from controller.services.session.session_factory import SessionFactory
 from tests.tools.mock_server import MockServer
 from tools.network_message_container import MessageWrapper
+from utils.version import UI_VERSION
 from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_RESPONSE, USERS_RESPONSE
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
@@ -109,6 +110,7 @@ class BaseServerTestWithUi:
     def server_good_logon(self, context, available_services_payload):
         # ===== BEFORE =====
         matcher_response_list = [
+            BaseServerTestWithUi.server_version_matcher_response(),
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
@@ -129,6 +131,7 @@ class BaseServerTestWithUi:
     def remote_server_good_logon(self, available_services_payload):
         # ===== BEFORE =====
         matcher_response_list = [
+            BaseServerTestWithUi.server_version_matcher_response(),
             (MessageMatcherBuilder(False).having("targetAction", "LOGON").build(),
              BaseServerTestWithUi.create_response_message(target_action="LOGON", response_code="OK"))
         ]
@@ -144,6 +147,12 @@ class BaseServerTestWithUi:
         # ===== AFTER =====
         ts.shutdown()
         sleep(0.1)  # Allow OS to fully release the port
+
+    @staticmethod
+    def server_version_matcher_response(version=UI_VERSION):
+        return (MessageMatcherBuilder(False).having("targetAction", "GET_SERVER_VERSION").build(),
+                BaseServerTestWithUi.create_response_message(
+                    target_action="GET_SERVER_VERSION", payload='{{"version":"{0}"}}'.format(version)))
 
     @staticmethod
     def create_response_message(request_id="REQ_MOCKED_1", target_key="127.0.0.1:1234", target_action="",

@@ -1,6 +1,6 @@
 import base64
 from configparser import ConfigParser
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -16,6 +16,12 @@ import tempfile
 import zipfile
 
 from controller.data_transfer_objects.user_model import UserBuilder
+from installer.database_upgrade import DatabaseUpgradeError, upgrade_database
+from installer.server_properties import (
+    default_server_properties,
+    spring_application_values,
+    validate_server_properties,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -32,6 +38,14 @@ class InstallOptions:
     last_name: str
     password: str = field(repr=False)
     port: int = 1776
+    server_properties: dict = field(default_factory=dict, repr=False)
+
+    def resolved_server_properties(self, directory=None):
+        properties = default_server_properties(directory or self.directory, self.port)
+        properties.update(self.server_properties)
+        if str(properties["server.port"]) != str(self.port):
+            raise ValueError("The configured server port must match the client connection port.")
+        return validate_server_properties(properties)
 
     def validate(self):
         if type(self.user_id) is not int or not 1 <= self.user_id <= 9223372036854775807:
@@ -46,7 +60,8 @@ class InstallOptions:
             raise ValueError("Administrator names cannot contain line breaks or NUL characters.")
         if type(self.port) is not int or not 1024 <= self.port <= 65535:
             raise ValueError("Server port must be between 1024 and 65535.")
-        empty_destination(self.directory)
+        installation_destination(self.directory)
+        self.resolved_server_properties()
 
 
 def empty_destination(directory):
@@ -58,6 +73,115 @@ def empty_destination(directory):
     if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
         raise FileExistsError("Choose a new or empty folder; existing installations are never overwritten.")
     return directory
+
+
+def installation_destination(directory):
+    directory = Path(directory).expanduser().absolute()
+    if any(character in str(directory) for character in "\r\n\0"):
+        raise ValueError("The installation folder cannot contain line breaks or NUL characters.")
+    if directory.is_symlink():
+        raise ValueError("The installation folder cannot be a symbolic link.")
+    if not directory.exists() or directory.is_dir() and not any(directory.iterdir()):
+        return directory, False
+    if not directory.is_dir():
+        raise FileExistsError("Choose a new, empty, or existing SubSpace installation folder.")
+    manifest = directory / "installation.json"
+    database = directory / DATABASE_NAME
+    if any(path.is_symlink() or not path.is_file() for path in (manifest, database, directory / "server.jar")):
+        raise FileExistsError(
+            "This nonempty folder is not a recognized SubSpace installation; it cannot be used. "
+            "Existing database contents will not be included in a fresh installation elsewhere.")
+    try:
+        settings = json.loads(manifest.read_text(encoding="utf-8"))
+        url = settings["spring"]["spring.datasource.url"]
+        if not isinstance(url, str) or not url.startswith("jdbc:sqlite:"):
+            raise ValueError("not a SQLite file")
+        name = url.removeprefix("jdbc:sqlite:")
+        if not name or name == ":memory:" or name.startswith("file:"):
+            raise ValueError("not a regular SQLite file")
+        configured = Path(name)
+        configured = configured if configured.is_absolute() else directory / configured
+        if configured.resolve() != database.resolve():
+            raise ValueError("database is outside the installation")
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise ValueError(
+            "The existing installation's database location cannot be verified; this folder cannot be used. "
+            "Existing database contents will not be included in a fresh installation elsewhere.") from error
+    return directory, True
+
+
+def _check_installation_stopped(directory):
+    pid_file = directory / "server.pid"
+    if pid_file.exists():
+        try:
+            pid = int(pid_file.read_text(encoding="utf-8").strip())
+            if pid <= 0:
+                raise ValueError("invalid server PID")
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            pass
+        except PermissionError as error:
+            raise RuntimeError("Cannot verify that the existing server is stopped.") from error
+        except (OSError, ValueError) as error:
+            raise RuntimeError("Cannot verify the existing server PID; stop the server before upgrading.") from error
+        else:
+            raise RuntimeError("Stop the existing server before upgrading.")
+    paths = [directory / DATABASE_NAME, directory / "server.jar"]
+    paths.extend(directory / (DATABASE_NAME + suffix) for suffix in ("-wal", "-shm"))
+    paths = [str(path) for path in paths if path.exists()]
+    try:
+        result = subprocess.run(["lsof", "-t", *paths], capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError("Cannot verify that the existing database is unused; lsof is required.") from error
+    if result.returncode not in (0, 1) or result.stderr.strip():
+        raise RuntimeError("Cannot verify that the existing database is unused with lsof.")
+    try:
+        processes = {int(line) for line in result.stdout.splitlines()}
+    except ValueError as error:
+        raise RuntimeError("Cannot interpret the existing database usage check.") from error
+    if processes - {os.getpid()}:
+        raise RuntimeError("Stop the existing server and close other programs using its database before upgrading.")
+
+
+def _copy_installation(directory, stage):
+    replaced = {"server.jar", "SubSpace-client", "SubSpace-theme-builder", "ui", "application.properties",
+                "installation.json", "server.properties", "server.pid", DATABASE_NAME,
+                DATABASE_NAME + "-wal", DATABASE_NAME + "-shm", DATABASE_NAME + "-journal"}
+
+    def ignore(path, names):
+        return replaced.intersection(names) if Path(path) == directory else set()
+
+    shutil.copytree(directory, stage, symlinks=True, dirs_exist_ok=True, ignore=ignore)
+
+
+def _publish_upgrade(directory, stage, original_stat):
+    if (directory.stat().st_dev, directory.stat().st_ino) != (original_stat.st_dev, original_stat.st_ino):
+        raise RuntimeError("The existing installation changed during the upgrade.")
+    backup_root = Path(tempfile.mkdtemp(prefix=directory.name + "-backup-", dir=directory.parent))
+    backup = backup_root / directory.name
+    try:
+        directory.rename(backup)
+    except OSError:
+        backup_root.rmdir()
+        raise
+    try:
+        stage.rename(directory)
+    except OSError as error:
+        try:
+            backup.rename(directory)
+            backup_root.rmdir()
+        except OSError as restore_error:
+            raise RuntimeError(f"Unable to restore the original installation. It remains at {backup}.") from restore_error
+        raise error
+    logger.info("Original installation retained in backup directory %s.", backup)
+    return backup
+
+
+def _migration_failure(error):
+    return DatabaseUpgradeError(
+        f"Cannot preserve the existing database: {error}. The old installation directory "
+        "cannot be used for this upgrade; its contents have not been changed. "
+        "A fresh installation elsewhere will not include the old database contents.")
 
 
 def child_environment():
@@ -178,9 +302,11 @@ def initialize_database(jar, database, options):
 
 
 def write_configuration(directory, final_directory, options, java):
+    server_properties = options.resolved_server_properties(final_directory)
     parser = ConfigParser(interpolation=None)
     parser.read_dict({
-        "connection": {"host": "127.0.0.1", "port": str(options.port), "use_encryption": "true",
+        "connection": {"host": "127.0.0.1", "port": server_properties["server.port"],
+                       "use_encryption": server_properties["useEncryption"],
                        "user_id": str(options.user_id),
                        "user_name": f"{options.first_name.strip()} {options.last_name.strip()}",
                        "password": options.password},
@@ -197,23 +323,24 @@ def write_configuration(directory, final_directory, options, java):
         parser.write(output)
     properties.chmod(0o600)
     # JSON escapes paths and avoids Java .properties backslash/Unicode rules.
-    settings = {
-        "spring.datasource.url": f"jdbc:sqlite:{final_directory / DATABASE_NAME}",
-        "server.port": options.port,
-        "useEncryption": True,
-        "plugins.directory": str(final_directory / "server-plugins"),
-        "plugins.data-directory": str(final_directory / "server-plugin-data"),
-    }
+    settings = {"spring.datasource.url": f"jdbc:sqlite:{final_directory / DATABASE_NAME}",
+                **spring_application_values(server_properties)}
     manifest = {"java": str(java), "port": options.port, "spring": settings}
     (directory / "installation.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (directory / "installation.json").chmod(0o600)
+    server_settings = directory / "server.properties"
+    server_settings.write_text(
+        "".join(f"{key}={value}\n" for key, value in server_properties.items()), encoding="utf-8")
+    server_settings.chmod(0o600)
 
 
-def install(payload, options, progress):
+def install(payload, options, progress, expected_upgrade=None):
     options.validate()
-    destination = empty_destination(options.directory)
+    destination, upgrading = installation_destination(options.directory)
+    if expected_upgrade is not None and upgrading != expected_upgrade:
+        raise RuntimeError("The installation folder changed after review. Review the installation again.")
     destination = destination.parent.resolve() / destination.name
-    logger.info("Starting a fresh SubSpace installation.")
+    logger.info("Starting a SubSpace %s.", "upgrade" if upgrading else "fresh installation")
     try:
         progress(5, "Checking embedded files")
         verify_payload(payload)
@@ -222,32 +349,69 @@ def install(payload, options, progress):
         with tempfile.TemporaryDirectory(prefix=".subspace-install-", dir=destination.parent) as temporary:
             stage = Path(temporary) / "installation"
             stage.mkdir(mode=0o700)
-            progress(20, "Installing server and client")
-            shutil.copyfile(Path(payload) / "server.jar", stage / "server.jar")
-            (stage / "server.jar").chmod(0o600)
-            extract_executable(Path(payload) / "client.zip", stage / "SubSpace-client")
-            extract_executable(Path(payload) / "theme-builder.zip", stage / "SubSpace-theme-builder")
-            progress(40, "Extracting client source")
-            extract_source(Path(payload) / "ui.zip", stage / "ui")
-            progress(60, "Creating database and sole super administrator")
-            initialize_database(stage / "server.jar", stage / DATABASE_NAME, options)
-            progress(80, "Saving client and server configuration")
-            write_configuration(stage, destination, options, java)
-            for name in ("downloads", "client-plugins", "server-plugins", "server-plugin-data", "color_scheme"):
-                (stage / name).mkdir(mode=0o700)
-            progress(95, "Completing installation")
-            empty_destination(destination)
-            if destination.exists():
-                destination.rmdir()  # Empty only; never recursively delete the selected folder.
-            try:
-                stage.rename(destination)
-            except OSError:
-                if not destination.exists():
-                    destination.mkdir(mode=0o700)
-                raise
+            with closing(sqlite3.connect((destination / DATABASE_NAME).as_uri() + "?mode=rw",
+                                        uri=True, timeout=1)) if upgrading else nullcontext(None) as source:
+                if upgrading:
+                    _check_installation_stopped(destination)
+                    original_stat = destination.stat()
+                    logger.info("Creating a consistent snapshot of the existing database.")
+                    try:
+                        source.execute("BEGIN IMMEDIATE")
+                    except sqlite3.Error as error:
+                        if getattr(error, "sqlite_errorcode", 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                            raise RuntimeError(
+                                "The existing database is in use; stop the server before upgrading.") from error
+                        raise _migration_failure(error) from error
+                    _copy_installation(destination, stage)
+                    with closing(sqlite3.connect((destination / DATABASE_NAME).as_uri() + "?mode=ro", uri=True)) as reader, \
+                            closing(sqlite3.connect(stage / DATABASE_NAME)) as snapshot:
+                        reader.backup(snapshot)
+                    (stage / DATABASE_NAME).chmod(0o600)
+                    logger.info("Existing database snapshot completed.")
+                progress(20, "Installing server and client")
+                shutil.copyfile(Path(payload) / "server.jar", stage / "server.jar")
+                (stage / "server.jar").chmod(0o600)
+                extract_executable(Path(payload) / "client.zip", stage / "SubSpace-client")
+                extract_executable(Path(payload) / "theme-builder.zip", stage / "SubSpace-theme-builder")
+                progress(40, "Extracting client source")
+                extract_source(Path(payload) / "ui.zip", stage / "ui")
+                if upgrading:
+                    progress(60, "Preserving and upgrading the existing database")
+                    try:
+                        upgrade_database(stage / "server.jar", stage / DATABASE_NAME,
+                                         destination / DATABASE_NAME, options)
+                    except (DatabaseUpgradeError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+                        raise _migration_failure(error) from error
+                    logger.info("Database schema migration and data preservation checks succeeded.")
+                else:
+                    progress(60, "Creating database and sole super administrator")
+                    initialize_database(stage / "server.jar", stage / DATABASE_NAME, options)
+                progress(80, "Saving client and server configuration")
+                write_configuration(stage, destination, options, java)
+                for name in ("downloads", "client-plugins", "server-plugins", "server-plugin-data", "color_scheme"):
+                    (stage / name).mkdir(mode=0o700, exist_ok=True)
+                progress(95, "Completing installation")
+                if upgrading:
+                    _check_installation_stopped(destination)
+                    _publish_upgrade(destination, stage, original_stat)
+                else:
+                    empty_destination(destination)
+                    if destination.exists():
+                        destination.rmdir()  # Empty only; never recursively delete the selected folder.
+                    try:
+                        stage.rename(destination)
+                    except OSError:
+                        if not destination.exists():
+                            destination.mkdir(mode=0o700)
+                        raise
         progress(100, "Installation complete")
         logger.info("SubSpace installation completed successfully.")
         return destination
+    except sqlite3.Error as error:
+        logger.exception("SubSpace installation failed.")
+        if upgrading:
+            raise _migration_failure(error) from error
+        raise
     except Exception:
         logger.exception("SubSpace installation failed.")
         raise

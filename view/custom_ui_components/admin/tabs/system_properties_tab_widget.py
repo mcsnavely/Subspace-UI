@@ -89,15 +89,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.system_info_edit = system_info_edit
         system_info_edit.setObjectName("system_info_edit")
 
-        version_label = QtWidgets.QLabel(group_box)
-        version_label.setObjectName("version_label")
-        version_label.setText("Subspace Version: ")
-
-        version_text = QtWidgets.QLabel(group_box)
-        self.version_text = version_text
-        version_text.setObjectName("version_text")
-        version_text.setText("No version info found")
-
         system_banner_label = QtWidgets.QLabel(group_box)
         system_banner_label.setObjectName("system_banner_label")
         system_banner_label.setText("System Banner: ")
@@ -145,7 +136,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         for label, field in ((system_name_label, system_name_edit),
                              (system_description_label, system_description_edit),
                              (system_info_label, system_info_edit),
-                             (version_label, version_text),
                              (image_labels[0], system_banner_view),
                              (owner_name_label, owner_name_edit),
                              (image_labels[1], owner_avatar_view)):
@@ -154,7 +144,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
             field.setMaximumHeight(36)
         for field in (system_description_edit, system_info_edit):
             field.setMaximumHeight(field.sizeHint().height() // 3)
-        version_text.setWordWrap(True)
         system_banner_view.setMinimumSize(32, 32)
         owner_avatar_view.setMinimumSize(32, 32)
         buttons = ButtonFlowLayout()
@@ -189,7 +178,6 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         self.system_name_edit.setPlainText(self.system_properties.get_system_name()[1])
         self.system_description_edit.setPlainText(self.system_properties.get_description()[1])
         self.system_info_edit.setPlainText(self.system_properties.get_system_information()[1])
-        self.version_text.setText(self.system_properties.get_subspace_version()[1])
 
         if self.system_properties.get_system_banner()[1] is not None:
             self.system_banner_view.base64_to_image(self.system_properties.get_system_banner()[1])

@@ -1,10 +1,13 @@
 import json
 import socket
+import sqlite3
 
 from PyQt5 import QtWidgets
 import pytest
 
 from installer import wizard as module
+from installer.core import install
+from installer.server_properties import PROPERTY_DEFAULTS
 from installer.wizard import InstallerWizard
 
 
@@ -32,6 +35,8 @@ def populate(wizard, options):
     wizard.settings.last_name.setText(options.last_name)
     wizard.settings.password.setText(options.password)
     wizard.settings.confirm_password.setText(options.password)
+    for key, value in options.server_properties.items():
+        wizard.settings.server_property_fields[key].setText(value)
 
 
 def test_wizard_review_install_progress_and_completion(qtbot, payload, options):
@@ -40,12 +45,21 @@ def test_wizard_review_install_progress_and_completion(qtbot, payload, options):
     wizard.show()
     assert "SubSpace" in wizard.currentPage().title()
     assert not options.directory.exists()
+    assert wizard.settings.server_property_fields["spring.application.name"].isReadOnly()
+    assert wizard.settings.server_property_fields["logging.level.root"].currentText() == "warn"
+    assert wizard.settings.server_property_fields["useEncryption"].currentData() == "true"
     wizard.next()
     populate(wizard, options)
+    wizard.settings.server_property_fields["subspace.system.name"].setText("Installed Test System")
     wizard.next()
     assert wizard.currentPage() is wizard.review
     assert str(options.directory) in wizard.review.summary.text()
     assert str(options.user_id) in wizard.review.summary.text()
+    assert "Installed Test System" in wizard.review.summary.text()
+    assert "Email SMTP host: smtp.example.invalid" in wizard.review.summary.text()
+    assert "Email SMTP password: (hidden)" in wizard.review.summary.text()
+    assert all(key not in wizard.review.summary.text() for key in ("spring.datasource.", "spring.jpa."))
+    assert "installer-test-password" not in wizard.review.summary.text()
     assert options.password not in wizard.review.summary.text()
     assert "super administrator" in wizard.review.summary.text()
     assert not options.directory.exists()
@@ -57,8 +71,16 @@ def test_wizard_review_install_progress_and_completion(qtbot, payload, options):
     qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy)
     assert wizard.install_page.bar.value() == 100
     assert (options.directory / "subspace_db.sqlite").is_file()
+    server_properties = dict(
+        line.split("=", 1) for line in (options.directory / "server.properties").read_text().splitlines())
+    assert set(server_properties) == set(PROPERTY_DEFAULTS)
+    assert server_properties["subspace.system.name"] == "Installed Test System"
     assert wizard.button(QtWidgets.QWizard.FinishButton).isEnabled()
-    assert wizard.install_page.launch_button.isVisible()
+    assert wizard.button(QtWidgets.QWizard.FinishButton).isVisible()
+    for button in (QtWidgets.QWizard.BackButton, QtWidgets.QWizard.NextButton,
+                   QtWidgets.QWizard.CancelButton, QtWidgets.QWizard.CommitButton):
+        assert not wizard.button(button).isVisible()
+    assert not wizard.install_page.findChildren(QtWidgets.QAbstractButton)
     assert not wizard.settings.password.text()
     assert not wizard.settings.confirm_password.text()
     wizard.close()
@@ -96,6 +118,57 @@ def test_cancel_before_review_has_no_effect(qtbot, payload, options):
     assert not options.directory.exists()
 
 
+def test_wizard_upgrades_an_existing_installation(qtbot, payload, options):
+    install(payload, options, lambda *args: None)
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    wizard.show()
+    wizard.next()
+    populate(wizard, options)
+    wizard.next()
+    assert wizard.currentPage() is wizard.review
+    assert "existing users preserved" in wizard.review.summary.text()
+    assert "backup" in wizard.review.summary.text()
+    wizard.next()
+    qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy, timeout=30000)
+    assert "existing database was upgraded" in wizard.install_page.status.text()
+    assert list(options.directory.parent.glob(options.directory.name + "-backup-*"))
+
+
+def test_wizard_explains_incompatible_upgrade_and_keeps_old_database(qtbot, payload, options):
+    install(payload, options, lambda *args: None)
+    database = options.directory / "subspace_db.sqlite"
+    with sqlite3.connect(database) as connection:
+        connection.execute("ALTER TABLE Member ADD COLUMN legacy_data TEXT")
+    original = database.read_bytes()
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    wizard.show()
+    wizard.next()
+    populate(wizard, options)
+    wizard.next()
+    wizard.next()
+    qtbot.waitUntil(lambda: not wizard.busy, timeout=30000)
+    assert not wizard.install_page.complete
+    assert "cannot be used" in wizard.install_page.status.text()
+    assert "old database contents" in wizard.install_page.status.text()
+    assert database.read_bytes() == original
+
+
+def test_email_settings_are_required_and_password_is_masked(qtbot, payload, options):
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    wizard.show()
+    wizard.next()
+    populate(wizard, options)
+    wizard.settings.server_property_fields["email.smtp.username"].clear()
+    assert wizard.settings.server_property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.Password
+    wizard.next()
+    assert wizard.currentPage() is wizard.settings
+    assert "email.smtp.username" in wizard.settings.error.text()
+    assert not options.directory.exists()
+
+
 def test_install_failure_is_visible_and_wizard_can_close(qtbot, payload, options, monkeypatch):
     def fail(*args):
         raise OSError("not enough space")
@@ -113,59 +186,6 @@ def test_install_failure_is_visible_and_wizard_can_close(qtbot, payload, options
     assert not wizard.button(QtWidgets.QWizard.FinishButton).isEnabled()
     assert wizard.button(QtWidgets.QWizard.CancelButton).isEnabled()
     assert not options.directory.exists()
-
-
-def test_explicit_launch_starts_server_then_client(qtbot, payload, options, monkeypatch):
-    calls = []
-
-    def server(directory, progress):
-        calls.append("server")
-        return type("Process", (), {"pid": 1234})()
-
-    monkeypatch.setattr(module, "start_server", server)
-    monkeypatch.setattr(module, "start_client", lambda directory: calls.append("client"))
-    wizard = InstallerWizard(payload)
-    qtbot.addWidget(wizard)
-    wizard.show()
-    wizard.next()
-    populate(wizard, options)
-    wizard.next()
-    wizard.next()
-    qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy)
-    assert calls == []
-    wizard.install_page.launch(True)
-    qtbot.waitUntil(lambda: not wizard.busy)
-    assert calls == ["server", "client"]
-    assert "1234" in wizard.install_page.status.text()
-
-
-@pytest.mark.parametrize("client_failure", [True, False])
-def test_launch_failures_remain_visible_without_losing_installation(qtbot, payload, options,
-                                                                   monkeypatch, client_failure):
-    def server(directory, progress):
-        if not client_failure:
-            raise RuntimeError("server unavailable")
-        return type("Process", (), {"pid": 1234})()
-
-    def client(directory):
-        raise OSError("client unavailable")
-
-    monkeypatch.setattr(module, "start_server", server)
-    monkeypatch.setattr(module, "start_client", client)
-    wizard = InstallerWizard(payload)
-    qtbot.addWidget(wizard)
-    wizard.show()
-    wizard.next()
-    populate(wizard, options)
-    wizard.next()
-    wizard.next()
-    qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy)
-    wizard.install_page.launch(True)
-    qtbot.waitUntil(lambda: not wizard.busy)
-    assert "unavailable" in wizard.install_page.status.text()
-    assert (options.directory / "subspace_db.sqlite").is_file()
-    if not client_failure:
-        assert wizard.install_page.launch_button.isEnabled()
 
 
 def test_folder_chooser_preserves_entry_on_cancel(qtbot, payload, monkeypatch):
