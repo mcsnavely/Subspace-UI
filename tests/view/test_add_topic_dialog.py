@@ -26,3 +26,32 @@ def test_add_topic_dialog_emits_name(qtbot):
     qtbot.mouseClick(dialog.ok_button, Qt.LeftButton)
 
     assert emitted == ["General Chat"]
+
+
+def test_add_topic_dialog_enter_accepts_nonblank_name(qtbot):
+    dialog = AddTopicDialog()
+    qtbot.addWidget(dialog)
+    emitted = []
+    dialog.add_topic_ok.connect(lambda: emitted.append(dialog.name_input.text()))
+
+    dialog.show()
+    dialog.name_input.setText("General Chat")
+    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+
+    assert emitted == ["General Chat"]
+    assert not dialog.isVisible()
+
+
+def test_add_topic_dialog_enter_cancels_blank_name(qtbot):
+    dialog = AddTopicDialog()
+    qtbot.addWidget(dialog)
+    emitted = []
+    dialog.add_topic_cancel.connect(lambda: emitted.append(True))
+
+    dialog.show()
+    dialog.name_input.setText("  ")
+    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+
+    assert emitted == [True]
+    assert dialog.name_input.text() == ""
+    assert not dialog.isVisible()

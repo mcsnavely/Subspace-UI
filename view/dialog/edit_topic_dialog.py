@@ -23,6 +23,7 @@ class EditTopicDialog(QWidget):
 
         self.name_input = QLineEdit()
         self.name_input.setMaxLength(128)
+        self.name_input.returnPressed.connect(self.enter_pressed)
         form_layout.addRow("Name", self.name_input)
 
         self.ok_button = QtWidgets.QPushButton("OK")
@@ -33,10 +34,20 @@ class EditTopicDialog(QWidget):
         self.cancel_button.clicked.connect(self.cancel_pressed)
         button_layout.addWidget(self.cancel_button)
         self.setLayout(layout)
+        self.__original_name = ""
 
     def open_for_topic(self, name: str) -> None:
+        self.__original_name = name
         self.name_input.setText(name)
         super().show()
+
+    @pyqtSlot()
+    def enter_pressed(self):
+        name = self.name_input.text()
+        if name.strip() and name != self.__original_name:
+            self.ok_pressed()
+        else:
+            self.cancel_pressed()
 
     @pyqtSlot()
     def ok_pressed(self):

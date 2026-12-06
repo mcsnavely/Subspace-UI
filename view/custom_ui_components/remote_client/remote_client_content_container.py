@@ -48,10 +48,11 @@ User Search Tab content
 
 class SearchTab(QtWidgets.QWidget):
 
-    def __init__(self, tab_widget, client_controller):
+    def __init__(self, tab_widget, client_controller, system_properties_model):
         super().__init__()
         self.setObjectName("search_tab")
         self.__client_controller = client_controller
+        self.__system_properties_model = system_properties_model
 
         tab_widget.addTab(self, "User System Search")
 
@@ -72,8 +73,6 @@ class SearchTab(QtWidgets.QWidget):
         search_input.setMaxLength(128)
         search_input.setMinimumSize(180, 30)
         search_input_layout.addWidget(search_input)
-        search_input.textChanged.connect(self.search_text_changed)
-
         results_list = QListWidget()
         self.results_list = results_list
         results_list.setMinimumSize(180, 120)
@@ -88,6 +87,14 @@ class SearchTab(QtWidgets.QWidget):
         self.update_search_button.clicked.connect(self.update_search_button_clicked)
 
         self.__client_controller.search_model.search_model_changed.connect(self.search_results_change)
+        search_input.textChanged.connect(self.search_text_changed)
+
+    def __local_system_name(self):
+        properties = self.__system_properties_model.contents
+        if properties is None:
+            return ""
+        system_name = properties.get_system_name()[1]
+        return system_name.strip() if isinstance(system_name, str) else ""
 
     def search_text_changed(self):
         if len(self.search_input.text()) > 0 and self.search_input.text() != "Enter Search String":
@@ -102,7 +109,8 @@ class SearchTab(QtWidgets.QWidget):
         if len(self.search_input.text()) > 0:
             self.results_list.clear()
             self.search_button.setEnabled(False)
-            self.__client_controller.send_search_request(self.search_input.text())
+            origin_system_name = self.__local_system_name() or "Unknown"
+            self.__client_controller.send_search_request(self.search_input.text(), origin_system_name)
 
     @pyqtSlot()
     def update_search_button_clicked(self):

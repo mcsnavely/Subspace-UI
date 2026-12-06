@@ -279,7 +279,12 @@ Select a message, then click:
 
 - **Reply** to answer it
 - **Edit Message** to fix a typo
-- **Remove Message** to delete it
+- **Remove Message** to remove it according to these rules:
+  - For a private message, a named recipient removes only their own recipient entry. The message is deleted when its last recipient removes it.
+  - A super-admin who is not a named recipient deletes the whole message and all recipient entries.
+  - Only super-admins can remove public messages, whether or not they have named recipients. A super-admin who is a named recipient removes only their own entry unless it is the last one.
+
+Removing a recipient entry does not hide a public message from the board; public messages remain visible until deleted. Private-message authors and super-admins can still see private messages they are no longer recipients of.
 
 > 📬 **Never miss a message:** if someone adds you as a recipient, an alert pops up in **Notifications**.
 
@@ -310,10 +315,19 @@ They'll get an invitation in Notifications with **Join Chat Room** and **Ignore 
 
 ![A chat invitation](docs/user-guide/images/client-chat-invitation.png)
 
+### Remove a member
+
+The room creator or a super-admin can select a member or invitee and click **Kick Selected User**.
+This removes the user and revokes their invitation. Super-admins cannot be kicked. The control
+is disabled when the server does not identify whether the selected user is a super-admin.
+Update the server as well as the client to enforce these rules.
+
 ### Leave or delete
 
 - **Leave Room:** step out of the room.
-- **Delete Room:** remove a room you own.
+- **Delete Room:** remove a room you own; super-admins may delete any room. Connected
+  participants and super-admins see the room disappear, including when maintenance deletes it.
+  Update both the server and clients for live deletion updates.
 
 > 📌 SubSpace remembers where you stopped reading in each room, even after you close the app.
 

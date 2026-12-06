@@ -143,9 +143,20 @@ successful poll in that UI session. A temporary summary appears in Notifications
 only when the count increases; equal/decreasing counts do not repeat alerts.
 Reading messages lowers the count, so a later increase can alert again. Dismiss
 removes the local alert without marking its messages read. Server notification
-refreshes do not remove it. No notification is saved on the server or delivered
-while the UI is offline. A fresh UI session starts with a count of zero, so unread
-messages received while offline can alert after login's first scheduled poll.
+refreshes do not remove it. The poll itself saves nothing on the server and does
+not run while the UI is offline. A fresh UI session starts with a count of zero, so
+unread messages received while offline can alert after login's first scheduled poll.
+
+### Live message-board updates
+
+When another connected client adds, edits or deletes a topic or message, the server
+pushes `MESSAGE_BOARD_CHANGED` to every other connected user who can view the board.
+Messaging then refreshes the topic list, or the open topic's messages and unread
+markers, without reconnecting. A pushed message change also checks addressed messages
+immediately instead of waiting for the next poll. Each recipient of a new message
+(except its author) also gets a saved **New Message** notification naming the message
+title and topic; it appears in Notifications and is delivered at login if offline.
+Requires a server with message-board change pushes (0.41.0+).
 
 Requires server 0.28.0+ and the addressed-message polling permissions migration
 described in the backend README. Poll errors appear in Messaging.

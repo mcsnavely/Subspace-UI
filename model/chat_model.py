@@ -75,6 +75,16 @@ class ChatModel(QObject):
         self.__members_by_room[room_key] = members or []
         self.chat_model_changed.emit()
 
+    def remove_room(self, room_key: str) -> None:
+        self.__created_rooms = [room for room in self.__created_rooms if str(room["id"]) != room_key]
+        self.__joined_rooms = [room for room in self.__joined_rooms if str(room["id"]) != room_key]
+        self.__administrator_rooms = [
+            room for room in self.__administrator_rooms if str(room["id"]) != room_key]
+        self.__messages_by_room.pop(room_key, None)
+        self.__members_by_room.pop(room_key, None)
+        self.__last_read_message_ids.pop(room_key, None)
+        self.chat_model_changed.emit()
+
     def clear(self) -> None:
         self.push_enabled = False
         self.is_administrator = False

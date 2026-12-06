@@ -212,8 +212,8 @@ class ClientController(QObject):
     def update_remote_system(self, updated_system):
         self.__client_service.update_remote_system(updated_system)
 
-    def send_search_request(self, search_string):
-        self.__client_service.send_search_request(search_string)
+    def send_search_request(self, search_string, origin_system_name):
+        self.__client_service.send_search_request(search_string, origin_system_name)
 
     def process_updated_search_results(self, resp):
         self.process_search_results_common(resp, False)

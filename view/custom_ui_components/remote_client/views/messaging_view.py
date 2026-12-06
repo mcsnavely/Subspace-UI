@@ -30,6 +30,7 @@ class MessagingView(BaseView):
         self.new_message_dialog = NewMessageDialog()
         self.new_message_dialog.new_message_ok.connect(self.send_new_message)
         self.message_save_error_dialog = None
+        self.message_delete_error_dialog = None
         self._editing_message_id = None
         self._editing_thread_id = None
 
@@ -39,6 +40,7 @@ class MessagingView(BaseView):
         session.messages_model.messages_model_changed.connect(self.messages_changed)
         session.messages_model.unread_state_changed.connect(self.unread_state_changed)
         messaging_controller.read_tracking_error.connect(self.read_tracking_failed)
+        messaging_controller.message_delete_error.connect(self.message_delete_failed)
         session.users_model.user_model_changed.connect(self.recipient_users_changed)
 
         main_layout = QVBoxLayout()
@@ -228,15 +230,23 @@ class MessagingView(BaseView):
 
     @pyqtSlot()
     def topics_changed(self):
+        selected = self.topics_list.selectedItems()
+        selected_id = selected[0].data(Qt.UserRole) if len(selected) == 1 else None
         self.topics_list.clear()
         topics = sorted(self.session.topics_model.contents, key=lambda topic: topic.name.casefold())
+        selected_item = None
         for topic in topics:
             item = QListWidgetItem(topic.name)
             item.setToolTip(topic.name)
             item.setData(Qt.UserRole, topic.id)
             self._set_unread_font(item, self._topic_unread(topic.id))
             self.topics_list.addItem(item)
-        self.topic_selection_changed()
+            if selected_id is not None and str(topic.id) == str(selected_id):
+                selected_item = item
+        if selected_item is not None:
+            self.topics_list.setCurrentItem(selected_item)
+        else:
+            self.topic_selection_changed()
 
     @pyqtSlot()
     def topic_selection_changed(self):
@@ -417,6 +427,22 @@ class MessagingView(BaseView):
         if session_id == self._session_id:
             self.read_status_label.setText(
                 "Read tracking: {}. Check server version and read-tracking permissions.".format(error))
+
+    @pyqtSlot(str, str)
+    def message_delete_failed(self, session_id, error):
+        if session_id != self._session_id:
+            return
+        self._pending_delete_index = None
+        if self.message_delete_error_dialog is not None:
+            self.message_delete_error_dialog.close()
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Message Removal Failed")
+        dialog.setIcon(QMessageBox.Critical)
+        dialog.setText("The message could not be removed.")
+        dialog.setInformativeText(error)
+        dialog.setStandardButtons(QMessageBox.Close)
+        self.message_delete_error_dialog = dialog
+        dialog.show()
 
     def showEvent(self, event):
         super().showEvent(event)

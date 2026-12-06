@@ -36,7 +36,7 @@ def message(message_id):
 def test_push_and_fetch_merge_without_duplicates_or_skipping_cursor_gaps(chat, qtbot):
     session, service, controller = chat
     session.chat_model.push_enabled = True
-    pushed = session.network.add_message_listener.call_args_list[-2].args[1]
+    pushed = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS)].args[1]
     for message_id in (11, 11):
         pushed(json.dumps({"payload": message(message_id)}))
     qtbot.waitUntil(lambda: len(session.chat_model.messages_for_room("17")) == 1)
@@ -81,7 +81,7 @@ def test_older_or_unauthorized_server_keeps_legacy_polling(chat, qtbot, capsys):
 
 def test_malformed_push_fails_explicitly(chat):
     session, _, _ = chat
-    callback = session.network.add_message_listener.call_args_list[-2].args[1]
+    callback = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS)].args[1]
     with pytest.raises(ValueError, match="Invalid pushed"):
         callback(json.dumps({"payload": {"id": True}}))
     assert session.chat_model.messages_for_room("17") == []
@@ -91,9 +91,51 @@ def test_kick_push_removes_room_from_requesting_session(chat):
     session, _, _ = chat
     session.chat_model.joined_rooms = [
         {"id": 17, "roomName": "removed"}, {"id": 18, "roomName": "kept"}]
-    callback = session.network.add_message_listener.call_args_list[-1].args[1]
+    callback = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS) + 1].args[1]
 
     callback(json.dumps({"payload": base64.b64encode(
         json.dumps({"roomId": 17}).encode()).decode()}))
 
     assert session.chat_model.joined_rooms == [{"id": 18, "roomName": "kept"}]
+
+
+def test_deleted_room_push_clears_caches_and_ignores_outstanding_responses(chat, qtbot):
+    session, service, controller = chat
+    removed = {"id": 17, "roomName": "removed"}
+    kept = {"id": 18, "roomName": "kept"}
+    session.chat_model.created_rooms = [removed, kept]
+    session.chat_model.joined_rooms = [removed, kept]
+    session.chat_model.administrator_rooms = [removed, kept]
+    session.chat_model.is_administrator = True
+    session.chat_model.set_messages_for_room("17", [message(7)])
+    session.chat_model.set_members_for_room("17", [{"userId": 42}])
+    session.chat_model.set_last_read_message_id_for_room("17", 7)
+    controller.refresh_rooms(session.id)
+    controller.get_room_messages(session.id, "17")
+    callback = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS) + 2].args[1]
+    with qtbot.waitSignal(controller.room_deleted) as signal:
+        callback(json.dumps({"payload": {"roomId": 17}}))
+    assert signal.args == [session.id, "17"]
+    reply(session, service, "GET_CREATED_ROOMS", [removed, kept])
+    reply(session, service, "GET_JOINED_ROOMS", [removed, kept])
+    reply(session, service, "GET_ALL_ROOMS", [removed, kept])
+    reply(session, service, "GET_ROOM_MESSAGES_WITH_READ_POSITION", {
+        "messages": [message(7)], "lastReadMessageId": 7})
+    assert session.chat_model.created_rooms == [kept]
+    assert session.chat_model.joined_rooms == [kept]
+    assert session.chat_model.administrator_rooms == [kept]
+    assert session.chat_model.messages_for_room("17") == []
+    assert session.chat_model.members_for_room("17") == []
+    assert session.chat_model.last_read_message_id_for_room("17") == 0
+    pushed = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS)].args[1]
+    pushed(json.dumps({"payload": message(9)}))
+    qtbot.wait(10)
+    assert session.chat_model.messages_for_room("17") == []
+
+
+@pytest.mark.parametrize("payload", [{}, {"roomId": True}, {"roomId": 0}, {"roomId": "17"}])
+def test_invalid_room_deletion_push_is_rejected(chat, payload):
+    session, _, _ = chat
+    callback = session.network.add_message_listener.call_args_list[len(ChatController.ACTIONS) + 2].args[1]
+    with pytest.raises(ValueError, match="Invalid pushed chat room removal"):
+        callback(json.dumps({"payload": payload}))

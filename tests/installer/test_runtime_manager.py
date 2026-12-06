@@ -174,13 +174,14 @@ def test_launcher_settings_edit_all_non_database_server_properties(qtbot, runtim
     assert set(launcher.property_fields) == set(PROPERTY_DEFAULTS)
     assert launcher.property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.Password
     assert launcher.property_fields["spring.application.name"].isReadOnly()
+    assert not launcher.property_fields["spring.main.allow-bean-definition-overriding"].isEnabled()
     launcher.property_fields["spring.main.allow-bean-definition-overriding"].setCurrentIndex(1)
     launcher.property_fields["subspace.system.name"].setText("Test System")
     launcher.property_fields["plugins.directory"].setText(str(runtime.directory / "custom-plugins"))
     launcher.save_settings()
     saved = runtime.read_properties()
     assert saved["spring.application.name"] == PROPERTY_DEFAULTS["spring.application.name"]
-    assert saved["spring.main.allow-bean-definition-overriding"] == "false"
+    assert saved["spring.main.allow-bean-definition-overriding"] == "true"
     assert saved["subspace.system.name"] == "Test System"
     assert saved["plugins.directory"] == str(runtime.directory / "custom-plugins")
     assert not any(key.startswith(("spring.datasource.", "spring.jpa.")) for key in saved)

@@ -65,12 +65,16 @@ def live_database_seed():
 def test_compact_button_cleans_stale_rooms_and_denies_non_admin(
         live_cluster, live_chat_room_retention_days, remaining):
     first, second, third = live_cluster.clients
+    first.command("open_room", room_id="101")
+    second.command("admin_open_room", room_id="101")
     denied = third.command("compact_database", expect_denied=True)
     assert denied["success"] is False
     assert "NOT_AUTHORIZED" in denied["message"]
     assert denied["last_compact"] == denied["previous"] == ""
     result = first.command("compact_database")
     assert result["success"] is True
+    assert first.command("room_deleted", room_id=101)
+    assert second.command("room_deleted", room_id=101, active=True)
     assert "{} chat rooms".format(5 - len(remaining)) in result["message"]
     assert result["previous"] == ""
     assert result["last_compact"]

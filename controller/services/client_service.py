@@ -68,10 +68,15 @@ class ClientService(BaseService):
             "update_system", "AddressBookComponent", "UPDATE_ENTRY", payload)
         self._local_network.send_bytes(update_system_message)
 
-    def send_search_request(self, search_for) -> None:
-        # the server replaces the origin with its own identity; the fields are still required by its validator
-        payload = ('{"originIpAddress":"192.168.0.0.1","originSystemName":"Electric Gypsy","currentDepth":0,"maxDepth":6,'
-                   '"searchTerms":["'+search_for+'"]}')
+    def send_search_request(self, search_for, origin_system_name) -> None:
+        # The origin name is included for servers that rely on the client-supplied request identity.
+        payload = json.dumps({
+            "originIpAddress": "192.168.0.0.1",
+            "originSystemName": origin_system_name,
+            "currentDepth": 0,
+            "maxDepth": 6,
+            "searchTerms": [search_for],
+        })
 
         search_message = MessageCreator.create_socket_message(
             "system_search", "SixDegreesComponent", "FIND_USER", payload)

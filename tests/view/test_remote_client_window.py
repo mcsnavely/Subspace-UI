@@ -150,6 +150,29 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert widget.client_window.update_system_button.isEnabled() is True
         assert widget.client_window.add_system_button.isEnabled() is True
 
+    def test_system_action_buttons_are_compact_and_aligned_below_wider_list(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        qtbot.waitUntil(lambda: client.systems_list.width() > 140)
+
+        assert client.systems_sidebar.maximumWidth() == 182
+        assert client.systems_sidebar.width() == 182
+        buttons = (client.connect_button, client.add_system_button,
+                   client.delete_system_button, client.update_system_button)
+        assert all(not button.icon().isNull() for button in buttons)
+        assert tuple(button.toolTip() for button in buttons) == (
+            "Connect", "Add System", "Delete System", "Edit System")
+        assert tuple(button.accessibleName() for button in buttons) == (
+            "Connect", "Add System", "Delete System", "Edit System")
+        for button in buttons:
+            button.show()
+        qApp.processEvents()
+        assert len({button.y() for button in buttons}) == 1
+        assert [button.x() for button in buttons] == sorted(button.x() for button in buttons)
+        assert client.systems_sidebar.height() - buttons[-1].geometry().bottom() <= 2
+        assert all(button.width() == button.height() == 26 for button in buttons)
+
     def test_administrator_tab_reuses_startup_session_and_blocks_restricted_actions(
             self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
@@ -428,10 +451,15 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
 
         widget.client_window.tab_widget.setCurrentIndex(0)
-        widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
-        qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
+        search_tab = widget.client_window.tab_widget.currentWidget()
+        search_tab.search_input.setText("abc")
+        assert search_tab.search_button.isEnabled()
+        properties = SystemProperties()
+        properties.set_system_name(1, "Local Search System")
+        context.get_controller("admin_controller").system_props_model.contents = properties
+        qtbot.waitUntil(lambda: search_tab.search_button.isEnabled())
 
-        qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        qtbot.mouseClick(search_tab.search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
         qApp.processEvents()
         qtbot.wait(100)
@@ -450,7 +478,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         payload = json.loads(payload)
         assert payload is not None
         assert payload["originIpAddress"] == "192.168.0.0.1"
-        assert payload["originSystemName"] == "Electric Gypsy"
+        assert payload["originSystemName"] == "Local Search System"
         assert payload["currentDepth"] == 0
         assert payload["maxDepth"] == 6
         assert payload["searchTerms"] == ["abc"]

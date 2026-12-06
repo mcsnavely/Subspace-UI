@@ -107,3 +107,12 @@ def test_relative_installation_directory_is_resolved_before_changing_cwd(install
     launch.start_client(installed.name)
     assert popen.call_args.args[0] == [str(installed / "SubSpace-client")]
     assert popen.call_args.kwargs["cwd"] == installed
+
+
+def test_server_environment_forces_bean_definition_overriding(installed, caplog):
+    (installed / "server.properties").write_text("spring.main.allow-bean-definition-overriding=false\n")
+    installation = json.loads((installed / "installation.json").read_text())
+    environment = launch.server_environment(installed, installation)
+    spring = json.loads(environment["SPRING_APPLICATION_JSON"])
+    assert spring["spring.main.allow-bean-definition-overriding"] == "true"
+    assert "required value" in caplog.text

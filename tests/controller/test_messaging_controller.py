@@ -2,6 +2,8 @@ import json
 import base64
 from unittest.mock import Mock
 
+import pytest
+
 from controller.messaging_controller import MessagingController
 
 
@@ -106,9 +108,38 @@ def test_message_deleted_requests_messages_by_topic():
     controller = MessagingController(service)
 
     controller.delete_message("session-1", "42", "101")
-    controller.message_deleted('{"requestId":"session-1"}')
+    controller.message_deleted('{"requestId":"session-1","responseCode":"OK"}')
 
     service.get_messages_by_topic.assert_called_once_with("session-1", "42")
+
+
+@pytest.mark.parametrize(("response", "error"), [
+    ({"responseCode": "NOT_AUTHORIZED", "errorMessage": "Not allowed"}, "Not allowed"),
+    ({"responseCode": "BAD_REQUEST", "payload": base64.b64encode(b"Invalid message").decode()}, "Invalid message"),
+    ({"responseCode": "NOT_AUTHORIZED", "payload": ""}, "NOT_AUTHORIZED"),
+    ({}, "Request failed"),
+])
+def test_message_delete_failure_is_reported_without_refresh(qtbot, response, error):
+    service = Mock()
+    controller = MessagingController(service)
+    with qtbot.waitSignal(controller.message_delete_error) as signal:
+        controller.message_deleted(json.dumps({"requestId": "session-1", **response}).encode())
+    assert signal.args == ["session-1", error]
+    service.get_all_message_topics.assert_not_called()
+    service.get_messages_by_topic.assert_not_called()
+
+
+def test_missing_messages_response_clears_previous_topic_messages(monkeypatch):
+    service = Mock()
+    controller = MessagingController(service)
+    session = Mock()
+    session.messages_model.contents = [{"id": 101}]
+    monkeypatch.setattr(
+        "controller.messaging_controller.SessionFactory.instance",
+        Mock(return_value=Mock(get_session=Mock(return_value=session))))
+    controller.received_messages_by_topic(
+        '{"requestId":"session-1","responseCode":"NOT_FOUND","payload":""}')
+    assert session.messages_model.contents == []
 
 
 def test_received_messages_by_topic_updates_session_model(monkeypatch):

@@ -17,7 +17,7 @@ def test_temporary_alert_is_rendered_and_dismissed_without_server_actions(qtbot,
     session.notification_model.show_addressed_message_alert(2)
     qtbot.waitUntil(lambda: view.notif_list.count() == 1)
     assert "2 unread message(s)" in view.text_area.toPlainText()
-    assert view.delete_button.text() == "Dismiss"
+    assert view.delete_button.toolTip() == "Dismiss notification"
     assert not view.mark_unread_button.isEnabled()
     controller.mark_notification.assert_not_called()
     controller.request_notifications.assert_not_called()

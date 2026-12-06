@@ -5,6 +5,7 @@ from installer.server_properties import (
     CHOICE_PROPERTIES,
     INTEGER_PROPERTIES,
     PASSWORD_PROPERTIES,
+    REQUIRED_PROPERTY_VALUES,
 )
 
 
@@ -13,6 +14,9 @@ def create_property_editor(key, parent=None, installation=False):
         editor = QtWidgets.QComboBox(parent)
         editor.addItem("Enabled", "true")
         editor.addItem("Disabled", "false")
+        if key in REQUIRED_PROPERTY_VALUES:
+            editor.setEnabled(False)
+            editor.setToolTip("Required by the SubSpace server.")
         return editor
     if key in CHOICE_PROPERTIES:
         editor = QtWidgets.QComboBox(parent)

@@ -28,3 +28,46 @@ def test_edit_topic_dialog_rejects_blank_name(qtbot):
     qtbot.mouseClick(dialog.ok_button, Qt.LeftButton)
 
     assert emitted == []
+
+
+def test_edit_topic_dialog_enter_accepts_modified_nonblank_name(qtbot):
+    dialog = EditTopicDialog()
+    qtbot.addWidget(dialog)
+    emitted = []
+    dialog.edit_topic_ok.connect(lambda: emitted.append(dialog.name_input.text()))
+
+    dialog.open_for_topic("Original Name")
+    dialog.name_input.setText("Updated Name")
+    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+
+    assert emitted == ["Updated Name"]
+    assert not dialog.isVisible()
+
+
+def test_edit_topic_dialog_enter_cancels_when_name_is_unchanged(qtbot):
+    dialog = EditTopicDialog()
+    qtbot.addWidget(dialog)
+    emitted = []
+    dialog.edit_topic_cancel.connect(lambda: emitted.append(True))
+
+    dialog.open_for_topic("Original Name")
+    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+
+    assert emitted == [True]
+    assert dialog.name_input.text() == ""
+    assert not dialog.isVisible()
+
+
+def test_edit_topic_dialog_enter_cancels_modified_blank_name(qtbot):
+    dialog = EditTopicDialog()
+    qtbot.addWidget(dialog)
+    emitted = []
+    dialog.edit_topic_cancel.connect(lambda: emitted.append(True))
+
+    dialog.open_for_topic("Original Name")
+    dialog.name_input.setText("  ")
+    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+
+    assert emitted == [True]
+    assert dialog.name_input.text() == ""
+    assert not dialog.isVisible()

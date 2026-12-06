@@ -1,13 +1,38 @@
 import json
-
-from PyQt5 import QtWidgets
-from PyQt5.QtCore import pyqtSignal, pyqtSlot, Qt
+from PyQt5 import QtGui, QtWidgets
+from PyQt5.QtCore import pyqtSignal, pyqtSlot, QSize, Qt
 from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
-    QListWidget, QPlainTextEdit, QPushButton
+    QListWidget, QPlainTextEdit, QPushButton, QToolButton
 
 from controller.services.session.session_factory import SessionFactory
 from view.dialog.send_notification_dialog import SendNotificationDialog
-from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+
+
+def _create_notification_action_icon(action, palette):
+    icon = QtGui.QIcon()
+    icon_colors = (
+        (QtGui.QIcon.Normal, palette.color(QtGui.QPalette.Active, QtGui.QPalette.ButtonText)),
+        (QtGui.QIcon.Disabled, palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.ButtonText)),
+    )
+    for mode, color in icon_colors:
+        pixmap = QtGui.QPixmap(32, 32)
+        pixmap.fill(Qt.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.setPen(QtGui.QPen(color, 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        if action == "new":
+            painter.drawLine(16, 5, 16, 27)
+            painter.drawLine(5, 16, 27, 16)
+        elif action == "delete":
+            painter.drawLine(5, 16, 27, 16)
+        elif action == "unread":
+            painter.drawLine(16, 5, 16, 27)
+            painter.drawLine(6, 10, 26, 22)
+            painter.drawLine(6, 22, 26, 10)
+        painter.end()
+        icon.addPixmap(pixmap, mode)
+    return icon
+
 
 """
     Unread notification preview boxes' text should appear BOLD.
@@ -48,7 +73,8 @@ class NotificationsDash(QtWidgets.QWidget):
     chat_invite_join_requested = pyqtSignal(str, str, str)
     chat_invite_ignore_requested = pyqtSignal(str, str, str)
 
-    def __init__(self, session_id: str, notification_controller, parent=None, show_chat_actions=False):
+    def __init__(self, session_id: str, notification_controller, parent=None, show_chat_actions=False,
+                 refresh_button=None):
         super().__init__(parent)
 
         self.__controller = notification_controller
@@ -67,11 +93,6 @@ class NotificationsDash(QtWidgets.QWidget):
         self.setLayout(dash_layout)
         dash_sidebar_layout = QVBoxLayout()
         dash_layout.addLayout(dash_sidebar_layout, 1)
-        self.compose_button = QPushButton("New Notification", self)
-        self.compose_button.clicked.connect(self.compose_notification)
-        compose_actions = ButtonFlowLayout()
-        compose_actions.addWidget(self.compose_button)
-        dash_sidebar_layout.addLayout(compose_actions)
         notif_side_layout = QVBoxLayout()
         dash_layout.addLayout(notif_side_layout, 2)
 
@@ -85,20 +106,54 @@ class NotificationsDash(QtWidgets.QWidget):
         footer_widget.setLayout(footer_layout_layout)
 
         self.text_area = QPlainTextEdit(self)
+        self.text_area.setReadOnly(True)
         notif_side_layout.addWidget(self.text_area)
 
-        button_bar_layout = ButtonFlowLayout()
+        button_bar_layout = QHBoxLayout()
+        button_bar_layout.setContentsMargins(0, 0, 0, 0)
+        button_bar_layout.setSpacing(4)
         notif_side_layout.addLayout(button_bar_layout)
 
-        self.delete_button = QPushButton(self)
-        self.delete_button.setText("Delete")
+        button_bar_layout.addStretch()
+
+        self.compose_button = QToolButton(self)
+        self.compose_button.setIcon(_create_notification_action_icon("new", self.palette()))
+        self.compose_button.setIconSize(QSize(18, 18))
+        self.compose_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.compose_button.setFixedSize(26, 26)
+        self.compose_button.setToolTip("New Notification")
+        self.compose_button.setAccessibleName("New Notification")
+        self.compose_button.setAutoRaise(True)
+        button_bar_layout.addWidget(self.compose_button)
+        self.compose_button.clicked.connect(self.compose_notification)
+
+        self.delete_button = QToolButton(self)
+        self.delete_button.setIcon(_create_notification_action_icon("delete", self.palette()))
+        self.delete_button.setIconSize(QSize(18, 18))
+        self.delete_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.delete_button.setFixedSize(26, 26)
+        self.delete_button.setToolTip("Delete notification")
+        self.delete_button.setAccessibleName("Delete notification")
+        self.delete_button.setAutoRaise(True)
+        self.delete_button.setVisible(False)
         button_bar_layout.addWidget(self.delete_button)
         self.delete_button.clicked.connect(self.delete_notification)
 
-        self.mark_unread_button = QPushButton(self)
-        self.mark_unread_button.setText("Mark Un-read")
+        self.mark_unread_button = QToolButton(self)
+        self.mark_unread_button.setIcon(_create_notification_action_icon("unread", self.palette()))
+        self.mark_unread_button.setIconSize(QSize(18, 18))
+        self.mark_unread_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.mark_unread_button.setFixedSize(26, 26)
+        self.mark_unread_button.setToolTip("Mark unread")
+        self.mark_unread_button.setAccessibleName("Mark unread")
+        self.mark_unread_button.setAutoRaise(True)
+        self.mark_unread_button.setVisible(False)
         button_bar_layout.addWidget(self.mark_unread_button)
         self.mark_unread_button.clicked.connect(self.mark_notification_unread)
+
+        self.refresh_button = refresh_button
+        if self.refresh_button is not None:
+            button_bar_layout.addWidget(self.refresh_button)
 
         self.approve_button = QPushButton(self)
         self.approve_button.setText("Approve")
@@ -238,28 +293,34 @@ class NotificationsDash(QtWidgets.QWidget):
             self.notif_list.setCurrentRow(0)
 
     def notification_selection_changed(self):
+        current_item = self.notif_list.currentItem()
+        has_selection = current_item is not None
+        self.delete_button.setVisible(has_selection)
+        self.mark_unread_button.setVisible(has_selection)
         if not self.isVisible():
             return
         skip_mark = False
-        if self.notif_list.currentItem() is not None:
-            if self.last_selected_id == self.notif_list.currentItem().id:
+        if current_item is not None:
+            if self.last_selected_id == current_item.id:
                 skip_mark = True
-            self.last_selected_id = self.notif_list.currentItem().id
+            self.last_selected_id = current_item.id
 
-        if self.notif_list is None or len(self.notif_list) == 0 or self.notif_list.currentItem() is None:
+        if self.notif_list is None or len(self.notif_list) == 0 or current_item is None:
             return
 
-        is_temporary = str(self.notif_list.currentItem().id).startswith("local:")
+        is_temporary = str(current_item.id).startswith("local:")
         self.mark_unread_button.setEnabled(not is_temporary)
-        self.delete_button.setText("Dismiss" if is_temporary else "Delete")
-        if not skip_mark and self.notif_list.currentItem().unread and not is_temporary:
+        action_name = "Dismiss notification" if is_temporary else "Delete notification"
+        self.delete_button.setToolTip(action_name)
+        self.delete_button.setAccessibleName(action_name)
+        if not skip_mark and current_item.unread and not is_temporary:
             self.__controller.mark_notification(
-                self.__session_id, self.notif_list.currentItem().id, self.__user_id, False)
+                self.__session_id, current_item.id, self.__user_id, False)
             # Keep the server state synchronized after read transitions.
             self.__controller.request_notifications(self.__session_id, self.__user_id)
 
-        if self.notif_list.currentItem().text().find("Request for Access") > -1 and \
-                self.notif_list.currentItem().text().find(" (responded)") == -1:
+        if current_item.text().find("Request for Access") > -1 and \
+                current_item.text().find(" (responded)") == -1:
             self.approve_button.setVisible(True)
             self.reject_button.setVisible(True)
         else:
@@ -267,12 +328,12 @@ class NotificationsDash(QtWidgets.QWidget):
             self.reject_button.setVisible(False)
 
         is_chat_invite = (self.__show_chat_actions
-                          and self.__chat_invite(self.notif_list.currentItem()) is not None)
+                          and self.__chat_invite(current_item) is not None)
         self.join_chat_room_button.setVisible(is_chat_invite)
         self.ignore_chat_invite_button.setVisible(is_chat_invite)
         self.join_chat_room_button.setEnabled(True)
         self.ignore_chat_invite_button.setEnabled(True)
-        self.text_area.setPlainText(self.notif_list.currentItem().message)
+        self.text_area.setPlainText(current_item.message)
 
     def showEvent(self, event):
         super().showEvent(event)

@@ -1,4 +1,4 @@
-from PyQt5 import QtWidgets, QtCore
+from PyQt5 import QtWidgets, QtCore, QtGui
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
 
@@ -12,13 +12,47 @@ from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from model.system_properties_model import SystemPropertiesModel
 from model.remote_systems_model import RemoteSystemsModel
-from view.custom_ui_components.custom_ui_controls.custom_buttons import create_button
-from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 from view.dialog.add_system_dialog import AddSystemDialog
 from view.dialog.update_system_dialog import UpdateSystemDialog
+
+
+def _create_system_action_icon(action, palette):
+    icon = QtGui.QIcon()
+    icon_colors = (
+        (QtGui.QIcon.Normal, palette.color(QtGui.QPalette.Active, QtGui.QPalette.ButtonText)),
+        (QtGui.QIcon.Disabled, palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.ButtonText)),
+    )
+    for mode, color in icon_colors:
+        pixmap = QtGui.QPixmap(32, 32)
+        pixmap.fill(QtCore.Qt.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.setPen(QtGui.QPen(color, 3, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin))
+        painter.setBrush(color)
+        if action == "connect":
+            painter.drawRoundedRect(QtCore.QRectF(8, 8, 16, 12), 2, 2)
+            painter.drawLine(12, 4, 12, 8)
+            painter.drawLine(20, 4, 20, 8)
+            cable = QtGui.QPainterPath(QtCore.QPointF(16, 20))
+            cable.cubicTo(16, 28, 25, 28, 25, 22)
+            painter.drawPath(cable)
+        elif action == "add":
+            painter.drawLine(16, 5, 16, 27)
+            painter.drawLine(5, 16, 27, 16)
+        elif action == "delete":
+            painter.drawLine(5, 16, 27, 16)
+        elif action == "edit":
+            painter.drawPolygon(QtGui.QPolygonF([
+                QtCore.QPointF(5, 27), QtCore.QPointF(8, 18), QtCore.QPointF(21, 5),
+                QtCore.QPointF(27, 11), QtCore.QPointF(14, 24),
+            ]))
+            painter.drawLine(19, 7, 25, 13)
+        painter.end()
+        icon.addPixmap(pixmap, mode)
+    return icon
 
 
 class RemoteClientWindow(QtWidgets.QWidget):
@@ -73,24 +107,26 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.systems_list = QListWidget()
         self.systems_list.setMinimumSize(100, 50)
         self.systems_list.setMaximumSize(200, 800)
-        self.systems_sidebar.setMaximumWidth(140)
+        self.systems_sidebar.setMaximumWidth(182)
         dash_sidebar_layout.addWidget(self.systems_list)
 
-        system_actions = ButtonFlowLayout()
+        system_actions = QHBoxLayout()
+        system_actions.setContentsMargins(0, 0, 0, 0)
+        system_actions.setSpacing(2)
         dash_sidebar_layout.addLayout(system_actions)
-        self.connect_button = create_button(self.systems_sidebar, "Connect", True)
+        self.connect_button = self._create_system_action_button("connect", "Connect")
         system_actions.addWidget(self.connect_button)
         self.connect_button.clicked.connect(self.connect_button_clicked)
 
-        self.add_system_button = create_button(self.systems_sidebar, "Add System", True)
+        self.add_system_button = self._create_system_action_button("add", "Add System")
         system_actions.addWidget(self.add_system_button)
         self.add_system_button.clicked.connect(self.add_system_button_clicked)
 
-        self.delete_system_button = create_button(self.systems_sidebar, "Delete System", True)
+        self.delete_system_button = self._create_system_action_button("delete", "Delete System")
         system_actions.addWidget(self.delete_system_button)
         self.delete_system_button.clicked.connect(self.delete_system_button_clicked)
 
-        self.update_system_button = create_button(self.systems_sidebar, "Edit System", True)
+        self.update_system_button = self._create_system_action_button("edit", "Edit System")
         system_actions.addWidget(self.update_system_button)
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
@@ -104,7 +140,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
-        self.search_tab = SearchTab(self.tab_widget, self.__controller)
+        self.search_tab = SearchTab(self.tab_widget, self.__controller, self.__system_properties_model)
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
                                                self.__access_request_controller, self.__welcome_controller,
                                                self.__messaging_controller, self.__chat_controller)
@@ -137,6 +173,16 @@ class RemoteClientWindow(QtWidgets.QWidget):
                                ("SixDegreesComponent", "FIND_USER_RESPONSE"))
             self.services.changed.connect(self.update_search_visibility)
             self.update_search_visibility()
+
+    def _create_system_action_button(self, action, accessible_name):
+        button = QtWidgets.QToolButton(self.systems_sidebar)
+        button.setIcon(_create_system_action_icon(action, self.palette()))
+        button.setIconSize(QtCore.QSize(18, 18))
+        button.setFixedSize(26, 26)
+        button.setAutoRaise(True)
+        button.setToolTip(accessible_name)
+        button.setAccessibleName(accessible_name)
+        return button
 
     @pyqtSlot()
     def update_search_visibility(self):

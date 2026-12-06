@@ -8,7 +8,7 @@ from controller.services.network_service import NetworkService
 from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
 from controller.data_transfer_objects.messaging_model_dto import TopicBuilder
-from utils.utilities import decode_and_parse
+from utils.utilities import decode_and_parse, decode_error_text
 
 class MessagingController(QObject):
     read_tracking_error = pyqtSignal(str, str)
@@ -18,6 +18,8 @@ class MessagingController(QObject):
     read_session_disconnected = pyqtSignal(str)
     poll_connection_changed = pyqtSignal(str)
     addressed_poll_completed = pyqtSignal(str, int)
+    board_change_pushed = pyqtSignal(str, object)
+    message_delete_error = pyqtSignal(str, str)
 
     """
     Initializes the MessagingController.  There is no need to also call register_session with the same network as the
@@ -39,6 +41,7 @@ class MessagingController(QObject):
         self.unread_refresh_requested.connect(self.get_unread_message_ids, Qt.QueuedConnection)
         self.read_session_disconnected.connect(self.__cancel_session_reads, Qt.QueuedConnection)
         self.poll_connection_changed.connect(self.__update_poll_connection, Qt.QueuedConnection)
+        self.board_change_pushed.connect(self.__apply_board_change, Qt.QueuedConnection)
         self.__register_listeners(messaging_service.network)  # add listeners to the default network connection
 
     def get_unread_message_ids(self, session_id):
@@ -228,13 +231,18 @@ class MessagingController(QObject):
             self.message_updated)
         network.add_message_listener(
             MessageMatcherBuilder(False)
-            .having("responseCode", "OK")
             .having("targetAction", "DELETE_MESSAGE")
             .build(),
             self.message_deleted)
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("responseCode", "OK")
+            .having("targetAction", "GET_MESSAGES_BY_TOPIC")
+            .build(),
+            self.received_messages_by_topic)
+        network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("responseCode", "NOT_FOUND")
             .having("targetAction", "GET_MESSAGES_BY_TOPIC")
             .build(),
             self.received_messages_by_topic)
@@ -265,6 +273,10 @@ class MessagingController(QObject):
                     MessageMatcherBuilder(False).having("targetAction", action).build(),
                     lambda response, session_id=session.id:
                         self.__receive_read_response(session_id, response))
+            session.network.add_message_listener(
+                MessageMatcherBuilder(False).having("originator", "MessageBoardComponent")
+                .having("targetAction", "MESSAGE_BOARD_CHANGED").having("processingKey", "no_reply").build(),
+                lambda response, session_id=session.id: self.__received_board_change(session_id, response))
         self.__update_poll_connection(session.id)
         self.get_unread_message_ids(session.id)
 
@@ -338,7 +350,36 @@ class MessagingController(QObject):
 
     def message_deleted(self, resp) -> None:
         resp = resp.decode("utf-8") if isinstance(resp, bytes) else resp
-        self.__refresh_messages_after_change(json.loads(resp)["requestId"])
+        response = json.loads(resp)
+        session_id = response["requestId"]
+        if response.get("responseCode") != "OK":
+            error = response.get("errorMessage") or decode_error_text(response.get("payload")) \
+                or response.get("responseCode") or "Request failed"
+            print("Message removal failed for session", session_id, ":", error)
+            self.message_delete_error.emit(session_id, error)
+            return
+        self.__refresh_messages_after_change(session_id)
+
+    def __received_board_change(self, session_id: str, response) -> None:
+        response = response.decode("utf-8") if isinstance(response, bytes) else response
+        payload = decode_and_parse(json.loads(response).get("payload", ""))
+        change_type = payload.get("changeType") if isinstance(payload, dict) else None
+        topic_id = payload.get("topicId") if isinstance(payload, dict) else None
+        valid_topic_id = isinstance(topic_id, int) and not isinstance(topic_id, bool) and topic_id > 0
+        if change_type not in ("TOPICS", "MESSAGES") or (change_type == "MESSAGES" and not valid_topic_id):
+            print("Ignoring invalid message board change push for session", session_id)
+            return
+        print("Message board change pushed for session", session_id, ":", change_type)
+        self.board_change_pushed.emit(session_id, payload)
+
+    def __apply_board_change(self, session_id: str, change: dict) -> None:
+        if change["changeType"] == "MESSAGES":
+            self.poll_addressed_messages(session_id)
+            if self.__last_topic_id.get(session_id) == str(change["topicId"]):
+                self.__refresh_messages_after_change(session_id)
+                return
+            self.get_unread_message_ids(session_id)
+        self.get_all_topics(session_id)
 
     def __refresh_messages_after_change(self, session_id: str) -> None:
         self.unread_refresh_requested.emit(session_id)
@@ -352,7 +393,8 @@ class MessagingController(QObject):
     def received_messages_by_topic(self, resp) -> None:
         resp = json.loads(resp.decode("utf-8") if isinstance(resp, bytes) else resp)
         session = SessionFactory.instance().get_session(resp["requestId"])
-        session.messages_model.contents = decode_and_parse(resp["payload"]) or []
+        session.messages_model.contents = ([] if resp.get("responseCode") == "NOT_FOUND"
+                                           else decode_and_parse(resp["payload"]) or [])
         self.unread_refresh_requested.emit(resp["requestId"])
 
     def received_all_users(self, resp) -> None:

@@ -214,12 +214,13 @@ UI talks to the server.
 | Lifecycle | `shutdown`, `screenshot` | Quit cleanly and save `dashboard.png`. |
 | System status | `status`, `system_statistics`, `server_version` | Main window counts and database statistics from `GET_SYSTEM_STATUS`; the read-only server version verified before logon. |
 | Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
+| Chat deletion | `delete_selected_room`, `room_deleted`, `compact_database` | Post-commit deletion updates for room participants and administrators, including maintenance compaction. |
 | Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
 | Super-admin chat joins | `admin_open_room`, `join_selected_room`, `join_room_rejected` | Read-only access before joining, joining without an invitation or at capacity, and visible rejection for invalid rooms or ordinary users without access. |
 | Chat room deletion | `room_delete_enabled`, `delete_selected_room` | Super-admin deletion without joining, confirmation cancellation, ordinary-user restrictions, and room/message/membership cleanup without affecting other rooms. |
 | User notifications | `notification_*` | Compose, send, reply, mark read or unread, delete. |
 | Addressed-message polling | `addressed_*` | The configurable poll, its alerts, and stopping while offline. |
-| Message board | `board_*` | Unread bolding of messages, threads and topics, and the From/To header lines. |
+| Message board | `board_*` | Unread bolding of messages, threads and topics, the From/To header lines, and waiting for pushed topic/message changes (`board_live`) without requesting a refresh. |
 | User administration | `user_list`, `force_offline`, `connection_state` | Client → List All Users, Force Offline… (with optional ban), and the dashboard's connection state. |
 | Six-degrees search | `six_degrees_search` | Search tab query, the rendered result rows (system address, system name and match), and the raw `FIND_USER` response payloads (`matchingIps`, per-match `matches`) and elapsed time. |
 
@@ -284,9 +285,11 @@ flowchart LR
   `live-member` role for one test. Rows are stored the way the server stores them
   (base64-encoded JSON for Property values).
 * The ordinary-member chat scenarios explicitly grant `ChatRooms` access to
-  `GET_CHAT_CAPABILITIES`, `GET_MESSAGES_AFTER_ID`, `MARK_ROOM_READ`, and `KICK_ROOM_MEMBER`
+  `GET_CHAT_CAPABILITIES`, `GET_MESSAGES_AFTER_ID`, and `MARK_ROOM_READ`
   in their disposable database. Those actions have no ordinary-role mapping in the
   server's default seed; production authorization is not changed by the test setup.
+  `KICK_ROOM_MEMBER` uses the server's `ChatRooms` mapping; the kick-permissions test
+  removes that mapping before startup to exercise its migration.
 * Denied Client actions are tested through their visibility: a user without file access
   cannot open Files, and a non-super-admin cannot see Force Offline even after selecting
   an online user. File protocol tests separately verify server-side permission denials.
@@ -399,9 +402,11 @@ Tips:
 | `test_remote_systems.py` | Exercises remote-system persistence and deletion through the UI, including selection after deletion and removing the final entry. |
 | `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, exclusion of admin-only actions, and Client-only navigation/action visibility exercised through real UI clicks. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
-| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining, preserving ordinary-user restrictions; three users exchange pushed chat without polling; member selection survives refresh; short histories start at the top without leading scroll space; scrollback survives room/panel changes and process restart with the same settings; sender colors and alignment follow the active theme and local user. |
+| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and sender styles follow the theme. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
 | `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
+| `test_message_board_live_updates.py` | A topic and an addressed message created by one client appear on two other clients without reconnecting or polling; only the recipient gets the saved **New Message** notification. |
+| `test_message_removal.py` | UI-driven private and public message removal by recipients and super-admins, with stored message/recipient checks and visible rejection for ordinary users. |
 | `test_message_headers.py` | From and To lines in the Messages tab for single, multiple and "Everyone" recipients. |
 | `test_addressed_message_notifications.py` | Configurable addressed-message poll (1 s), alerts only when the count increases, stops while offline. |
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |

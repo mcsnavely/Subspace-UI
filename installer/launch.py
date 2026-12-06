@@ -10,7 +10,7 @@ import threading
 import time
 
 from installer.core import child_environment
-from installer.server_properties import default_server_properties
+from installer.server_properties import REQUIRED_PROPERTY_VALUES, default_server_properties
 from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES, append_bounded_log
 
 
@@ -54,6 +54,10 @@ def _read_server_properties(directory, spring):
 def server_environment(directory, installation):
     spring = dict(installation["spring"])
     spring.update(_read_server_properties(directory, spring))
+    for key, required in REQUIRED_PROPERTY_VALUES.items():
+        if str(spring.get(key)).lower() != required:
+            logger.warning("Overriding %s=%s with required value %s.", key, spring.get(key), required)
+            spring[key] = required
     spring.setdefault("plugins.directory", str(directory / "plugins"))
     spring.setdefault("plugins.data-directory", str(directory / "plugins-data"))
     environment = child_environment()

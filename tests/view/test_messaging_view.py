@@ -19,6 +19,37 @@ class Topic:
         self.id = topic_id
 
 
+def test_message_removal_failure_is_visible_for_own_session(qtbot, monkeypatch):
+    session = Mock()
+    monkeypatch.setattr(SessionFactory.instance(), "get_session", lambda _: session)
+    view = MessagingView("session-1", Mock(), Mock())
+    qtbot.addWidget(view)
+    view._pending_delete_index = 2
+    view.message_delete_failed("another-session", "No")
+    assert view.message_delete_error_dialog is None
+    view.message_delete_failed("session-1", "Not allowed")
+    assert view._pending_delete_index is None
+    assert view.message_delete_error_dialog.isVisible()
+    assert view.message_delete_error_dialog.informativeText() == "Not allowed"
+    previous_dialog = view.message_delete_error_dialog
+    view.message_delete_failed("session-1", "Still not allowed")
+    assert not previous_dialog.isVisible()
+    assert view.message_delete_error_dialog.informativeText() == "Still not allowed"
+
+
+def test_topic_refresh_preserves_selection_for_message_removal(qtbot, monkeypatch):
+    session = Mock()
+    session.user_id = "1"
+    session.topics_model.contents = [Topic("General", "42")]
+    monkeypatch.setattr(SessionFactory.instance(), "get_session", lambda _: session)
+    view = MessagingView("session-1", Mock(), Mock())
+    qtbot.addWidget(view)
+    view.topics_changed()
+    view.topics_list.setCurrentRow(0)
+    view.topics_changed()
+    assert view.topics_list.selectedItems()[0].data(Qt.UserRole) == "42"
+
+
 def test_topics_are_sorted_and_list_scrolls_when_needed(qtbot, monkeypatch):
     session = Mock()
     session.topics_model.topics_model_changed.connect = Mock()

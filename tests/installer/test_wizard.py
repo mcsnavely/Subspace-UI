@@ -169,6 +169,14 @@ def test_email_settings_are_required_and_password_is_masked(qtbot, payload, opti
     assert not options.directory.exists()
 
 
+def test_bean_definition_overriding_cannot_be_disabled_in_wizard(qtbot, payload):
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    editor = wizard.settings.server_property_fields["spring.main.allow-bean-definition-overriding"]
+    assert not editor.isEnabled()
+    assert editor.currentData() == "true"
+
+
 def test_install_failure_is_visible_and_wizard_can_close(qtbot, payload, options, monkeypatch):
     def fail(*args):
         raise OSError("not enough space")

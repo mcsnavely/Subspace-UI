@@ -14,6 +14,7 @@ class ChatController(QObject):
     push_mode_changed = pyqtSignal(str, bool)
     message_pushed = pyqtSignal(str, object)
     room_kicked = pyqtSignal(str, str)
+    room_deleted = pyqtSignal(str, str)
 
     ACTIONS = (
         "START_ROOM",
@@ -40,6 +41,8 @@ class ChatController(QObject):
         self.__chat_service = chat_service
         self.__registered_sessions = set()
         self.__pending_requests = {}
+        self.__deleted_for_pending = {}
+        self.__deleted_rooms = {}
         self.__capability_timers = {}
         self.__capabilities_requested = set()
         self.__history_cursors = {}
@@ -68,6 +71,10 @@ class ChatController(QObject):
             MessageMatcherBuilder(False).having("originator", "ChatComponent")
             .having("targetAction", "CHAT_ROOM_KICKED").having("processingKey", "no_reply").build(),
             lambda response: self.__received_room_kicked(session.id, response))
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False).having("originator", "ChatComponent")
+            .having("targetAction", "CHAT_ROOM_DELETED").having("processingKey", "no_reply").build(),
+            lambda response: self.__received_room_deleted(session.id, response))
 
     def __check_capabilities(self, session):
         if session.id in self.__capabilities_requested:
@@ -102,22 +109,42 @@ class ChatController(QObject):
 
     def __apply_push(self, session_id, message):
         session = SessionFactory.instance().get_session(session_id)
-        if session is not None:
+        if session is not None and str(message["roomId"]) not in self.__deleted_rooms.get(session_id, set()):
             session.chat_model.append_messages_for_room(str(message["roomId"]), [message])
 
-    def __received_room_kicked(self, session_id, response):
+    @staticmethod
+    def __room_id_from_push(response):
         response = response.decode("utf-8") if isinstance(response, bytes) else response
         payload = decode_and_parse(json.loads(response).get("payload", ""))
         room_id = payload.get("roomId") if isinstance(payload, dict) else None
         if not isinstance(room_id, int) or isinstance(room_id, bool) or room_id <= 0:
             raise ValueError("Invalid pushed chat room removal")
-        room_key = str(room_id)
+        return str(room_id)
+
+    def __received_room_kicked(self, session_id, response):
+        room_key = self.__room_id_from_push(response)
         session = SessionFactory.instance().get_session(session_id)
         if session is not None:
             session.chat_model.joined_rooms = [
                 room for room in session.chat_model.joined_rooms
                 if str(room.get("id")) != room_key]
         self.room_kicked.emit(session_id, room_key)
+
+    def __received_room_deleted(self, session_id, response):
+        room_key = self.__room_id_from_push(response)
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            return
+        self.__deleted_rooms.setdefault(session_id, set()).add(room_key)
+        for request_id, (pending_session, _, _) in list(self.__pending_requests.items()):
+            if pending_session == session_id:
+                self.__deleted_for_pending.setdefault(request_id, set()).add(room_key)
+        key = (session_id, room_key)
+        self.__history_cursors.pop(key, None)
+        self.__read_position_loaded.discard(key)
+        self.__read_position_pending.discard(key)
+        session.chat_model.remove_room(room_key)
+        self.room_deleted.emit(session_id, room_key)
 
     def refresh_rooms(self, session_id: str) -> None:
         session = SessionFactory.instance().get_session(session_id)
@@ -228,6 +255,7 @@ class ChatController(QObject):
             self.__chat_service.send_action(session_id, request_id, action, payload)
         except (OSError, RuntimeError, ValueError):
             self.__pending_requests.pop(request_id, None)
+            self.__deleted_for_pending.pop(request_id, None)
             raise
 
     def __received_response(self, response, action: str) -> None:
@@ -235,6 +263,7 @@ class ChatController(QObject):
         response_json = json.loads(response)
         request_id = response_json.get("requestId", "")
         request = self.__pending_requests.pop(request_id, None)
+        deleted_rooms = self.__deleted_for_pending.pop(request_id, set())
         if request is None:
             return
 
@@ -247,6 +276,13 @@ class ChatController(QObject):
 
         response_code = response_json.get("responseCode", "")
         payload = decode_and_parse(response_json.get("payload", ""))
+        if action in {"GET_CREATED_ROOMS", "GET_JOINED_ROOMS", "GET_ALL_ROOMS"} and isinstance(payload, list):
+            payload = [room for room in payload if str(room.get("id")) not in deleted_rooms]
+            for room in payload:
+                self.__deleted_rooms.get(session_id, set()).discard(str(room.get("id")))
+        elif room_key in deleted_rooms and action not in {"DELETE_ROOM"}:
+            self.action_completed.emit(session_id, requested_action, room_key, "NOT_FOUND", "")
+            return
 
         if action == "GET_CHAT_CAPABILITIES":
             # Response handlers run on the network thread; Qt signals marshal mode changes to the view.

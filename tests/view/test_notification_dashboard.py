@@ -4,7 +4,7 @@ from time import sleep
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from PyQt5 import QtGui
+from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtTest import QSignalSpy
 from pytestqt.qt_compat import qt_api
 
@@ -18,6 +18,62 @@ from view.custom_ui_components.notifications.notification_widget import Notifica
 
 
 class TestNotificationWidget(BaseServerTestWithUi):
+
+    def test_content_is_read_only_and_selection_actions_require_a_selection(self, qtbot, context):
+        session = context.get_local_session()
+        dash = NotificationsDash(session.id, context.get_controller("notification_controller"))
+        qtbot.addWidget(dash)
+
+        assert dash.text_area.isReadOnly()
+        assert dash.delete_button.isHidden()
+        assert dash.mark_unread_button.isHidden()
+
+        dash.show()
+        session.notification_model.contents = [
+            SimpleNamespace(id=1, subject="Read notification", unread=False, message="Body")]
+        dash.notification_change()
+
+        assert dash.notif_list.currentItem() is not None
+        assert not dash.delete_button.isHidden()
+        assert not dash.mark_unread_button.isHidden()
+
+        dash.notif_list.setCurrentRow(-1)
+        assert dash.delete_button.isHidden()
+        assert dash.mark_unread_button.isHidden()
+
+    def test_notification_actions_are_compact_icons_below_content(self, qtbot, context):
+        session = context.get_local_session()
+        refresh_button = QtWidgets.QToolButton()
+        refresh_button.setIcon(QtWidgets.QApplication.style().standardIcon(
+            QtWidgets.QStyle.SP_BrowserReload))
+        refresh_button.setIconSize(qt_api.QtCore.QSize(18, 18))
+        refresh_button.setFixedSize(26, 26)
+        dash = NotificationsDash(
+            session.id, context.get_controller("notification_controller"), refresh_button=refresh_button)
+        qtbot.addWidget(dash)
+        dash.resize(720, 300)
+        dash.show()
+        session.notification_model.contents = [
+            SimpleNamespace(id=1, subject="Read notification", unread=False, message="Body")]
+        dash.notification_change()
+        qt_api.QtWidgets.QApplication.processEvents()
+
+        buttons = (
+            dash.compose_button,
+            dash.delete_button,
+            dash.mark_unread_button,
+            dash.refresh_button,
+        )
+        assert [button.toolTip() for button in buttons[:3]] == [
+            "New Notification", "Delete notification", "Mark unread"]
+        assert all(isinstance(button, QtWidgets.QToolButton) for button in buttons)
+        assert all((button.width(), button.height()) == (26, 26) for button in buttons[:3])
+        assert all(not button.icon().isNull() for button in buttons)
+        assert all((button.iconSize().width(), button.iconSize().height()) == (18, 18)
+                   for button in buttons)
+        assert not dash.refresh_button.icon().isNull()
+        assert all(button.geometry().top() >= dash.text_area.geometry().bottom() for button in buttons)
+        assert max(button.y() for button in buttons) - min(button.y() for button in buttons) <= 1
 
     def test_hidden_dashboard_does_not_mark_notifications_read(self, qtbot, context, monkeypatch):
         session = context.get_local_session()

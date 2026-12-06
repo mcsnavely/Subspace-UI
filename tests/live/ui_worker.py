@@ -108,6 +108,7 @@ class UiDriver:
         self.message_alerts = 0
         self.message_errors = []
         self.room_kick_events = []
+        self.room_deletion_events = []
         session = context.get_local_session()
         messaging = context.get_controller("messaging_controller")
         messaging.addressed_poll_completed.connect(
@@ -134,6 +135,8 @@ class UiDriver:
             lambda *arguments: self.completed.append(arguments))
         context.get_controller("chat_controller").room_kicked.connect(
             lambda session_id, room_id: self.room_kick_events.append((session_id, room_id)))
+        context.get_controller("chat_controller").room_deleted.connect(
+            lambda session_id, room_id: self.room_deletion_events.append((session_id, room_id)))
 
     def record_message_alert(self):
         if self.context.get_local_session().notification_model.temporary_alert is not None:
@@ -162,6 +165,39 @@ class UiDriver:
             self.ui.client_window.system_browser.remote_systems_tab_group.currentWidget().select_content("Welcome")
             self.user_notification_event_offset = self.notification_events
             return None
+        if action == "notification_toolbar":
+            dashboard = self.ui.notif_window
+            dashboard.notif_list.setCurrentRow(-1)
+            dashboard.show()
+            self.app.processEvents()
+            buttons = (
+                dashboard.compose_button,
+                dashboard.delete_button,
+                dashboard.mark_unread_button,
+                dashboard.refresh_button,
+            )
+            result = {
+                "tooltips": [button.toolTip() for button in buttons[:3]],
+                "button_sizes": [(button.width(), button.height()) for button in buttons],
+                "icons": [not button.icon().isNull() for button in buttons],
+                "icon_sizes": [
+                    (button.iconSize().width(), button.iconSize().height()) for button in buttons],
+                "refresh_icon_size": (
+                    dashboard.refresh_button.iconSize().width(),
+                    dashboard.refresh_button.iconSize().height()),
+                "refresh_icon": not dashboard.refresh_button.icon().isNull(),
+                "content_read_only": dashboard.text_area.isReadOnly(),
+                "delete_hidden_without_selection": dashboard.delete_button.isHidden(),
+                "mark_unread_hidden_without_selection": dashboard.mark_unread_button.isHidden(),
+                "below_content": all(
+                    button.geometry().top() >= dashboard.text_area.geometry().bottom()
+                    for button in buttons if button.isVisible()),
+                "aligned": (
+                    max(button.y() for button in buttons if button.isVisible())
+                    - min(button.y() for button in buttons if button.isVisible()) <= 1),
+            }
+            dashboard.hide()
+            return result
         if action == "notification_send":
             if request.get("surface", "dashboard") == "client":
                 dashboard = self.user_notification_dashboard()
@@ -206,12 +242,15 @@ class UiDriver:
 
             session.notification_model.notification_model_changed.connect(updated)
             try:
+                self.ui.notif_window.show()
+                self.app.processEvents()
                 self.click(self.ui.refresh_notifications_button)
                 self.wait(lambda: updates, "notification refresh")
             finally:
                 session.notification_model.notification_model_changed.disconnect(updated)
             if action == "notification_absent":
                 assert not matching()
+                self.ui.notif_window.hide()
                 return None
         else:
             self.wait(lambda: len(matching()) == 1, "automatic user notification delivery", timeout=35)
@@ -237,6 +276,9 @@ class UiDriver:
                 pos=dashboard.notif_list.visualItemRect(item).center())
             self.wait(lambda: dashboard.text_area.toPlainText() == request["message"],
                       "notification body displayed")
+            assert dashboard.text_area.isReadOnly()
+            assert dashboard.delete_button.isVisible()
+            assert dashboard.mark_unread_button.isVisible()
             self.wait(lambda: len(matching()) == 1 and matching()[0].unread is False,
                       "notification marked read")
             if action == "notification_mark_unread":
@@ -286,7 +328,7 @@ class UiDriver:
             item = next(dashboard.notif_list.item(index) for index in range(dashboard.notif_list.count())
                         if str(dashboard.notif_list.item(index).id).startswith("local:"))
             dashboard.notif_list.setCurrentItem(item)
-            assert dashboard.delete_button.text() == "Dismiss"
+            assert dashboard.delete_button.toolTip() == "Dismiss notification"
             self.click(dashboard.delete_button)
             self.wait(lambda: session.notification_model.temporary_alert is None, "dismissed alert")
             return None
@@ -401,11 +443,12 @@ class UiDriver:
         return notification_id
 
     def click(self, button):
+        label = button.accessibleName() or button.toolTip() or button.text() or button.objectName()
         if not button.isEnabled() or not button.isVisible():
-            raise RuntimeError(f"Button unavailable: {button.text()}")
+            raise RuntimeError(f"Button unavailable: {label}")
         # Newly shown views apply their layout on a posted event; clicking a
         # zero-sized button would miss, so let pending layout settle first.
-        self.wait(lambda: not button.size().isEmpty(), f"laid-out button {button.text()}")
+        self.wait(lambda: not button.size().isEmpty(), f"laid-out button {label}")
         self.test.QTest.mouseClick(button, self.core.Qt.LeftButton)
 
     def chat_view(self):
@@ -468,6 +511,77 @@ class UiDriver:
             self.wait(lambda: any(view.topics_list.item(index).text() == request["name"]
                                   for index in range(view.topics_list.count())),
                       "new topic in message-board list")
+            return [view.topics_list.item(index).text() for index in range(view.topics_list.count())]
+        if request["action"] == "board_remove":
+            client.tab_widget.setCurrentWidget(browser)
+            self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                            if button.text() == "Messaging"))
+            self.wait(lambda: any(view.topics_list.item(index).text() == request["topic"]
+                                  for index in range(view.topics_list.count())), "topic to remove message from")
+            loaded = []
+            def topic_loaded():
+                loaded.append(True)
+            view.session.messages_model.messages_model_changed.connect(topic_loaded)
+            try:
+                view.topics_list.clearSelection()
+                view.topics_list.setCurrentItem(next(
+                    view.topics_list.item(index) for index in range(view.topics_list.count())
+                    if view.topics_list.item(index).text() == request["topic"]))
+                self.wait(lambda: loaded, "message-board topic refresh")
+            finally:
+                view.session.messages_model.messages_model_changed.disconnect(topic_loaded)
+            self.wait(lambda: any(view.threads_tree.topLevelItem(index).text(0) == request["thread"]
+                                  for index in range(view.threads_tree.topLevelItemCount())), "message thread")
+            view.threads_tree.setCurrentItem(next(
+                view.threads_tree.topLevelItem(index) for index in range(view.threads_tree.topLevelItemCount())
+                if view.threads_tree.topLevelItem(index).text(0) == request["thread"]))
+            self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+                                  request["message_id"] for index in range(view.messages_list.count())),
+                      "message to remove")
+            view.messages_list.setCurrentItem(next(
+                view.messages_list.item(index) for index in range(view.messages_list.count())
+                if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] == request["message_id"]))
+            updated = []
+            def changed():
+                updated.append(True)
+            view.session.messages_model.messages_model_changed.connect(changed)
+            try:
+                self.click(view.remove_message_button)
+                if request.get("rejected"):
+                    self.wait(lambda: view.message_delete_error_dialog is not None and
+                              view.message_delete_error_dialog.isVisible(), "message removal rejection")
+                    error = view.message_delete_error_dialog.informativeText()
+                    view.message_delete_error_dialog.close()
+                    view.message_delete_error_dialog = None
+                    return error
+                self.wait(lambda: updated, "message removal refresh")
+                if "remains" in request:
+                    self.wait(lambda: any(
+                        view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] == request["message_id"]
+                        for index in range(view.messages_list.count())) == request["remains"],
+                        "message visibility after removal")
+            finally:
+                view.session.messages_model.messages_model_changed.disconnect(changed)
+            return None
+        if request["action"] == "board_live":
+            # Waits for server-pushed board changes; this action never requests a refresh itself.
+            def topic_named(name):
+                return next((view.topics_list.item(index) for index in range(view.topics_list.count())
+                             if view.topics_list.item(index).text() == name), None)
+
+            if request.get("open_topic"):
+                client.tab_widget.setCurrentWidget(browser)
+                self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                                if button.text() == "Messaging"))
+                self.wait(lambda: topic_named(request["open_topic"]) is not None, "topic to open")
+                view.topics_list.setCurrentItem(topic_named(request["open_topic"]))
+                self.wait(lambda: view.messages_list.count() > 0, "opened topic messages")
+            if request.get("topic"):
+                self.wait(lambda: topic_named(request["topic"]) is not None, "pushed topic " + request["topic"])
+            if request.get("message"):
+                self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.UserRole)["title"] ==
+                                      request["message"] for index in range(view.messages_list.count())),
+                          "pushed message " + request["message"])
             return [view.topics_list.item(index).text() for index in range(view.topics_list.count())]
         if request["action"] == "board_snapshot":
             tab.select_content("Welcome")
@@ -1823,6 +1937,22 @@ class UiDriver:
             wanted = (session.id, str(request["room_id"]))
             self.wait(lambda: wanted in self.room_kick_events, "pushed room removal")
             return all(str(room["id"]) != wanted[1] for room in session.chat_model.joined_rooms)
+        if action == "room_deleted":
+            session = self.context.get_local_session()
+            wanted = (session.id, str(request["room_id"]))
+            self.wait(lambda: wanted in self.room_deletion_events, "pushed room deletion")
+            model = session.chat_model
+            assert all(str(room["id"]) != wanted[1] for rooms in (
+                model.created_rooms, model.joined_rooms, model.administrator_rooms) for room in rooms)
+            assert not model.messages_for_room(wanted[1])
+            if request.get("active"):
+                view = self.ui.client_window.system_browser.remote_systems_tab_group.currentWidget().chat
+                self.wait(lambda: all(view.rooms_list.item(index).room_key != wanted[1]
+                                      for index in range(view.rooms_list.count())), "deleted room removed from UI")
+                assert view.active_room_label.text() == "Select a chat room"
+                assert view.messages_list.count() == view.members_list.count() == 0
+                assert not view.send_button.isEnabled()
+            return True
         if action == "no_polling":
             self.wait(lambda: self.context.get_local_session().chat_model.push_enabled,
                       "confirmed push capabilities")
@@ -1960,6 +2090,34 @@ class UiDriver:
                     raise RuntimeError(errors[0])
 
             return self.chat_action("KICK_ROOM_MEMBER", trigger)
+        if action == "kick_permission":
+            room_id = str(request["room_id"])
+            target_id = str(request["user_id"])
+            view.select_room(room_id)
+            self.chat_action("GET_ROOM_MEMBERS", view.refresh_room_members)
+            self.wait(lambda: any(
+                str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id
+                for index in range(view.members_list.count())), "kick target in member list")
+            view.members_list.setCurrentItem(next(
+                view.members_list.item(index) for index in range(view.members_list.count())
+                if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id))
+            return view.kick_member_button.isVisible() and view.kick_member_button.isEnabled()
+        if action == "kick_request_rejected":
+            from uuid import uuid4
+            from controller.services.messaging.MessageCreator import MessageCreator
+            from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
+            session = view.session
+            request_id = str(uuid4())
+            responses = []
+            session.network.add_message_listener(
+                MessageMatcherBuilder(False).having("requestId", request_id).build(),
+                lambda response: responses.append(json.loads(response)), is_transient=True)
+            session.network.send_bytes(MessageCreator.create_socket_message(
+                request_id, "ChatComponent", "KICK_ROOM_MEMBER", json.dumps({
+                    "roomId": int(request["room_id"]), "fromUserId": int(session.user_id),
+                    "targetUserId": int(request["user_id"])})))
+            self.wait(lambda: responses, "rejected kick response")
+            return responses[0]["responseCode"]
         if action == "room_delete_enabled":
             view.select_room(str(request["room_id"]))
             return view.delete_room_button.isEnabled()

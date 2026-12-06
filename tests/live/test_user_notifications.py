@@ -43,6 +43,19 @@ def test_online_user_notifications_send_receive_reply_and_recipient_isolation(li
     users = live_cluster.users
     for client in live_cluster.clients:
         client.command("notification_prepare")
+    assert receiver.command("notification_toolbar") == {
+        "tooltips": ["New Notification", "Delete notification", "Mark unread"],
+        "button_sizes": [(26, 26)] * 4,
+        "icons": [True] * 4,
+        "icon_sizes": [(18, 18)] * 4,
+        "refresh_icon_size": (18, 18),
+        "refresh_icon": True,
+        "content_read_only": True,
+        "delete_hidden_without_selection": True,
+        "mark_unread_hidden_without_selection": True,
+        "below_content": True,
+        "aligned": True,
+    }
     subject = 'Online "user-to-user" notification'
     message = "Hello from another user.\nQuotes: \"hello\"; backslash: \\; Unicode: \u00e9"
     sender.command("notification_send", subject=subject, message=message,

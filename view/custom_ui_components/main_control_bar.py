@@ -105,15 +105,22 @@ class UiMainWindow(QtCore.QObject):
         self.notification_indicator = QtWidgets.QLabel(self.notifications_panel)
         notification_header.addWidget(self.notification_indicator)
         notification_header.addStretch()
-        self.refresh_notifications_button = QtWidgets.QPushButton("Refresh", self.notifications_panel)
+        self.refresh_notifications_button = QtWidgets.QToolButton(self.notifications_panel)
         self.refresh_notifications_button.setObjectName("refresh_notifications_button")
-        self.refresh_notifications_button.clicked.connect(self.notif_on_click)
-        notification_header.addWidget(self.refresh_notifications_button)
+        self.refresh_notifications_button.setIcon(
+            self.refresh_notifications_button.style().standardIcon(QtWidgets.QStyle.SP_BrowserReload))
+        self.refresh_notifications_button.setIconSize(QtCore.QSize(18, 18))
+        self.refresh_notifications_button.setFixedSize(26, 26)
+        self.refresh_notifications_button.setToolTip("Refresh notifications")
+        self.refresh_notifications_button.setAccessibleName("Refresh notifications")
+        self.refresh_notifications_button.setAutoRaise(True)
         self.notifications_panel.layout().addLayout(notification_header)
         self.__notification_default_color = None
 
         self.notif_window = NotificationsDash(
-            self.__session.id, self.__notif_controller, self.notifications_panel)
+            self.__session.id, self.__notif_controller, self.notifications_panel,
+            refresh_button=self.refresh_notifications_button)
+        self.refresh_notifications_button.clicked.connect(self.notif_on_click)
         self.notifications_panel.layout().addWidget(self.notif_window)
         self.notif_window.notif_list.itemClicked.connect(self.clear_notification_indicator)
 

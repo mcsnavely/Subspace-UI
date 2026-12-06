@@ -485,6 +485,13 @@ def test_email_smtp_port_must_be_valid(options):
             **options.server_properties, "email.smtp.port": "65536"}).validate()
 
 
+def test_bean_definition_overriding_is_always_enabled(options):
+    properties = replace(options, server_properties={
+        **options.server_properties, "spring.main.allow-bean-definition-overriding": "false",
+    }).resolved_server_properties()
+    assert properties["spring.main.allow-bean-definition-overriding"] == "true"
+
+
 def test_reserved_seed_property_id_fails_without_partial_install(payload, options):
     with pytest.raises(ValueError, match="reserved"):
         core.install(payload, replace(options, user_id=9), lambda *args: None)

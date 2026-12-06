@@ -81,6 +81,7 @@ class ChatView(BaseView):
         self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.QueuedConnection)
         self.__chat_controller.action_completed.connect(self.chat_action_completed)
         self.__chat_controller.room_kicked.connect(self.room_kicked)
+        self.__chat_controller.room_deleted.connect(self.room_deleted)
         self.__chat_controller.push_mode_changed.connect(self.push_mode_changed)
         self.session.users_model.user_model_changed.connect(self.__render_messages)
 
@@ -309,7 +310,8 @@ class ChatView(BaseView):
             invited = str(member.get("membershipStatus", "JOINED")).upper() == "INVITED"
             item = QListWidgetItem(name + (" (invited)" if invited else ""))
             item.setData(Qt.UserRole, user_id)
-            item.setData(Qt.UserRole + 1, member.get("administrator") is True)
+            administrator = member.get("administrator")
+            item.setData(Qt.UserRole + 1, administrator if isinstance(administrator, bool) else None)
             item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             item.setToolTip(("Online" if online else "Offline") +
                             ("; Invitation pending" if invited else ""))
@@ -536,22 +538,21 @@ class ChatView(BaseView):
         self.invite_users_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
         self.send_button.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
         self.message_input.setEnabled(self.__active_room_key is not None and self.__active_room_joined)
-        selected = self.members_list.currentItem()
-        can_manage = self.__active_room_key is not None and (
-            self.__active_room_created or self.__chat_model.is_administrator)
-        can_kick_selected = selected is not None and \
-            str(selected.data(Qt.UserRole)) != str(self.session.user_id) and \
-            (self.__chat_model.is_administrator or selected.data(Qt.UserRole + 1) is not True)
-        self.kick_member_button.setEnabled(can_manage and can_kick_selected)
+        self.kick_member_button.setEnabled(self.__can_kick_member(self.members_list.currentItem()))
+
+    def __can_kick_member(self, item):
+        return self.__active_room_key is not None and \
+            (self.__active_room_created or self.__chat_model.is_administrator) and \
+            item is not None and bool(item.data(Qt.UserRole)) and \
+            str(item.data(Qt.UserRole)) != str(self.session.user_id) and \
+            item.data(Qt.UserRole + 1) is False
 
     @pyqtSlot()
     def kick_selected_user(self):
         item = self.members_list.currentItem()
-        if item is None or self.__active_room_key is None:
+        if not self.__can_kick_member(item):
             return
         target_user_id = str(item.data(Qt.UserRole))
-        if not target_user_id or target_user_id == str(self.session.user_id):
-            return
         answer = QMessageBox.question(
             self, "Remove room member",
             "Remove {} from {} and revoke their invitation?".format(
@@ -569,6 +570,19 @@ class ChatView(BaseView):
     def room_kicked(self, session_id, room_key):
         if session_id != self._session_id or room_key != self.__active_room_key:
             return
+        self.__clear_active_room("You were removed from this chat room.")
+
+    @pyqtSlot(str, str)
+    def room_deleted(self, session_id, room_key):
+        if session_id != self._session_id:
+            return
+        if self.__pending_select_room == room_key:
+            self.__pending_select_room = None
+        if room_key == self.__active_room_key:
+            logger.info("Chat room %s was deleted.", room_key)
+            self.__clear_active_room("This chat room was deleted.")
+
+    def __clear_active_room(self, message):
         self.__active_room_key = None
         self.__active_room_joined = False
         self.__active_room_created = False
@@ -582,7 +596,7 @@ class ChatView(BaseView):
         self.messages_list.clear()
         self.members_list.clear()
         self.message_input.clear()
-        self.status_label.setText("You were removed from this chat room.")
+        self.status_label.setText(message)
         self.__update_controls()
 
     @pyqtSlot()

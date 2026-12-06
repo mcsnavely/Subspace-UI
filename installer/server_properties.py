@@ -53,6 +53,8 @@ INTEGER_PROPERTIES = {
     "email.smtp.port",
 }
 PASSWORD_PROPERTIES = {"email.smtp.password"}
+# The server replaces library beans with its own configuration and cannot start without overriding.
+REQUIRED_PROPERTY_VALUES = {"spring.main.allow-bean-definition-overriding": "true"}
 CHOICE_PROPERTIES = {
     "logging.level.root": ("trace", "debug", "info", "warn", "error", "off"),
 }
@@ -99,7 +101,7 @@ def validate_server_properties(values):
                 raise ValueError(f"{key} must be a positive number.")
             if int(value) > _POSITIVE_INTEGER_MAXIMUMS.get(key, 65535):
                 raise ValueError(f"{key} exceeds its maximum value.")
-        validated[key] = value
+        validated[key] = REQUIRED_PROPERTY_VALUES.get(key, value)
     return validated
 
 

@@ -23,6 +23,7 @@ class AddTopicDialog(QWidget):
 
         self.name_input = QLineEdit()
         self.name_input.setMaxLength(128)
+        self.name_input.returnPressed.connect(self.enter_pressed)
         form_layout.addRow("Name", self.name_input)
 
         self.ok_button = QtWidgets.QPushButton("OK")
@@ -37,6 +38,13 @@ class AddTopicDialog(QWidget):
     def show(self) -> None:
         self.name_input.clear()
         super().show()
+
+    @pyqtSlot()
+    def enter_pressed(self):
+        if self.name_input.text().strip():
+            self.ok_pressed()
+        else:
+            self.cancel_pressed()
 
     @pyqtSlot()
     def ok_pressed(self):

@@ -15,7 +15,10 @@ def live_database_seed(request):
         if not getattr(request, "param", True):
             return
         with sqlite3.connect(database) as connection:
-            for action in ("GET_CHAT_CAPABILITIES", "GET_MESSAGES_AFTER_ID", "MARK_ROOM_READ", "KICK_ROOM_MEMBER"):
+            if request.node.name.startswith("test_kick_permissions"):
+                connection.execute(
+                    "DELETE FROM RoleFieldMapping WHERE component='ChatComponent' AND action='KICK_ROOM_MEMBER'")
+            for action in ("GET_CHAT_CAPABILITIES", "GET_MESSAGES_AFTER_ID", "MARK_ROOM_READ"):
                 connection.execute(
                     "INSERT INTO RoleFieldMapping (component,action,fieldName) "
                     "SELECT 'ChatComponent',?,'ChatRooms' WHERE NOT EXISTS "
@@ -27,18 +30,22 @@ def live_database_seed(request):
             role = json.loads(base64.b64decode(role_value))
             role.update({key: True for key, value in role.items() if isinstance(value, bool)})
             role.update({"name": "live-chat-member", "superAdmin": False})
+            if request.node.name.startswith("test_kick_permissions"):
+                role["viewMessages"] = False
             member_role_id = connection.execute(
                 "INSERT INTO Property (groupId, name, value) VALUES (?, ?, ?)",
                 (groups["roles"], "live-chat-member",
                  base64.b64encode(json.dumps(role).encode("utf-8")).decode("ascii"))).lastrowid
-            user_id = users[0]["user_id"]
-            user_value, = connection.execute(
-                "SELECT value FROM Property WHERE id = ?", (user_id,)).fetchone()
-            user = json.loads(base64.b64decode(user_value))
-            user["assignedRoleIds"] = [str(member_role_id)]
-            connection.execute(
-                "UPDATE Property SET value = ? WHERE id = ?",
-                (base64.b64encode(json.dumps(user).encode("utf-8")).decode("ascii"), user_id))
+            ordinary_users = users[:2] if request.node.name.startswith("test_kick_permissions") else users[:1]
+            for ordinary_user in ordinary_users:
+                user_id = ordinary_user["user_id"]
+                user_value, = connection.execute(
+                    "SELECT value FROM Property WHERE id = ?", (user_id,)).fetchone()
+                user = json.loads(base64.b64decode(user_value))
+                user["assignedRoleIds"] = [str(member_role_id)]
+                connection.execute(
+                    "UPDATE Property SET value = ? WHERE id = ?",
+                    (base64.b64encode(json.dumps(user).encode("utf-8")).decode("ascii"), user_id))
     return seed
 
 
@@ -140,6 +147,9 @@ def test_super_admin_can_delete_another_owners_room_without_joining(live_cluster
             (deleted_room, users[2]["user_id"])).fetchone()[0] == 0
 
     assert administrator.command("delete_selected_room", room_id=deleted_room) == deleted_room
+    assert owner.command("room_deleted", room_id=deleted_room, active=True)
+    assert ordinary.command("room_deleted", room_id=deleted_room, active=True)
+    assert administrator.command("room_deleted", room_id=deleted_room)
     with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
         for table, key in (("Chat_Room", "id"), ("Chat_Room_Member", "roomId"), ("Chat_Message", "roomId")):
             assert connection.execute(
@@ -160,6 +170,51 @@ def test_member_selection_survives_automatic_refresh(live_cluster):
 
     assert owner.command("member_selection_after_refresh", user_id=user_id) == {
         "selected_user_id": str(user_id), "kick_enabled": True}
+
+
+def test_kick_permissions_and_superadmin_protection(live_cluster):
+    owner, member, administrator = live_cluster.clients
+    users = live_cluster.users
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        assert connection.execute(
+            "SELECT fieldName FROM RoleFieldMapping WHERE component='ChatComponent' AND action='KICK_ROOM_MEMBER'"
+        ).fetchall() == [("ChatRooms",)]
+    room_id = owner.command("create_room", name="Kick permissions")
+    owner.command("invite", user_ids=[users[1]["user_id"], users[2]["user_id"]])
+    member.command("join_room", room_id=room_id)
+    administrator.command("admin_open_room", room_id=room_id)
+
+    assert owner.command("kick_permission", room_id=room_id, user_id=users[2]["user_id"]) is False
+    assert member.command("kick_permission", room_id=room_id, user_id=users[0]["user_id"]) is False
+    assert administrator.command("kick_permission", room_id=room_id, user_id=users[2]["user_id"]) is False
+    assert administrator.command("kick_permission", room_id=room_id, user_id=users[1]["user_id"]) is True
+    assert owner.command("kick_request_rejected", room_id=room_id, user_id=users[2]["user_id"]) == "NOT_AUTHORIZED"
+    assert member.command("kick_request_rejected", room_id=room_id, user_id=users[0]["user_id"]) == "NOT_AUTHORIZED"
+
+    owner.command("kick_user", room_id=room_id, user_id=users[1]["user_id"])
+    assert member.command("room_kicked", room_id=room_id)
+    owner.command("invite", user_ids=[users[1]["user_id"]])
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        invite_rows = connection.execute(
+            "SELECT n.message FROM Notification n JOIN NotificationTo t ON t.notificationId = n.id "
+            "WHERE n.subject = 'Chat Room Invitation' AND t.toUserPropertyId = ?",
+            (users[1]["user_id"],)).fetchall()
+    assert any(json.loads(row[0]).get("roomId") == int(room_id) for row in invite_rows)
+    administrator.command("kick_user", room_id=room_id, user_id=users[1]["user_id"])
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        status = connection.execute(
+            "SELECT status FROM Chat_Room_Member WHERE roomId = ? AND userId = ?",
+            (room_id, users[1]["user_id"])).fetchone()[0]
+        invite_rows = connection.execute(
+            "SELECT n.message FROM Notification n JOIN NotificationTo t ON t.notificationId = n.id "
+            "WHERE n.subject = 'Chat Room Invitation' AND t.toUserPropertyId = ?",
+            (users[1]["user_id"],)).fetchall()
+        admin_status = connection.execute(
+            "SELECT status FROM Chat_Room_Member WHERE roomId = ? AND userId = ?",
+            (room_id, users[2]["user_id"])).fetchone()[0]
+    assert status == "IGNORED"
+    assert admin_status == "INVITED"
+    assert not any(json.loads(row[0]).get("roomId") == int(room_id) for row in invite_rows)
 
 
 def test_chat_starts_at_first_message_without_leading_scroll_space(live_cluster):
@@ -244,7 +299,7 @@ def test_scrollback_bookmark_survives_restart_and_messages_have_sender_styles(li
         reconnected.close()
 
 
-# Super-admin-only actions (dashboard status, kicking another administrator) need every client to be a super admin.
+# Dashboard status requires every client to be a super admin.
 @pytest.mark.parametrize("live_database_seed", [False], ids=["all-super-admins"], indirect=True)
 def test_three_clients_login_and_exchange_chat(live_cluster):
     clients = live_cluster.clients
@@ -258,6 +313,9 @@ def test_three_clients_login_and_exchange_chat(live_cluster):
     clients[0].command("invite", user_ids=[user["user_id"] for user in users[1:]])
     for client in clients[1:]:
         assert client.command("join_room", room_id=room_id) == room_id
+    assert clients[0].command("kick_permission", room_id=room_id, user_id=users[1]["user_id"]) is False
+    assert clients[0].command("kick_request_rejected", room_id=room_id,
+                              user_id=users[1]["user_id"]) == "NOT_AUTHORIZED"
 
     messages = []
     for index, (client, user) in enumerate(zip(clients, users), 1):
@@ -328,26 +386,3 @@ def test_three_clients_login_and_exchange_chat(live_cluster):
         assert reconnected.command("no_polling")
     finally:
         reconnected.close()
-
-    clients[0].command("kick_user", room_id=room_id, user_id=users[1]["user_id"])
-    assert clients[1].command("room_kicked", room_id=room_id) is True
-    clients[0].command("invite", user_ids=[users[1]["user_id"]])
-    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
-        invite_rows = connection.execute(
-            "SELECT n.message FROM Notification n JOIN NotificationTo t "
-            "ON t.notificationId = n.id "
-            "WHERE n.subject = 'Chat Room Invitation' AND t.toUserPropertyId = ?",
-            (users[1]["user_id"],)).fetchall()
-    assert any(json.loads(row[0]).get("roomId") == int(room_id) for row in invite_rows)
-    clients[0].command("kick_user", room_id=room_id, user_id=users[1]["user_id"])
-    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
-        status = connection.execute(
-            "SELECT status FROM Chat_Room_Member WHERE roomId = ? AND userId = ?",
-            (room_id, users[1]["user_id"])).fetchone()[0]
-        invite_rows = connection.execute(
-            "SELECT n.message FROM Notification n JOIN NotificationTo t "
-            "ON t.notificationId = n.id "
-            "WHERE n.subject = 'Chat Room Invitation' AND t.toUserPropertyId = ?",
-            (users[1]["user_id"],)).fetchall()
-    assert status == "IGNORED"
-    assert not any(json.loads(row[0]).get("roomId") == int(room_id) for row in invite_rows)

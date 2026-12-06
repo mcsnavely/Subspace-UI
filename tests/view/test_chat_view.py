@@ -99,6 +99,31 @@ class TestChatView(BaseServerTestWithUi):
         assert view.delete_room_button.isEnabled()
         assert "mine" in view.messages_list.item(0).text()
 
+    def test_room_deletion_clears_active_room_but_preserves_other_selection(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        session.chat_model.joined_rooms = [
+            {"id": 1, "roomName": "removed"}, {"id": 2, "roomName": "kept"}]
+        session.chat_model.set_messages_for_room("1", [{"id": 1, "message": "old"}])
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.chat_model_changed()
+        view.select_room("2")
+        controller.room_deleted.emit(session.id, "1")
+        assert view.active_room_label.text() == "kept"
+        view.select_room("1")
+        view.message_input.setText("unfinished")
+        session.chat_model.remove_room("1")
+        controller.room_deleted.emit(session.id, "1")
+        qtbot.waitUntil(lambda: view.rooms_list.count() == 1)
+        assert view.active_room_label.text() == "Select a chat room"
+        assert view.status_label.text() == "This chat room was deleted."
+        assert view.messages_list.count() == view.members_list.count() == 0
+        assert not view.message_input.text()
+        assert not view.send_button.isEnabled()
+
     def test_super_admin_can_join_selected_read_only_room_without_an_invitation(
             self, qtbot, context, monkeypatch):
         session = context.get_local_session()
@@ -720,7 +745,7 @@ class TestChatView(BaseServerTestWithUi):
         assert [view.messages_list.item(index).foreground().color().name()
                 for index in range(len(senders))] == [assigned[sender] for sender in senders]
 
-    def test_creator_can_kick_members_but_cannot_select_an_admin(self, qtbot, context, monkeypatch):
+    def test_only_creator_or_admin_can_kick_non_admins(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
         chat_controller = context.get_controller("chat_controller")
         for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
@@ -737,6 +762,8 @@ class TestChatView(BaseServerTestWithUi):
              "membershipStatus": "JOINED", "administrator": False},
             {"userId": 9, "userName": "admin", "status": "ONLINE",
              "membershipStatus": "INVITED", "administrator": True},
+            {"userId": 10, "userName": "unknown", "status": "ONLINE",
+             "membershipStatus": "JOINED"},
         ])
         view = ChatView(session.id, context.get_controller("client_controller"), chat_controller)
         qtbot.addWidget(view)
@@ -753,13 +780,42 @@ class TestChatView(BaseServerTestWithUi):
                      if view.members_list.item(index).data(Qt.UserRole) == "9")
         view.members_list.setCurrentItem(admin)
         assert not view.kick_member_button.isEnabled()
+        view.kick_selected_user()
+        kick.assert_called_once_with(session.id, "1", 7)
 
         session.chat_model.is_administrator = True
         view.chat_model_changed()
         admin = next(view.members_list.item(index) for index in range(view.members_list.count())
                      if view.members_list.item(index).data(Qt.UserRole) == "9")
         view.members_list.setCurrentItem(admin)
+        assert not view.kick_member_button.isEnabled()
+        view.kick_selected_user()
+        kick.assert_called_once_with(session.id, "1", 7)
+
+        unknown = next(view.members_list.item(index) for index in range(view.members_list.count())
+                       if view.members_list.item(index).data(Qt.UserRole) == "10")
+        view.members_list.setCurrentItem(unknown)
+        assert not view.kick_member_button.isEnabled()
+
+        session.chat_model.is_administrator = False
+        session.chat_model.created_rooms = []
+        view.chat_model_changed()
+        member = next(view.members_list.item(index) for index in range(view.members_list.count())
+                      if view.members_list.item(index).data(Qt.UserRole) == "7")
+        view.members_list.setCurrentItem(member)
+        assert not view.kick_member_button.isEnabled()
+        view.kick_selected_user()
+        kick.assert_called_once_with(session.id, "1", 7)
+        session.chat_model.is_administrator = True
+        view.chat_model_changed()
+        member = next(view.members_list.item(index) for index in range(view.members_list.count())
+                      if view.members_list.item(index).data(Qt.UserRole) == "7")
+        view.members_list.setCurrentItem(member)
         assert view.kick_member_button.isEnabled()
+        own = next(view.members_list.item(index) for index in range(view.members_list.count())
+                   if view.members_list.item(index).data(Qt.UserRole) == str(session.user_id))
+        view.members_list.setCurrentItem(own)
+        assert not view.kick_member_button.isEnabled()
 
     def test_room_members_are_listed_with_offline_users_darker(self, qtbot, context, monkeypatch):
         session = context.get_local_session()
