@@ -68,7 +68,8 @@ def test_listener_stops_when_peer_closes_connection():
     from controller.services.messaging.SocketMonitor import SocketMonitor
 
     client, server = socket.socketpair()
-    monitor = SocketMonitor(Protocol(use_encryption=False), client)
+    lost = []
+    monitor = SocketMonitor(Protocol(use_encryption=False), client, lambda: lost.append(True))
     try:
         monitor.listen()
         server.close()
@@ -76,5 +77,34 @@ def test_listener_stops_when_peer_closes_connection():
         while client.fileno() != -1 and time.monotonic() < deadline:
             time.sleep(0.05)
         assert client.fileno() == -1, "listener should stop instead of spinning on a closed socket"
+        assert lost == [True]
     finally:
         monitor.stop_listening()
+
+
+def test_stopping_listener_does_not_report_lost_connection():
+    import socket
+    from controller.services.messaging.Protocol import Protocol
+
+    client, server = socket.socketpair()
+    lost = []
+    monitor = SocketMonitor(Protocol(use_encryption=False), client, lambda: lost.append(True))
+    try:
+        monitor.listen()
+        monitor.stop_listening()
+        assert lost == []
+    finally:
+        server.close()
+
+
+def test_send_failure_reports_lost_connection(qtbot):
+    from unittest.mock import Mock
+    import pytest
+    from controller.services.network_service import NetworkService
+
+    protocol = Mock()
+    protocol.send_all.side_effect = OSError("connection failed")
+    network = NetworkService(protocol)
+    with qtbot.waitSignal(network.connection_lost), pytest.raises(OSError, match="connection failed"):
+        network.send_bytes(b"message")
+    assert not network.is_ready()

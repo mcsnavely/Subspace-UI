@@ -56,7 +56,8 @@ class NotificationService(BaseService):
             MessageCreator.create_socket_message(session_id, "AdminComponent", "REQUEST_REGISTRATION_FORM", "")
         SessionFactory.instance().get_session(session_id).network.send_bytes(access_request_message)
 
-    def send_access_notification_reviewed(self, session_id: str, notif_id, first_name, last_name, email, is_approved):
+    def send_access_notification_reviewed(self, session_id: str, notif_id, first_name, last_name, email, is_approved,
+                                          request_id):
         payload = '{"notificationId":'+str(notif_id)+', "form":{"fields":['
         payload += '{"name": "First Name", "value": "'+first_name+'"},'
         payload += '{"name": "Last Name", "value": "'+last_name+'"},'
@@ -66,6 +67,6 @@ class NotificationService(BaseService):
         action = "REGISTRATION_ACCEPTED"
         if not is_approved:
             action = "REGISTRATION_REJECTED"
-        form_message = MessageCreator.create_socket_message("submit_access_request", "AdminComponent", action, payload)
+        form_message = MessageCreator.create_socket_message(request_id, "AdminComponent", action, payload)
         SessionFactory.instance().get_session(session_id).network.send_bytes(form_message)
 

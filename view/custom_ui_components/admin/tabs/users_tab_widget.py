@@ -267,8 +267,12 @@ class UsersTab(QtWidgets.QWidget):
             if value:
                 try:
                     label.setText(str(datetime.datetime.fromtimestamp(int(value))))
-                except (OSError, ValueError, TypeError):
-                    label.setText("Unknown")
+                except (OSError, ValueError, TypeError, OverflowError):
+                    try:
+                        timestamp = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+                        label.setText(str(timestamp.astimezone().replace(tzinfo=None)))
+                    except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+                        label.setText("Unknown")
 
         self.exclude_from_lookup_checkbox.setChecked(bool(selected_user.excludeFromLookup))
         self.black_listed_checkbox.setChecked(bool(selected_user.blackListed))

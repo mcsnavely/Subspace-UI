@@ -1,3 +1,5 @@
+import logging
+
 from PyQt5 import QtCore, QtWidgets
 from utils.color_scheme import status_color
 
@@ -6,6 +8,8 @@ from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 USER_ID_ROLE = QtCore.Qt.UserRole
 ONLINE_ROLE = QtCore.Qt.UserRole + 1
+SUPER_ADMIN_ROLE = QtCore.Qt.UserRole + 2
+logger = logging.getLogger(__name__)
 
 
 class ForceOfflineDialog(QtWidgets.QDialog):
@@ -39,6 +43,9 @@ class ForceOfflineDialog(QtWidgets.QDialog):
 
 
 class UserListView(BaseView):
+    REFRESH_INTERVAL_MS = 2000
+    REQUEST_TIMEOUT_MS = 15000
+
     def __init__(self, session_id, client_controller):
         super().__init__(session_id, client_controller)
         self.setObjectName("user_list_tab")
@@ -57,37 +64,95 @@ class UserListView(BaseView):
         button_layout = QtWidgets.QHBoxLayout()
         button_layout.addStretch()
         self.force_offline_button = QtWidgets.QPushButton("Force Offline...", self)
-        self.force_offline_button.setToolTip("Super admins only: disconnect the selected online users")
+        self.force_offline_button.setToolTip(
+            "Super admins only: disconnect selected online users, excluding yourself and super admins")
         self.force_offline_button.setEnabled(False)
         self.force_offline_button.clicked.connect(self.force_selected_offline)
         button_layout.addWidget(self.force_offline_button)
         layout.addLayout(button_layout)
         self._pending_result_message = None
+        self._request_pending = False
+        self._refresh_queued = False
+        self._refresh_timer = QtCore.QTimer(self)
+        self._refresh_timer.setInterval(self.REFRESH_INTERVAL_MS)
+        self._refresh_timer.timeout.connect(self.request_users)
+        self._request_timeout = QtCore.QTimer(self)
+        self._request_timeout.setSingleShot(True)
+        self._request_timeout.setInterval(self.REQUEST_TIMEOUT_MS)
+        self._request_timeout.timeout.connect(self.request_timed_out)
         self.users_table.itemSelectionChanged.connect(self.update_force_offline_button)
         client_controller.register_user_list_session(self.session)
         client_controller.user_list_received.connect(self.show_users)
         client_controller.user_list_failed.connect(self.show_error)
+        client_controller.user_status_changed.connect(self.refresh_if_visible, QtCore.Qt.QueuedConnection)
         client_controller.users_disconnected.connect(self.show_disconnect_result)
         client_controller.users_disconnect_failed.connect(self.show_disconnect_error)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._refresh_timer.start()
+
+    def hideEvent(self, event):
+        self._refresh_timer.stop()
+        self._refresh_queued = False
+        super().hideEvent(event)
+
     def refresh(self):
+        self._pending_result_message = None
         self.users_table.setRowCount(0)
         self.status_label.setText("Loading users...")
+        self.request_users()
+
+    @QtCore.pyqtSlot(str)
+    def refresh_if_visible(self, session_id):
+        if session_id == self._session_id and self.isVisible():
+            self.request_users()
+
+    def request_users(self):
+        if self._request_pending:
+            self._refresh_queued = True
+            return
+        self._request_pending = True
+        self._request_timeout.start()
         try:
             self._client_controller.get_all_users_with_status(self._session_id)
         except (OSError, RuntimeError, ValueError) as error:
+            logger.warning("Unable to request user list for session %s: %s", self._session_id, error)
             self.show_error(self._session_id, str(error))
+
+    def request_timed_out(self):
+        logger.warning("User list request timed out for session %s", self._session_id)
+        self._refresh_queued = False
+        self.show_error(self._session_id, "Request timed out")
+
+    def finish_request(self):
+        self._request_pending = False
+        self._request_timeout.stop()
+        queued = self._refresh_queued
+        self._refresh_queued = False
+        if queued and self.isVisible():
+            self.request_users()
 
     @QtCore.pyqtSlot(str, list)
     def show_users(self, session_id, users):
         if session_id != self._session_id:
             return
+        selected_ids = {
+            self.users_table.item(index.row(), 0).data(USER_ID_ROLE)
+            for index in self.users_table.selectionModel().selectedRows()
+            if self.users_table.item(index.row(), 0) is not None
+        }
+        selected_ids.discard(None)
+        self.users_table.setUpdatesEnabled(False)
+        blocker = QtCore.QSignalBlocker(self.users_table.selectionModel())
+        self.users_table.clearSelection()
         self.users_table.setRowCount(len(users))
         for row, user in enumerate(users):
             username = QtWidgets.QTableWidgetItem(user["username"])
             online = user["status"] == "ONLINE"
             username.setData(USER_ID_ROLE, user.get("id"))
             username.setData(ONLINE_ROLE, online)
+            username.setData(SUPER_ADMIN_ROLE, user.get("superAdmin", False))
             username.setToolTip("Online" if online else "Offline")
             if online:
                 font = username.font()
@@ -99,12 +164,18 @@ class UserListView(BaseView):
                 row, 1, QtWidgets.QTableWidgetItem(user.get("lastConnectionDate") or "Never"))
             self.users_table.setItem(
                 row, 2, QtWidgets.QTableWidgetItem(user.get("lastIpAddress") or "Unknown"))
+            if user.get("id") in selected_ids:
+                self.users_table.selectionModel().select(
+                    self.users_table.model().index(row, 0),
+                    QtCore.QItemSelectionModel.Select | QtCore.QItemSelectionModel.Rows)
+        del blocker
+        self.users_table.setUpdatesEnabled(True)
         status = "{0} users".format(len(users)) if users else "No users found"
         if self._pending_result_message:
             status = "{0} - {1}".format(self._pending_result_message, status)
-            self._pending_result_message = None
         self.status_label.setText(status)
         self.update_force_offline_button()
+        self.finish_request()
 
     @QtCore.pyqtSlot(str, str)
     def show_error(self, session_id, message):
@@ -113,16 +184,21 @@ class UserListView(BaseView):
         self.users_table.setRowCount(0)
         self.status_label.setText("Unable to load users: {0}".format(message))
         self.update_force_offline_button()
+        self.finish_request()
 
     def selected_online_users(self):
         users = []
         rows = sorted({index.row() for index in self.users_table.selectionModel().selectedRows()})
         for row in rows:
             item = self.users_table.item(row, 0)
-            if item is None or not item.data(ONLINE_ROLE):
+            if item is None:
                 continue
             user_id = item.data(USER_ID_ROLE)
             if user_id is None:
+                continue
+            if item.data(SUPER_ADMIN_ROLE) or str(user_id) == str(self.session.user_id):
+                return []
+            if not item.data(ONLINE_ROLE):
                 continue
             users.append((int(user_id), item.text()))
         return users
@@ -137,6 +213,7 @@ class UserListView(BaseView):
         dialog = ForceOfflineDialog([username for _, username in users], self)
         if dialog.exec_() != QtWidgets.QDialog.Accepted:
             return
+        self._pending_result_message = None
         try:
             self._client_controller.force_users_offline(
                 self._session_id, [user_id for user_id, _ in users], dialog.ban_selected())

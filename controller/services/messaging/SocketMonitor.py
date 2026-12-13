@@ -4,6 +4,7 @@ import typing
 from socket import socket, MSG_PEEK
 import threading
 from threading import Thread
+import logging
 
 from controller.services.messaging import MessageMatcher
 from controller.services.messaging.MessageMatcher import MessageMatcher as JsonMessageMatcher
@@ -11,12 +12,13 @@ from controller.services.messaging.Protocol import ProtocolFramingError
 
 MATCHER = 0
 CALLBACK = 1
+logger = logging.getLogger(__name__)
 
 
 # keep an internal queue of received messages and remove them from the queue only when delivered to a listener.
 class SocketMonitor:
 
-    def __init__(self, protocol, sock: socket):
+    def __init__(self, protocol, sock: socket, on_connection_lost=None):
         if sock is not None:
             sock.setblocking(False)
         self.__sock = sock
@@ -30,6 +32,8 @@ class SocketMonitor:
         self.__lock = threading.Lock()
         # event to stop the listening loop promptly without orphaning the thread
         self.__stop_event = threading.Event()
+        self.__on_connection_lost = on_connection_lost
+        self.__closing = False
 
     def set_socket(self, sock: socket):
         if sock is not None:
@@ -56,6 +60,7 @@ class SocketMonitor:
         if self.__listen_thread is not None and self.__listen_thread.is_alive():
             raise Exception("There is already a thread listening!")
         self.__stop_event.clear()
+        self.__closing = False
         self.__listen_thread = Thread(target=self.__listen, daemon=True)
         self.__listen_thread.start()
 
@@ -76,11 +81,10 @@ class SocketMonitor:
                 # wait for input from socket...
                 try:
                     input_ready, output_ready, exception_ready = select.select([self.__sock], [], [], timeout)
-                except Exception:
-                    # if select fails, continue and allow graceful shutdown
-                    if self.__stop_event.wait(timeout):
-                        break
-                    continue
+                except (OSError, ValueError):
+                    if not self.__closing:
+                        logger.warning("Socket monitoring failed; connection was lost.", exc_info=True)
+                    break
                 if not (input_ready or output_ready or exception_ready):
                     continue
                 for inSock in input_ready:
@@ -93,6 +97,8 @@ class SocketMonitor:
                     self.__sock.close()
             except Exception:
                 pass
+            if not self.__closing and self.__on_connection_lost is not None:
+                self.__on_connection_lost()
 
     def __recv_and_deliver(self, in_sock):
         try:
@@ -104,6 +110,11 @@ class SocketMonitor:
             self.__stop_event.set()
             return
         except (BlockingIOError, InterruptedError):
+            return
+        except OSError:
+            logger.warning("Socket read failed; connection was lost.", exc_info=True)
+            self.__listening = False
+            self.__stop_event.set()
             return
         except Exception:
             return
@@ -228,9 +239,10 @@ class SocketMonitor:
         return delete_listeners
 
     def stop_listening(self):
+        self.__closing = True
         self.__listening = False
         self.__stop_event.set()
-        if self.__listen_thread is not None:
+        if self.__listen_thread is not None and self.__listen_thread is not threading.current_thread():
             self.__listen_thread.join(timeout=2.0)
             self.__listen_thread = None
 

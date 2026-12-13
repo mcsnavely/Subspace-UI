@@ -61,8 +61,7 @@ def lan_address():
             return "127.0.0.1"
 
 
-def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host, self_entry=None,
-               share_client_login=False):
+def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host, self_entry=None):
     """Seed and start one server per entry in ``users``, each with a remote login to every other server at
     ``host``, then connect a normal-role client to the first server through ``host``."""
     encrypted = not request.config.getoption("--live-no-encryption")
@@ -81,12 +80,9 @@ def start_mesh(request, tmp_path, live_server_jar, users, server_properties, hos
                                "user_name": "Normal Searcher", "password": client_password}
             for first_name, last_name, ip_address in users[name]:
                 insert_user(connection, first_name, last_name, secrets.token_urlsafe(16), ip_address)
-            # Normally use separate peer accounts; the regression scenario shares the UI account instead.
+            # Each simultaneously connected peer needs its own account.
             for peer in systems:
                 if peer != name:
-                    if share_client_login and name == systems[0]:
-                        peer_logins[peer, name] = (client_user["user_id"], client_user["user_name"], client_password)
-                        continue
                     password = secrets.token_urlsafe(16)
                     peer_logins[peer, name] = (insert_user(connection, "Peer", peer, password),
                                                f"Peer {peer}", password)
@@ -216,12 +212,11 @@ def test_six_degrees_search_reaches_servers_sharing_the_default_identity(default
             assert failure not in log, (name, failure)
 
 
-@pytest.fixture(params=[False, True], ids=["separate-logins", "shared-login"])
+@pytest.fixture
 def repeated_search_mesh(request, tmp_path, live_server_jar):
     client, servers, cleanup = start_mesh(
         request, tmp_path, live_server_jar, TWIN_USERS,
-        lambda name: {"subspace.system.address": DEFAULT_ADDRESS}, lan_address(),
-        share_client_login=request.param)
+        lambda name: {"subspace.system.address": DEFAULT_ADDRESS}, "127.0.0.1")
     with cleanup:
         yield client, servers
 

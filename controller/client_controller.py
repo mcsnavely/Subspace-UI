@@ -1,5 +1,7 @@
 import json
 import logging
+from threading import Lock
+from uuid import uuid4
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -16,6 +18,7 @@ logger = logging.getLogger(__name__)
 class ClientController(QObject):
     user_list_received = pyqtSignal(str, list)
     user_list_failed = pyqtSignal(str, str)
+    user_status_changed = pyqtSignal(str)
     users_disconnected = pyqtSignal(str, dict)
     users_disconnect_failed = pyqtSignal(str, str)
 
@@ -29,6 +32,8 @@ class ClientController(QObject):
         self.__remote_systems_model = RemoteSystemsModel()
         self.__search_model = SystemSearchModel()
         self.__user_list_sessions = set()
+        self.__user_list_requests = {}
+        self.__user_list_requests_lock = Lock()
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -88,21 +93,43 @@ class ClientController(QObject):
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_ALL_USERS_WITH_STATUS")
             .build(),
-            lambda response: self.received_users_with_status(session.id, response))
+            lambda response: self.received_users_with_status(session.id, response, correlated=True))
         session.network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "DISCONNECT_USERS")
             .build(),
             lambda response: self.received_disconnect_users(session.id, response))
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False)
+            .having("originator", "AdminComponent")
+            .having("targetAction", "USER_STATUS_CHANGED")
+            .having("processingKey", "no_reply")
+            .build(),
+            lambda response: self.user_status_changed.emit(session.id))
 
     def get_all_users_with_status(self, session_id: str) -> None:
-        self.__client_service.request_all_users_with_status(session_id)
+        request_id = str(uuid4())
+        with self.__user_list_requests_lock:
+            self.__user_list_requests[session_id] = request_id
+        try:
+            self.__client_service.request_all_users_with_status(session_id, request_id)
+        except (OSError, RuntimeError, ValueError):
+            with self.__user_list_requests_lock:
+                if self.__user_list_requests.get(session_id) == request_id:
+                    self.__user_list_requests.pop(session_id)
+            raise
 
-    def received_users_with_status(self, session_id: str, response) -> None:
+    def received_users_with_status(self, session_id: str, response, correlated=False) -> None:
         try:
             response = json.loads(response)
             if not isinstance(response, dict):
                 raise ValueError("Invalid user list response")
+            if correlated:
+                with self.__user_list_requests_lock:
+                    request_id = self.__user_list_requests.get(session_id)
+                    if request_id is None or response.get("requestId") != request_id:
+                        return
+                    self.__user_list_requests.pop(session_id)
             if response.get("responseCode") != "OK":
                 self.user_list_failed.emit(
                     session_id, response.get("errorMessage") or response.get("responseCode") or "Request failed")
@@ -112,6 +139,7 @@ class ClientController(QObject):
                     not isinstance(user, dict)
                     or not isinstance(user.get("username"), str)
                     or user.get("status") not in ("ONLINE", "OFFLINE")
+                    or ("superAdmin" in user and not isinstance(user["superAdmin"], bool))
                     or any(user.get(field) is not None and not isinstance(user[field], str)
                            for field in ("lastConnectionDate", "lastIpAddress"))
                     for user in users):
@@ -148,7 +176,7 @@ class ClientController(QObject):
         self.get_all_users_with_status(session_id)
 
     def connect_to_remote(self, address, port, user_id, user_name, password, connected_callback=None,
-                          failed_callback=None) -> str:
+                          failed_callback=None, lost_callback=None) -> str:
         # new connection creates a new remote session
         session_id = SessionFactory.instance().create_session(address, port, user_id, user_name, password, self.__use_encryption, self.__message_container)
         session = SessionFactory.instance().get_session(session_id)
@@ -156,6 +184,8 @@ class ClientController(QObject):
             session.remote_system_connected.connect(lambda: connected_callback(session_id))
         if failed_callback is not None:
             session.remote_system_connection_failed.connect(lambda error: failed_callback(session_id, error))
+        if lost_callback is not None:
+            session.remote_system_connection_lost.connect(lambda error: lost_callback(session_id, error))
         try:
             session.connect()
         except Exception:

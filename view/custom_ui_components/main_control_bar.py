@@ -567,6 +567,8 @@ class UiMainWindow(QtCore.QObject):
             self.admin_window = UiAdminWindow(self.__admin_controller,
                                               WelcomeEditWindow(self.__session.id, self.__welcome_controller))
             self.embed_panel(self.admin_panel, self.admin_window, self.admin_placeholder)
+        else:
+            self.admin_window.user_roles_tab.reload_accepted_role()
         self.admin_window.show()
         self.admin_window.tab_widget.setFocus()
 

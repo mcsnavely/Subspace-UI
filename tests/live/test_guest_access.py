@@ -8,3 +8,4 @@ def test_guest_connection_shows_only_welcome_and_request_access(live_cluster):
     visible = {label for label, shown in result["navigation"].items() if shown}
     assert visible == {"Disconnect", "Welcome", "Request Access"}
     assert result["accepted"]
+    assert result["restored"]

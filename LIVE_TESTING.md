@@ -215,14 +215,20 @@ UI talks to the server.
 | System status | `status`, `system_statistics`, `server_version` | Main window counts and database statistics from `GET_SYSTEM_STATUS`; the read-only server version verified before logon. |
 | Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
 | Chat deletion | `delete_selected_room`, `room_deleted`, `compact_database` | Post-commit deletion updates for room participants and administrators, including maintenance compaction. |
+| Guest access | `guest_access_request` | Successful submission hides navigation for the current connection and reconnecting restores it. |
+| Access approval | `accepted_user_role`, `approve_registration` | An unset role blocks approval; selecting a non-superadmin role allows approval with that role. |
+| Remote connections | `remote_connection_setup`, `remote_connection_attempt`, `remote_connection_lost`, `remote_connection_disconnect` | Duplicate authenticated logons are rejected; Connect returns after rejection, disconnect, or loss. |
 | Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
 | Super-admin chat joins | `admin_open_room`, `join_selected_room`, `join_room_rejected` | Read-only access before joining, joining without an invitation or at capacity, and visible rejection for invalid rooms or ordinary users without access. |
 | Chat room deletion | `room_delete_enabled`, `delete_selected_room` | Super-admin deletion without joining, confirmation cancellation, ordinary-user restrictions, and room/message/membership cleanup without affecting other rooms. |
 | User notifications | `notification_*` | Compose, send, reply, mark read or unread, delete. |
 | Addressed-message polling | `addressed_*` | The configurable poll, its alerts, and stopping while offline. |
 | Message board | `board_*` | Unread bolding of messages, threads and topics, the From/To header lines, and waiting for pushed topic/message changes (`board_live`) without requesting a refresh. |
-| User administration | `user_list`, `force_offline`, `connection_state` | Client → List All Users, Force Offline… (with optional ban), and the dashboard's connection state. |
+| User administration | `user_list`, `observe_user_list`, `user_list_disable_push`, `user_list_disable_poll`, `force_offline`, `force_offline_available`, `force_offline_enabled`, `connection_state` | Client → List All Users, observing push and polling updates separately without reopening the view, Force Offline… (with optional ban), protected selections, and the dashboard's connection state. |
 | Six-degrees search | `six_degrees_search` | Search tab query, the rendered result rows (system address, system name and match), and the raw `FIND_USER` response payloads (`matchingIps`, per-match `matches`) and elapsed time. |
+
+Live inter-server meshes use a distinct account for each simultaneous peer connection.
+Sharing the UI login with a peer is rejected by the server's one-connection-per-user rule.
 
 Most actions take an `expected` value and wait until the UI shows it, so the test does not
 race the network.
@@ -282,7 +288,7 @@ flowchart LR
   `user_name` is `Live 1`..`Live 3`.
 * A test file can override `live_database_seed` to add topics, threads, messages or roles,
   or to change role assignments. For example, `test_force_offline.py` adds a non-super-admin
-  `live-member` role for one test. Rows are stored the way the server stores them
+  `live-member` role for ordinary clients. Rows are stored the way the server stores them
   (base64-encoded JSON for Property values).
 * The ordinary-member chat scenarios explicitly grant `ChatRooms` access to
   `GET_CHAT_CAPABILITIES`, `GET_MESSAGES_AFTER_ID`, and `MARK_ROOM_READ`
@@ -309,10 +315,8 @@ sequenceDiagram
     participant S as server
     participant D as DB
 
-    T->>A: force_offline(usernames=[Live.1], expect_error)
-    A->>S: DISCONNECT_USERS [self]
-    S-->>A: BAD_REQUEST (base64 "You cannot force yourself offline")
-    A-->>T: "Unable to force users offline: You cannot force yourself offline"
+    T->>A: force_offline_enabled(usernames=[Live.1])
+    A-->>T: false (cannot force self offline)
 
     T->>A: force_offline([Live.2, Live.3], ban=True)
     Note over A: select rows → Force Offline… → tick ban → OK
@@ -400,23 +404,25 @@ Tips:
 |---|---|
 | `test_local_manager_status.py` | Drives the server project's terminal manager to edit installer-equivalent properties, verify password masking and persistence, and start a real server; checks room and topic creation after replacing the source jar, and failed-startup status even when another process owns the configured port. Requires `--live-server-project` and `lsof`. |
 | `test_remote_systems.py` | Exercises remote-system persistence and deletion through the UI, including selection after deletion and removing the final entry. |
-| `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; response shape, ordering, exclusion of admin-only actions, and Client-only navigation/action visibility exercised through real UI clicks. |
+| `test_unique_remote_connections.py` | Rejects duplicate logins and checks that the Connect button returns after a remote disconnect or connection loss. |
+| `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; Client-only navigation/action visibility; creates, edits, and deletes a Role Authorization mapping through the UI and verifies the effect on already-connected clients. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
 | `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and sender styles follow the theme. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
 | `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
-| `test_message_board_live_updates.py` | A topic and an addressed message created by one client appear on two other clients without reconnecting or polling; only the recipient gets the saved **New Message** notification. |
+| `test_message_board_live_updates.py` | Pushed topic creation, rename, and removal; only the addressed recipient receives the saved **New Message** notification. Exercises composing, replying, and editing through the message dialogs, including recipient defaults, peer rendering, and persistence in the same thread. |
 | `test_message_removal.py` | UI-driven private and public message removal by recipients and super-admins, with stored message/recipient checks and visible rejection for ordinary users. |
 | `test_message_headers.py` | From and To lines in the Messages tab for single, multiple and "Everyone" recipients. |
 | `test_addressed_message_notifications.py` | Configurable addressed-message poll (1 s), alerts only when the count increases, stops while offline. |
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
-| `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. |
+| `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. Creates, edits, and deletes a Welcome template, verifying raw placeholder storage, editor preview, and client rendering. |
 | `test_role_permissions.py` | Saved normal/trial roles and authorization mappings load from the server seed into the admin UI; legacy roles receive false defaults; borderless permission controls fit; role creation persists the new permissions. |
+| `test_accepted_user_role.py` | Guest submission, blocked approval before configuration, admin role selection, successful approval and persisted user role. |
 | `test_admin_property_groups.py` | Create, edit, and delete items in Admin Properties, Plug-ins, and User Roles with seeded and shifted legacy property-group IDs, including creation in an empty group by name; verifies stored group, value, stable IDs, and deletion. |
-| `test_admin_users.py` | Create and edit users through Admin dialogs with seeded and shifted legacy property-group IDs; escaped names, assigned roles, password hashes, stable user IDs, and database persistence. |
+| `test_admin_users.py` | Create, edit, and delete users through Admin with seeded and shifted legacy property-group IDs; escaped names, assigned roles, password hashes, stable user IDs, and deletion verified in the database and a peer's user list. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_server_version.py` | Every client shows the server build version from the jar's `build-info.properties` in Main / System Status; a client launched with an incompatible `UI_VERSION` (`LiveClient(..., ui_version=...)`) is refused before logon with both versions named, and the server log shows the version request but no logon. Needs a jar built from server 0.40.0-SNAPSHOT or newer (`--live-build`). |
-| `test_force_offline.py` | Force one user offline, force with ban (logon rejected), self-force rejected, non-super-admin refused. |
+| `test_force_offline.py` | Force one user offline, reject banned logons including after restart, disable self and super-admin selections (including mixed selections), and refuse non-super-admins; observe status changes with and without push and connection history through disconnect, reconnect, a stale admin edit, and server restart. |
 | `test_six_degrees_search.py` | Three servers in a full mesh, each named through `LiveServer(properties={"subspace.system.name": ...})`, with address-book entries plus remote logins for per-peer accounts that have only the normal role. Each server is seeded with similarly named users. A normal-role client on Alpha searches the Search tab and receives every matching user from all servers exactly once, each attributed to its home system, before the search timeout. The test checks that each server forwards once per peer (systems already on a search's path recognise their own search-path id and answer at once), and that no server log contains ISC socket, authorization, request-matching or remote-failure errors. A second test mimics servers installed on separate machines with default settings: three servers all named `Electric Gypsy` with the same `subspace.system.address`, peers and the client connecting over this machine's LAN address (falling back to `127.0.0.1` without a network), an address-book entry pointing back at the server's own address, and the same user on two servers. The search must return every match, including both copies of the shared user (distinguished by `systemId`), forward to each peer's LAN address, and skip the self entry. |
 | `test_files.py` | Server scans and editable previews; client binary/empty-file chunked uploads/downloads; three-client concurrent uploads, concurrent downloads, and mixed transfers with deterministic overlap and cross-client isolation; role enforcement and Super Admin bypass with individual file flags disabled; checksums, invalid offsets and paths; admin publication/deletion and conflicts; restart persistence; repeatable migrations. |
 

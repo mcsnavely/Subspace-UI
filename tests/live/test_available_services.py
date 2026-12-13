@@ -6,7 +6,12 @@ import pytest
 
 
 @pytest.fixture
-def live_database_seed(request):
+def legacy_catalog():
+    return False
+
+
+@pytest.fixture
+def live_database_seed(legacy_catalog):
     def seed(database, users):
         with sqlite3.connect(database) as connection:
             groups = dict(connection.execute("SELECT name,id FROM PropertyGroup"))
@@ -19,10 +24,46 @@ def live_database_seed(request):
                 connection.execute(
                     "UPDATE Property SET value=? WHERE id=?",
                     (base64.b64encode(json.dumps(payload).encode()).decode(), user["user_id"]))
-            if request.node.callspec.params["legacy_catalog"]:
+            if legacy_catalog:
                 connection.execute(
                     "DELETE FROM AvailableServices WHERE componentName NOT IN ('ChatComponent','SixDegreesComponent')")
     return seed
+
+
+def test_role_authorization_mapping_crud_changes_connected_users_permissions(live_cluster):
+    admin, normal, trial = live_cluster.clients
+    mapping = ("AdminComponent", "GET_SYSTEM_STATUS")
+    database = live_cluster.directory / "subspace_db.sqlite"
+
+    def advertised(client):
+        return any((entry["componentName"], entry["targetAction"]) == mapping
+                   for entry in client.command("available_services"))
+
+    def stored():
+        with sqlite3.connect(database) as connection:
+            return connection.execute(
+                "SELECT id, fieldName FROM RoleFieldMapping WHERE component=? AND action=?", mapping).fetchone()
+
+    assert stored() is None
+    assert not advertised(normal)
+    created = admin.command("role_authorization", operation="create", mapping=mapping, field="ViewUsers")
+    assert created == dict(id=created["id"], component=mapping[0], action=mapping[1], fieldName="ViewUsers")
+    assert created["id"] > 0
+    assert stored() == (created["id"], "ViewUsers")
+    assert advertised(normal)
+    assert not advertised(trial)
+    counts = {"connectedUsers": 3, "loggedInUsers": 3, "notLoggedInUsers": 0}
+    assert normal.command("status", expected=counts) == counts
+
+    updated = admin.command("role_authorization", operation="update", mapping=mapping, field="SuperAdmin")
+    assert updated == {**created, "fieldName": "SuperAdmin"}
+    assert stored() == (created["id"], "SuperAdmin")
+    assert not advertised(normal)
+
+    assert admin.command("role_authorization", operation="delete", mapping=mapping) is None
+    assert stored() is None
+    assert not advertised(normal)
+    assert advertised(admin)
 
 
 @pytest.mark.parametrize("legacy_catalog", [False, True], ids=["fresh-seed", "legacy-catalog"])

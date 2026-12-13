@@ -266,8 +266,9 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert remote_tab.user_list.isVisible()
         assert remote_tab.welcome.isHidden()
         assert remote_tab.button_bar_selected_name == "List All Users"
+        request = json.loads(server_good_logon.get_received_messages(matcher=matcher)[0])
         server_good_logon.send_to_client(self.create_response_message(
-            request_id=remote_tab.session_id, target_action="GET_ALL_USERS_WITH_STATUS",
+            request_id=request["requestId"], target_action="GET_ALL_USERS_WITH_STATUS",
             payload=json.dumps([{
                 "id": 8, "username": "Test User", "status": "ONLINE",
                 "lastConnectionDate": "2026-10-17T13:00:00Z", "lastIpAddress": "127.0.0.1",
@@ -318,6 +319,34 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             client_controller.connect_to_remote("127.0.0.1", "65535", "1", "user", "password")
 
         assert set(SessionFactory.instance().all_sessions) == sessions_before
+
+    @pytest.mark.parametrize("lost", [False, True])
+    def test_connected_system_hides_connect_until_disconnect_or_loss(
+            self, qtbot, server_good_logon, remote_server_good_logon, widget, main_window, context, lost):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        browser = client.system_browser
+        self.select_list_box_item(qtbot, client.systems_list, 0)
+        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(lambda: browser.remote_systems_tab_group.count() == 2)
+        session_id = browser.remote_systems_tab_group.currentWidget().session_id
+        qtbot.waitUntil(client.connect_button.isHidden)
+        client.connect_button_clicked()
+        assert browser.remote_systems_tab_group.count() == 2
+        self.select_list_box_item(qtbot, client.systems_list, 1)
+        assert client.connect_button.isVisible()
+        self.select_list_box_item(qtbot, client.systems_list, 0)
+        assert client.connect_button.isHidden()
+        if lost:
+            remote_server_good_logon.shutdown()
+        else:
+            qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.waitUntil(client.connect_button.isVisible, timeout=10000)
+        assert browser.remote_systems_tab_group.count() == 1
+        assert SessionFactory.instance().get_session(session_id) is None
+        if lost:
+            assert client.connection_error_dialog.isVisible()
+            client.connection_error_dialog.close()
 
     def test_add_new_remote_system_good(self, qtbot, server_good_logon, widget, main_window, context):
         self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)

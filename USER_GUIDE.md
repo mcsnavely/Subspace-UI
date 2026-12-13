@@ -202,6 +202,10 @@ The list on the left of the **Client** panel is your address book. Each entry is
 
 Select a system and click **Connect**. A new tab opens on the right with that system's name. You can be connected to several systems at once. Just switch tabs! 🛸🛸🛸
 
+Connect is hidden for a system while its connection is active (or being established). It returns after
+you disconnect or the connection is lost. A server accepts only one connection per registered user;
+disconnect the existing session before signing in again. Guest connections are not affected.
+
 If a system can't be reached, SubSpace tells you right away. Check the address, or ask the owner whether their system is turned on.
 
 ![A failed connection](docs/user-guide/images/client-connection-failed.png)
@@ -234,6 +238,9 @@ New to a system? Connect without a password, as a guest. Guests see just two thi
 2. Fill in **First Name**, **Last Name**, **eMail Address** and a friendly **Note to SysOp**.
 3. Click **Submit**. Click **Reset** if you want to start over.
 4. Wait for the owner to approve you. Then edit the address-book entry and add your login details.
+
+After a successful submission, **Request Access** disappears for that connection and becomes available
+again if you disconnect and reconnect as a guest. If submission fails, correct the form and try again.
 
 ![Requesting access](docs/user-guide/images/client-request-access.png)
 
@@ -437,10 +444,19 @@ Your progress is saved on the server, so you can pick up where you left off. Bew
 ### List All Users
 
 Click **List All Users** to see everyone on a system, when they last connected, and from where.
+While the list is open, online status updates automatically as users connect and disconnect.
+The list also refreshes every two seconds while visible, including when a server does not send
+status updates.
+The last successful connection time and address remain visible after logout and server restart;
+users who have never connected may show **Never** and **Unknown**. Persistent connection
+history requires an updated server.
 
 ![The user list](docs/user-guide/images/client-users.png)
 
-Administrators can select someone and click **Force Offline...** to disconnect them. Tick **Also ban** to keep them out. 🚫
+Super admins can select online users and click **Force Offline...** to disconnect them. You cannot
+force yourself or another super admin offline; a selection containing either disables the button.
+Tick **Also ban** to prevent selected users from logging in again. These protections require an
+updated server. 🚫
 
 ![Forcing a user offline](docs/user-guide/images/client-force-offline.png)
 
@@ -511,6 +527,12 @@ Pick a user from the selector, then:
 ### User Roles: what people can do
 
 Roles are permission bundles, like "Member" or "Moderator".
+
+Before approving access requests, choose an enabled, non-superadmin role in **Accepted user role**
+and click **Save Accepted User Role**. It starts unset, including after a fresh installation; the
+Admin window reminds you to choose one. You can dismiss the reminder, but approvals will fail
+until a valid role is saved. If the role is disabled or deleted, select another. Existing users'
+roles are not changed.
 
 1. Click **New Role**, or select a role and click **Edit Role**.
 2. Tick permissions in each group: Administration, Properties, Feeds, Messages, Users, Chat Rooms and Files.

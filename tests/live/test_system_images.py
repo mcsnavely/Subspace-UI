@@ -42,6 +42,32 @@ def stored_images(cluster):
             "SELECT id, name, value FROM Property WHERE name IN ('SystemBanner', 'OwnerAvatar')")}
 
 
+def test_welcome_editor_preserves_template_and_clients_render_placeholder(live_cluster):
+    admin, observer, _ = live_cluster.clients
+    system_name = "Template test system"
+    admin.command("system_properties_save", fields={"system_name": system_name})
+    assert "Welcome" in observer.command("welcome_rendered", contains="Welcome")
+
+    created = admin.command("welcome_template_create", prefix="Greeting: ")
+    assert created["raw"] == "Greeting: {{SystemName}}"
+    assert created["preview"] == "Greeting: " + system_name
+    assert created["preview"] in admin.command("welcome_rendered", contains=created["preview"])
+    edited = admin.command("welcome_template_update", id=created["id"], previous=created["raw"],
+                           prefix="Updated greeting: ")
+    assert edited == {"id": created["id"], "raw": "Updated greeting: {{SystemName}}",
+                      "preview": "Updated greeting: " + system_name}
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        sequence, content_type, content = connection.execute(
+            "SELECT sequence, contentType, content FROM Welcome WHERE id=?", (created["id"],)).fetchone()
+        assert (sequence, content_type, base64.b64decode(content).decode()) == (999, 1, edited["raw"])
+    assert edited["preview"] in observer.command("welcome_rendered", contains=edited["preview"])
+
+    admin.command("welcome_template_delete", id=created["id"])
+    assert edited["preview"] not in admin.command("welcome_rendered", contains="Welcome", absent=edited["preview"])
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        assert connection.execute("SELECT id FROM Welcome WHERE id=?", (created["id"],)).fetchone() is None
+
+
 @pytest.mark.parametrize("legacy_property_groups", [False, True], ids=["seed-groups", "legacy-groups"])
 def test_system_text_properties_save_and_refresh_every_field(live_cluster, legacy_property_groups):
     admin, peer, _ = live_cluster.clients

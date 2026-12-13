@@ -76,6 +76,7 @@ class PropertiesTab(QtWidgets.QWidget):
 
     @pyqtSlot()
     def properties_change(self):
+        self.is_accepting_user_input = False
         received_properties = self.__controller.properties_model.contents
         if received_properties is not None:
             self.table_widget.setRowCount(len(received_properties))

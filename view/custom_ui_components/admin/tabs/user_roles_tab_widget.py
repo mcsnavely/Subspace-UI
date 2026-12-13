@@ -1,3 +1,5 @@
+import logging
+
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, pyqtSlot
 
@@ -7,6 +9,9 @@ from utils.utilities import extract_id_from_label, build_id_name_label
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
+
+
+logger = logging.getLogger(__name__)
 
 
 class UserRolesTab(QtWidgets.QWidget):
@@ -21,6 +26,18 @@ class UserRolesTab(QtWidgets.QWidget):
         self.roles = None
         self.plug_ins = None
         self.selected_role_id = None
+        self.accepted_role_property = None
+        self.accepted_role_conflict = False
+        self.accepted_role_settings_loaded = False
+        self.roles_loaded = False
+        self.prompt_shown = False
+
+        self.accepted_role_box = QtWidgets.QComboBox(self)
+        self.accepted_role_box.setObjectName("accepted_user_role_box")
+        self.accepted_role_save = QtWidgets.QPushButton("Save Accepted User Role", self)
+        self.accepted_role_save.clicked.connect(self.save_accepted_role)
+        self.accepted_role_status = QtWidgets.QLabel(self)
+        self.accepted_role_status.setWordWrap(True)
 
         role_selection_box = QtWidgets.QComboBox(self)
         self.role_selection_box = role_selection_box
@@ -147,6 +164,11 @@ class UserRolesTab(QtWidgets.QWidget):
                 permission_group, group_index // 2, group_index % 2, Qt.AlignTop | Qt.AlignLeft)
 
         layout = QtWidgets.QVBoxLayout(self)
+        accepted_role_form = QtWidgets.QFormLayout()
+        accepted_role_form.addRow("Accepted user role:", self.accepted_role_box)
+        layout.addLayout(accepted_role_form)
+        layout.addWidget(self.accepted_role_save)
+        layout.addWidget(self.accepted_role_status)
         layout.addWidget(role_selection_box)
         layout.addWidget(horizontal_layout_widget_2)
         layout.addWidget(role_group_box, 1)
@@ -194,12 +216,17 @@ class UserRolesTab(QtWidgets.QWidget):
         self.__controller.roles_model.roles_model_changed.connect(self.roles_change)
         self.__controller.get_roles()
 
+        self.__controller.properties_model.properties_model_changed.connect(self.accepted_role_settings_change)
+        self.__controller.accepted_user_role_save_completed.connect(self.accepted_role_saved)
+        self.__controller.get_properties()
+
         self.__controller.plugins_model.plugin_model_changed.connect(self.plugins_change)
         self.__controller.get_plugins()
 
     @pyqtSlot()
     def roles_change(self):
         self.roles = self.__controller.roles_model.contents or {}
+        self.roles_loaded = True
         role_ids = list(self.roles)
         self.role_selection_box.blockSignals(True)
         self.role_selection_box.clear()
@@ -212,6 +239,76 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_selection_box.setCurrentIndex(selected_index)
         self.role_selection_box.blockSignals(False)
         self.role_selection_changed()
+        self.refresh_accepted_roles()
+
+    @pyqtSlot()
+    def accepted_role_settings_change(self):
+        settings = [item for item in self.__controller.properties_model.contents
+                    if item["name"] == "AcceptedUserRole"]
+        self.accepted_role_conflict = len(settings) > 1
+        self.accepted_role_property = settings[0] if len(settings) == 1 else None
+        self.accepted_role_settings_loaded = True
+        self.refresh_accepted_roles()
+
+    def reload_accepted_role(self):
+        self.accepted_role_settings_loaded = False
+        self.roles_loaded = False
+        self.__controller.get_properties()
+        self.__controller.get_roles()
+
+    def refresh_accepted_roles(self):
+        role_id = self.accepted_role_property["value"] if self.accepted_role_property else None
+        self.accepted_role_box.blockSignals(True)
+        self.accepted_role_box.clear()
+        self.accepted_role_box.addItem("Select a role", None)
+        for role in (self.roles or {}).values():
+            if role.enabled and not role.superAdmin:
+                self.accepted_role_box.addItem(role.name, role.id)
+        index = self.accepted_role_box.findData(role_id)
+        self.accepted_role_box.setCurrentIndex(max(index, 0))
+        self.accepted_role_box.blockSignals(False)
+        if self.accepted_role_settings_loaded and self.roles_loaded:
+            self.accepted_role_save.setEnabled(not self.accepted_role_conflict)
+            self.accepted_role_status.setText(
+                "Remove duplicate AcceptedUserRole properties in Admin > Properties."
+                if self.accepted_role_conflict else
+                ("" if index > 0 else "Select an enabled, non-superadmin role before approving access requests."))
+            self.maybe_prompt_for_accepted_role()
+
+    def maybe_prompt_for_accepted_role(self):
+        if (self.prompt_shown or not self.accepted_role_settings_loaded or not self.roles_loaded
+                or not self.window().isVisible() or self.accepted_role_box.currentIndex() > 0):
+            return
+        self.prompt_shown = True
+        self.role_prompt = QtWidgets.QMessageBox(self.window())
+        self.role_prompt.setWindowTitle("Accepted user role required")
+        self.role_prompt.setText("Choose an enabled, non-superadmin role in Admin > User Roles before approving access requests.")
+        self.role_prompt.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        self.role_prompt.setWindowModality(Qt.NonModal)
+        self.role_prompt.show()
+
+    def save_accepted_role(self):
+        role_id = self.accepted_role_box.currentData()
+        if role_id is None:
+            self.accepted_role_status.setText("Select an enabled, non-superadmin role.")
+            return
+        self.accepted_role_save.setEnabled(False)
+        self.accepted_role_status.setText("Saving accepted user role...")
+        property_id = self.accepted_role_property["id"] if self.accepted_role_property else None
+        try:
+            logger.info("Saving accepted user role %s", role_id)
+            self.__controller.save_accepted_user_role(property_id, role_id)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.accepted_role_saved(False, str(error))
+
+    @pyqtSlot(bool, str)
+    def accepted_role_saved(self, success, error):
+        if success:
+            logger.info("Accepted user role saved")
+        else:
+            logger.warning("Accepted user role save failed: %s", error)
+        self.accepted_role_save.setEnabled(True)
+        self.accepted_role_status.setText("Accepted user role saved." if success else "Save failed: " + error)
 
     @pyqtSlot()
     def plugins_change(self):

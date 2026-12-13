@@ -499,6 +499,80 @@ class UiDriver:
         tab = browser.remote_systems_tab_group.currentWidget()
         view = tab.messaging
         controller = self.context.get_controller("messaging_controller")
+        action = request["action"]
+
+        def topic_named(name):
+            return next((view.topics_list.item(index) for index in range(view.topics_list.count())
+                         if view.topics_list.item(index).text() == name), None)
+
+        if action in {"board_edit_topic", "board_delete_topic", "board_submit_message", "board_read_message"}:
+            client.tab_widget.setCurrentWidget(browser)
+            self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                            if button.text() == "Messaging"))
+            topic = request["topic"]
+            self.wait(lambda: topic_named(topic) is not None, f"topic {topic}")
+            topic_id = topic_named(topic).data(self.core.Qt.UserRole)
+            view.topics_list.setCurrentItem(topic_named(topic))
+            if action == "board_edit_topic":
+                self.click(view.edit_topic_button)
+                dialog = view.edit_topic_dialog
+                assert dialog.name_input.text() == topic
+                dialog.name_input.selectAll()
+                self.test.QTest.keyClicks(dialog.name_input, request["name"])
+                self.click(dialog.ok_button)
+                self.wait(lambda: topic_named(request["name"]) is not None and topic_named(topic) is None,
+                          "renamed topic from server")
+                return topic_named(request["name"]).data(self.core.Qt.UserRole)
+            if action == "board_delete_topic":
+                self.click(view.remove_topic_button)
+                self.wait(lambda: topic_named(topic) is None, "topic removed from server list")
+                return topic_id
+
+            operation = request.get("operation")
+            if "message_id" in request:
+                def message_item():
+                    return next((view.messages_list.item(index) for index in range(view.messages_list.count())
+                                 if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+                                 request["message_id"]), None)
+
+                self.wait(lambda: message_item() is not None, "message in selected topic")
+                view.messages_list.setCurrentItem(message_item())
+            if action == "board_read_message":
+                self.wait(lambda: view.message_content.toPlainText() == request["body"], "rendered message body")
+                return {"from": view.message_author.text(), "to": view.message_recipients.text()}
+
+            self.click({"new": view.new_message_button, "reply": view.reply_message_button,
+                        "edit": view.edit_message_button}[operation])
+            dialog = view.new_message_dialog
+            assert dialog.isVisible()
+            if "prefill" in request:
+                assert [dialog.title_input.text(), dialog.body_input.toPlainText()] == request["prefill"]
+            if "recipients" in request or "reply_to" in request:
+                self.wait(lambda: dialog.recipients_status_label.text() != "Loading recipients...",
+                          "message recipient picker")
+            if "reply_to" in request:
+                assert dialog.recipients() == [request["reply_to"]]
+            for user_id in request.get("recipients", []):
+                recipient = next(dialog.recipients_list.item(index)
+                                 for index in range(dialog.recipients_list.count())
+                                 if str(dialog.recipients_list.item(index).data(self.core.Qt.UserRole)) == user_id)
+                dialog.recipients_list.scrollToItem(recipient)
+                self.test.QTest.mouseClick(dialog.recipients_list.viewport(), self.core.Qt.LeftButton,
+                                           self.core.Qt.ControlModifier,
+                                           dialog.recipients_list.visualItemRect(recipient).center())
+            for field, text in ((dialog.title_input, request["title"]), (dialog.body_input, request["body"])):
+                field.selectAll()
+                self.test.QTest.keyClicks(field, text)
+            self.click(dialog.save_button)
+            self.wait(lambda: not dialog.isVisible(), "message dialog closes")
+
+            def saved_message():
+                return next((message for message in view.session.messages_model.contents or []
+                             if message["title"] == request["title"] and message["body"] == request["body"]), None)
+
+            self.wait(saved_message, "saved message returned by server")
+            return saved_message()["id"]
+
         if request["action"] == "board_create_topic":
             client.tab_widget.setCurrentWidget(browser)
             button = next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
@@ -565,10 +639,6 @@ class UiDriver:
             return None
         if request["action"] == "board_live":
             # Waits for server-pushed board changes; this action never requests a refresh itself.
-            def topic_named(name):
-                return next((view.topics_list.item(index) for index in range(view.topics_list.count())
-                             if view.topics_list.item(index).text() == name), None)
-
             if request.get("open_topic"):
                 client.tab_widget.setCurrentWidget(browser)
                 self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
@@ -578,6 +648,9 @@ class UiDriver:
                 self.wait(lambda: view.messages_list.count() > 0, "opened topic messages")
             if request.get("topic"):
                 self.wait(lambda: topic_named(request["topic"]) is not None, "pushed topic " + request["topic"])
+            if request.get("absent_topic"):
+                self.wait(lambda: topic_named(request["absent_topic"]) is None,
+                          "pushed topic removal " + request["absent_topic"])
             if request.get("message"):
                 self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.UserRole)["title"] ==
                                       request["message"] for index in range(view.messages_list.count())),
@@ -677,7 +750,9 @@ class UiDriver:
             item = view.users_table.item(row, 0)
             if item is not None:
                 rows[item.text()] = {"row": row, "online": bool(item.data(ONLINE_ROLE)),
-                                     "id": str(item.data(USER_ID_ROLE))}
+                                     "id": str(item.data(USER_ID_ROLE)),
+                                     "last_connection": view.users_table.item(row, 1).text(),
+                                     "last_ip": view.users_table.item(row, 2).text()}
         return rows
 
     def force_offline(self, request):
@@ -699,6 +774,22 @@ class UiDriver:
                           f"connection state {request['connected']}")
             return state()
 
+        if action in {"observe_user_list", "user_list_disable_push", "user_list_disable_poll"}:
+            browser = self.ui.client_window.system_browser
+            view = browser.remote_systems_tab_group.currentWidget().user_list
+            if not view.isVisible():
+                raise AssertionError("The user list must remain open while observing updates")
+            if action == "user_list_disable_push":
+                view._client_controller.user_status_changed.disconnect(view.refresh_if_visible)
+                return {"remote": view._session_id != self.context.get_local_session().id}
+            if action == "user_list_disable_poll":
+                view._refresh_timer.stop()
+                return True
+            expected = request["expected"]
+            self.wait(lambda: {name: self.user_rows(view).get(name, {}).get("online")
+                               for name in expected} == expected,
+                      f"user list update {expected}", timeout=request.get("timeout", 20))
+            return self.user_rows(view)
         view = self.user_list_view()
         if action == "user_list":
             expected = request.get("expected")
@@ -725,7 +816,7 @@ class UiDriver:
                     "status": view.status_label.text(),
                     "force_enabled": view.force_offline_button.isEnabled()}
 
-        if action not in {"force_offline", "force_offline_available"}:
+        if action not in {"force_offline", "force_offline_available", "force_offline_enabled"}:
             raise ValueError(f"Unknown force-offline command: {action}")
         usernames = request["usernames"]
         view.refresh()
@@ -743,6 +834,8 @@ class UiDriver:
                 for index in view.users_table.selectionModel().selectedRows()} == set(usernames)
         if action == "force_offline_available":
             return view.force_offline_button.isVisible()
+        if action == "force_offline_enabled":
+            return view.force_offline_button.isVisible() and view.force_offline_button.isEnabled()
         self.wait(lambda: view.force_offline_button.isEnabled(), "Force Offline button")
         errors, confirmed = [], []
 
@@ -983,6 +1076,70 @@ class UiDriver:
         return {"entries": view.model.entries, "status": view.status.text(),
                 "upload_enabled": view.upload_button.isEnabled(),
                 "download_enabled": view.download_button.isEnabled()}
+
+    def welcome_template(self, request):
+        from PyQt5.QtGui import QTextCursor
+        from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
+
+        action = request["action"]
+        if action == "welcome_rendered":
+            client = self.ui.client_window
+            browser = client.system_browser
+            client.tab_widget.setCurrentWidget(browser)
+            self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                            if button.text() == "Welcome"))
+            welcome = browser.remote_systems_tab_group.currentWidget().findChild(WelcomeWidget)
+            self.wait(lambda: welcome.isVisible(), "client Welcome view")
+            self.wait(lambda: request.get("contains", "") in welcome.remote_content_window.toPlainText()
+                      and (not request.get("absent") or
+                           request["absent"] not in welcome.remote_content_window.toPlainText()),
+                      "rendered welcome content")
+            return welcome.remote_content_window.toPlainText()
+
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = next(tabs.widget(index) for index in range(tabs.count()) if tabs.tabText(index) == "System")
+        tabs.setCurrentWidget(tab)
+        self.click(tab.welcome_button)
+        editor = tab.welcome_editor
+        self.wait(lambda: editor.assets and editor.placeholder_table.rowCount(), "welcome templates and placeholders")
+        selector = editor.welcome_selection_box
+        if action == "welcome_template_create":
+            selector.setCurrentIndex(0)
+        else:
+            index = selector.findText(request["id"])
+            assert index > 0
+            selector.setCurrentIndex(index)
+        if action == "welcome_template_delete":
+            self.click(editor.delete_button)
+            self.wait(lambda: selector.findText(request["id"]) == -1, "welcome template deletion")
+            editor.close()
+            return None
+        if "previous" in request:
+            assert editor.welcome_content_edit.toPlainText() == request["previous"]
+        editor.sequence_field.setText("999")
+        editor.welcome_content_edit.setPlainText(request["prefix"])
+        editor.welcome_content_edit.moveCursor(QTextCursor.End)
+        table = editor.placeholder_table
+        row = next(row for row in range(table.rowCount()) if table.item(row, 0).text() == "{{SystemName}}")
+        item = table.item(row, 0)
+        table.scrollToItem(item)
+        position = table.visualItemRect(item).center()
+        self.test.QTest.mouseClick(table.viewport(), self.core.Qt.LeftButton, pos=position)
+        self.test.QTest.mouseDClick(table.viewport(), self.core.Qt.LeftButton, pos=position)
+        raw = request["prefix"] + "{{SystemName}}"
+        assert editor.welcome_content_edit.toPlainText() == raw, editor.welcome_content_edit.toPlainText()
+        preview = request["prefix"] + table.item(row, 1).text()
+        assert editor.welcome_content_preview.toPlainText() == preview
+        self.click(editor.submit_button)
+
+        def saved():
+            return next((asset for asset in editor.assets if asset.content == raw), None)
+
+        self.wait(saved, "welcome template saved by server")
+        result = {"id": saved().id, "raw": raw, "preview": preview}
+        editor.close()
+        return result
 
     def system_images(self, request):
         from PyQt5 import QtGui
@@ -1316,6 +1473,68 @@ class UiDriver:
                     if user.firstName == request["first_name"] and user.lastName == request["last_name"])
         return {"id": user.id, "roles": user.assignedRoleIds}
 
+    def admin_users_load(self, request):
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = next(tabs.widget(index) for index in range(tabs.count())
+                   if tabs.tabText(index) == "Users")
+        tabs.setCurrentWidget(tab)
+        self.wait(lambda: tab.users and tab.roles, "admin users and roles")
+        if request["action"] == "admin_user_delete":
+            user_id = request["user_id"]
+            tab.user_selection_box.setCurrentIndex(next(
+                index for index, user in enumerate(tab.users) if user.id == user_id))
+            self.click(tab.delete_user_button)
+            self.wait(lambda: all(user.id != user_id for user in tab.users), "deleted user removed from UI")
+            return int(tab.total_users_value_label.text())
+        user = next(user for user in tab.users if user.id == request["user_id"])
+        return {"last_connection": user.lastLogIn, "last_ip": user.ipAddress}
+
+    def role_authorization(self, request):
+        self.ui.admin_on_click()
+        tabs = self.ui.admin_window.tab_widget
+        tab = self.ui.admin_window.findChild(self.widgets.QWidget, "role_authorization_tab")
+        tabs.setCurrentWidget(tab)
+        self.wait(lambda: tab.table_widget.isEnabled(), "Role Authorization mappings")
+        component, action = request["mapping"]
+        table = tab.table_widget
+
+        def find_row():
+            return next((row for row in range(table.rowCount())
+                         if [table.item(row, column).text() for column in (0, 1)] == [component, action]), None)
+
+        def enter_cell(row, column, text, already_editing=False):
+            if not already_editing:
+                item = table.item(row, column)
+                table.setCurrentItem(item)
+                table.editItem(item)
+            editor = next(editor for editor in table.findChildren(self.widgets.QLineEdit) if editor.isVisible())
+            editor.selectAll()
+            self.test.QTest.keyClicks(editor, text)
+            self.test.QTest.keyClick(editor, self.core.Qt.Key_Return)
+            self.wait(lambda: table.item(row, column).text() == text, f"committed cell {column}: {text}")
+
+        row = find_row()
+        operation = request["operation"]
+        if operation == "create":
+            assert row is None
+            self.click(tab.add_button)
+            row = table.currentRow()
+            enter_cell(row, 0, component, already_editing=True)
+            enter_cell(row, 1, action)
+        else:
+            assert row is not None
+        if operation == "delete":
+            table.selectRow(row)
+            self.click(tab.delete_button)
+        else:
+            enter_cell(row, 2, request["field"])
+        self.click(tab.save_button)
+        self.wait(lambda: tab.save_button.isEnabled(), "Role Authorization save response")
+        assert tab.status_label.text() == "Changes saved.", tab.status_label.text()
+        row = find_row()
+        return None if row is None else tab.row_mapping(row)
+
     def admin_property_group(self, request):
         from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog
 
@@ -1503,7 +1722,93 @@ class UiDriver:
         self.click(form.submit_button)
         self.wait(lambda: guest.welcome.session.registration_form_model.is_accepted is True,
                   "server-accepted guest access request")
-        return {"navigation": navigation, "accepted": True}
+        access_button = browser.button_bar.get_button("Request Access")
+        self.wait(access_button.isHidden, "submitted request hidden")
+        assert guest.button_bar_selected_name == "Welcome"
+        assert guest.welcome.isVisible() and not form.isVisible()
+        tabs.setCurrentIndex(0)
+        tabs.setCurrentWidget(guest)
+        assert access_button.isHidden()
+        self.click(browser.button_bar.get_button("Disconnect"))
+        self.wait(lambda: tabs.count() == opened, "guest disconnected")
+        self.click(client.connect_button)
+        self.wait(lambda: tabs.count() == opened + 1, "guest reconnected")
+        tabs.setCurrentIndex(opened)
+        self.wait(lambda: access_button.isVisible() and access_button.isEnabled(),
+                  "request access restored after reconnect")
+        return {"navigation": navigation, "accepted": True, "restored": True}
+
+    def accepted_user_role(self, request):
+        self.ui.admin_on_click()
+        tab = self.ui.admin_window.user_roles_tab
+        self.wait(lambda: tab.roles_loaded and tab.accepted_role_settings_loaded, "accepted user role settings")
+        if request.get("role") is None:
+            return {"selected": tab.accepted_role_box.currentData(),
+                    "prompted": tab.prompt_shown,
+                    "roles": [tab.accepted_role_box.itemText(i) for i in range(tab.accepted_role_box.count())]}
+        self.ui.admin_window.tab_widget.setCurrentWidget(tab)
+        index = tab.accepted_role_box.findText(request["role"])
+        assert index > 0
+        tab.accepted_role_box.setCurrentIndex(index)
+        role_id = tab.accepted_role_box.currentData()
+        self.click(tab.accepted_role_save)
+        self.wait(lambda: tab.accepted_role_property is not None
+                  and tab.accepted_role_property["value"] == role_id, "accepted user role saved")
+        return {"role_id": role_id}
+
+    def approve_registration(self, request):
+        self.ui.notif_on_click()
+        dashboard = self.ui.notif_window
+        def find_request():
+            return next((dashboard.notif_list.item(i) for i in range(dashboard.notif_list.count())
+                         if "Request for Access" in dashboard.notif_list.item(i).text()), None)
+        self.wait(lambda: find_request() is not None, "registration notification")
+        dashboard.notif_list.setCurrentItem(find_request())
+        self.wait(dashboard.approve_button.isVisible, "registration approval button")
+        dashboard.access_review_status.clear()
+        self.click(dashboard.approve_button)
+        self.wait(lambda: dashboard.access_review_status.text().startswith(
+            ("Access decision failed:", "Access decision submitted.")), "registration approval response")
+        return dashboard.access_review_status.text()
+
+    def remote_connection_setup(self, request):
+        client = self.ui.client_window
+        self.ui.client_on_click()
+        self.click(client.add_system_button)
+        dialog = client.add_system_dialog
+        self.wait(dialog.isVisible, "Add System dialog")
+        dialog.name_input.setText(request["name"])
+        dialog.ip_input.setText(request["address"])
+        dialog.user_id_input.setText(request["user_id"])
+        dialog.user_name_input.setText(request["user_name"])
+        dialog.password_input.setText(request["password"])
+        self.click(dialog.ok_button)
+        self.wait(lambda: any(client.systems_list.item(i).text().endswith(": " + request["name"])
+                              for i in range(client.systems_list.count())), "remote system added")
+        item = next(client.systems_list.item(i) for i in range(client.systems_list.count())
+                    if client.systems_list.item(i).text().endswith(": " + request["name"]))
+        client.systems_list.setCurrentItem(item)
+        self.wait(client.connect_button.isVisible, "Connect available")
+
+    def remote_connection_attempt(self, request):
+        client = self.ui.client_window
+        browser = client.system_browser
+        tabs = browser.remote_systems_tab_group
+        before = tabs.count()
+        self.wait(client.connect_button.isVisible, "Connect available")
+        self.click(client.connect_button)
+        if request.get("expect_error"):
+            self.wait(lambda: client.connection_error_dialog is not None
+                      and client.connection_error_dialog.isVisible(), "connection rejection")
+            text = client.connection_error_dialog.findChild(
+                self.widgets.QLabel, "connection_error_details").text()
+            client.connection_error_dialog.close()
+            assert tabs.count() == before
+            self.wait(client.connect_button.isVisible, "Connect restored after rejection")
+            return text
+        self.wait(lambda: tabs.count() == before + 1, "remote connected")
+        self.wait(client.connect_button.isHidden, "Connect hidden for connected system")
+        return True
 
     def remote_system_crud(self, request):
         client = self.ui.client_window
@@ -1730,6 +2035,10 @@ class UiDriver:
                 self.ui.workspace_splitter.setSizes(original_workspace)
         if action == "admin_user_save":
             return self.admin_user_save(request)
+        if action in {"admin_users_load", "admin_user_delete"}:
+            return self.admin_users_load(request)
+        if action == "role_authorization":
+            return self.role_authorization(request)
         if action == "admin_property_group":
             return self.admin_property_group(request)
         if action == "duplicate_registration":
@@ -1765,6 +2074,29 @@ class UiDriver:
 
         if action == "guest_access_request":
             return self.guest_access_request(request)
+        if action == "accepted_user_role":
+            return self.accepted_user_role(request)
+        if action == "approve_registration":
+            return self.approve_registration(request)
+        if action == "remote_connection_setup":
+            return self.remote_connection_setup(request)
+        if action == "remote_connection_attempt":
+            return self.remote_connection_attempt(request)
+        if action == "remote_connection_lost":
+            client = self.ui.client_window
+            self.wait(client.connect_button.isVisible, "Connect restored after connection loss")
+            self.wait(lambda: client.connection_error_dialog is not None
+                      and client.connection_error_dialog.isVisible(), "connection lost notification")
+            details = client.connection_error_dialog.findChild(
+                self.widgets.QLabel, "connection_error_details").text()
+            client.connection_error_dialog.close()
+            assert client.system_browser.remote_systems_tab_group.count() == 1
+            return details
+        if action == "remote_connection_disconnect":
+            client = self.ui.client_window
+            self.click(client.system_browser.button_bar.get_button("Disconnect"))
+            self.wait(client.connect_button.isVisible, "Connect restored after disconnect")
+            return True
         if action == "remote_system_crud":
             return self.remote_system_crud(request)
         if action == "remote_system_loaded":
@@ -1843,13 +2175,16 @@ class UiDriver:
             return self.role_permissions(request)
         if action.startswith("plugins_"):
             return self.plugins(request)
+        if action.startswith("welcome_template_") or action == "welcome_rendered":
+            return self.welcome_template(request)
         if action.startswith("system_images_") or action == "system_properties_save":
             return self.system_images(request)
         if action.startswith("client_files_"):
             return self.client_files(request)
         if action.startswith("files_"):
             return self.files(request)
-        if action in {"user_list", "force_offline", "force_offline_available", "connection_state"}:
+        if action in {"user_list", "observe_user_list", "user_list_disable_push", "user_list_disable_poll",
+                      "force_offline", "force_offline_available", "force_offline_enabled", "connection_state"}:
             return self.force_offline(request)
         if action.startswith("notification_"):
             return self.user_notifications(request)

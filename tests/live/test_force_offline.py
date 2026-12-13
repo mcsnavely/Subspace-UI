@@ -15,9 +15,6 @@ DISCONNECTED_STATE = {"connected": False, "statusbar": "Phase: not connected",
 @pytest.fixture
 def live_database_seed(request):
     def seed(database, users):
-        if "non_super_admin" not in request.node.name:
-            return
-        # Give Live.3 an ordinary role: it can list users (ViewProps) but is not a super admin.
         with sqlite3.connect(database) as connection:
             groups = dict(connection.execute("SELECT name, id FROM PropertyGroup"))
             _, role_value = connection.execute(
@@ -29,10 +26,12 @@ def live_database_seed(request):
             role_id = connection.execute(
                 "INSERT INTO Property (groupId, name, value) VALUES (?, ?, ?)",
                 (groups["roles"], "live-member", encode(role))).lastrowid
-            user = stored_user(connection, users[2]["user_id"])
-            user["assignedRoleIds"] = [str(role_id)]
-            connection.execute("UPDATE Property SET value = ? WHERE id = ?",
-                               (encode(user), users[2]["user_id"]))
+            members = users[2:] if "protected_super_admin" in request.node.name else users[1:]
+            for member in members:
+                user = stored_user(connection, member["user_id"])
+                user["assignedRoleIds"] = [str(role_id)]
+                connection.execute("UPDATE Property SET value = ? WHERE id = ?",
+                                   (encode(user), member["user_id"]))
     return seed
 
 
@@ -85,14 +84,14 @@ def test_super_admin_forces_one_user_offline_and_peers_stay_connected(live_clust
     # Every client shares 127.0.0.1, so only the exact ip:port connection may be closed.
     for client in (admin, peer):
         assert client.command("connection_state")["connected"] is True
-        assert client.command("status", expected=counts(2)) == counts(2)
+    assert admin.command("status", expected=counts(2)) == counts(2)
     assert_users(admin, online(NAMES, **{"Live.3": False}))
     assert not banned(live_cluster, users[2])
 
     returning = relaunch(live_cluster, users[2], "client-3-returning")
     try:
         assert returning.ready()["connected"] is True
-        assert returning.command("status", expected=counts(3)) == counts(3)
+        assert admin.command("status", expected=counts(3)) == counts(3)
         assert_users(admin, ALL_ONLINE)
     finally:
         returning.close()
@@ -104,8 +103,7 @@ def test_forced_offline_with_ban_blocks_logon_and_self_force_is_rejected(live_cl
     users = live_cluster.users
     assert_users(admin, ALL_ONLINE)
 
-    status = admin.command("force_offline", usernames=["Live.1"], expect_error=True)
-    assert status == "Unable to force users offline: You cannot force yourself offline"
+    assert not admin.command("force_offline_enabled", usernames=["Live.1"])
     assert admin.command("connection_state")["connected"] is True
     assert admin.command("status", expected=counts(3)) == counts(3)
 
@@ -126,6 +124,25 @@ def test_forced_offline_with_ban_blocks_logon_and_self_force_is_rejected(live_cl
         returning.close()
     assert admin.command("status", expected=counts(1)) == counts(1)
     assert_users(admin, online(NAMES, **{"Live.2": False, "Live.3": False}))
+    live_cluster.server.close()
+    live_cluster.server.start()
+    after_restart = relaunch(live_cluster, users[1], "client-2-banned-after-restart")
+    try:
+        with pytest.raises(RuntimeError, match="User is banned"):
+            after_restart.ready()
+    finally:
+        after_restart.close()
+
+
+def test_protected_super_admin_and_mixed_selection_cannot_be_forced_offline(live_cluster):
+    admin, other_admin, member = live_cluster.clients
+    assert_users(admin, ALL_ONLINE)
+    for names in (["Live.1"], ["Live.2"], ["Live.1", "Live.3"], ["Live.2", "Live.3"]):
+        assert not admin.command("force_offline_enabled", usernames=names)
+    assert admin.command("force_offline_enabled", usernames=["Live.3"])
+    for client in (admin, other_admin, member):
+        assert client.command("connection_state")["connected"] is True
+    assert not any(banned(live_cluster, user) for user in live_cluster.users)
 
 
 def test_non_super_admin_cannot_force_users_offline(live_cluster):
@@ -138,4 +155,81 @@ def test_non_super_admin_cannot_force_users_offline(live_cluster):
         assert client.command("connection_state")["connected"] is True
     assert admin.command("status", expected=counts(3)) == counts(3)
     assert not banned(live_cluster, users[1])
+    assert admin.command("force_offline", usernames=["Live.2"]) == "Forced 1 user(s) offline - 3 users"
+    assert member.command("observe_user_list", expected={"Live.2": False})["Live.2"]["online"] is False
     member.command("screenshot")
+
+
+def test_open_user_list_refreshes_when_presence_push_is_unavailable(live_cluster):
+    _, observer, target = live_cluster.clients
+    assert_users(observer, ALL_ONLINE)
+    assert observer.command("user_list_disable_push") == {"remote": False}
+    target.close()
+    assert observer.command("observe_user_list", expected={"Live.3": False}, timeout=5)["Live.3"]["online"] is False
+    returning = relaunch(live_cluster, live_cluster.users[2], "presence-without-push")
+    try:
+        assert returning.ready()["connected"] is True
+        assert observer.command("observe_user_list", expected={"Live.3": True}, timeout=5)["Live.3"]["online"] is True
+    finally:
+        returning.close()
+
+
+def test_remote_user_list_refreshes_when_presence_push_is_unavailable(live_cluster):
+    observer, target, remote_account = live_cluster.clients
+    remote_account.close()
+    observer.command("remote_connection_setup", name="Remote station",
+                     address=f"127.0.0.1:{live_cluster.server.port}", **live_cluster.users[2])
+    assert observer.command("remote_connection_attempt")
+    assert_users(observer, ALL_ONLINE)
+    assert observer.command("user_list_disable_push") == {"remote": True}
+    target.close()
+    assert observer.command("observe_user_list", expected={"Live.2": False}, timeout=5)["Live.2"]["online"] is False
+    returning = relaunch(live_cluster, live_cluster.users[1], "remote-presence-without-push")
+    try:
+        assert returning.ready()["connected"] is True
+        assert observer.command("observe_user_list", expected={"Live.2": True}, timeout=5)["Live.2"]["online"] is True
+    finally:
+        returning.close()
+
+
+def test_presence_push_and_connection_history_survive_disconnect_and_restart(live_cluster):
+    admin, observer, target = live_cluster.clients
+    target_user = live_cluster.users[2]
+    assert_users(observer, ALL_ONLINE)
+    assert observer.command("user_list_disable_poll")
+    stale = admin.command("admin_users_load", user_id=target_user["user_id"])
+    assert admin.command("force_offline", usernames=["Live.3"]) == "Forced 1 user(s) offline - 3 users"
+    target.command("connection_state", connected=False)
+    offline = observer.command("observe_user_list", expected={"Live.3": False}, timeout=5)["Live.3"]
+    assert offline["last_connection"] != "Never"
+    assert offline["last_ip"].lstrip("/").startswith("127.0.0.1:")
+
+    returning = relaunch(live_cluster, target_user, "presence-returning")
+    try:
+        assert returning.ready()["connected"] is True
+        online_row = observer.command("observe_user_list", expected={"Live.3": True}, timeout=5)["Live.3"]
+        assert online_row["last_ip"] != offline["last_ip"]
+    finally:
+        returning.close()
+    offline_again = observer.command("observe_user_list", expected={"Live.3": False}, timeout=5)["Live.3"]
+    assert offline_again["last_ip"] == online_row["last_ip"]
+    assert offline_again["last_connection"] == online_row["last_connection"]
+    assert stale["last_ip"] == offline["last_ip"]
+    admin.command("admin_user_save", user_id=target_user["user_id"], first_name="Live", last_name="Three")
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        saved = stored_user(connection, target_user["user_id"])
+    assert saved["ipAddress"] == offline_again["last_ip"]
+    assert saved["lastLogIn"] == offline_again["last_connection"]
+
+    live_cluster.server.close()
+    live_cluster.server.start()
+    restarted = relaunch(live_cluster, live_cluster.users[1], "presence-after-restart")
+    try:
+        assert restarted.ready()["connected"] is True
+        persisted = assert_users(restarted, {"Live.Three": False})
+        observed = restarted.command("observe_user_list", expected={"Live.Three": False})["Live.Three"]
+        assert persisted["Live.Three"]["online"] is False
+        assert observed["last_ip"] == offline_again["last_ip"]
+        assert observed["last_connection"] == offline_again["last_connection"]
+    finally:
+        restarted.close()

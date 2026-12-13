@@ -61,3 +61,9 @@ def test_admin_creates_and_edits_user_using_server_group(live_cluster, legacy_pr
     assert stored_group == group_id
     assert name == "Updated." + last_name
     assert changed == {**original, "id": created["id"], "firstName": "Updated"}
+
+    assert admin.command("admin_user_delete", user_id=created["id"]) == 3
+    listed = live_cluster.clients[1].command("user_list")["users"]
+    assert {row["id"] for row in listed.values()} == {user["user_id"] for user in live_cluster.users}
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute("SELECT id FROM Property WHERE id=?", (created["id"],)).fetchone() is None

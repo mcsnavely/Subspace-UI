@@ -40,3 +40,42 @@ def test_other_clients_see_new_topics_and_messages_and_recipients_are_notified(l
                       **parameters(notification_id, "New Message", text, users[0]["user_id"]))
     observer.command("notification_absent", subject="New Message")
     author.command("notification_absent", subject="New Message")
+
+
+def test_message_board_dialogs_rename_post_reply_edit_and_delete(live_cluster):
+    author, recipient, observer = live_cluster.clients
+    author_id, recipient_id, _ = [user["user_id"] for user in live_cluster.users]
+    topic = "Renamed live board"
+    observer.command("board_live", open_topic="Live board")
+    assert str(author.command("board_edit_topic", topic="Live board", name=topic)) == "42"
+    assert "Live board" not in observer.command("board_live", topic=topic)
+
+    original = author.command("board_submit_message", operation="new", topic=topic, title="Question",
+                              body="Original question", recipients=[recipient_id])
+    assert recipient.command("board_read_message", topic=topic, message_id=original,
+                             body="Original question") == {"from": "Live.1", "to": "Live.2"}
+    reply = recipient.command("board_submit_message", operation="reply", topic=topic, message_id=original,
+                              prefill=["RE: Question", ">>Original question"], reply_to=author_id,
+                              title="RE: Question", body="First answer")
+    assert reply != original
+    assert author.command("board_read_message", topic=topic, message_id=reply,
+                          body="First answer") == {"from": "Live.2", "to": "Live.1"}
+    assert recipient.command("board_submit_message", operation="edit", topic=topic, message_id=reply,
+                             prefill=["RE: Question", "First answer"],
+                             title="RE: Question", body="Corrected answer") == reply
+    assert author.command("board_read_message", topic=topic, message_id=reply,
+                          body="Corrected answer") == {"from": "Live.2", "to": "Live.1"}
+
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        original_row, reply_row = connection.execute(
+            "SELECT m.id, m.threadId, m.body FROM Message m JOIN Thread t ON t.id=m.threadId "
+            "WHERE t.topicId=42 AND m.id IN (?, ?) ORDER BY m.id", (original, reply)).fetchall()
+        assert original_row == (original, reply_row[1], "Original question")
+        assert reply_row == (reply, original_row[1], "Corrected answer")
+
+    author.command("board_create_topic", name="Empty disposable topic")
+    assert observer.command("board_live", topic="Empty disposable topic")
+    deleted = author.command("board_delete_topic", topic="Empty disposable topic")
+    assert "Empty disposable topic" not in observer.command("board_live", absent_topic="Empty disposable topic")
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        assert connection.execute("SELECT id FROM Topic WHERE id=?", (deleted,)).fetchone() is None

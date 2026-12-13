@@ -1,16 +1,23 @@
 import json
 import typing
 
+from PyQt5.QtCore import pyqtSignal
+
 from controller.services.base_tcp_service import BaseTcpService
 from controller.services.messaging import MessageMatcher
 from controller.services.messaging.SocketMonitor import SocketMonitor
 
 
 class NetworkService(BaseTcpService):
+    connection_lost = pyqtSignal()
 
     def __init__(self, protocol):
         super().__init__(protocol)
-        self._socket_monitor = SocketMonitor(self._protocol, self._socket)
+        self._socket_monitor = SocketMonitor(self._protocol, self._socket, self._connection_lost)
+
+    def _connection_lost(self):
+        self._ready = False
+        self.connection_lost.emit()
 
     def connect(self, address, port):
         self._protocol.reset_client_connection()
@@ -33,6 +40,7 @@ class NetworkService(BaseTcpService):
             self._protocol.send_all(self._socket, message_bytes)
         except Exception as e:
             self.close()
+            self._connection_lost()
             raise e
 
     def add_message_listener(self, matcher: MessageMatcher, listener_callback: typing.Callable[[any], any], is_transient: bool = False):

@@ -4,7 +4,7 @@ import threading
 import time
 from uuid import uuid4
 
-from PyQt5.QtCore import pyqtSignal, QObject
+from PyQt5.QtCore import pyqtSignal, QObject, pyqtSlot
 
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -42,6 +42,7 @@ class RemoteSession(QObject):
 
     remote_system_connected = pyqtSignal()  # notifies listeners of a new remote system connection initiated by this UI.
     remote_system_connection_failed = pyqtSignal(str)
+    remote_system_connection_lost = pyqtSignal(str)
     server_version_incompatible = pyqtSignal(str)  # emitted before remote_system_connection_failed on a version mismatch
 
     def __init__(self, address, port, user_id, user_name, password, use_encryption, message_container):
@@ -53,8 +54,10 @@ class RemoteSession(QObject):
         self.__user_name = user_name
         self.__password = password
         self.__server_version = None
+        self.__closing = False
 
         self.__network = NetworkService(Protocol(use_encryption=use_encryption, message_container=message_container))
+        self.__network.connection_lost.connect(self.__connection_lost)
 
         self.__network_status_model = NetworkStatusModel()
         self.__available_services_model = AvailableServicesModel()
@@ -86,6 +89,7 @@ class RemoteSession(QObject):
             .build(), self.received_server_version_response)
 
     def connect(self):
+        self.__closing = False
         self.__server_version = None
         self.__network.connect(self.__address, self.__port)
 
@@ -184,10 +188,24 @@ class RemoteSession(QObject):
         self.available_services_model.contents = payload
 
     def disconnect(self):
+        self.__closing = True
         self.__network_status_model.connected = False
         self.__server_version = None
         self.__network.close()
         self.clear_all_data()
+
+    @pyqtSlot()
+    def __connection_lost(self):
+        if self.__closing:
+            return
+        was_connected = self.__network_status_model.connected
+        self.__network_status_model.connected = False
+        message = "Connection to {0}:{1} was lost.".format(self.__address, self.__port)
+        logger.warning(message)
+        if was_connected:
+            self.remote_system_connection_lost.emit(message)
+        else:
+            self.remote_system_connection_failed.emit(message)
 
     def clear_all_data(self):
         self.__available_services_model.contents = {}

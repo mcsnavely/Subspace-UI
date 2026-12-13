@@ -23,6 +23,7 @@ from utils.file_catalog import validate_file_configuration
 
 
 class AdminController(QObject):
+    accepted_user_role_save_completed = pyqtSignal(bool, str)
     role_field_mappings_response = pyqtSignal(str, str, bool, object)
     system_properties_save_completed = pyqtSignal(bool, str)
     file_configuration_received = pyqtSignal(bool, str, object)
@@ -69,6 +70,11 @@ class AdminController(QObject):
             .having("targetAction", "GET_GROUP_PROPERTIES")
             .build(),
             self.received_properties_response)
+
+        for action in ("CREATE_NAMED_PROPERTIES", "SET_PROPERTIES_BY_ID"):
+            self.__prop_service.add_message_listener(
+                MessageMatcherBuilder(False).having("requestId", "accepted_user_role")
+                .having("targetAction", action).build(), self.received_accepted_user_role_response)
 
         self.__prop_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -435,6 +441,18 @@ class AdminController(QObject):
 
     def add_property(self, name, value):
         self.__prop_service.send_add_property(name, value, self.__group_ids.get("properties"))
+
+    def save_accepted_user_role(self, property_id, role_id):
+        self.__prop_service.send_accepted_user_role(property_id, role_id, self.__group_ids.get("properties"))
+
+    def received_accepted_user_role_response(self, resp):
+        response = json.loads(resp)
+        success = response.get("responseCode") == "OK"
+        error = "" if success else (response.get("errorMessage") or decode(response.get("payload"))
+                                     or response.get("responseCode", "Request failed"))
+        self.accepted_user_role_save_completed.emit(success, error)
+        if success:
+            self.get_properties()
 
     def update_property(self, id, name, value):
         self.__prop_service.send_update_property(id, name, value, self.__group_ids.get("properties"))

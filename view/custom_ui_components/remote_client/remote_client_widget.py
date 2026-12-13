@@ -144,6 +144,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.system_browser = SystemBrowserTab(self.tab_widget, self.__controller, self.__notif_controller,
                                                self.__access_request_controller, self.__welcome_controller,
                                                self.__messaging_controller, self.__chat_controller)
+        self.system_browser.remote_disconnected.connect(self.remote_disconnected)
         if administrator_session_id is not None:
             self.system_browser.add_new_connection(
                 "Administrator", administrator_session_id, is_administrator=True)
@@ -225,7 +226,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
     @pyqtSlot()
     def connect_button_clicked(self):
-        if self.systems_list.currentItem() is None:
+        if self.systems_list.currentItem() is None or not self.connect_button.isEnabled():
             return
 
         system_id = self.get_current_system_id()
@@ -243,22 +244,29 @@ class RemoteClientWindow(QtWidgets.QWidget):
                 lambda connected_session_id: self.new_remote_connected(
                     system.systemName, connected_session_id, system),
                 lambda failed_session_id, error: self.remote_connection_failed.emit(
+                    failed_session_id, system.systemName, error),
+                lambda failed_session_id, error: self.remote_connection_failed.emit(
                     failed_session_id, system.systemName, error))
         except Exception as error:
             details = "{0}: {1}".format(type(error).__name__, error)
             self.show_connection_error("", system.systemName, details)
             return
         self.__remote_system_to_session_id_map[system_id] = session_id
+        self.systems_selection_changed()
 
     @pyqtSlot(str, str, str)
     def show_connection_error(self, session_id, system_name, details):
         if session_id:
+            if SessionFactory.instance().get_session(session_id) is None:
+                return
+            self.system_browser.remove_remote_connection(session_id)
             self.__controller.discard_remote_session(session_id)
             self.__remote_system_to_session_id_map = {
                 system_id: mapped_session_id
                 for system_id, mapped_session_id in self.__remote_system_to_session_id_map.items()
                 if mapped_session_id != session_id
             }
+            self.systems_selection_changed()
 
         if self.connection_error_dialog is not None:
             self.connection_error_dialog.close()
@@ -291,8 +299,19 @@ class RemoteClientWindow(QtWidgets.QWidget):
             system_id = next((sid for sid, sess_id in self.__remote_system_to_session_id_map.items()
                               if sess_id == session_id), None)
             system = self.__systems_model.get(system_id) if system_id is not None else None
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None or not session.network_status_model.connected:
+            return
         self.system_browser.add_new_connection(name, session_id, system)
         self.tab_widget.setCurrentWidget(self.system_browser)
+        self.systems_selection_changed()
+
+    @pyqtSlot(str)
+    def remote_disconnected(self, session_id):
+        self.__remote_system_to_session_id_map = {
+            system_id: mapped for system_id, mapped in self.__remote_system_to_session_id_map.items()
+            if mapped != session_id}
+        self.systems_selection_changed()
 
     @pyqtSlot()
     def add_system_button_clicked(self):
@@ -354,10 +373,10 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.systems_selection_changed()
 
     def systems_selection_changed(self):
-        if self.systems_list.currentItem() is not None:
-            self.enable_system_related_buttons(True)
-        else:
-            self.enable_system_related_buttons(False)
+        selected = self.systems_list.currentItem() is not None
+        self.enable_system_related_buttons(selected)
+        self.connect_button.setEnabled(
+            selected and self.get_current_system_id() not in self.__remote_system_to_session_id_map)
 
     @pyqtSlot()
     def delete_system_button_clicked(self):

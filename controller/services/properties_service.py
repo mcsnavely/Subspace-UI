@@ -37,6 +37,11 @@ class PropertiesService(BaseService):
     def send_update_property(self, prop_id, name, value, group_id=None):
         self._send_property("chg_prop", "SET_PROPERTIES_BY_ID", "properties", group_id, int(prop_id), name, value)
 
+    def send_accepted_user_role(self, prop_id, role_id, group_id=None):
+        action = "SET_PROPERTIES_BY_ID" if prop_id else "CREATE_NAMED_PROPERTIES"
+        self._send_property("accepted_user_role", action, "properties", group_id, prop_id or 0,
+                            "AcceptedUserRole", role_id)
+
     def send_add_plugin(self, name, version, key, description, group_id=None):
         plugin_data = {"version": version, "key": key, "description": description}
         self._send_property("add_plugin_1", "CREATE_NAMED_PROPERTIES", "plugins", group_id, 0,

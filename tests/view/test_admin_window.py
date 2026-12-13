@@ -128,6 +128,21 @@ class TestAdminWindow(BaseServerTestWithUi):
         qApp.processEvents()
         assert tab.user_id_value_label.size() == tab.user_id_value_label.sizeHint()
 
+    def test_user_info_displays_iso_connection_time(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {}
+        user = UserBuilder().with_id("12").with_first_name("First").with_last_name("User").build()
+        user.lastLogIn = "2026-10-17T13:00:00Z"
+        controller.users_model.contents = [user]
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UsersTab(tabs, controller)
+        tab.users_change()
+        assert tab.last_log_in_value_label.text() not in ("", "Unknown")
+        user.lastLogIn = "invalid"
+        tab.users_change()
+        assert tab.last_log_in_value_label.text() == "Unknown"
+
     def test_assigned_roles_list_uses_spare_space_and_remains_immutable_and_scrollable(self, qtbot):
         controller = Mock()
         controller.roles_model.contents = {}
@@ -322,6 +337,44 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert tab.role_name_text.toPlainText() == ""
         assert not tab.submit_role_button.isEnabled()
         assert not tab.delete_role_button.isEnabled()
+
+    def test_accepted_user_role_is_unset_and_excludes_disabled_and_superadmin_roles(self, qtbot):
+        controller = Mock()
+        controller.roles_model.contents = {
+            "1": RoleBuilder().with_id("1").with_name("Admin").enabled(True).super_admin(True).build(),
+            "2": RoleBuilder().with_id("2").with_name("Normal").enabled(True).super_admin(False).build(),
+            "3": RoleBuilder().with_id("3").with_name("Disabled").enabled(False).super_admin(False).build(),
+        }
+        controller.properties_model.contents = []
+        tabs = QtWidgets.QTabWidget()
+        qtbot.addWidget(tabs)
+        tab = UserRolesTab(tabs, controller)
+        tab.roles_change()
+        tab.accepted_role_settings_change()
+        assert tab.accepted_role_box.currentData() is None
+        assert tab.accepted_role_box.count() == 2
+        tab.save_accepted_role()
+        controller.save_accepted_user_role.assert_not_called()
+        tab.accepted_role_box.setCurrentIndex(1)
+        tab.save_accepted_role()
+        controller.save_accepted_user_role.assert_called_once_with(None, "2")
+        tab.accepted_role_saved(True, "")
+        controller.properties_model.contents = [{"id": 40, "name": "AcceptedUserRole", "value": "2"}]
+        tab.accepted_role_settings_change()
+        assert tab.accepted_role_box.currentData() == "2"
+        controller.save_accepted_user_role.side_effect = OSError("network unavailable")
+        tab.save_accepted_role()
+        assert tab.accepted_role_save.isEnabled()
+        assert "network unavailable" in tab.accepted_role_status.text()
+        controller.roles_model.contents["2"].enabled = False
+        tab.roles_change()
+        assert tab.accepted_role_box.currentData() is None
+        assert "before approving" in tab.accepted_role_status.text()
+        controller.properties_model.contents.append(
+            {"id": 41, "name": "AcceptedUserRole", "value": "2"})
+        tab.accepted_role_settings_change()
+        assert not tab.accepted_role_save.isEnabled()
+        assert "duplicate" in tab.accepted_role_status.text()
 
     def test_read_only_user_and_role_checkboxes_stay_visible_next_to_labels(self, qtbot, qapp):
         from utils.button_visibility import install_button_visibility

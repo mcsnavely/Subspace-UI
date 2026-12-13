@@ -148,6 +148,46 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         assert SessionFactory.instance().get_session(remote.session_id) is None
         assert context.get_local_session().network_status_model.connected
 
+    @pytest.mark.parametrize("state", ["active", "background", "other-content"])
+    def test_submitted_access_request_stays_hidden_for_that_connection(
+            self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon, state):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        browser = widget.client_window.system_browser
+        tabs = browser.remote_systems_tab_group
+        remote = tabs.currentWidget()
+        administrator = tabs.widget(0)
+        session = SessionFactory.instance().get_session(remote.session_id)
+        remote.remote_system = None
+        browser.tab_changed()
+        button = browser.button_bar.get_button("Request Access")
+        qtbot.waitUntil(button.isVisible)
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        session.registration_form_model.contents = {"fields": []}
+        session.registration_form_model.error_message = "Submission failed"
+        session.registration_form_model.is_accepted = False
+        assert button.isVisible()
+        assert remote.access_request.isVisible()
+        assert remote.access_request.error_label.text() == "Submission failed"
+        if state == "background":
+            tabs.setCurrentWidget(administrator)
+        elif state == "other-content":
+            qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.LeftButton)
+        session.registration_form_model.is_accepted = True
+        tabs.setCurrentWidget(remote)
+        qtbot.waitUntil(button.isHidden)
+        assert remote.button_bar_selected_name == "Welcome"
+        assert remote.welcome.isVisible()
+        assert not remote.can_select_content("Request Access")
+        remote.select_content("Request Access")
+        assert remote.welcome.isVisible()
+        session.available_services_model.contents = session.available_services_model.contents
+        session.registration_form_model.is_accepted = False
+        tabs.setCurrentWidget(administrator)
+        tabs.setCurrentWidget(remote)
+        assert button.isHidden()
+        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+        assert SessionFactory.instance().get_session(session.id) is None
+
     def test_welcome_get_welcome_assets(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):
         # set up server and login

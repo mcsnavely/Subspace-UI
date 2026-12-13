@@ -44,7 +44,7 @@ class UiAdminWindow(QWidget):
         PropertiesTab(self.tab_widget, admin_controller)
         PluginsTab(self.tab_widget, admin_controller)
         UsersTab(self.tab_widget, admin_controller)
-        UserRolesTab(self.tab_widget, admin_controller)
+        self.user_roles_tab = UserRolesTab(self.tab_widget, admin_controller)
         FilesTab(self.tab_widget, admin_controller)
 
         self.tab_widget.setCurrentIndex(0)
@@ -55,6 +55,10 @@ class UiAdminWindow(QWidget):
                 controller.minimum_size_changed.connect(self.schedule_minimum_height_sync)
         self.sync_minimum_height()
         QtCore.QMetaObject.connectSlotsByName(self)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QtCore.QTimer.singleShot(0, self.user_roles_tab.maybe_prompt_for_accepted_role)
 
     def schedule_minimum_height_sync(self):
         QtCore.QTimer.singleShot(0, self.sync_minimum_height)

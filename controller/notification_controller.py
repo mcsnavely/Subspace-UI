@@ -1,5 +1,6 @@
 import base64
 import json
+from uuid import uuid4
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -11,6 +12,7 @@ from utils.utilities import decode_and_parse, decode
 
 class NotificationController(QObject):
     compose_completed = pyqtSignal(str, str, str, object, str)
+    access_review_completed = pyqtSignal(str, str, bool, str)
 
     def __init__(self, notif_service):
         super().__init__()
@@ -18,6 +20,7 @@ class NotificationController(QObject):
         self.__registered_sessions = set()
         self.__compose_sessions = set()
         self.__compose_requests = {}
+        self.__access_review_requests = {}
         self.__register_listeners(notif_service.network)
 
     def __register_compose_session(self, session_id):
@@ -89,6 +92,10 @@ class NotificationController(QObject):
         self.compose_completed.emit(session_id, request_id, code, payload, error)
 
     def __register_listeners(self, network):
+        for action in ("REGISTRATION_ACCEPTED", "REGISTRATION_REJECTED"):
+            network.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(),
+                self.received_access_review_response)
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
@@ -114,6 +121,10 @@ class NotificationController(QObject):
             return
         self.__registered_sessions.add(session.id)
         network = session.network
+        for action in ("REGISTRATION_ACCEPTED", "REGISTRATION_REJECTED"):
+            network.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(),
+                self.received_access_review_response)
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_NOTIFICATIONS_FOR_USER")
@@ -201,7 +212,24 @@ class NotificationController(QObject):
         self.__notif_service.send_mark_notification(session_id, notif_id, to_user_id, unread)
 
     def access_notification_reviewed(self, session_id, notif_id, first_name, last_name, email, is_approved):
-        self.__notif_service.send_access_notification_reviewed(session_id, notif_id, first_name, last_name, email, is_approved)
+        request_id = str(uuid4())
+        self.__access_review_requests[request_id] = (session_id, str(notif_id))
+        try:
+            self.__notif_service.send_access_notification_reviewed(
+                session_id, notif_id, first_name, last_name, email, is_approved, request_id)
+        except (OSError, RuntimeError, ValueError):
+            self.__access_review_requests.pop(request_id, None)
+            raise
+
+    def received_access_review_response(self, response):
+        response = json.loads(response)
+        pending = self.__access_review_requests.pop(response.get("requestId"), None)
+        if pending is None:
+            return
+        success = response.get("responseCode") == "OK"
+        error = "" if success else (response.get("errorMessage") or decode(response.get("payload"))
+                                     or response.get("responseCode", "Request failed"))
+        self.access_review_completed.emit(*pending, success, error)
 
     # TODO: the model can only hold a single model.  but this can be called from multiple sessions.
     # TODO: move all models into the remote_session object.  When updated, retrieve the session by id, and set the model.

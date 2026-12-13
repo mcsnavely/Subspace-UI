@@ -1,3 +1,5 @@
+import logging
+
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import pyqtSlot
 from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem
@@ -24,6 +26,9 @@ from view.custom_ui_components.remote_client.views.user_list_view import UserLis
 from view.custom_ui_components.remote_client.views.files_view import FilesView
 from view.custom_ui_components.remote_client.views.plugins_view import PluginsView
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
+
+
+logger = logging.getLogger(__name__)
 
 
 CLIENT_VIEW_SERVICES = {
@@ -195,6 +200,7 @@ System Browser Tab content
 
 
 class SystemBrowserTab(QtWidgets.QWidget):
+    remote_disconnected = QtCore.pyqtSignal(str)
 
     def __init__(self, tab_widget, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
@@ -281,6 +287,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         remote_tab.chat_navigation_requested.connect(
             lambda room_key, tab=remote_tab: self.__show_chat_room(tab, room_key))
         remote_tab.services.changed.connect(self.tab_changed)
+        remote_tab.request_access_submitted.connect(self.tab_changed)
         tab_index = self.remote_systems_tab_group.addTab(remote_tab, remote_name)
         self.remote_systems_tab_group.setCurrentIndex(tab_index)
         remote_tab.show_available_content()
@@ -313,12 +320,18 @@ class SystemBrowserTab(QtWidgets.QWidget):
     def disconnect_button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if self.remote_systems_tab_group.currentWidget() is not None:
             current_tab = self.remote_systems_tab_group.currentWidget()
-            if current_tab.is_administrator:
+            self.remove_remote_connection(current_tab.session_id)
+
+    def remove_remote_connection(self, session_id: str) -> None:
+        for index in range(self.remote_systems_tab_group.count()):
+            tab = self.remote_systems_tab_group.widget(index)
+            if tab.session_id == session_id and not tab.is_administrator:
+                self.remotes.pop(tab.name, None)
+                self.__notification_unread_by_session.pop(session_id, None)
+                tab.destroy_tab()
+                self.remote_systems_tab_group.removeTab(index)
+                self.remote_disconnected.emit(session_id)
                 return
-            self.remotes.pop(current_tab.name)
-            self.__notification_unread_by_session.pop(current_tab.session_id, None)
-            current_tab.destroy_tab()
-            self.remote_systems_tab_group.removeTab(self.remote_systems_tab_group.currentIndex())
 
     def enable_all_buttons(self, enabled: bool) -> None:
         self.button_bar.setDisabled(not enabled)
@@ -425,6 +438,7 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
 class RemoteTab(QtWidgets.QWidget):
     chat_navigation_requested = QtCore.pyqtSignal(str)
     notification_status_changed = QtCore.pyqtSignal(str, bool)
+    request_access_submitted = QtCore.pyqtSignal()
 
     def __init__(self, name, session_id, client_controller: ClientController,
                  notification_controller: NotificationController,
@@ -439,6 +453,7 @@ class RemoteTab(QtWidgets.QWidget):
         self.__session_id = session_id
         self.remote_system = remote_system
         self.is_administrator = is_administrator
+        self.__request_access_submitted = False
 
         self.__button_bar_selected_name = None
         self.setLayout(QVBoxLayout())
@@ -456,6 +471,8 @@ class RemoteTab(QtWidgets.QWidget):
         self.welcome = WelcomeView(session_id, welcome_controller, client_controller)
         self.access_request = AccessRequestView(session_id, access_request_controller, client_controller)
         self.access_request.setDisabled(is_administrator)
+        self.welcome.session.registration_form_model.registration_status_changed.connect(
+            self.__registration_status_changed)
         self.messaging = MessagingView(session_id, client_controller, messaging_controller)
         self.chat = ChatView(session_id, client_controller, chat_controller)
         self.notifications = NotificationView(session_id, self.__notif_controller, client_controller)
@@ -532,8 +549,18 @@ class RemoteTab(QtWidgets.QWidget):
 
     def can_select_content(self, label: str) -> bool:
         return (label in CLIENT_VIEW_SERVICES
-                and not (label == "Request Access" and self.is_administrator)
+                and not (label == "Request Access"
+                         and (self.is_administrator or self.__request_access_submitted))
                 and self.services.allows(*CLIENT_VIEW_SERVICES[label]))
+
+    @pyqtSlot()
+    def __registration_status_changed(self) -> None:
+        if self.__request_access_submitted or not self.welcome.session.registration_form_model.is_accepted:
+            return
+        self.__request_access_submitted = True
+        logger.info("Access request submitted for session %s; hiding navigation until disconnect.", self.__session_id)
+        self.show_available_content()
+        self.request_access_submitted.emit()
 
     @QtCore.pyqtSlot()
     def show_available_content(self) -> None:

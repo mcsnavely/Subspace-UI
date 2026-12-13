@@ -108,6 +108,10 @@ class NotificationsDash(QtWidgets.QWidget):
         self.text_area = QPlainTextEdit(self)
         self.text_area.setReadOnly(True)
         notif_side_layout.addWidget(self.text_area)
+        self.access_review_status = QLabel(self)
+        self.access_review_status.setWordWrap(True)
+        notif_side_layout.addWidget(self.access_review_status)
+        self.__controller.access_review_completed.connect(self.access_review_completed)
 
         button_bar_layout = QHBoxLayout()
         button_bar_layout.setContentsMargins(0, 0, 0, 0)
@@ -222,9 +226,29 @@ class NotificationsDash(QtWidgets.QWidget):
         last_name = tokens[1][len("Last Name: "):]
         email = tokens[2][len("eMail Address: "):]
 
-        self.notif_list.currentItem().setText(self.notif_list.currentItem().text() + " (responded)")
-        self.__controller.access_notification_reviewed(self.__session_id, self.notif_list.currentItem().id, first_name, last_name,
-                                                       email, is_approved)
+        self.access_review_status.setText("Submitting access decision...")
+        try:
+            self.__controller.access_notification_reviewed(
+                self.__session_id, self.notif_list.currentItem().id, first_name, last_name, email, is_approved)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.access_review_status.setText("Access decision failed: " + str(error))
+            self.approve_button.setVisible(True)
+            self.reject_button.setVisible(True)
+
+    @pyqtSlot(str, str, bool, str)
+    def access_review_completed(self, session_id, notification_id, success, error):
+        if session_id != self.__session_id:
+            return
+        item = self.notif_list.currentItem()
+        if success:
+            self.access_review_status.setText("Access decision submitted.")
+            if item is not None and str(item.id) == notification_id:
+                item.setText(item.text() + " (responded)")
+        else:
+            self.access_review_status.setText("Access decision failed: " + error)
+            if item is not None and str(item.id) == notification_id:
+                self.approve_button.setVisible(True)
+                self.reject_button.setVisible(True)
 
     @pyqtSlot()
     def mark_notification_unread(self):
