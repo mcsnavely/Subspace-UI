@@ -269,6 +269,40 @@ def test_scan_uses_java_regex_without_local_validation(files):
     assert network.last_payload()["configuration"]["excludeRegex"] == regex
 
 
+def test_files_help_opens_without_catalog_access(files, qtbot):
+    tab, _, network = files
+    tab.reload_button.click()
+    network.respond("Access denied", code="DENIED")
+    tab.window().show()
+    assert not tab.import_button.isEnabled()
+    request_count = len(network.messages)
+    qtbot.mouseClick(tab.help_button, QtCore.Qt.LeftButton)
+    dialog = QtWidgets.QApplication.activeModalWidget()
+    assert isinstance(dialog, QtWidgets.QDialog)
+    assert dialog.screen().availableGeometry().contains(dialog.frameGeometry())
+    buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
+    with qtbot.waitSignal(dialog.finished):
+        qtbot.mouseClick(buttons.button(QtWidgets.QDialogButtonBox.Close), QtCore.Qt.LeftButton)
+    assert len(network.messages) == request_count
+
+
+def test_files_help_button_stays_compact_and_round_when_wrapped(files, qtbot):
+    tab, _, _ = files
+    window = tab.window()
+    window.show()
+    for width in (900, 360):
+        window.resize(width, 800)
+        qtbot.waitUntil(lambda: (tab.help_button.y() > tab.import_button.y()) == (width == 360))
+        button = tab.help_button
+        assert button.width() == button.height()
+        assert 4 <= button.height() - button.fontMetrics().height() <= 8
+        image = tab.grab(button.geometry()).toImage()
+        fill = image.pixelColor(image.width() // 5, image.height() // 2)
+        assert fill.red() >= 130 and fill.green() - fill.red() >= 24 and fill.blue() > fill.green()
+        assert all(image.pixelColor(x, y) != fill for x in (0, image.width() - 1)
+                   for y in (0, image.height() - 1))
+
+
 @pytest.mark.parametrize("code", ["NOT_AUTHORIZED", "BAD_REQUEST", "INTERNAL_ERROR"])
 def test_server_scan_errors_preserve_metadata_and_never_save(files, code):
     tab, controller, network = files
@@ -297,15 +331,35 @@ def test_scan_timeout_ignores_late_result(files):
     assert tab.entries_model.rowCount() == 0
 
 
-def test_malformed_scan_result_is_not_saved(files):
+@pytest.mark.parametrize("entries", [[], [
+    {"id": 0, "path": "../escape", "type": "file", "size": 1, "description": ""}
+]])
+def test_malformed_scan_result_does_not_replace_catalog(files, monkeypatch, entries):
     tab, controller, network = files
-    tab.root_input.setText("/server/root")
+    original = saved(scanned("/server/root"))
+    tab.reload_button.click()
+    network.respond(original)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
     tab.import_button.click()
     count = len(network.messages)
-    network.respond({"id": 0, "root": "/server/root", "excludeRegex": "", "entries": [
-        {"id": 0, "path": "../escape", "type": "file", "size": 1, "description": ""}]})
+    network.respond({"id": 0, "root": "/server/root", "excludeRegex": "", "entries": entries})
     assert "Import failed" in tab.status_label.text()
+    assert tab.configuration() == original
+    assert not tab.import_preview
     assert len(network.messages) == count
+
+
+def test_transfer_settings_save_does_not_confirm_invalid_server_response(files, qtbot):
+    tab, _, network = files
+    review = tab.upload_review
+    review.staging_input.setText("/server/staging")
+    review.settings_button.click()
+    qtbot.waitUntil(lambda: network.messages[-1]["targetAction"] == "UPDATE_FILE_TRANSFER_SETTINGS")
+    network.respond({"stagingRoot": "/canonical/staging", "chunkSize": "65536"})
+    qtbot.waitUntil(lambda: review.worker is None)
+    assert review.status.text() == "Could not save transfer settings: The server returned invalid transfer settings."
+    assert review.staging_input.text() == "/server/staging"
+    assert review.settings_button.isEnabled()
 
 
 def test_errors_allow_retry_and_do_not_report_success(files):

@@ -28,9 +28,9 @@ class FilesTab(QtWidgets.QWidget):
         tab_widget.addTab(self, "Files")
         layout = QtWidgets.QVBoxLayout(self)
         explanation = QtWidgets.QLabel(
-            "Scan the server's filesystem (admin only). Only metadata is saved, not file contents.\n"
-            "Exclude regex matches root-relative paths using '/'; excluded directories skip their subtree.\n"
-            "Use Java regex syntax. Symbolic links and special files are not imported.", self)
+            "Import scans the server for a preview; Save publishes the displayed rows, not a new scan.\n"
+            "Exclude regex uses Java syntax (e.g. \\.tmp$) on root-relative paths using '/'. "
+            "Excluded directories skip their subtree. Symbolic links and special files are not imported.", self)
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
 
@@ -49,7 +49,25 @@ class FilesTab(QtWidgets.QWidget):
         self.save_button.clicked.connect(self.save_changes)
         self.reload_button = QtWidgets.QPushButton("Reload", self)
         self.reload_button.clicked.connect(self.reload)
-        for button in (self.import_button, self.save_button, self.reload_button):
+        self.help_button = QtWidgets.QPushButton("?", self)
+        self.help_button.setAccessibleName("Files help")
+        self.help_button.setToolTip("How to import a directory and process uploads")
+        radius = (self.help_button.fontMetrics().height() + 7) // 2
+        self.help_button.setFixedSize(2 * radius, 2 * radius)
+        self.help_button.setStyleSheet(f"""
+            QPushButton {{
+                background-color: #add8e6;
+                color: #152c3b;
+                border: 1px solid #7397a8;
+                border-radius: {radius}px;
+                padding: 0;
+            }}
+            QPushButton:hover {{ background-color: #bfe6f3; }}
+            QPushButton:pressed {{ background-color: #93c5d8; }}
+            QPushButton:focus {{ border-color: #254c70; }}
+        """)
+        self.help_button.clicked.connect(self.show_help)
+        for button in (self.import_button, self.save_button, self.reload_button, self.help_button):
             buttons.addWidget(button)
         layout.addLayout(buttons)
 
@@ -93,6 +111,43 @@ class FilesTab(QtWidgets.QWidget):
         self.controller.file_compaction_completed.connect(self.compaction_completed)
         self.reload()
         compact_layout(self)
+
+    def show_help(self):
+        dialog = QtWidgets.QDialog(self)
+        dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        dialog.setWindowTitle("Admin Files Help")
+        layout = QtWidgets.QVBoxLayout(dialog)
+        instructions = QtWidgets.QTextBrowser(dialog)
+        instructions.setHtml(
+            "<h3>Import a directory</h3>"
+            "<ol>"
+            "<li>Enter the <b>Server root directory</b> on the connected server. Start with "
+            "<b>Exclude regex</b> blank; if needed, use a Java pattern such as <code>\\.tmp$</code>.</li>"
+            "<li>Click <b>Import / Replace Catalog</b> and review the unsaved preview. If no files appear, "
+            "check the path and retry with the regex blank.</li>"
+            "<li>Click <b>Submit / Save Changes</b> to publish the displayed rows, then refresh "
+            "<b>Client &gt; Files</b>. Save does not scan; <b>Reload</b> restores the saved catalog.</li>"
+            "</ol>"
+            "<h3>Process file uploads</h3>"
+            "<ol>"
+            "<li>Save the catalog first. Click <b>Load Settings / Review Queue</b> and set "
+            "<b>Upload staging directory</b> to an existing writable directory on the server. Use a sibling "
+            "of the published root, not a folder inside it or a parent of it. Click "
+            "<b>Save Transfer Settings</b> and wait for confirmation.</li>"
+            "<li>In <b>Client &gt; Files</b>, click <b>Upload File...</b>, choose a local file, and click "
+            "<b>Upload</b>. It won't be downloadable until approved.</li>"
+            "<li>Back in <b>Admin &gt; Files</b>, click <b>Load Settings / Review Queue</b> and select the "
+            "upload. Use <b>Download for Review</b> to inspect it if needed.</li>"
+            "<li>Choose an existing destination under the published root (<b>.</b> means the root) "
+            "and click <b>Approve / Move to Directory</b>, or click <b>Delete Uploaded File</b> to reject "
+            "and permanently delete it.</li>"
+            "</ol>")
+        layout.addWidget(instructions)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close, dialog)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(560, 440)
+        dialog.open()
 
     def set_busy(self, busy):
         self.busy = busy
@@ -138,10 +193,13 @@ class FilesTab(QtWidgets.QWidget):
             self.saved_configuration = configuration
             self.import_preview = False
             self.populate(configuration)
+            count = self.entries_model.rowCount()
             missing = self.entries_model.missing_count
-            status = "Loaded {} entries.".format(self.entries_model.rowCount())
+            status = "Loaded {} entries.".format(count)
             if missing:
                 status += " {} missing from the server filesystem.".format(missing)
+            if not count:
+                status += " To populate the catalog, enter a server root and click Import / Replace Catalog."
             self.status_label.setText(status)
         else:
             self.status_label.setText("Could not load file configuration: " + error)
@@ -311,12 +369,19 @@ class FilesTab(QtWidgets.QWidget):
         self.populate(configuration)
         self.import_preview = True
         self.loaded = True
-        self.status_label.setText(
-            "Imported {} entries for review. Edit paths, sizes and descriptions or remove entries, "
-            "then click Submit / Save Changes. Nothing has been saved.".format(self.entries_model.rowCount()))
+        status = "Imported {} entries for review. ".format(self.entries_model.rowCount())
+        if not any(entry["type"] == "file" for entry in configuration["entries"]):
+            status += (
+                "No downloadable files found. Check the server root and try importing with a blank exclude regex. ")
+        status += "Review the entries, then click Submit / Save Changes to publish. Nothing has been saved."
+        self.status_label.setText(status)
         self.set_busy(False)
 
     def save_changes(self):
+        if not self.import_preview and not self.entries_model.rowCount() and self.root_input.text().strip():
+            self.status_label.setText(
+                "Cannot save: No catalog entries to publish. Click Import / Replace Catalog to scan the server first.")
+            return
         try:
             configuration = self.configuration()
         except (ValueError, re.error) as error:

@@ -897,6 +897,15 @@ class UiDriver:
         tabs = self.ui.admin_window.tab_widget
         tab = next(tabs.widget(index) for index in range(tabs.count()) if tabs.tabText(index) == "Files")
         tabs.setCurrentWidget(tab)
+        if action == "files_help":
+            self.click(tab.help_button)
+            dialog = self.app.activeModalWidget()
+            if not isinstance(dialog, self.widgets.QDialog) or dialog.windowTitle() != "Admin Files Help":
+                raise RuntimeError("Expected the Files help dialog")
+            text = dialog.findChild(self.widgets.QTextBrowser).toPlainText()
+            buttons = dialog.findChild(self.widgets.QDialogButtonBox)
+            self.click(buttons.button(self.widgets.QDialogButtonBox.Close))
+            return text
         self.wait(lambda: not tab.busy, "Files configuration load")
         if action.startswith("files_review_"):
             review = tab.upload_review
@@ -905,7 +914,7 @@ class UiDriver:
             if action == "files_review_settings":
                 review.staging_input.setText(request["staging"])
                 review.chunk_input.setValue(request["chunk_size"])
-                review.settings_button.click()
+                self.click(review.settings_button)
             elif action in ("files_review_publish", "files_review_delete", "files_review_download"):
                 row = next(row for row, entry in enumerate(review.model.entries) if entry["id"] == request["id"])
                 review.table.selectRow(row)
@@ -987,9 +996,10 @@ class UiDriver:
         }
 
     def confirm_files(self):
+        yes = self.widgets.QMessageBox.Yes
         dialog = next(widget for widget in self.app.topLevelWidgets()
-                      if isinstance(widget, self.widgets.QMessageBox) and widget.isVisible())
-        dialog.button(self.widgets.QMessageBox.Yes).click()
+                      if isinstance(widget, self.widgets.QMessageBox) and widget.isVisible() and widget.button(yes))
+        dialog.button(yes).click()
 
     def client_files(self, request):
         import threading

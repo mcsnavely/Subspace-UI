@@ -228,6 +228,7 @@ class AdminController(QObject):
         self.send_file_request("GET_FILE_CONFIGURATION")
 
     def scan_file_directory(self, root, exclude_regex):
+        logging.getLogger(__name__).debug("Requesting server file directory scan")
         self.send_file_request("SCAN_FILE_DIRECTORY", {"root": root, "excludeRegex": exclude_regex})
 
     @property
@@ -277,13 +278,18 @@ class AdminController(QObject):
                 raise ValueError(response.get("errorMessage") or decode(response.get("payload"))
                                  or response.get("responseCode", "Scan failed"))
             configuration = validate_file_configuration(decode_and_parse(response["payload"]))
+            if not configuration["entries"]:
+                raise ValueError("The server returned no scan entries, not even the root directory.")
             if configuration.get("id") != 0 or any(
                     type(entry.get("id")) is not int or entry["id"] != 0
                     for entry in configuration["entries"]):
                 raise ValueError("Invalid scanned file metadata ids.")
         except (ValueError, TypeError, KeyError, UnicodeError) as error:
+            logging.getLogger(__name__).warning(
+                "Server file directory scan failed (response code: %s)", response.get("responseCode"))
             self.file_directory_scan_completed.emit(False, str(error), None)
             return
+        logging.getLogger(__name__).debug("Server file directory scan returned %s entries", len(configuration["entries"]))
         self.file_directory_scan_completed.emit(True, "", configuration)
 
     def received_file_configuration(self, response):

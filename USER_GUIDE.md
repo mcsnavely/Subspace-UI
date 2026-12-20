@@ -576,17 +576,19 @@ This tab lists named settings (Id / Name / Value). Click **Add** to create a new
 
 ### Files: share and review
 
+Click the round, light-blue **?** on **Admin > Files** for the import and upload review steps.
+
 **Set up sharing:**
 
-1. Type the folder you want to share, plus an optional **Exclude** pattern.
-2. Click **Import / Replace Catalog**.
+1. Type the folder path on the connected server, plus an optional Java **Exclude regex** (for example, `\.tmp$`).
+2. Click **Import / Replace Catalog** to scan. If the preview has no downloadable files, check the folder and retry with the regex blank.
 3. Review the list. Edit descriptions, use **New Entry** to add an entry, or **Remove Selected Entry** to drop one.
-4. Click **Submit / Save Changes**.
+4. Click **Submit / Save Changes** to publish the displayed rows to **Client > Files**. Saving does not run another scan.
 
 **Review uploads:**
 
 1. Click **Load Settings / Review Queue**.
-2. Set the **Upload staging directory** and **Chunk size**, then click **Save Transfer Settings**.
+2. Set **Upload staging directory** to an existing, writable directory on the server. Use a sibling of the published root, not a folder inside it or a parent of it. Set **Chunk size**, click **Save Transfer Settings**, and wait for confirmation before uploading.
 3. Select an upload and choose what to do:
    - **Download for Review:** check the file first.
    - **Approve / Move to Directory:** publish it.

@@ -63,6 +63,17 @@ def test_nested_group_gets_height_for_wrapped_rows(qtbot):
     assert len({button.y() for button in buttons}) == 1
 
 
+def test_fixed_size_button_keeps_its_width_in_a_wrapped_row(qtbot):
+    widget, layout, (first, second, help_button, last) = group(
+        qtbot, ("First Wide Action", "Second Wide Action", "?", "Save"))
+    help_button.setFixedSize(22, 22)
+    widest = max(button.sizeHint().width() for button in (first, second, last))
+    widget.resize(widest + layout.spacing() + help_button.width(), 200)
+    layout.activate()
+    assert first.y() < second.y() == help_button.y() < last.y()
+    assert help_button.x() == second.geometry().right() + 1 + layout.spacing()
+
+
 def test_hidden_buttons_compact_and_restore_in_order(qtbot, qapp):
     install_button_visibility(qapp)
     widget, layout, buttons = group(qtbot)

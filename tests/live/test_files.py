@@ -33,6 +33,46 @@ def assert_saved(cluster, result):
     return result["configuration"]
 
 
+def test_files_import_warns_when_filtered_and_publishes_reviewed_catalog(live_cluster):
+    cluster = live_cluster
+    admin, user, _ = cluster.clients
+    root = cluster.directory / "published"
+    root.mkdir()
+    content = b"download from the imported catalog"
+    (root / "shared.txt").write_bytes(content)
+    (root / "excluded.tmp").write_bytes(b"excluded")
+
+    help_text = admin.command("files_help")
+    import_help, upload_help = help_text.split("Process file uploads")
+    assert (import_help.index("Server root directory") < import_help.index("Import / Replace Catalog")
+            < import_help.index("Submit / Save Changes"))
+    assert (upload_help.index("Save Transfer Settings") < upload_help.index("Upload File...")
+            < upload_help.rindex("Load Settings / Review Queue") < upload_help.index("Download for Review")
+            < upload_help.index("Approve / Move to Directory") < upload_help.index("Delete Uploaded File"))
+
+    blocked = admin.command("files_save", settings={"root_input": str(root)})
+    assert "Click Import / Replace Catalog" in blocked["status"]
+    assert database_catalog(cluster)["id"] == 0
+    filtered = admin.command("files_import", root=str(root), exclude_regex=".*")
+    assert [entry["path"] for entry in filtered["configuration"]["entries"]] == ["."]
+    assert "No downloadable files found" in filtered["status"]
+    assert "blank exclude regex" in filtered["status"]
+    assert database_catalog(cluster)["id"] == 0
+
+    preview = admin.command("files_import", root=str(root), exclude_regex=r"\.tmp$")
+    assert [entry["path"] for entry in preview["configuration"]["entries"]] == [".", "shared.txt"]
+    assert "No downloadable files found" not in preview["status"]
+    assert database_catalog(cluster)["id"] == 0
+    assert_saved(cluster, admin.command("files_save"))
+    listing = user.command("client_files_list")
+    assert [entry["path"] for entry in listing["entries"]] == ["shared.txt"]
+    downloads = cluster.directory / "downloads"
+    downloads.mkdir()
+    result = user.command("client_files_download", path="shared.txt", directory=str(downloads))
+    assert result["status"].startswith("Downloaded shared.txt")
+    assert (downloads / "shared.txt").read_bytes() == content
+
+
 def test_files_ui_crud_reimport_reconnect_and_server_restart(live_cluster):
     cluster = live_cluster
     admin, peer, _ = cluster.clients
@@ -236,8 +276,16 @@ def test_files_transfers_permissions_and_review(live_cluster):
     source.write_bytes(content)
     admin.command("files_import", root=str(root))
     assert_saved(cluster, admin.command("files_save"))
-    settings = admin.command("files_review_settings", staging=str(staging), chunk_size=1024)
+    rejected = admin.command("files_review_settings", staging=str(root / "approved"), chunk_size=1024)
+    assert rejected["status"].startswith("Could not save transfer settings:")
+    assert "must be separate directories" in rejected["status"]
+    assert admin.command("files_review_list")["staging"] == ""
+    blocked = user.command("client_files_upload", path=str(source))
+    assert "Uploads are disabled until an admin configures staging" in blocked["status"]
+    assert admin.command("files_review_list")["entries"] == []
+    settings = admin.command("files_review_settings", staging=str(staging / ".." / staging.name), chunk_size=1024)
     assert settings["status"] == "Transfer settings saved."
+    assert settings["staging"] == str(staging)
     listing = user.command("client_files_list")
     assert listing["upload_enabled"]
     uploaded = user.command("client_files_upload", path=str(source), description="Binary upload for review")

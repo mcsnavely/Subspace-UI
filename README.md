@@ -284,7 +284,8 @@ retention. Treat these logs/databases as local test data, not files to commit.
 Related action buttons stay together in their existing order and use their full
 label width plus normal style padding, rather than stretching to fill a row.
 Action groups wrap onto additional rows as their panel narrows and rejoin as it
-widens. Hidden actions reserve no space, and label/font changes update the layout.
+widens. Fixed-size controls, such as the Files help button, stay compact when rows
+wrap. Hidden actions reserve no space, and label/font changes update the layout.
 Inputs and content areas can still expand. Native confirmation dialogs retain
 their platform button arrangement.
 
@@ -292,7 +293,7 @@ their platform button arrangement.
 
 **Admin > Files** catalogs files on the connected server's filesystem (admin only).
 Enter a directory path on the server and an optional Java exclude regex,
-then click **Import / Replace Catalog**. The UI asks the server to scan and saves
+then click **Import / Replace Catalog**. The UI asks the server to scan and previews
 root-relative paths/filenames, entry types, and file sizes in bytes; it never reads
 or uploads file contents. The root directory is recorded as `.`. Regex matching
 uses `/`-separated relative paths; excluding a directory excludes its whole subtree.
@@ -303,6 +304,9 @@ Importing loads an **unsaved preview**. Edit paths/filenames, file sizes, and op
 file/directory descriptions, remove unwanted rows with **Remove Selected Entry**,
 or add metadata with **New Entry**. None of these preview operations writes to the
 server. Click **Submit / Save Changes** when review is complete to save the catalog.
+Save publishes the displayed rows; it does not scan or apply a new exclude regex.
+If the scan finds no downloadable files, verify the directory on the connected
+server and retry with a blank exclude regex.
 Importing again replaces the displayed preview after confirmation, not the server's
 saved catalog. **Reload** retrieves the saved configuration and asks before discarding
 an imported preview. Save/load failures are shown on the tab and failed saves retain
@@ -360,8 +364,9 @@ downloads. Transfer settings are snapshotted when a transfer starts.
 
 In **Admin > Files**, use **Load Settings / Review Queue** to load the server's
 transfer settings and pending uploads. Configure an existing writable **Upload
-staging directory** separate from the published root and a **Chunk size** between
-1,024 and 1,048,576 bytes (default 65,536). Uploads are disabled until staging is set.
+staging directory** that neither contains the published root nor sits inside it
+(a sibling directory works), and a **Chunk size** between 1,024 and 1,048,576 bytes
+(default 65,536). Wait for **Transfer settings saved.** before uploading.
 Completed uploads and descriptions persist in the server database but are invisible
 to ordinary users until reviewed. Select an upload and use **Approve / Move to
 Directory** to publish it into an existing root-relative directory; publication

@@ -2,7 +2,7 @@ from PyQt5 import QtCore, QtWidgets
 
 
 class ButtonFlowLayout(QtWidgets.QLayout):
-    """Keep actions natural-sized on one row and equal-width when they wrap."""
+    """Keep actions natural-sized on one row and equal-width when they wrap, within size limits."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -75,7 +75,7 @@ class ButtonFlowLayout(QtWidgets.QLayout):
         for item, size in zip(items, sizes):
             widget = item.widget()
             if wraps and isinstance(widget, QtWidgets.QAbstractButton):
-                size.setWidth(uniform_button_width)
+                size.setWidth(min(uniform_button_width, widget.maximumWidth()))
             if x > area.x() and x + size.width() > area.x() + area.width():
                 x = area.x()
                 y += row_height + spacing
@@ -105,4 +105,6 @@ class ButtonFlowLayout(QtWidgets.QLayout):
     @staticmethod
     def _item_size_hint(item):
         widget = item.widget()
-        return widget.sizeHint() if widget is not None else item.sizeHint()
+        if widget is None:
+            return item.sizeHint()
+        return widget.sizeHint().expandedTo(widget.minimumSize()).boundedTo(widget.maximumSize())
