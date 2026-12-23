@@ -138,6 +138,10 @@ class PluginRegistry:
             shutil.rmtree(backup)
         self.pending_keys.add(manifest["key"])
 
+    @property
+    def local_keys(self):
+        return self.installed.keys() | self.errors.keys() | self.pending_keys
+
     def uninstall(self, key):
         from plugins.bundle import KEY
         if not isinstance(key, str) or not KEY.fullmatch(key):

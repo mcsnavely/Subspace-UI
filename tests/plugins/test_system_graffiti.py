@@ -190,6 +190,12 @@ def test_bundle_is_versioned_self_contained_and_includes_documentation(tmp_path)
         BUILDER.build(jar, tmp_path / "dist/system-graffiti.zip")
 
 
+def test_distributed_bundle_manifest_matches_source():
+    manifest = json.loads((BUILDER.EXAMPLE / "plugin.json").read_text(encoding="utf-8"))
+    bundle = BUILDER.EXAMPLE / "dist" / f"system-graffiti-{manifest['version']}.zip"
+    assert read_bundle(bundle) == manifest
+
+
 def test_oversized_ansi_wall_is_written_in_chunks_without_losing_sites(graffiti):
     widget, context = graffiti
     module = importlib.import_module(type(widget).__module__)

@@ -406,8 +406,8 @@ Plug-ins add brand-new features to a system. Click **Plug-ins** and pick one fro
 ![The plug-ins page](docs/user-guide/images/client-plugins.png)
 
 - **Refresh Plug-ins:** check for plug-ins the system has added.
-- **Install Client Module:** add a plug-in's screen to your SubSpace.
-- **Uninstall Client Module:** remove it again.
+- **Install Client Module** and **Uninstall Client Module** require a Super Admin.
+  They change only the module on this machine, not the server.
 
 ### 🗺️ Graffiti: a shared website directory
 
@@ -566,9 +566,13 @@ This tab lists named settings (Id / Name / Value). Click **Add** to create a new
 ### Plug-ins: install new features
 
 1. Click **Install Server + Client** and choose a plug-in ZIP file.
-   - Use **Install Client Only** for plug-ins that only need a screen.
+   - Use **Install Client Only** when only this machine needs the matching module.
 2. Restart your server and SubSpace when asked. 🔄
 3. Click **Refresh Installed** to see the result.
+
+To uninstall, click **Refresh Installed**, select the plug-in, and click
+**Remove**. The default is **Server + Client** when both are installed. Choose
+**Server Only** or **Client Only** to leave the other side and its data intact.
 
 ![Before installing plug-ins](docs/user-guide/images/admin-plugins-before.png)
 

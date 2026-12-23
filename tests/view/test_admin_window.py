@@ -1062,102 +1062,16 @@ class TestAdminWindow(BaseServerTestWithUi):
                                      table_widget=widget.admin_window.tab_widget.currentWidget().plugins_table_widget,
                                      name="Super Chat", version="1.0", key="abc123")
 
-    def test_plugins_delete(self, qtbot, server_good_logon, widget, main_window, context):
+    def test_plugins_use_installer_without_manual_metadata_buttons(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
                                                request_id="plugins", action="GET_GROUP_PROPERTIES",
                                                payload=PLUGINS_RESPONSE, navigate_to_tab=3)
 
-        assert widget.admin_window.tab_widget.currentWidget().plugin_delete_button.isEnabled() == False
-
-        TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
-
-        assert widget.admin_window.tab_widget.currentWidget().plugin_delete_button.isEnabled() == True
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_delete_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
-        qApp.processEvents()
-        qtbot.wait(100)
-        delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                                  .having("targetAction", "DELETE_NAMED_PROPERTIES")
-                                                                  .build())
-
-        assert len(delete_messages) > 0
-        delete_message = delete_messages[0].decode("utf-8")
-        delete_message = json.loads(delete_message)
-        assert delete_message["payload"] is not None
-        payload = base64.b64decode(delete_message["payload"])
-        payload = json.loads(payload)
-        assert payload is not None
-        assert len(payload["properties"]) == 1
-        assert payload["properties"][0]["name"] == "Super Chat"
-
-    def test_plugins_add_ok(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
-                                               request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
-
-        assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled() == True
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.name_input, "Food Fight", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.version_input, "0.96 beta", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.key_input, "def456", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.description_input,
-                        "Text-based food fight game", delay=1)
-
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.ok_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
-        qApp.processEvents()
-        qtbot.wait(100)
-        add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                               .having("targetAction", "CREATE_NAMED_PROPERTIES")
-                                                               .build())
-
-        assert len(add_messages) > 0
-        add_message = add_messages[0].decode("utf-8")
-        add_message = json.loads(add_message)
-        assert add_message["payload"] is not None
-        payload = base64.b64decode(add_message["payload"])
-        payload = json.loads(payload)
-        assert payload is not None
-        assert payload["properties"][0]["name"] == "Food Fight"
-
-        payload_value = base64.b64decode(payload["properties"][0]["value"])
-        payload_value = json.loads(payload_value)
-        assert payload_value["version"] == "0.96 beta"
-        assert payload_value["key"] == "def456"
-        assert payload_value["description"] == "Text-based food fight game"
-        assert not widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.isVisible()
-
-    def test_plugins_add_cancel(self, qtbot, server_good_logon, widget, main_window, context):
-        TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
-                                               request_id="plugins", action="GET_GROUP_PROPERTIES",
-                                               payload=PLUGINS_RESPONSE, navigate_to_tab=3)
-
-        assert widget.admin_window.tab_widget.currentWidget().plugin_add_button.isEnabled()
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().plugin_add_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.name_input, "Food Fight", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.version_input, "0.96 beta", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.key_input, "def456", delay=1)
-        qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.description_input,
-                        "Text-based food fight game", delay=1)
-
-        qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.cancel_button,
-                         qt_api.QtCore.Qt.MouseButton.LeftButton)
-
-        qApp.processEvents()
-        qtbot.wait(100)
-        add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
-                                                               .having("targetAction", "CREATE_NAMED_PROPERTIES")
-                                                               .build())
-
-        assert len(add_messages) == 0
-        assert not widget.admin_window.tab_widget.currentWidget().add_plugin_dialog.isVisible()
+        tab = widget.admin_window.tab_widget.currentWidget()
+        buttons = tab.findChildren(QtWidgets.QPushButton)
+        labels = {button.text() for button in buttons}
+        assert not labels & {"Add", "Delete"}
+        assert {"Install Server + Client", "Install Client Only", "Remove"} <= labels
 
     def test_users_populate_from_response(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=4)

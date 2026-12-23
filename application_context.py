@@ -59,7 +59,8 @@ class ApplicationContext:
 
         self.__controllers["main_controller"] = MainController(local_session, config.chat_room_retention_days)
         self.__controllers["event_controller"] = EventController(local_network)
-        self.__controllers["admin_controller"] = AdminController(properties_service, files_service, self.plugin_runtime)
+        self.__controllers["admin_controller"] = AdminController(
+            properties_service, files_service, self.plugin_runtime, local_session.available_services_model)
         self.__controllers["notification_controller"] = NotificationController(notif_service)
         self.__controllers["access_request_controller"] = AccessRequestController(access_request_service)
         self.__controllers["client_controller"] = ClientController(

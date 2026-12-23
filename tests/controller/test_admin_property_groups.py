@@ -37,7 +37,7 @@ def load(controller, group_name, group_ids):
     receive(group_response(group_name, group_ids))
 
 
-DELETES = {"properties": "delete_property", "plugins": "delete_plugin", "roles": "delete_role"}
+DELETES = {"properties": "delete_property", "roles": "delete_role"}
 
 
 def role():
@@ -47,7 +47,6 @@ def role():
 SAVES = {
     ("properties", True): (lambda c: c.add_property('Name "Q"', 'va"lue'), "add_prop", 0, 'Name "Q"'),
     ("properties", False): (lambda c: c.update_property("31", 'Name "Q"', 'va"lue'), "chg_prop", 31, 'Name "Q"'),
-    ("plugins", True): (lambda c: c.add_plugin('Plug "Q"', "1", "k", "d"), "add_plugin_1", 0, 'Plug "Q"'),
     ("plugins", False): (lambda c: c.update_plugin("32", 'Plug "Q"', "1", "k", "d"), "chg_plugin_1", 32, 'Plug "Q"'),
     ("roles", True): (lambda c: c.add_role(role()), "add_role_1", 0, 'Role "Quoted"'),
     ("roles", False): (lambda c: c.update_role(role()), "update_role_1", 21, 'Role "Quoted"'),
@@ -85,7 +84,7 @@ def test_saves_use_loaded_group_id_or_fall_back_to_group_name(group_name, create
 
 
 @pytest.mark.parametrize("group_name,request_id", [
-    ("properties", "del_prop_1"), ("plugins", "del_plugin_1"), ("roles", "del_role_1")])
+    ("properties", "del_prop_1"), ("roles", "del_role_1")])
 @pytest.mark.parametrize("group_id", [3, 83])
 def test_deletes_use_loaded_group_id(group_name, request_id, group_id):
     network = Mock()
@@ -100,7 +99,7 @@ def test_deletes_use_loaded_group_id(group_name, request_id, group_id):
     assert payload["properties"][0]["name"] == 'Item "Q"'
 
 
-@pytest.mark.parametrize("group_name", ["properties", "plugins", "roles"])
+@pytest.mark.parametrize("group_name", list(DELETES))
 @pytest.mark.parametrize("loaded", [None, [], [3, 83]], ids=["unloaded", "empty", "ambiguous"])
 def test_deletes_without_loaded_group_send_nothing(group_name, loaded, caplog):
     network = Mock()
@@ -117,7 +116,6 @@ def test_deletes_without_loaded_group_send_nothing(group_name, loaded, caplog):
 
 @pytest.mark.parametrize("send", [
     lambda service: service.send_delete_property("x", 0),
-    lambda service: service.send_delete_plugin("x", None),
     lambda service: service.send_delete_role("x", True),
 ])
 def test_delete_service_requires_valid_group_id(send):

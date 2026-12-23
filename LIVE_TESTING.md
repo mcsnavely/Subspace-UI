@@ -8,6 +8,13 @@ UIs, the server's responses and the database.
 They are opt-in. Without `--live`, everything under `tests/live/` is skipped, so the normal
 unit-test run is unaffected.
 
+Every supported workflow in the [user guide](USER_GUIDE.md) needs a live end-to-end
+scenario. When adding or changing a workflow, update its test and the inventory below
+in the same change. Drive the visible UI, assert the result shown to the user, and check
+server state or another client when the behavior crosses that boundary. For a tool that
+does not communicate with the server, exercise its real UI and observable local effects
+without starting an irrelevant server. Document any remaining gaps explicitly.
+
 * [Quick start](#quick-start)
 * [Architecture](#architecture)
 * [Test lifecycle](#test-lifecycle)
@@ -212,11 +219,12 @@ UI talks to the server.
 | Group | Actions | What it exercises |
 |---|---|---|
 | Lifecycle | `shutdown`, `screenshot` | Quit cleanly and save `dashboard.png`. |
+| Dashboard controls | `dashboard_controls`, `network_messages` | Toggle all panels and the log; filter, match, decode, and export an actual server exchange. |
 | System status | `status`, `system_statistics`, `server_version` | Main window counts and database statistics from `GET_SYSTEM_STATUS`; the read-only server version verified before logon. |
-| Chat | `create_room`, `invite`, `join_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
+| Chat | `create_room`, `invite`, `join_room`, `leave_room`, `open_room`, `hide_chat`, `send`, `messages`, `cached_messages`, `no_polling`, `member_selection_after_refresh`, `scroll_chat`, `visible_read_position`, `chat_scroll_bounds`, `chat_message_styles` | Pushed chat delivery, room membership and selection, saved scrollback, scroll boundaries, sender colors and alignment, read state, no polling. |
 | Chat deletion | `delete_selected_room`, `room_deleted`, `compact_database` | Post-commit deletion updates for room participants and administrators, including maintenance compaction. |
 | Guest access | `guest_access_request` | Successful submission hides navigation for the current connection and reconnecting restores it. |
-| Access approval | `accepted_user_role`, `approve_registration` | An unset role blocks approval; selecting a non-superadmin role allows approval with that role. |
+| Access decisions | `accepted_user_role`, `review_registration` | An unset role blocks approval; a configured role allows approval; rejection removes the request without creating an account. |
 | Remote connections | `remote_connection_setup`, `remote_connection_attempt`, `remote_connection_lost`, `remote_connection_disconnect` | Duplicate authenticated logons are rejected; Connect returns after rejection, disconnect, or loss. |
 | Chat invitations | `invitation`, `join_invitation`, `ignore_invitation` | Notification-driven join or ignore. |
 | Super-admin chat joins | `admin_open_room`, `join_selected_room`, `join_room_rejected` | Read-only access before joining, joining without an invitation or at capacity, and visible rejection for invalid rooms or ordinary users without access. |
@@ -400,14 +408,22 @@ Tips:
 
 ## Test inventory
 
+Coverage is tracked by workflow, not by whether a control was clicked incidentally.
+A known gap is the launcher's real desktop client handoff (the launch callback is stubbed).
+SMTP delivery to an external inbox is not exercised.
+
 | File | Scenarios |
 |---|---|
+| `test_system_graffiti.py` | Installs both the checked-in distribution ZIP and a fresh build through Admin > Plug-ins, then exercises the wall, search, permissions, and persistence across restarts. |
+| `test_plugins.py` | Exercises installation, activation, Super Admin-only client controls, and Admin removal of both modules (the default), server only, and client only. Verifies that unselected code and data remain and that replacement preserves an existing server copy. |
+| `test_dashboard_controls.py` | Toggles all four panels and the application log, checks panel preferences across client restart, and searches, filters, matches, decodes and exports real request/response traffic. |
+| `test_server_launcher.py` | Saves settings, starts/restarts/stops a packaged server, reads both log views, creates and seeds a database, and adds, edits and deletes users and roles in the launcher. |
 | `test_local_manager_status.py` | Drives the server project's terminal manager to edit installer-equivalent properties, verify password masking and persistence, and start a real server; checks room and topic creation after replacing the source jar, and failed-startup status even when another process owns the configured port. Requires `--live-server-project` and `lsof`. |
 | `test_remote_systems.py` | Exercises remote-system persistence and deletion through the UI, including selection after deletion and removing the final entry. |
 | `test_unique_remote_connections.py` | Rejects duplicate logins and checks that the Connect button returns after a remote disconnect or connection loss. |
 | `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; Client-only navigation/action visibility; creates, edits, and deletes a Role Authorization mapping through the UI and verifies the effect on already-connected clients. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
-| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and sender styles follow the theme. |
+| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. A member can leave without removing the owner's room. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and sender styles follow the theme. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
 | `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
 | `test_message_board_live_updates.py` | Pushed topic creation, rename, and removal; only the addressed recipient receives the saved **New Message** notification. Exercises composing, replying, and editing through the message dialogs, including recipient defaults, peer rendering, and persistence in the same thread. |
@@ -417,8 +433,8 @@ Tips:
 | `test_user_notifications.py` | User-to-user notifications to online and offline users, replies, read, unread and delete, recipient isolation. |
 | `test_system_images.py` | Admin checkbox removal of banner, avatar, or both; JSON null persistence with stable property IDs, second-client refresh, and drag-and-drop replacement. Creates, edits, and deletes a Welcome template, verifying raw placeholder storage, editor preview, and client rendering. |
 | `test_role_permissions.py` | Saved normal/trial roles and authorization mappings load from the server seed into the admin UI; legacy roles receive false defaults; borderless permission controls fit; role creation persists the new permissions. |
-| `test_accepted_user_role.py` | Guest submission, blocked approval before configuration, admin role selection, successful approval and persisted user role. |
-| `test_admin_property_groups.py` | Create, edit, and delete items in Admin Properties, Plug-ins, and User Roles with seeded and shifted legacy property-group IDs, including creation in an empty group by name; verifies stored group, value, stable IDs, and deletion. |
+| `test_accepted_user_role.py` | Guest submission, blocked approval before configuration, admin role selection, successful approval and persisted user role. Rejection removes the decision notification without creating an account. |
+| `test_admin_property_groups.py` | Create, edit, and delete Admin Properties and User Roles, and edit existing plug-in metadata without manual Add or Delete buttons. Uses seeded and shifted legacy group IDs and verifies stored values and stable IDs. |
 | `test_admin_users.py` | Create, edit, and delete users through Admin with seeded and shifted legacy property-group IDs; escaped names, assigned roles, password hashes, stable user IDs, and deletion verified in the database and a peer's user list. |
 | `test_system_status_statistics.py` | Total users, messages and chat rooms, database size and path in the main window. |
 | `test_server_version.py` | Every client shows the server build version from the jar's `build-info.properties` in Main / System Status; a client launched with an incompatible `UI_VERSION` (`LiveClient(..., ui_version=...)`) is refused before logon with both versions named, and the server log shows the version request but no logon. Needs a jar built from server 0.40.0-SNAPSHOT or newer (`--live-build`). |

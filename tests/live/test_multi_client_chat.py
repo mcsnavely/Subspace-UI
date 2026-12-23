@@ -386,3 +386,19 @@ def test_three_clients_login_and_exchange_chat(live_cluster):
         assert reconnected.command("no_polling")
     finally:
         reconnected.close()
+
+
+def test_member_can_leave_without_removing_the_room(live_cluster):
+    owner, member, _ = live_cluster.clients
+    member_id = live_cluster.users[1]["user_id"]
+    room_id = owner.command("create_room", name="Room survives a member leaving")
+    owner.command("invite", user_ids=[member_id])
+    assert member.command("join_room", room_id=room_id) == room_id
+
+    member.command("leave_room", room_id=room_id)
+
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        statuses = dict(connection.execute(
+            "SELECT CAST(userId AS TEXT), status FROM Chat_Room_Member WHERE roomId = ?", (room_id,)))
+    assert statuses == {live_cluster.users[0]["user_id"]: "JOINED", member_id: "LEFT"}
+    owner.command("send", message="The room remains open")

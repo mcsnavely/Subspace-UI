@@ -225,7 +225,6 @@ SubSpace-UI/
 │   │   └── welcome/
 │   │
 │   ├── dialog/
-│   │   ├── add_plugin_dialog.py
 │   │   ├── add_property_dialog.py
 │   │   └── ...
 │   │

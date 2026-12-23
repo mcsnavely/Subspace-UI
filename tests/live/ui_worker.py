@@ -42,6 +42,8 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
             context = ApplicationContext(config=config)
             window = QtWidgets.QMainWindow()
             ui = UiMainWindow(window, context, context.message_container)
+            ui.dashboard_edges.remember_state(
+                QtCore.QSettings(str(directory / "dashboard.ini"), QtCore.QSettings.IniFormat))
             ui.start()
             driver = UiDriver(app, window, ui, context, QtCore, QtWidgets, QtTest, directory)
             driver.wait(lambda: window.isVisible(), "startup dashboard")
@@ -1266,25 +1268,73 @@ class UiDriver:
     def plugins(self, request):
         runtime = self.context.plugin_runtime
         session = self.context.get_local_session()
-        if request["action"] == "plugins_install":
+        if request["action"] in ("plugins_install", "plugins_remove"):
             self.ui.admin_on_click()
             tabs = self.ui.admin_window.tab_widget
             tab = next(tabs.widget(index) for index in range(tabs.count())
                        if tabs.tabText(index) == "Plug-ins")
             tabs.setCurrentWidget(tab)
             installer = tab.installer
+        if request["action"] == "plugins_remove":
+            self.click(installer.refresh_button)
+            self.wait(lambda: not installer.tasks.workers, "Installed plug-in registry")
+            index = installer.selection.findData(request["key"])
+            assert index != -1, installer.status.text()
+            installer.selection.setCurrentIndex(index)
+            prompts = {}
+            timer = self.core.QTimer(installer)
+
+            def confirm_removal():
+                dialog = self.app.activeModalWidget()
+                if isinstance(dialog, self.widgets.QInputDialog):
+                    prompts["default"] = dialog.textValue()
+                    if "scope" in request:
+                        dialog.setTextValue(request["scope"])
+                    dialog.accept()
+                elif isinstance(dialog, self.widgets.QMessageBox):
+                    prompts["confirmation"] = dialog.text()
+                    dialog.button(self.widgets.QMessageBox.Yes).click()
+
+            timer.timeout.connect(confirm_removal)
+            timer.start(50)
+            try:
+                self.wait(installer.remove_button.isVisible, "Remove plug-in control")
+                self.click(installer.remove_button)
+                self.wait(lambda: not installer.tasks.workers, "Plug-in removal")
+            finally:
+                timer.stop()
+                timer.deleteLater()
+            return {"status": installer.status.text(), **prompts}
+        if request["action"] == "plugins_install":
             choose = self.widgets.QFileDialog.getOpenFileName
             confirm = self.widgets.QMessageBox.warning
+            prompts = []
+            timer = None
+            if request.get("confirm_replacement"):
+                timer = self.core.QTimer(installer)
+
+                def accept_prompt():
+                    dialog = self.app.activeModalWidget()
+                    if isinstance(dialog, self.widgets.QMessageBox) and dialog.button(self.widgets.QMessageBox.Yes):
+                        prompts.append(dialog.text())
+                        dialog.button(self.widgets.QMessageBox.Yes).click()
+
+                timer.timeout.connect(accept_prompt)
+                timer.start(50)
             try:
                 self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
-                self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
-                installer.choose_bundle(True)
+                if not request.get("confirm_replacement"):
+                    self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
+                self.click(installer.install_button)
                 self.wait(lambda: not installer.tasks.workers, "Plugin bundle installation")
             finally:
+                if timer is not None:
+                    timer.stop()
+                    timer.deleteLater()
                 self.widgets.QFileDialog.getOpenFileName = choose
                 self.widgets.QMessageBox.warning = confirm
             assert installer.status.text().startswith("Installed"), installer.status.text()
-            return {"status": installer.status.text()}
+            return {"status": installer.status.text(), "prompts": prompts}
         if request["action"] == "plugins_request":
             from plugins.runtime import PluginTasks
             from controller.services.file_transfer_client import FileTransferClient
@@ -1297,7 +1347,7 @@ class UiDriver:
                 request["method"], request.get("payload")), results.append, failures.append)
             self.wait(lambda: not tasks.workers, "Plugin API response")
             return {"result": results[0] if results else None, "error": failures[0] if failures else ""}
-        if request["action"] == "plugins_client_install":
+        if request["action"] == "plugins_seed_client_module":
             from plugins.runtime import PluginTasks
             tasks = PluginTasks()
             results, failures = [], []
@@ -1305,19 +1355,31 @@ class UiDriver:
             self.wait(lambda: not tasks.workers, "Local client plugin installation")
             assert not failures, failures
             return results[0]
-        if request["action"] == "plugins_uninstall":
-            from plugins.runtime import PluginTasks
-            tasks = PluginTasks()
-            results, failures = [], []
-            tasks.submit(lambda: runtime.uninstall(session.network, request["key"]), results.append, failures.append)
-            self.wait(lambda: not tasks.workers, "Server/client plugin uninstall")
-            assert not failures, failures
-            return results[0]
         browser = self.ui.client_window.system_browser
         remote = browser.remote_systems_tab_group.currentWidget()
         remote.select_content("Plug-ins")
         view = remote.plugins
         self.wait(lambda: not view.tasks.workers, "Server plugin descriptors")
+        if request["action"] == "plugins_client_manage":
+            operation = request.get("operation")
+            if operation is None:
+                return {"install": view.install_button.isVisible(), "uninstall": view.uninstall_button.isVisible()}
+            choose_bundle = self.widgets.QFileDialog.getOpenFileName
+            choose_module = self.widgets.QInputDialog.getItem
+            confirm = self.widgets.QMessageBox.warning
+            try:
+                self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
+                self.widgets.QInputDialog.getItem = lambda *args, **kwargs: (request["key"], True)
+                self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
+                button = view.install_button if operation == "install" else view.uninstall_button
+                self.wait(button.isVisible, f"Client module {operation} control")
+                self.click(button)
+                self.wait(lambda: not view.tasks.workers, f"Client module {operation}")
+            finally:
+                self.widgets.QFileDialog.getOpenFileName = choose_bundle
+                self.widgets.QInputDialog.getItem = choose_module
+                self.widgets.QMessageBox.warning = confirm
+            return {"status": view.status.text()}
         if request["action"] == "plugins_list":
             if request.get("select_first") and view.descriptors:
                 view.selection.setCurrentIndex(1)
@@ -1598,22 +1660,26 @@ class UiDriver:
             return None if row is None else table.item(row, value_column).text()
 
         self.wait(lambda: tab.is_accepting_user_input, f"{title} load")
+        if group == "plugins":
+            buttons = tab.findChildren(self.widgets.QPushButton)
+            assert all(button.text() not in ("Add", "Delete") for button in buttons)
+            labels = {button.text() for button in buttons if button.isVisible()}
+            assert {"Install Server + Client", "Install Client Only"} <= labels
         if operation == "create":
-            dialog = tab.add_property_dialog if group == "properties" else tab.add_plugin_dialog
-            self.click(tab.add_button if group == "properties" else tab.plugin_add_button)
+            assert group == "properties"
+            dialog = tab.add_property_dialog
+            self.click(tab.add_button)
             dialog.name_input.setText(name)
-            if group == "properties":
-                dialog.value_input.setText(request["value"])
-            else:
-                dialog.version_input.setText("1.0")
-                dialog.key_input.setText("live." + name)
-                dialog.description_input.setText(request["value"])
+            dialog.value_input.setText(request["value"])
             self.click(dialog.ok_button)
         elif operation == "edit":
             table.item(row_named(name), value_column).setText(request["value"])
         else:
             table.setCurrentCell(row_named(name), value_column)
-            self.click(tab.delete_button if group == "properties" else tab.plugin_delete_button)
+            assert group == "properties"
+            delete_button = tab.delete_button
+            self.wait(delete_button.isVisible, f"{title} Delete button visibility")
+            self.click(delete_button)
             self.wait(lambda: row_named(name) is None, f"server-confirmed {group} delete")
             return {}
         self.wait(lambda: row_value(name) == request["value"] and tab.is_accepting_user_input,
@@ -1741,6 +1807,9 @@ class UiDriver:
         assert access_button.isHidden()
         self.click(browser.button_bar.get_button("Disconnect"))
         self.wait(lambda: tabs.count() == opened, "guest disconnected")
+        entries.setCurrentItem(guest_entry())
+        self.wait(lambda: client.connect_button.isVisible() and client.connect_button.isEnabled(),
+                  "guest Connect restored")
         self.click(client.connect_button)
         self.wait(lambda: tabs.count() == opened + 1, "guest reconnected")
         tabs.setCurrentIndex(opened)
@@ -1766,20 +1835,122 @@ class UiDriver:
                   and tab.accepted_role_property["value"] == role_id, "accepted user role saved")
         return {"role_id": role_id}
 
-    def approve_registration(self, request):
+    def review_registration(self, approve):
         self.ui.notif_on_click()
         dashboard = self.ui.notif_window
+
         def find_request():
             return next((dashboard.notif_list.item(i) for i in range(dashboard.notif_list.count())
                          if "Request for Access" in dashboard.notif_list.item(i).text()), None)
+
         self.wait(lambda: find_request() is not None, "registration notification")
-        dashboard.notif_list.setCurrentItem(find_request())
-        self.wait(dashboard.approve_button.isVisible, "registration approval button")
+        notification = find_request()
+        notification_id = notification.id
+        dashboard.notif_list.setCurrentItem(notification)
+        button = dashboard.approve_button if approve else dashboard.reject_button
+        self.wait(button.isVisible, "registration decision button")
         dashboard.access_review_status.clear()
-        self.click(dashboard.approve_button)
+        self.click(button)
         self.wait(lambda: dashboard.access_review_status.text().startswith(
-            ("Access decision failed:", "Access decision submitted.")), "registration approval response")
-        return dashboard.access_review_status.text()
+            ("Access decision failed:", "Access decision submitted.")), "registration decision response")
+        return {"status": dashboard.access_review_status.text(), "notification_id": notification_id}
+
+    def dashboard_controls(self, expected_collapsed):
+        qt = self.core.Qt
+        panels = (self.ui.main_panel, self.ui.notifications_panel, self.ui.client_panel, self.ui.admin_panel)
+        left, right = (self.window.findChild(self.widgets.QTabBar, f"dashboard_{side}_edge")
+                       for side in ("left", "right"))
+        controls = list(zip((left, right, left, right), (0, 0, 1, 1), panels))
+        collapsed = [panel.title() for _, _, panel in controls if panel.isHidden()]
+        assert collapsed == expected_collapsed
+        if expected_collapsed:
+            return
+
+        for rail, tab, panel in controls:
+            assert panel.isVisible()
+            self.test.QTest.mouseClick(rail, qt.LeftButton, pos=rail.tabRect(tab).center())
+            assert panel.isHidden() and rail.tabText(tab).startswith("+ ")
+            self.test.QTest.mouseClick(rail, qt.LeftButton, pos=rail.tabRect(tab).center())
+            assert panel.isVisible() and rail.tabText(tab).startswith("- ")
+
+        assert self.ui.application_log.isVisible()
+        self.click(self.ui.log_toggle_button)
+        assert self.ui.application_log.isHidden()
+        self.click(self.ui.log_toggle_button)
+        assert self.ui.application_log.isVisible()
+        self.test.QTest.mouseClick(right, qt.LeftButton, pos=right.tabRect(0).center())
+        assert self.ui.notifications_panel.isHidden()
+
+    def network_messages(self):
+        import base64
+        from unittest.mock import patch
+
+        self.ui.skip_network_timer = True
+        self.click(self.ui.refresh_notifications_button)
+        self.click(self.ui.messages_button)
+        viewer = self.ui.message_viewer
+        refresh = next(button for button in viewer.findChildren(self.widgets.QPushButton)
+                       if button.text() == "Refresh")
+
+        def traffic():
+            return [viewer.message_list.item(i) for i in range(viewer.message_list.count())]
+
+        action = "GET_NOTIFICATIONS_FOR_USER"
+        self.test.QTest.keyClicks(viewer.search_text, action)
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Return)
+
+        def action_messages(incoming):
+            return [item for item in traffic() if item.is_incoming == incoming
+                    and item.wrapped_message.parsed_message
+                    and item.wrapped_message.parsed_message.get("targetAction") == action]
+
+        def notification_pair():
+            self.click(refresh)
+            requested = {item.wrapped_message.parsed_message["requestId"] for item in action_messages(False)}
+            return {item.wrapped_message.parsed_message["requestId"] for item in action_messages(True)} & requested
+
+        self.wait(notification_pair, "captured notification request and response")
+        requested = {item.wrapped_message.parsed_message["requestId"] for item in action_messages(False)}
+        assert len(action_messages(True)) + len(action_messages(False)) == len(traffic())
+        viewer.incoming_checkbox.click()
+        assert traffic() and all(item.is_incoming for item in traffic())
+        response = next(item for item in action_messages(True)
+                        if item.wrapped_message.parsed_message["requestId"] in requested)
+        response_id = response.id
+        viewer.message_list.setCurrentItem(response)
+        raw = viewer.tab_widget.widget(viewer.RAW_TAB).text_area.toPlainText()
+        parsed = json.loads(raw)
+        assert parsed["targetAction"] == action and parsed["responseCode"] == "OK"
+
+        viewer.tab_widget.setCurrentIndex(viewer.FIELDS_TAB)
+        fields = viewer.tab_widget.currentWidget()
+
+        def select_payload():
+            row = next(i for i in range(fields.fields_table.rowCount())
+                       if fields.fields_table.item(i, 0).text() == "payload")
+            fields.fields_table.setCurrentCell(row, 1)
+            return fields.field_value.toPlainText()
+
+        assert select_payload() == base64.b64decode(parsed["payload"]).decode("utf-8")
+        viewer.decode_checkbox.click()
+        assert select_payload() == parsed["payload"]
+        destination = self.directory / "network-response.json"
+        with patch.object(self.widgets.QFileDialog, "getSaveFileName", return_value=(str(destination), "")):
+            self.click(viewer.export_button)
+        assert json.loads(destination.read_text(encoding="utf-8")) == parsed
+
+        viewer.outgoing_checkbox.click()
+        assert traffic() and all(item.is_outgoing for item in traffic())
+        viewer.search_text.selectAll()
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Backspace)
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Return)
+        viewer.match_req_resp_checkbox.click()
+        grouped = traffic()
+        index = next(i for i, item in enumerate(grouped) if item.id == response_id)
+        matching_request = grouped[index + 1]
+        assert matching_request.is_outgoing
+        assert matching_request.wrapped_message.parsed_message["requestId"] == parsed["requestId"]
+        viewer.close()
 
     def remote_connection_setup(self, request):
         client = self.ui.client_window
@@ -1950,6 +2121,10 @@ class UiDriver:
 
     def execute(self, request):
         action = request["action"]
+        if action == "dashboard_controls":
+            return self.dashboard_controls(request["expected_collapsed"])
+        if action == "network_messages":
+            return self.network_messages()
         if action == "client_service_visibility":
             client = self.ui.client_window
             browser = client.system_browser
@@ -2086,8 +2261,8 @@ class UiDriver:
             return self.guest_access_request(request)
         if action == "accepted_user_role":
             return self.accepted_user_role(request)
-        if action == "approve_registration":
-            return self.approve_registration(request)
+        if action == "review_registration":
+            return self.review_registration(request["approve"])
         if action == "remote_connection_setup":
             return self.remote_connection_setup(request)
         if action == "remote_connection_attempt":
@@ -2466,6 +2641,17 @@ class UiDriver:
         if action == "room_delete_enabled":
             view.select_room(str(request["room_id"]))
             return view.delete_room_button.isEnabled()
+        if action == "leave_room":
+            from unittest.mock import patch
+
+            room_id = str(request["room_id"])
+            view.select_room(room_id)
+            box = self.widgets.QMessageBox
+            with patch.object(box, "question", return_value=box.Yes):
+                self.chat_action("LEAVE_ROOM", lambda: self.click(view.leave_room_button))
+            self.wait(lambda: not view.send_button.isEnabled() and not view.leave_room_button.isEnabled(),
+                      "composer disabled after leaving room")
+            return room_id
         if action == "delete_selected_room":
             room_id = str(request["room_id"])
             selected = view.rooms_list.currentItem()

@@ -4,6 +4,7 @@ import socket
 from pathlib import Path
 
 import pytest
+from PyQt5 import QtCore, QtWidgets
 
 from installer.core import InstallOptions, install, validate_java
 from installer.runtime_manager import RuntimeManager
@@ -12,7 +13,8 @@ from tests.installer.conftest import payload, refresh_manifest
 from tests.live.harness import discover_server_jar
 
 
-def test_qt_launcher_starts_and_stops_an_installed_server(request, tmp_path, qtbot, monkeypatch, payload):
+def test_qt_launcher_configures_restarts_and_stops_an_installed_server(
+        request, tmp_path, qtbot, monkeypatch, payload):
     jar_option = request.config.getoption("--live-server-jar")
     project_option = request.config.getoption("--live-server-project")
     if not jar_option and not project_option:
@@ -44,19 +46,37 @@ def test_qt_launcher_starts_and_stops_an_installed_server(request, tmp_path, qtb
     launcher.show()
 
     try:
-        launcher.client()
+        launcher.client_button.click()
         assert clients == [installation]
-        launcher.start()
+        launcher.tabs.setCurrentIndex(1)
+        launcher.property_fields["subspace.system.name"].setText("Live Launcher Station")
+        launcher.save_settings_button.click()
+        assert launcher.manager.read_properties()["subspace.system.name"] == "Live Launcher Station"
+
+        launcher.tabs.setCurrentIndex(0)
+        launcher.start_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=90_000)
         state, pid, managed = launcher.manager.status()
         assert (state, managed) == ("running", True)
         assert pid
         assert "ready" in launcher.status.text().lower()
 
-        launcher.stop()
+        launcher.restart_button.click()
+        qtbot.waitUntil(lambda: launcher.worker is None, timeout=90_000)
+        restarted_state, restarted_pid, restarted_managed = launcher.manager.status()
+        assert (restarted_state, restarted_managed) == ("running", True)
+        assert restarted_pid and restarted_pid != pid
+
+        launcher.stop_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
         assert launcher.manager.status()[0] == "stopped"
         assert not (installation / "server.pid").exists()
+
+        launcher.tabs.setCurrentIndex(4)
+        recent_log = launcher.log_view.toPlainText().splitlines()
+        assert recent_log and "No server log" not in "\n".join(recent_log)
+        launcher.log_mode.setCurrentIndex(1)
+        assert launcher.log_view.toPlainText().splitlines()[-500:] == recent_log
     finally:
         if launcher.manager.status()[0] == "running":
             launcher.manager.stop()
@@ -87,21 +107,66 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
             "email.smtp.password": "launcher-test-password",
         },
     }))
-    from PyQt5 import QtWidgets
     monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args, **kwargs: QtWidgets.QMessageBox.Yes)
     launcher = ServerLauncher(home)
     qtbot.addWidget(launcher)
+    launcher.show()
     try:
-        launcher.database_command("--create-db")
+        launcher.create_database_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=90_000)
         assert "complete" in launcher.status.text().lower()
         assert database.is_file()
 
-        launcher.database_command("--load-db")
+        launcher.load_database_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=90_000)
         assert "complete" in launcher.status.text().lower()
         manager = RuntimeManager(home)
         assert manager.users()
         assert manager.roles()
+
+        def edit(button, fields):
+            errors = []
+
+            def submit():
+                dialog = QtWidgets.QApplication.activeModalWidget()
+                try:
+                    assert isinstance(dialog, QtWidgets.QDialog)
+                    for field, value in fields.items():
+                        getattr(dialog, field).setText(value)
+                    buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
+                    buttons.button(QtWidgets.QDialogButtonBox.Save).click()
+                    assert not dialog.isVisible(), dialog.error.text()
+                except (AssertionError, AttributeError) as error:
+                    errors.append(error)
+                    if dialog is not None:
+                        dialog.reject()
+
+            QtCore.QTimer.singleShot(0, submit)
+            button.click()
+            if errors:
+                raise errors[0]
+            qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
+
+        def select(table, value):
+            item, = table.findItems(value, QtCore.Qt.MatchExactly)
+            table.setCurrentItem(item)
+
+        launcher.tabs.setCurrentIndex(2)
+        edit(launcher.add_user_button, {"first_name": "Live", "last_name": "Operator", "password": "test-password"})
+        select(launcher.users_table, "Live Operator")
+        edit(launcher.edit_user_button, {"last_name": "Updated"})
+        select(launcher.users_table, "Live Updated")
+        launcher.delete_user_button.click()
+        qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
+        assert not launcher.users_table.findItems("Live Updated", QtCore.Qt.MatchExactly)
+
+        launcher.tabs.setCurrentIndex(3)
+        edit(launcher.add_role_button, {"name": "Live role"})
+        select(launcher.roles_table, "Live role")
+        edit(launcher.edit_role_button, {"name": "Updated role"})
+        select(launcher.roles_table, "Updated role")
+        launcher.delete_role_button.click()
+        qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
+        assert not launcher.roles_table.findItems("Updated role", QtCore.Qt.MatchExactly)
     finally:
         launcher.close()

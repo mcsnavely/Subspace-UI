@@ -42,14 +42,6 @@ class PropertiesService(BaseService):
         self._send_property("accepted_user_role", action, "properties", group_id, prop_id or 0,
                             "AcceptedUserRole", role_id)
 
-    def send_add_plugin(self, name, version, key, description, group_id=None):
-        plugin_data = {"version": version, "key": key, "description": description}
-        self._send_property("add_plugin_1", "CREATE_NAMED_PROPERTIES", "plugins", group_id, 0,
-                            name, self._encode_json(plugin_data))
-
-    def send_delete_plugin(self, name, group_id: int):
-        self._send_delete_by_name("del_plugin_1", "plugins", group_id, name)
-
     def send_update_plugin(self, plugin_id, name, version, key, description, group_id=None):
         plugin_data = {"version": version, "key": key, "description": description}
         self._send_property("chg_plugin_1", "SET_PROPERTIES_BY_ID", "plugins", group_id, int(plugin_id),

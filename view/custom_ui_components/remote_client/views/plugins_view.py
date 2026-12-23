@@ -6,10 +6,14 @@ from PyQt5 import QtCore, QtWidgets
 from plugins.runtime import PluginContext, PluginTasks
 from plugins.bundle import read_bundle, validate_manifest
 from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
 class PluginsView(BaseView):
+    INSTALL_PERMISSION = ("PluginComponent", "BEGIN_INSTALL")
+    REMOVE_PERMISSION = ("PluginComponent", "UNINSTALL_PLUGIN")
+
     def __init__(self, session_id, client_controller):
         super().__init__(session_id, client_controller)
         self.runtime = client_controller.plugin_runtime
@@ -41,9 +45,24 @@ class PluginsView(BaseView):
         self.uninstall_button = QtWidgets.QPushButton("Uninstall Client Module", self)
         self.uninstall_button.clicked.connect(self.uninstall_client)
         actions.addWidget(self.uninstall_button)
+        self.services = ServiceVisibility(self.session.available_services_model, self)
+        self.services.bind(self.install_button, self.INSTALL_PERMISSION)
+        self.services.bind(self.uninstall_button, self.REMOVE_PERMISSION)
+        self.services.changed.connect(self.update_management_buttons)
+        self.update_management_buttons()
+
+    def update_management_buttons(self):
+        self.install_button.setEnabled(self.runtime is not None and self.services.allows(self.INSTALL_PERMISSION))
+        self.uninstall_button.setEnabled(self.runtime is not None and self.services.allows(self.REMOVE_PERMISSION))
+
+    def require_management(self, permission):
+        if self.services.allows(permission):
+            return True
+        self.failed("Super Admin is required to manage local client modules.")
+        return False
 
     def install_client(self):
-        if self.runtime is None or self.tasks.workers:
+        if self.runtime is None or self.tasks.workers or not self.require_management(self.INSTALL_PERMISSION):
             return
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             self, "Choose trusted plugin bundle", "", "SubSpace plugin bundles (*.zip)")
@@ -61,28 +80,30 @@ class PluginsView(BaseView):
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
                 QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
             return
-        self.tasks.submit(lambda: self.runtime.install_client(path),
-                          self.client_installed,
-                          lambda message: self.client_install_failed(message, path, manifest["key"]))
+        if self.require_management(self.INSTALL_PERMISSION):
+            self.tasks.submit(lambda: self.runtime.install_client(path),
+                              self.client_installed,
+                              lambda message: self.client_install_failed(message, path, manifest["key"]))
 
     def client_install_failed(self, message, path, key):
         self.failed(message)
         if not any(detail in message for detail in (
                 "Client plugin is already installed", "Client plugin destination already exists")):
             return
+        if not self.require_management(self.INSTALL_PERMISSION):
+            return
         answer = QtWidgets.QMessageBox.warning(
             self, "Replace local client plugin?",
             f"{message}\n\nDelete {key} and its local data, then retry the installation?",
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes:
+        if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.INSTALL_PERMISSION):
             self.tasks.submit(lambda: self.runtime.install_client(path, replace_client=True),
                               self.client_installed, self.failed)
 
     def uninstall_client(self):
-        if self.runtime is None or self.tasks.workers:
+        if self.runtime is None or self.tasks.workers or not self.require_management(self.REMOVE_PERMISSION):
             return
-        keys = sorted(set(self.runtime.registry.installed) | set(self.runtime.registry.errors)
-                      | self.runtime.registry.pending_keys)
+        keys = sorted(self.runtime.registry.local_keys)
         if not keys:
             self.status.setText("No local client modules are installed.")
             return
@@ -90,12 +111,12 @@ class PluginsView(BaseView):
             self, "Uninstall local module", "Installed client plugin:", keys, editable=False)
         if not accepted:
             return
-        if QtWidgets.QMessageBox.warning(
-                self, "Delete local plugin data",
-                f"Remove {key} and permanently delete its local data?\n"
-                "This does not remove the server plugin. Restart the UI afterward.",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-                QtWidgets.QMessageBox.No) == QtWidgets.QMessageBox.Yes:
+        answer = QtWidgets.QMessageBox.warning(
+            self, "Delete local plugin data",
+            f"Remove {key} and permanently delete its local data?\n"
+            "This does not remove the server plugin. Restart the UI afterward.",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+        if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.REMOVE_PERMISSION):
             self.tasks.submit(lambda: self.runtime.registry.uninstall(key),
                               self.client_uninstalled, self.failed)
 

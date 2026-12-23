@@ -14,6 +14,7 @@ from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.properties_service import PropertiesService
 from controller.services.files_service import FilesService
 from model.plugins_model import PluginsModel
+from model.available_services_model import AvailableServicesModel
 from model.properties_model import PropertiesModel
 from model.roles_model import RolesModel
 from model.system_properties_model import SystemPropertiesModel
@@ -32,9 +33,11 @@ class AdminController(QObject):
     file_compaction_completed = pyqtSignal(bool, str, int)
     user_save_completed = pyqtSignal(bool, str)
 
-    def __init__(self, prop_service: PropertiesService, files_service=None, plugin_runtime=None):
+    def __init__(self, prop_service: PropertiesService, files_service=None, plugin_runtime=None,
+                 available_services=None):
         super().__init__()
         self.plugin_runtime = plugin_runtime
+        self.available_services = available_services if available_services is not None else AvailableServicesModel()
         self.__prop_service = prop_service
         self.__files_service = files_service or FilesService(prop_service.network)
         self.plugin_network = prop_service.network
@@ -138,24 +141,6 @@ class AdminController(QObject):
             .having("requestId", "chg_plugin_1")
             .having("responseCode", "OK")
             .having("targetAction", "SET_PROPERTIES_BY_ID")
-            .build(),
-            self.get_plugins_when_updated)
-
-        # PLUG-INS: when we get a good delete response, send a get request
-        self.__prop_service.add_message_listener(
-            MessageMatcherBuilder(False)
-            .having("requestId", "del_plugin_1")
-            .having("responseCode", "OK")
-            .having("targetAction", "DELETE_NAMED_PROPERTIES")
-            .build(),
-            self.get_plugins_when_updated)
-
-        # PLUG-INS: when we get a good add response, send a get request
-        self.__prop_service.add_message_listener(
-            MessageMatcherBuilder(False)
-            .having("requestId", "add_plugin_1")
-            .having("responseCode", "OK")
-            .having("targetAction", "CREATE_NAMED_PROPERTIES")
             .build(),
             self.get_plugins_when_updated)
 
@@ -495,15 +480,9 @@ class AdminController(QObject):
                 plugins[plugin.id] = plugin
             self.__plugins_model.contents = plugins
 
-    def add_plugin(self, name, version, key, description):
-        self.__prop_service.send_add_plugin(name, version, key, description, self.__group_ids.get("plugins"))
-
     def update_plugin(self, plugin_id, name, version, key, description):
         self.__prop_service.send_update_plugin(plugin_id, name, version, key, description,
                                                self.__group_ids.get("plugins"))
-
-    def delete_plugin(self, name):
-        self._delete_named("plugins", name, self.__prop_service.send_delete_plugin)
 
     def get_users_when_updated(self, resp):
         response = json.loads(resp)

@@ -83,7 +83,8 @@ def new_clients(cluster, request, directory, cleanup):
     return clients
 
 
-def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bundle, live_cluster, request):
+@pytest.mark.parametrize("scope", ["Server + Client", "Server Only"], ids=["default-both", "server-only"])
+def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bundle, live_cluster, request, scope):
     cluster = live_cluster
     admin, peer, _ = cluster.clients
     installed = admin.command("plugins_install", path=str(echo_bundle))
@@ -96,7 +97,7 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
     assert descriptor["server"]["component"] == "EchoPluginComponent"
     assert ("EchoPluginComponent", "ECHO") not in available_actions(admin)
     assert (cluster.directory / "client-1/plugin-modules/example.echo/client/echo.py").is_file()
-    peer.command("plugins_client_install", path=str(echo_bundle))
+    peer.command("plugins_seed_client_module", path=str(echo_bundle))
     for client in cluster.clients:
         client.close()
     cluster.server.close()
@@ -121,9 +122,31 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
         private_database.write_bytes(b"plugin-owned database fixture")
         missing = clients[2].command("plugins_list", select_first=True)
         assert "unavailable" in missing["status"]
-        removed = clients[0].command("plugins_uninstall", key="example.echo")
-        assert removed["restartRequired"]
-        assert not (cluster.directory / "client-1/plugin-modules/example.echo").exists()
+        local_module = cluster.directory / "client-1/plugin-modules/example.echo"
+        local_data = local_module / "data/private.db"
+        local_data.parent.mkdir(exist_ok=True)
+        local_data.write_bytes(b"client-owned data")
+        if scope == "Server + Client":
+            client_only = clients[0].command("plugins_remove", key="example.echo", scope="Client Only")
+            assert client_only["default"] == "Server + Client"
+            assert "Client Only" in client_only["confirmation"]
+            assert client_only["status"] == "Client module removed. Restart the UI."
+            assert not local_module.exists()
+            descriptor, = clients[0].command("plugins_request", method="GET_PLUGINS")["result"]
+            assert descriptor["active"] and not descriptor["pendingRemoval"]
+            assert private_database.exists()
+            assert "installed" in clients[0].command(
+                "plugins_client_manage", operation="install", path=str(echo_bundle))["status"]
+        scope_option = {} if scope == "Server + Client" else {"scope": scope}
+        removed = clients[0].command("plugins_remove", key="example.echo", **scope_option)
+        assert removed["default"] == "Server + Client"
+        assert scope in removed["confirmation"]
+        assert "Restart the server" in removed["status"]
+        assert ("Restart the UI" in removed["status"]) == (scope == "Server + Client")
+        if scope == "Server Only":
+            assert local_data.read_bytes() == b"client-owned data"
+        else:
+            assert not local_module.exists()
         listed = clients[0].command("plugins_request", method="GET_PLUGINS")
         assert next(item for item in listed["result"] if item["key"] == "example.echo")["pendingRemoval"]
         assert private_database.exists()
@@ -137,8 +160,55 @@ def test_plugin_dual_install_startup_discovery_mediator_ui_and_uninstall(echo_bu
         assert clients[0].command("plugins_list")["descriptors"] == []
         assert not (cluster.directory / "plugins/example.echo").exists()
         assert not (cluster.directory / "plugins-data/example.echo").exists()
+        if scope == "Server Only":
+            assert local_data.read_bytes() == b"client-owned data"
+            assert "removed" in clients[0].command(
+                "plugins_client_manage", operation="uninstall", key="example.echo")["status"]
+            assert not local_module.exists()
         with sqlite3.connect(cluster.directory / "subspace_db.sqlite") as connection:
             assert connection.execute("SELECT COUNT(*) FROM ExternalPlugin").fetchone()[0] == 0
+
+
+def test_admin_can_replace_an_installed_client_without_closing_the_ui(echo_bundle, live_cluster, request):
+    admin = live_cluster.clients[0]
+    assert "installed" in admin.command(
+        "plugins_client_manage", operation="install", path=str(echo_bundle))["status"]
+    client_module = admin.directory / "plugin-modules/example.echo"
+    local_data = client_module / "data"
+    local_data.mkdir()
+    (local_data / "private.db").write_text("old local plugin data", encoding="utf-8")
+
+    installed = admin.command("plugins_install", path=str(echo_bundle), confirm_replacement=True)
+
+    trust, replace = installed["prompts"]
+    assert "Install " in trust and "trusted code" in trust
+    assert "Delete the existing client plugin and its local data" in replace
+    assert "Restart" in installed["status"]
+    assert (client_module / "client/echo.py").is_file()
+    assert not local_data.exists()
+    assert [item["key"] for item in admin.command("plugins_request", method="GET_PLUGINS")["result"]] == [
+        "example.echo"]
+
+    server_data = live_cluster.directory / "plugins-data/example.echo/private.db"
+    server_data.parent.mkdir(parents=True, exist_ok=True)
+    server_data.write_bytes(b"existing server data")
+    for client in live_cluster.clients:
+        client.close()
+    live_cluster.server.close()
+    live_cluster.server.start()
+    restarted_directory = live_cluster.directory / "replacement-restarted"
+    restarted_directory.mkdir()
+    with ExitStack() as cleanup:
+        restarted_admin = new_clients(live_cluster, request, restarted_directory, cleanup)[0]
+        installed = restarted_admin.command("plugins_install", path=str(echo_bundle), confirm_replacement=True)
+
+        trust, replace, server_duplicate = installed["prompts"]
+        assert "Install " in trust and "trusted code" in trust
+        assert "Delete the existing client plugin and its local data" in replace
+        assert "Install only the matching client module" in server_duplicate
+        assert "Restart" in installed["status"]
+        assert (client_module / "client/echo.py").is_file()
+        assert server_data.read_bytes() == b"existing server data"
 
 
 def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, live_cluster, request):
@@ -150,6 +220,7 @@ def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, liv
         "plugins_request", component="PluginComponent", method="UNKNOWN", payload={})
     assert unknown_management["error"] == "ValueError: Unknown plugin action"
     for client in (peer, denied):
+        assert client.command("plugins_client_manage") == {"install": False, "uninstall": False}
         assert client.command("plugins_request", method="GET_PLUGINS")["result"] == []
         attempted = client.command("plugins_request", method="BEGIN_INSTALL", payload={
             "key": "denied.install", "totalSize": 1, "sha256": "0" * 64})
@@ -169,7 +240,7 @@ def test_plugin_role_allowlist_and_admin_management_permissions(echo_bundle, liv
     assert not retried["error"]
     admin.command("plugins_request", method="CANCEL_INSTALL",
                   payload={"transferId": retried["result"]["transferId"]})
-    peer.command("plugins_client_install", path=str(echo_bundle))
+    peer.command("plugins_seed_client_module", path=str(echo_bundle))
     with sqlite3.connect(cluster.directory / "subspace_db.sqlite") as connection:
         role_id, value = connection.execute("SELECT id,value FROM Property WHERE name='plugin-user-1'").fetchone()
         role = json.loads(base64.b64decode(value))

@@ -19,8 +19,8 @@ custom terminal widget. Saved games are private server plugin data.
 ## Install both halves
 
 1. Connect to the intended server as a Super Admin.
-2. Open **Admin > Plug-ins**. The original table is metadata registration;
-   use the **Installable server/client modules** controls to install actual code.
+2. Open **Admin > Plug-ins**. The table shows existing metadata; use
+   **Installable server/client modules** to install plug-ins.
 3. Choose **Install Server + Client** and select the developer's ZIP bundle.
 4. Confirm that you trust it. The UI validates/extracts the Python half into a
    temporary directory and uploads the same bundle to the server in ordered,
@@ -44,10 +44,10 @@ Super Admin bypasses every server authorization policy, including individual rol
 flags, plugin grants, and activation/declaration checks; management is Super Admin
 only. This does not start inactive plugins or bypass normal request validation.
 
-Each user's UI must have its matching Python module installed:
+Each user's UI must have its matching Python module installed by a Super Admin:
 
 1. Open **Client > System Browser > Plug-ins** on that user's machine.
-2. Choose **Install Client Module** with the same trusted ZIP.
+2. Connect as a Super Admin and choose **Install Client Module** with the same trusted ZIP.
 3. Restart the UI and reconnect.
 4. The plugin selector is populated from server descriptors available to the
    user's roles. Select a plugin to display its contained custom PyQt5 component.
@@ -100,16 +100,17 @@ plugin files or shared registration rows as a substitute for installation.
 
 ## Uninstall
 
-**Admin > Plug-ins > Refresh Installed**, select the plugin, and choose
-**Uninstall Server + Client**. Confirm permanent deletion of private properties,
-resources, and database. The server marks removal pending immediately and
-finishes purging on restart, avoiding deletion of a database still in use.
-The initiating client's local module/data are deleted; restart its UI.
+As a Super Admin, open **Admin > Plug-ins**, click **Refresh Installed**,
+select the module, and click **Remove**. When both sides are installed,
+**Server + Client** is the default; choose **Server Only** or **Client Only**
+to preserve the other side. Review and confirm permanent deletion of code
+and private data on the selected side(s).
 
-Other client machines must use **Client > Plug-ins > Uninstall Client Module**
-and restart separately. Removing the server plugin does not remotely delete
-code or data from other users' machines. Local uninstall alone does not remove
-the server plugin.
+Server removal is completed at server restart, avoiding deletion of a
+database still in use. Client removal deletes local files immediately;
+restart the UI afterward. To remove the module on another client machine,
+connect as a Super Admin there and use **Client > Plug-ins > Uninstall Client Module**.
+Removing the server plugin does not delete anything on other clients.
 
 Updates use uninstall/restart/install/restart, not in-place hot replacement.
 Restore data from your own backup/migration procedure if the developer's new
@@ -130,8 +131,11 @@ version supports it.
   user's unfinished temporary upload and retry. This does not delete an installed
   plugin or its private data.
 - **Client module already installed:** confirm replacement to delete its local
-  plugin files and data, then retry. This does not remove the server plugin.
-- **Already installed:** use the deliberate uninstall/restart update workflow.
+  plugin files and data, then retry. If the same version is already on the
+  server, select the offered client-only install to keep the server plugin
+  and its data.
+- **Installing a different version over an existing server plugin:** use the
+  deliberate uninstall/restart update workflow.
 - **Plugin data:** only private plugin-owned storage is purged. Third-party code
   is trusted and can access other OS locations; review developer instructions.
 

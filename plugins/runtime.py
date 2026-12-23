@@ -143,12 +143,18 @@ class PluginRuntime:
             raise ValueError("Plugin bundle exceeds the 32 MiB limit.")
         return bundle
 
-    def uninstall(self, network, key):
-        result = self.client(network).request("UNINSTALL_PLUGIN", {"key": key, "confirmDeleteData": True})
-        try:
-            self.registry.uninstall(key)
-        except OSError as error:
-            raise OSError("Server plugin removal is scheduled, but local removal failed: " + str(error)) from error
+    def uninstall(self, network, key, *, server=True, client=True):
+        if not (server or client):
+            raise ValueError("Select at least one plugin removal target.")
+        result = (self.client(network).request("UNINSTALL_PLUGIN", {"key": key, "confirmDeleteData": True})
+                  if server else None)
+        if client:
+            try:
+                self.registry.uninstall(key)
+            except (OSError, ValueError) as error:
+                if server:
+                    raise ValueError(f"Server plugin removal is scheduled, but local removal failed: {error}") from error
+                raise
         return result
 
 

@@ -143,8 +143,8 @@ The matching server repository provides a compiled example with
 ```
 
 Use **Admin > Plug-ins > Install Server + Client** to install both halves
-from this bundle. Other users use **Client > Plug-ins > Install Client Module**
-with the same bundle. Restart each affected application. Never infer installation
+from this bundle. A Super Admin can use **Client > Plug-ins > Install Client Module**
+on each other machine with the same bundle. Restart each affected application. Never infer installation
 success from a descriptor alone.
 
 ## Testing and keeping documentation current

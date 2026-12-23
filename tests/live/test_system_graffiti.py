@@ -43,15 +43,19 @@ def legacy_action_permissions(manifest):
     return legacy
 
 
-@pytest.fixture
+@pytest.fixture(params=("distribution", "source"))
 def graffiti_bundle(request, tmp_path):
+    builder = importlib.import_module("examples.system-graffiti.build")
+    if request.param == "distribution":
+        manifest = json.loads((builder.EXAMPLE / "plugin.json").read_text(encoding="utf-8"))
+        return builder.EXAMPLE / "dist" / f"system-graffiti-{manifest['version']}.zip"
+
     option = request.config.getoption("--live-server-project")
     if not option:
         raise pytest.UsageError("System Graffiti requires --live-server-project to build the example.")
     project = Path(option).expanduser().resolve()
     subprocess.run([str(project / "gradlew"), "systemGraffitiPluginJar", "--console=plain"],
                    cwd=project, check=True, timeout=300, capture_output=True)
-    builder = importlib.import_module("examples.system-graffiti.build")
     return builder.build(project / "build/plugin-fixtures/system-graffiti-plugin.jar", tmp_path / "system-graffiti.zip")
 
 
@@ -60,7 +64,7 @@ def test_system_graffiti_shared_ansi_wall_search_permissions_and_restart(graffit
     admin, peer, reader = cluster.clients
     admin.command("plugins_install", path=str(graffiti_bundle))
     for client in (peer, reader):
-        client.command("plugins_client_install", path=str(graffiti_bundle))
+        client.command("plugins_seed_client_module", path=str(graffiti_bundle))
     for client in cluster.clients:
         client.close()
     cluster.server.close()
