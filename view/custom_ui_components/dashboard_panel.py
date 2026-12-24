@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 
 class DashboardPanel(QtWidgets.QGroupBox):
@@ -6,6 +6,22 @@ class DashboardPanel(QtWidgets.QGroupBox):
         super().__init__()
         self.setObjectName(name)
         self.setAccessibleName(title)
+        palette = self.palette()
+        palette.setColor(QtGui.QPalette.Window, background)
+        self.setPalette(palette)
+        self.setStyleSheet("""
+            QGroupBox#%(name)s {
+                border: 1px solid palette(mid);
+                border-radius: 10px;
+            }
+            QGroupBox#%(name)s, QGroupBox#%(name)s QGroupBox,
+            QGroupBox#%(name)s QWidget[class="QWidget"], QGroupBox#%(name)s QScrollArea,
+            QGroupBox#%(name)s QStackedWidget, QGroupBox#%(name)s QTabWidget::pane,
+            QGroupBox#%(name)s QWidget[dashboardSurface="true"] {
+                background-color: %(background)s;
+            }
+        """ % {"name": name, "background": background.name()})
+
         self.title_bar = QtWidgets.QLabel(title, self)
         self.title_bar.setObjectName(name + "_title")
         self.title_bar.setAlignment(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft)
@@ -15,9 +31,10 @@ class DashboardPanel(QtWidgets.QGroupBox):
                 color: %s;
                 font-weight: 600;
                 padding: 4px 10px;
-                border: none;
+                border-top-left-radius: 9px;
+                border-top-right-radius: 9px;
             }
-        """ % (background.name(), foreground.name()))
+        """ % (background.darker(115).name(), foreground.name()))
         self.title_bar.setFixedHeight(self.title_bar.sizeHint().height())
 
     def title(self):

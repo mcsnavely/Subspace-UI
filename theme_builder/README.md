@@ -125,8 +125,8 @@ The tool reads themes from two folders, in this order:
 1. **Installed themes** (writable): `color_scheme/` beside the executable, for
    example `$HOME/SubSpace/color_scheme/`. When running from source this is the
    repository's `color_scheme/` folder.
-2. **Bundled themes** (read-only): the `aurora`, `brown`, `colorful`, `dark`,
-   `earthy` and `light` themes embedded in the executable. These are labelled
+2. **Bundled themes** (read-only): the `aurora`, `brown`, `colorful`, `cyberpunk`,
+   `dark`, `earthy`, `light`, and `tokyo_night` themes embedded in the executable. These are labelled
    `built-in`.
 
 When both folders contain a theme with the same name, the installed one wins.

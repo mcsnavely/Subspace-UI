@@ -550,9 +550,9 @@ Or individually:
   [appearance]
   color_scheme = brown
   ```
-  Available schemes are `brown`, `dark`, `light`, `colorful`, `aurora` (high-contrast near-black navy
-  inspired by the popular IntelliJ/Sublime Text Aurora themes, with bright cyan, violet, mint, and coral-pink accents), and `earthy` (light tan and parchment backgrounds, dark brown text, olive and moss greens, and
-  bronze/pewter accents). The value is the base filename of a
+  Available schemes are `brown`, `dark`, `light`, `colorful`, `aurora` (high-contrast navy and violet),
+  `earthy` (parchment and olive), `cyberpunk` (neon yellow, magenta, and cyan on deep plum),
+  and `tokyo_night` (periwinkle and lavender on midnight blue). The value is the base filename of a
   `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change.
   Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
   selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme,

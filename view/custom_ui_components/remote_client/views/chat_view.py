@@ -15,8 +15,10 @@ from controller.chat_controller import ChatController
 from utils.color_scheme import status_color
 from controller.client_controller import ClientController
 from controller.services.session.session_factory import SessionFactory
-from view.custom_ui_components.remote_client.views.base_view import BaseView
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.custom_ui_controls.compact_layout import contain_layout
+from view.custom_ui_components.remote_client.views.base_view import BaseView
+from view.custom_ui_components.remote_client.views.chat_message_delegate import ChatMessageDelegate
 
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,8 @@ class ChatView(BaseView):
         self.session.users_model.user_model_changed.connect(self.__render_messages)
 
         main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(4, 4, 4, 4)
+        main_layout.setSpacing(4)
         room_actions_layout = ButtonFlowLayout()
         main_layout.addLayout(room_actions_layout)
 
@@ -114,7 +118,6 @@ class ChatView(BaseView):
         content_layout.addLayout(room_panel, 1)
         room_panel.addWidget(QLabel("Rooms"))
         self.rooms_list = QListWidget(self)
-        self.rooms_list.setFixedHeight(100)
         self.rooms_list.setSelectionMode(QListWidget.SingleSelection)
         self.rooms_list.currentItemChanged.connect(self.room_selection_changed)
         room_panel.addWidget(self.rooms_list)
@@ -123,7 +126,9 @@ class ChatView(BaseView):
         content_layout.addLayout(member_panel, 1)
         member_panel.addWidget(QLabel("Members"))
         self.members_list = QListWidget(self)
-        self.members_list.setFixedHeight(100)
+        for listing in (self.rooms_list, self.members_list):
+            listing.setMinimumHeight(2 * listing.fontMetrics().lineSpacing() + 2 * listing.frameWidth())
+            listing.setMaximumHeight(100)
         self.members_list.setSelectionMode(QListWidget.SingleSelection)
         self.members_list.itemSelectionChanged.connect(self.__update_controls)
         member_panel.addWidget(self.members_list)
@@ -133,9 +138,11 @@ class ChatView(BaseView):
         self.active_room_label = QLabel("Select a chat room")
         message_panel.addWidget(self.active_room_label)
         self.messages_list = QListWidget(self)
+        self.messages_list.setObjectName("chat_transcript")
+        message_delegate = ChatMessageDelegate(self.messages_list)
+        self.messages_list.setItemDelegate(message_delegate)
         self.messages_list.setSelectionMode(QListWidget.NoSelection)
         self.messages_list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
-        self.messages_list.setWordWrap(True)
         self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.messages_list.setResizeMode(QListWidget.Adjust)
         message_panel.addWidget(self.messages_list, 1)
@@ -143,12 +150,30 @@ class ChatView(BaseView):
         compose_layout = QHBoxLayout()
         message_panel.addLayout(compose_layout)
         self.message_input = QLineEdit(self)
+        self.message_input.setObjectName("chat_composer")
         self.message_input.setPlaceholderText("Write a message")
         self.message_input.returnPressed.connect(self.send_message)
         compose_layout.addWidget(self.message_input, 1)
         self.send_button = QPushButton("Send", self)
         self.send_button.clicked.connect(self.send_message)
         compose_layout.addWidget(self.send_button)
+
+        self.setStyleSheet("""
+            QListWidget#chat_transcript {
+                background: palette(base);
+                border: 1px solid palette(mid);
+                border-radius: 8px;
+            }
+            QLineEdit#chat_composer {
+                background: palette(base);
+                border: 1px solid palette(mid);
+                border-radius: 12px;
+                padding: 3px 9px;
+            }
+            QLineEdit#chat_composer:focus { border-color: palette(text); }
+        """)
+        self.messages_list.setMinimumHeight(
+            message_delegate.single_line_height() + 2 * self.messages_list.frameWidth() + 6)
 
         self.status_label = QLabel(self)
         self.status_label.setWordWrap(True)
@@ -177,6 +202,7 @@ class ChatView(BaseView):
         QtWidgets.QApplication.instance().aboutToQuit.connect(self.__save_on_shutdown)
         self.session.network_status_model.network_status_model_changed.connect(self.__save_if_visible)
         self.__update_controls()
+        contain_layout(self)
         try:
             self.__chat_controller.refresh_rooms(self._session_id)
         except (OSError, RuntimeError, ValueError) as error:
@@ -346,8 +372,13 @@ class ChatView(BaseView):
             created_at = int(message.get("createdAtEpochMs", 0))
             timestamp = datetime.fromtimestamp(created_at / 1000).strftime("%Y-%m-%d %H:%M:%S") \
                 if created_at else ""
-            item = QListWidgetItem("{0}  {1}\n{2}".format(author, timestamp, message.get("message", "")))
+            caption = f"{author}  {timestamp}" if timestamp else author
+            body = str(message.get("message", ""))
+            item = QListWidgetItem(f"{caption}\n{body}")
             item.setData(Qt.UserRole, str(message.get("id", "")))
+            item.setData(ChatMessageDelegate.CAPTION_ROLE, caption)
+            item.setData(ChatMessageDelegate.BODY_ROLE, body)
+            item.setToolTip(caption)
             item.setForeground(self.__sender_color(user_id))
             item.setTextAlignment(
                 (Qt.AlignRight if user_id == str(self.session.user_id) else Qt.AlignLeft) | Qt.AlignBottom)

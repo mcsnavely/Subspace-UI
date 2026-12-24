@@ -53,13 +53,13 @@ def test_message_board_dialogs_rename_post_reply_edit_and_delete(live_cluster):
     original = author.command("board_submit_message", operation="new", topic=topic, title="Question",
                               body="Original question", recipients=[recipient_id])
     assert recipient.command("board_read_message", topic=topic, message_id=original,
-                             body="Original question") == {"from": "Live.1", "to": "Live.2"}
+                             body="Original question", post_count=1) == {"from": "Live.1", "to": "Live.2"}
     reply = recipient.command("board_submit_message", operation="reply", topic=topic, message_id=original,
                               prefill=["RE: Question", ">>Original question"], reply_to=author_id,
                               title="RE: Question", body="First answer")
     assert reply != original
     assert author.command("board_read_message", topic=topic, message_id=reply,
-                          body="First answer") == {"from": "Live.2", "to": "Live.1"}
+                          body="First answer", post_count=2) == {"from": "Live.2", "to": "Live.1"}
     assert recipient.command("board_submit_message", operation="edit", topic=topic, message_id=reply,
                              prefill=["RE: Question", "First answer"],
                              title="RE: Question", body="Corrected answer") == reply

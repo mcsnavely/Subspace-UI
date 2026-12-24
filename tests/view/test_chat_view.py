@@ -10,6 +10,7 @@ from utils.color_scheme import apply_color_scheme, status_color
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
 from tests.base_server_test_with_ui import BaseServerTestWithUi
+from tests.test_color_scheme import BUNDLED_SCHEMES, contrast_ratio
 from view.custom_ui_components.remote_client.views.chat_view import ChatView
 
 
@@ -559,10 +560,16 @@ class TestChatView(BaseServerTestWithUi):
         session.chat_model.set_messages_for_room("1", messages)
         session.chat_model.set_last_read_message_id_for_room("1", 80)
 
+        host = QtWidgets.QWidget()
+        qtbot.addWidget(host)
+        layout = QtWidgets.QVBoxLayout(host)
+        layout.setContentsMargins(0, 0, 0, 0)
+        host.resize(700, 450)
+        host.show()
+
         def open_view():
             view = ChatView(session.id, context.get_controller("client_controller"), controller)
-            qtbot.addWidget(view)
-            view.resize(700, 450)
+            layout.addWidget(view)
             view.show()
             view.select_room("1")
             return view
@@ -587,8 +594,8 @@ class TestChatView(BaseServerTestWithUi):
         view.show()
         qtbot.waitUntil(lambda: bottom_id(view) == "25")
         view.close()
-        view.deleteLater()
-        qtbot.wait(1)
+        with qtbot.waitSignal(view.destroyed):
+            view.deleteLater()
 
         session.chat_model.clear()
         session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
@@ -709,7 +716,7 @@ class TestChatView(BaseServerTestWithUi):
         assert "Could not save chat position" in view.status_label.text()
         assert "Could not save chat view position" in caplog.text
 
-    @pytest.mark.parametrize("scheme", ["light", "dark", "brown", "colorful", "aurora", "earthy"])
+    @pytest.mark.parametrize("scheme", BUNDLED_SCHEMES)
     def test_sender_colors_use_theme_without_early_repeats_and_align_messages(
             self, qtbot, context, monkeypatch, chat_theme, scheme):
         apply_color_scheme(chat_theme, scheme)
@@ -744,6 +751,68 @@ class TestChatView(BaseServerTestWithUi):
         view.chat_model_changed()
         assert [view.messages_list.item(index).foreground().color().name()
                 for index in range(len(senders))] == [assigned[sender] for sender in senders]
+
+    @pytest.mark.parametrize("scheme", BUNDLED_SCHEMES)
+    def test_chat_renders_readable_bubbles_on_opposite_sides(self, qtbot, context, monkeypatch, chat_theme, scheme):
+        apply_color_scheme(chat_theme, scheme)
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        session.chat_model.set_messages_for_room("1", [
+            {"id": 1, "fromUserId": 100, "message": "Hello"},
+            {"id": 2, "fromUserId": session.user_id, "message": "Hello"},
+        ])
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.resize(550, 550)
+        view.show()
+        view.select_room("1")
+
+        transcript = view.messages_list
+        viewport = transcript.viewport()
+        image = viewport.grab().toImage().scaled(viewport.size())
+        text = transcript.palette().color(QtGui.QPalette.Text)
+        base = transcript.palette().color(QtGui.QPalette.Base)
+        colors = []
+        for index, outgoing in enumerate((False, True)):
+            row = transcript.visualItemRect(transcript.item(index))
+            y = row.bottom() - 7
+            left, right = 24, viewport.width() - 25
+            inside, outside = (right, left) if outgoing else (left, right)
+            bubble = image.pixelColor(inside, y)
+            assert bubble != base
+            assert image.pixelColor(outside, y) == base
+            assert image.pixelColor(viewport.width() // 2, y) == base
+            assert contrast_ratio(text, bubble) >= 4.5
+            colors.append(bubble)
+        assert colors[0] != colors[1]
+
+    def test_chat_bubble_wraps_long_lines_when_resized(self, qtbot, context, monkeypatch):
+        session = context.get_local_session()
+        controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members"):
+            monkeypatch.setattr(controller, action, Mock())
+        body = "First line\n" + "W" * 140
+        session.chat_model.set_messages_for_room("1", [
+            {"id": 1, "fromUserId": 100, "message": body},
+            {"id": 2, "fromUserId": session.user_id, "message": "Short reply"},
+        ])
+        view = ChatView(session.id, context.get_controller("client_controller"), controller)
+        qtbot.addWidget(view)
+        view.resize(750, 650)
+        view.show()
+        view.select_room("1")
+        transcript = view.messages_list
+        first, second = transcript.item(0), transcript.item(1)
+        wide_height = transcript.visualItemRect(first).height()
+        assert wide_height > transcript.visualItemRect(second).height()
+
+        view.resize(370, 650)
+        qtbot.waitUntil(lambda: transcript.visualItemRect(first).height() > wide_height and
+                        transcript.visualItemRect(first).bottom() < transcript.visualItemRect(second).top())
+        assert first.text().endswith(body)
+        assert transcript.horizontalScrollBar().maximum() == 0
 
     def test_only_creator_or_admin_can_kick_non_admins(self, qtbot, context, monkeypatch):
         session = context.get_local_session()

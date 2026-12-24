@@ -56,7 +56,7 @@ class UiMainWindow(QtCore.QObject):
         self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
         main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(8, 8, 8, 8)
+        main_layout.setContentsMargins(12, 12, 12, 12)
         self.centralwidget.setLayout(main_layout)
 
         self.dashboard_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self.centralwidget)
@@ -70,13 +70,13 @@ class UiMainWindow(QtCore.QObject):
             splitter.setChildrenCollapsible(False)
             splitter.setHandleWidth(6)
             splitter.setStyleSheet("""
-                QSplitter#%s::handle { background: palette(dark); }
-                QSplitter#%s::handle:hover { background: palette(mid); }
+                QSplitter#%s::handle { background: palette(dark); margin: 2px; border-radius: 1px; }
+                QSplitter#%s::handle:hover { background: palette(highlight); }
             """ % (name, name))
         self.dashboard_splitter.addWidget(self.overview_splitter)
         self.dashboard_splitter.addWidget(self.workspace_splitter)
         dashboard_layout = QHBoxLayout()
-        dashboard_layout.setSpacing(3)
+        dashboard_layout.setSpacing(6)
         dashboard_layout.addWidget(self.dashboard_splitter, 1)
         main_layout.addLayout(dashboard_layout, 1)
 
@@ -275,6 +275,12 @@ class UiMainWindow(QtCore.QObject):
 
         self.application_log = QtWidgets.QPlainTextEdit(self.centralwidget)
         self.application_log.setObjectName("application_log")
+        self.application_log.setStyleSheet("""
+            QPlainTextEdit#application_log {
+                border: 1px solid palette(mid);
+                border-radius: 7px;
+            }
+        """)
         self.application_log.setReadOnly(True)
         self.application_log.document().setMaximumBlockCount(1000)
         self.application_log.setPlaceholderText("Application log")
@@ -334,25 +340,8 @@ class UiMainWindow(QtCore.QObject):
     def create_panel(title, name):
         background = dashboard_panel_color(
             QtWidgets.QApplication.palette().color(QtGui.QPalette.Window), name)
-        title_background = background.darker(115)
         foreground = QtWidgets.QApplication.palette().color(QtGui.QPalette.WindowText)
-        panel = DashboardPanel(title, name, title_background, foreground)
-        palette = panel.palette()
-        palette.setColor(QtGui.QPalette.Window, background)
-        panel.setPalette(palette)
-        panel.setAutoFillBackground(True)
-        panel.setStyleSheet("""
-            QGroupBox#%s {
-                border: 1px solid palette(mid);
-                margin-top: 0;
-            }
-            QGroupBox#%s, QGroupBox#%s QGroupBox,
-            QGroupBox#%s QWidget[class="QWidget"], QGroupBox#%s QScrollArea,
-            QGroupBox#%s QStackedWidget, QGroupBox#%s QTabWidget::pane,
-            QGroupBox#%s QWidget[dashboardSurface="true"] {
-                background-color: %s;
-            }
-        """ % (name, name, name, name, name, name, name, name, background.name()))
+        panel = DashboardPanel(title, name, background, foreground)
         panel.setMinimumWidth(280)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(8, panel.title_bar.height() + 8, 8, 8)

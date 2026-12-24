@@ -75,21 +75,51 @@ def apply_color_scheme(app: QtWidgets.QApplication, name: str):
             border: 1px solid palette(mid);
             padding: 4px;
         }
+        QPushButton, QToolButton {
+            background: palette(button);
+            color: palette(button-text);
+            border: 1px solid palette(mid);
+            border-radius: 7px;
+        }
+        QPushButton { padding: 4px 10px; }
+        QToolButton { padding: 3px; }
+        QPushButton:default, QPushButton:hover, QToolButton:hover {
+            border-color: palette(highlight);
+        }
+        QPushButton:pressed, QToolButton:pressed { background: palette(alternate-base); }
+        QPushButton:focus, QToolButton:focus { border-color: palette(button-text); }
+        QPushButton:disabled, QToolButton:disabled {
+            color: %(disabled_text)s;
+            border-color: palette(mid);
+        }
+        QTabWidget::pane {
+            border: 1px solid palette(mid);
+            border-radius: 8px;
+        }
         QTabBar::tab {
             background: palette(button);
             color: palette(button-text);
             border: 1px solid palette(mid);
-            padding: 6px 10px;
+            border-radius: 8px;
+            margin: 1px;
+            padding: 4px 9px;
         }
+        QTabBar::tab:hover:enabled { border-color: palette(highlight); }
         QTabBar::tab:selected {
             background: palette(highlight);
             color: palette(highlighted-text);
+            border-color: palette(highlight);
         }
-        QTabBar::tab:disabled { color: palette(mid); }
+        QTabBar::tab:selected:focus { border-color: palette(highlighted-text); }
+        QTabBar::tab:disabled {
+            background: palette(button);
+            color: %(disabled_text)s;
+            border-color: palette(mid);
+        }
         QHeaderView::section {
             background: palette(button);
             color: palette(button-text);
             border: 1px solid palette(mid);
             padding: 4px;
         }
-    """)
+    """ % {"disabled_text": colors["disabled_text"].name()})

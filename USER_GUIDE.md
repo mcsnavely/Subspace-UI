@@ -138,7 +138,9 @@ Click **Start server** and watch the status turn to running. 🟢
 
 ## 🗺️ A Tour of the Dashboard
 
-When SubSpace opens, you'll see the **dashboard**. It's made of four panels:
+When SubSpace opens, you'll see the **dashboard**. Its four panels are arranged as
+rounded cards. Buttons and tabs follow your active theme, and the selected tab
+uses the theme's accent color.
 
 | Panel | What lives there |
 |---|---|
@@ -256,6 +258,11 @@ Click **Disconnect** to leave the system. Its tab closes. See you next time! �
 
 Messaging is a message board. Conversations are grouped into **topics** (like "Movie Night" or "Telescopes"). Each topic holds **threads** of messages and replies.
 
+Select a topic to browse its threads and see how many posts are available in each.
+Select a post to read it in the card below, alongside the author's initial and the
+post's position in the thread. Use **Browse** to hide the lists and give the
+post more reading space. Unread items are still shown in bold.
+
 ![The messaging board](docs/user-guide/images/client-messaging.png)
 
 ### Create a topic
@@ -311,7 +318,9 @@ Chat is for live, real-time conversation, like hanging out in the same room. �
 2. Either click **New Room** and give it a name, or pick a room from **Rooms** and click **Join Room**.
 3. Type in the box at the bottom and click **Send**.
 
-Your messages appear on the right and everyone else's on the left. Each person gets their own color. 🌈
+Each message appears in its own softly tinted bubble. Your messages are on the
+right in the theme's accent color; everyone else's are on the left with a tint
+for each sender. The sender and time are shown above each bubble.
 
 ### Invite friends
 
@@ -647,13 +656,19 @@ Clean out old, quiet chat rooms. This is available to super-admins.
 
 ### Pick a built-in theme
 
-SubSpace comes with six themes:
+SubSpace comes with eight themes:
+
+**Aurora** pairs dark navy surfaces with brighter borders and violet selections.
+Cyan links, pink unread alerts, and mint outgoing messages are easy to tell apart.
 
 | Aurora 🌌 | Dark 🌑 | Light ☀️ |
 |---|---|---|
 | ![Aurora theme](docs/user-guide/images/theme-aurora.png) | ![Dark theme](docs/user-guide/images/theme-dark.png) | ![Light theme](docs/user-guide/images/theme-light.png) |
 | **Colorful 🍭** | **Earthy 🌿** | **Brown 🍫** |
 | ![Colorful theme](docs/user-guide/images/theme-colorful.png) | ![Earthy theme](docs/user-guide/images/theme-earthy.png) | ![Brown theme](docs/user-guide/images/theme-brown.png) |
+
+- **Cyberpunk** (`cyberpunk`): dark plum, electric yellow selections, and magenta and cyan accents.
+- **Tokyo Night** (`tokyo_night`): midnight blue, periwinkle selections, and soft lavender text.
 
 To switch themes:
 

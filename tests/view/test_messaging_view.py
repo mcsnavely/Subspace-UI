@@ -548,9 +548,10 @@ def test_selecting_thread_then_message_displays_message_details(qtbot, monkeypat
     session.topics_model.topics_model_changed.connect = Mock()
     session.messages_model.messages_model_changed.connect = Mock()
     session.topics_model.contents = [Topic("General Chat", "42")]
+    session.users_model.contents = []
     session.messages_model.contents = [
         {"title": "Hello", "body": "Body text"},
-        {"title": "Follow-up", "body": "Another body"},
+        {"title": "Follow-up", "body": "Another body", "authorUserId": "8"},
     ]
 
     monkeypatch.setattr(SessionFactory.instance(), "get_session", lambda _session_id: session)
@@ -562,6 +563,7 @@ def test_selecting_thread_then_message_displays_message_details(qtbot, monkeypat
 
     assert view.threads_tree.topLevelItemCount() == 1
     assert view.threads_tree.topLevelItem(0).text(0) == "General Chat"
+    assert view.threads_tree.topLevelItem(0).text(1) == "2"
     view.threads_tree.setCurrentItem(view.threads_tree.topLevelItem(0))
     assert [view.messages_list.item(index).text() for index in range(view.messages_list.count())] == [
         "Hello", "Follow-up"
@@ -571,6 +573,13 @@ def test_selecting_thread_then_message_displays_message_details(qtbot, monkeypat
 
     assert view.message_title.text() == "Follow-up"
     assert view.message_content.toPlainText() == "Another body"
+    assert view.post_position.text() == "Post 2 of 2"
+    assert view.post_avatar.text() == "U"
+    assert not view.post_avatar.isHidden()
+
+    view.topics_list.clearSelection()
+    assert view.post_position.text() == "No post selected"
+    assert view.post_avatar.isHidden()
 
 
 def test_loading_topic_selects_first_thread_and_message(qtbot, monkeypatch):

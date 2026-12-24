@@ -250,7 +250,7 @@ def test_scrollback_bookmark_survives_restart_and_messages_have_sender_styles(li
     messages = []
     for number in range(60):
         sender = number % 2
-        text = f"Bookmark history message {number + 1}"
+        text = f"Note {number + 1}"
         live_cluster.clients[sender].command("send", message=text)
         messages.append({"fromUserId": users[sender]["user_id"], "message": text})
     assert reader.command("messages", room_id=room_id, expected=messages) == messages
@@ -260,7 +260,8 @@ def test_scrollback_bookmark_survives_restart_and_messages_have_sender_styles(li
     latest, bookmark = message_ids[-1], message_ids[24]
     wait_read_position(live_cluster, room_id, users[1]["user_id"], latest)
 
-    scheme_colors = {color.name() for color in load_color_scheme("light").values()}
+    scheme = load_color_scheme("light")
+    scheme_colors = {color.name() for color in scheme.values()}
     for client, user in zip((owner, reader), users):
         styles = client.command("chat_message_styles", room_id=room_id)
         assigned = {}
@@ -271,6 +272,10 @@ def test_scrollback_bookmark_survives_restart_and_messages_have_sender_styles(li
                 assert assigned[style["sender"]] == style["color"]
             assigned[style["sender"]] = style["color"]
         assert len(set(assigned.values())) == 2
+        for style in styles[-2:]:
+            assert style["bubble"] != scheme["base"].name()
+            assert style["opposite_side"] == scheme["base"].name()
+        assert styles[-2]["bubble"] != styles[-1]["bubble"]
 
     reader.command("scroll_chat", message_id=bookmark)
     other_room = reader.command("create_room", name="Another bookmarked room")

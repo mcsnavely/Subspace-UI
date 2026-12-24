@@ -1,4 +1,8 @@
-from PyQt5.QtWidgets import QCheckBox, QVBoxLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QTextEdit, QSizePolicy, QLineEdit, QWidget, QSplitter, QToolButton
+from PyQt5.QtWidgets import (
+    QCheckBox, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMessageBox, QPushButton, QSizePolicy, QSplitter, QTextEdit, QToolButton,
+    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+)
 from PyQt5.QtCore import pyqtSlot, Qt
 
 from controller.client_controller import ClientController
@@ -51,14 +55,19 @@ class MessagingView(BaseView):
         self.read_status_label.setWordWrap(True)
         main_layout.addWidget(self.read_status_label)
 
+        toolbar = QHBoxLayout()
+        board_title = QLabel("Message Board")
+        board_title.setObjectName("forum_heading")
+        toolbar.addWidget(board_title, 1)
         self.navigation_toggle = QToolButton(self)
-        self.navigation_toggle.setText("Topics / Threads / Messages")
+        self.navigation_toggle.setText("Browse")
         self.navigation_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.navigation_toggle.setArrowType(Qt.DownArrow)
         self.navigation_toggle.setToolTip("Collapse message navigation")
         self.navigation_toggle.setAccessibleName("Collapse message navigation")
         self.navigation_toggle.clicked.connect(self.toggle_navigation)
-        main_layout.addWidget(self.navigation_toggle)
+        toolbar.addWidget(self.navigation_toggle)
+        main_layout.addLayout(toolbar)
 
         self.content_splitter = QSplitter(Qt.Vertical, self)
         self.navigation_splitter = QSplitter(Qt.Horizontal, self.content_splitter)
@@ -72,6 +81,7 @@ class MessagingView(BaseView):
         self.navigation_splitter.addWidget(self.thread_messages_splitter)
 
         topics_label = QLabel("Topics")
+        topics_label.setProperty("forumSection", True)
 
         new_topic_button = QPushButton("New")
         self.new_topic_button = new_topic_button
@@ -105,11 +115,14 @@ class MessagingView(BaseView):
         threads_vlayout = QVBoxLayout(self.threads_panel)
         threads_vlayout.setContentsMargins(0, 0, 0, 0)
         threads_vlayout.setSpacing(3)
-        threads_vlayout.addWidget(QLabel("Threads"))
         self.threads_tree = QTreeWidget(self)
-        self.threads_tree.setHeaderHidden(True)
+        self.threads_tree.setHeaderLabels(["Threads", "Posts"])
+        header = self.threads_tree.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.threads_tree.setRootIsDecorated(False)
         self.threads_tree.setUniformRowHeights(True)
-        self.threads_tree.setIndentation(12)
         self.threads_tree.setTextElideMode(Qt.ElideRight)
         self.threads_tree.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.threads_tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -119,7 +132,9 @@ class MessagingView(BaseView):
         messages_layout = QVBoxLayout(self.messages_panel)
         messages_layout.setContentsMargins(0, 0, 0, 0)
         messages_layout.setSpacing(3)
-        messages_layout.addWidget(QLabel("Messages"))
+        posts_label = QLabel("Posts in this thread")
+        posts_label.setProperty("forumSection", True)
+        messages_layout.addWidget(posts_label)
         self.messages_list = QListWidget(self)
         self.messages_list.setSelectionMode(QListWidget.SingleSelection)
         self.messages_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -130,14 +145,27 @@ class MessagingView(BaseView):
         self.thread_messages_splitter.addWidget(self.messages_panel)
         for listing in (self.topics_list, self.threads_tree, self.messages_list):
             listing.setTextElideMode(Qt.ElideRight)
+            listing.setProperty("forumList", True)
         self.topics_list.setUniformItemSizes(True)
         self.messages_list.setUniformItemSizes(True)
 
         self.reader_panel = QWidget()
+        self.reader_panel.setObjectName("forum_reader")
         self.content_splitter.addWidget(self.reader_panel)
         bottom_row_layout = QVBoxLayout(self.reader_panel)
-        bottom_row_layout.setContentsMargins(0, 0, 0, 0)
+        bottom_row_layout.setContentsMargins(8, 8, 8, 8)
         bottom_row_layout.setSpacing(4)
+        post_header = QHBoxLayout()
+        self.post_avatar = QLabel()
+        self.post_avatar.setObjectName("forum_avatar")
+        self.post_avatar.setAlignment(Qt.AlignCenter)
+        self.post_avatar.setFixedSize(24, 24)
+        self.post_avatar.hide()
+        self.post_position = QLabel("No post selected")
+        self.post_position.setProperty("forumSection", True)
+        post_header.addWidget(self.post_avatar)
+        post_header.addWidget(self.post_position, 1)
+        bottom_row_layout.addLayout(post_header)
         message_content_button_row = ButtonFlowLayout()
         message_content_button_row.setSpacing(3)
 
@@ -162,6 +190,7 @@ class MessagingView(BaseView):
         for row in (self.message_author_row, self.message_recipients_row):
             row.layout().itemAt(0).widget().setFixedWidth(label_width)
         self.message_title = QLineEdit(self)
+        self.message_title.setObjectName("forum_subject")
         self.message_title.setPlaceholderText("Message title")
         self.message_title.setReadOnly(True)
         self.message_private = QCheckBox("Private", self)
@@ -172,6 +201,8 @@ class MessagingView(BaseView):
         self.message_private.clicked.connect(
             lambda: self.message_private.setChecked(self._is_private(self._selected_message())))
         self.message_content = message_content
+        message_content.setObjectName("forum_body")
+        message_content.setPlaceholderText("Select a post to read it here.")
         message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -185,6 +216,7 @@ class MessagingView(BaseView):
                 "Connect to this system with saved user credentials to post messages")
         self.new_message_button.clicked.connect(self.open_new_message_dialog)
         self.reply_message_button = QPushButton("Reply")
+        self.reply_message_button.setObjectName("forum_reply")
         self.reply_message_button.setEnabled(False)
         self.reply_message_button.clicked.connect(self.open_reply_message_dialog)
         self.edit_message_button = QPushButton("Edit Message")
@@ -217,6 +249,56 @@ class MessagingView(BaseView):
         self.content_splitter.setSizes([180, 280])
         self.content_splitter.setStretchFactor(0, 1)
         self.content_splitter.setStretchFactor(1, 2)
+        self.setStyleSheet("""
+            QLabel#forum_heading { font-size: 16px; font-weight: bold; }
+            QLabel[forumSection="true"] { font-weight: bold; padding: 2px 4px; }
+            QAbstractItemView[forumList="true"] {
+                background: palette(base);
+                border: 1px solid palette(mid);
+                border-radius: 6px;
+            }
+            QAbstractItemView[forumList="true"]::item {
+                padding: 3px 6px;
+                border-bottom: 1px solid palette(midlight);
+            }
+            QAbstractItemView[forumList="true"]::item:selected {
+                background: palette(highlight);
+                color: palette(highlighted-text);
+            }
+            QTreeWidget[forumList="true"] QHeaderView::section {
+                background: palette(alternate-base);
+                color: palette(text);
+                font-weight: bold;
+                border: none;
+                border-bottom: 1px solid palette(mid);
+                padding: 3px 6px;
+            }
+            QWidget#forum_reader {
+                background: palette(base);
+                border: 1px solid palette(mid);
+                border-radius: 8px;
+            }
+            QLabel#forum_avatar {
+                background: palette(highlight);
+                color: palette(highlighted-text);
+                border-radius: 12px;
+                font-weight: bold;
+            }
+            QLineEdit#forum_subject {
+                font-weight: bold;
+                border: none;
+                border-bottom: 1px solid palette(mid);
+                padding: 3px 0;
+            }
+            QTextEdit#forum_body { border: none; }
+            QPushButton#forum_reply:enabled {
+                background: palette(highlight);
+                color: palette(highlighted-text);
+            }
+            QPushButton#forum_reply:enabled:hover, QPushButton#forum_reply:enabled:focus {
+                border-color: palette(highlighted-text);
+            }
+        """)
         compact_layout(self)
 
     @pyqtSlot()
@@ -283,8 +365,9 @@ class MessagingView(BaseView):
 
         target_tree_item = None
         for thread_name, messages in thread_messages.items():
-            item = QTreeWidgetItem([thread_name])
+            item = QTreeWidgetItem([thread_name, str(len(messages))])
             item.setToolTip(0, thread_name)
+            item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
             item.setData(0, Qt.UserRole, messages)
             font = item.font(0)
             font.setBold(any(self._message_unread(message) for message in messages))
@@ -456,6 +539,13 @@ class MessagingView(BaseView):
         author_name = ""
         if author_id is not None:
             author_name = self._usernames().get(str(author_id)) or "User " + str(author_id)
+        self.post_avatar.setText(author_name[:1].upper())
+        self.post_avatar.setVisible(bool(author_name))
+        if message is None:
+            self.post_position.setText("No post selected")
+        else:
+            self.post_position.setText(
+                f"Post {self.messages_list.currentRow() + 1} of {self.messages_list.count()}")
         self.message_author.setText(author_name)
         self.message_author.setCursorPosition(0)
         self._show_recipients(message)

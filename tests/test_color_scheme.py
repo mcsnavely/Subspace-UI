@@ -3,11 +3,16 @@ from configparser import NoOptionError
 import pytest
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from utils.color_scheme import PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, load_color_scheme, status_color
+from utils.color_scheme import (
+    PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, dashboard_panel_color, load_color_scheme, status_color,
+)
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.network_messages.network_message_viewer import MessageListItem
 from view.custom_ui_components.main_control_bar import UiMainWindow
+
+
+BUNDLED_SCHEMES = ["aurora", "brown", "colorful", "cyberpunk", "dark", "earthy", "light", "tokyo_night"]
 
 
 @pytest.fixture
@@ -23,7 +28,7 @@ def themed_app(qapp):
     qapp.setProperty("statusColors", status_colors)
 
 
-@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
 def test_schemes_apply_application_wide_and_use_status_colors(themed_app, qtbot, name):
     colors = load_color_scheme(name)
     apply_color_scheme(themed_app, name)
@@ -69,6 +74,37 @@ def test_schemes_apply_application_wide_and_use_status_colors(themed_app, qtbot,
     assert incoming.is_incoming and outgoing.is_outgoing
 
 
+@pytest.mark.parametrize("name", ["light", "dark", "aurora", "cyberpunk", "tokyo_night"])
+def test_buttons_and_tabs_render_rounded_theme_surfaces(themed_app, qtbot, name):
+    colors = load_color_scheme(name)
+    apply_color_scheme(themed_app, name)
+    window = QtWidgets.QWidget()
+    qtbot.addWidget(window)
+    layout = QtWidgets.QVBoxLayout(window)
+    button = QtWidgets.QPushButton("Action")
+    layout.addWidget(button)
+    tabs = QtWidgets.QTabWidget()
+    tabs.addTab(QtWidgets.QWidget(), "First page")
+    tabs.addTab(QtWidgets.QWidget(), "Second page")
+    layout.addWidget(tabs)
+    window.resize(320, 160)
+    window.show()
+
+    image = window.grab().toImage().scaled(window.size())
+    button_rect = button.geometry()
+    assert image.pixelColor(button_rect.topLeft()) == colors["window"]
+    assert image.pixelColor(button_rect.right() - 10, button_rect.center().y()) == colors["button"]
+
+    bar = tabs.tabBar()
+    qtbot.mouseClick(bar, QtCore.Qt.LeftButton, pos=bar.tabRect(1).center())
+    assert tabs.currentIndex() == 1
+    image = window.grab().toImage().scaled(window.size())
+    for index, role in enumerate(("button", "highlight")):
+        corner = bar.mapTo(window, bar.tabRect(index).topLeft())
+        assert image.pixelColor(corner + QtCore.QPoint(1, 1)) == colors["window"]
+        assert image.pixelColor(corner + QtCore.QPoint(8, 5)) == colors[role]
+
+
 @pytest.mark.parametrize("name", ["../dark", "/tmp/dark", "dark.properties", "", "dark/light"])
 def test_rejects_invalid_scheme_names(name):
     with pytest.raises(ValueError, match="base filename"):
@@ -98,7 +134,7 @@ def test_scheme_paths_do_not_depend_on_working_directory(tmp_path, monkeypatch):
     assert load_color_scheme("dark")["window"].name() == "#20252e"
 
 
-@pytest.mark.parametrize("name", ["earthy", "aurora"])
+@pytest.mark.parametrize("name", ["earthy", "aurora", "cyberpunk", "tokyo_night"])
 @pytest.mark.parametrize("foreground,background", [
     ("window_text", "window"),
     ("text", "base"),
@@ -128,7 +164,27 @@ def contrast_ratio(first, second):
     return (lighter + 0.05) / (darker + 0.05)
 
 
-@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+@pytest.mark.parametrize("name", ["aurora", "cyberpunk", "tokyo_night"])
+@pytest.mark.parametrize("foreground,background,minimum", [
+    ("mid", "base", 3),
+    ("mid", "button", 3),
+    ("mid", "admin_panel", 3),
+    ("midlight", "alternate_base", 3),
+    ("dark", "admin_panel", 3),
+    ("highlight", "window", 3),
+    ("highlight", "button", 2),
+    ("highlighted_text", "highlight", 4.5),
+    ("disabled_text", "button", 4.5),
+    ("bright_text", "button", 4.5),
+])
+def test_controls_and_states_have_visible_contrast(name, foreground, background, minimum):
+    colors = load_color_scheme(name, SCHEME_DIRECTORY)
+    colors["admin_panel"] = dashboard_panel_color(colors["window"], "admin_panel")
+    ratio = contrast_ratio(colors[foreground], colors[background])
+    assert ratio >= minimum, f"{name}: {foreground} on {background}: {ratio:.2f}:1 (expected {minimum}:1)"
+
+
+@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
 @pytest.mark.parametrize("foreground,background", [
     ("attention", "window"),
     ("attention", "base"),
@@ -148,7 +204,7 @@ def test_unknown_status_color_is_rejected():
         status_color("unknown")
 
 
-@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
 def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot, name):
     colors = load_color_scheme(name)
     apply_color_scheme(themed_app, name)
@@ -158,7 +214,6 @@ def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot,
         qtbot.addWidget(panel)
         background = panel.palette().color(QtGui.QPalette.Window)
         shades.append(background.name())
-        assert panel.autoFillBackground()
         assert background != colors["window"]
         assert contrast_ratio(colors["window_text"], background) >= 4.5
         assert contrast_ratio(colors["attention"], background) >= 4.5
@@ -175,17 +230,21 @@ def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot,
     assert len(set(shades)) == 4
 
 
-@pytest.mark.parametrize("name", ["brown", "dark", "light", "colorful", "aurora", "earthy"])
+@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
 def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, name):
     colors = load_color_scheme(name)
     apply_color_scheme(themed_app, name)
     for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
+        window = QtWidgets.QWidget()
+        qtbot.addWidget(window)
         panel = UiMainWindow.create_panel("Dashboard Title", panel_name)
-        qtbot.addWidget(panel)
+        panel.setParent(window)
+        panel.move(10, 10)
         content = QtWidgets.QLabel("Normal content", panel)
         panel.layout().addWidget(content)
         panel.resize(420, 180)
-        panel.show()
+        window.resize(620, 200)
+        window.show()
         panel.ensurePolished()
         title = panel.title_bar
         title.ensurePolished()
@@ -199,9 +258,13 @@ def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, 
         assert panel.title() == title.text()
         assert title.width() == panel.width() - 2
         assert content.geometry().top() > title.geometry().bottom()
-        image = panel.grab().toImage()
-        assert image.pixelColor(panel.width() - 15, title.height() // 2) == title_background
-        assert image.pixelColor(panel.width() - 15, panel.height() - 15) == background
+        image = window.grab().toImage().scaled(window.size())
+        bounds = panel.geometry()
+        assert image.pixelColor(bounds.topLeft()) == colors["window"]
+        assert image.pixelColor(bounds.bottomRight()) == colors["window"]
+        assert image.pixelColor(bounds.right() - 15, bounds.top() + title.height() // 2) == title_background
+        assert image.pixelColor(bounds.right() - 15, bounds.bottom() - 15) == background
+        assert image.pixelColor(bounds.center().x(), bounds.bottom()) == colors["mid"]
         panel.resize(600, 180)
         QtWidgets.QApplication.processEvents()
         assert title.width() == panel.width() - 2

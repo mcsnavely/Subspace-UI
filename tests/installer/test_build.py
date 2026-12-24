@@ -23,6 +23,8 @@ def test_packaged_source_is_allowlisted_and_excludes_local_credentials(tmp_path)
         assert "installer/server_properties.py" in names
         assert "installer/server_property_widgets.py" in names
         assert "color_scheme/brown.properties" in names
+        assert "color_scheme/cyberpunk.properties" in names
+        assert "color_scheme/tokyo_night.properties" in names
         assert "SubSpace_Theme_Builder.py" in names
         assert "theme_builder/app.py" in names
         assert "theme_builder/README.md" in names

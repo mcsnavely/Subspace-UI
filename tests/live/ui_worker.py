@@ -538,9 +538,18 @@ class UiDriver:
                                  request["message_id"]), None)
 
                 self.wait(lambda: message_item() is not None, "message in selected topic")
-                view.messages_list.setCurrentItem(message_item())
+                item = message_item()
+                view.messages_list.scrollToItem(item)
+                self.test.QTest.mouseClick(
+                    view.messages_list.viewport(), self.core.Qt.LeftButton,
+                    pos=view.messages_list.visualItemRect(item).center())
             if action == "board_read_message":
                 self.wait(lambda: view.message_content.toPlainText() == request["body"], "rendered message body")
+                if "post_count" in request:
+                    count = request["post_count"]
+                    assert view.threads_tree.currentItem().text(1) == str(count)
+                    assert view.post_position.text() == f"Post {view.messages_list.currentRow() + 1} of {count}"
+                    assert view.post_avatar.isVisible() and view.post_avatar.text() == "L"
                 return {"from": view.message_author.text(), "to": view.message_recipients.text()}
 
             self.click({"new": view.new_message_button, "reply": view.reply_message_button,
@@ -1922,7 +1931,10 @@ class UiDriver:
         parsed = json.loads(raw)
         assert parsed["targetAction"] == action and parsed["responseCode"] == "OK"
 
-        viewer.tab_widget.setCurrentIndex(viewer.FIELDS_TAB)
+        tab_bar = viewer.tab_widget.tabBar()
+        self.test.QTest.mouseClick(
+            tab_bar, self.core.Qt.LeftButton, pos=tab_bar.tabRect(viewer.FIELDS_TAB).center())
+        assert viewer.tab_widget.currentIndex() == viewer.FIELDS_TAB
         fields = viewer.tab_widget.currentWidget()
 
         def select_payload():
@@ -1938,6 +1950,11 @@ class UiDriver:
         with patch.object(self.widgets.QFileDialog, "getSaveFileName", return_value=(str(destination), "")):
             self.click(viewer.export_button)
         assert json.loads(destination.read_text(encoding="utf-8")) == parsed
+
+        self.test.QTest.mouseClick(
+            tab_bar, self.core.Qt.LeftButton, pos=tab_bar.tabRect(viewer.RAW_TAB).center())
+        assert viewer.tab_widget.currentIndex() == viewer.RAW_TAB
+        assert viewer.tab_widget.currentWidget().text_area.toPlainText() == raw
 
         viewer.outgoing_checkbox.click()
         assert traffic() and all(item.is_outgoing for item in traffic())
@@ -2781,6 +2798,7 @@ class UiDriver:
             return None
         if action == "chat_scroll_bounds":
             assert view.messages_list.count() > 0
+            assert view.messages_list.geometry().bottom() < view.message_input.geometry().top()
             if request.get("scroll_to_top"):
                 view.messages_list.scrollToTop()
             scrollbar = view.messages_list.verticalScrollBar()
@@ -2790,10 +2808,28 @@ class UiDriver:
                     "first_height": first.height(), "viewport_height": view.messages_list.viewport().height()}
         if action == "chat_message_styles":
             messages = view.session.chat_model.messages_for_room(str(request["room_id"]))
-            assert view.messages_list.count() == len(messages)
-            return [{"sender": str(message["fromUserId"]),
-                     "color": view.messages_list.item(index).foreground().color().name(),
-                     "alignment": "right" if view.messages_list.item(index).textAlignment() &
-                     self.core.Qt.AlignRight else "left"}
-                    for index, message in enumerate(messages)]
+            transcript = view.messages_list
+            assert transcript.count() == len(messages)
+            styles = [{"sender": str(message["fromUserId"]),
+                       "color": transcript.item(index).foreground().color().name(),
+                       "alignment": "right" if transcript.item(index).textAlignment() &
+                       self.core.Qt.AlignRight else "left"}
+                      for index, message in enumerate(messages)]
+            scroll = transcript.verticalScrollBar()
+            previous_position = scroll.value()
+            try:
+                for index in range(max(0, len(styles) - 2), len(styles)):
+                    item = transcript.item(index)
+                    transcript.scrollToItem(item, self.widgets.QListWidget.PositionAtBottom)
+                    viewport = transcript.viewport()
+                    image = viewport.grab().toImage().scaled(viewport.size())
+                    y = transcript.visualItemRect(item).bottom() - 7
+                    assert 0 <= y < image.height(), "Message bubble is outside the visible transcript"
+                    left, right = 24, viewport.width() - 25
+                    inside, outside = (right, left) if styles[index]["alignment"] == "right" else (left, right)
+                    styles[index]["bubble"] = image.pixelColor(inside, y).name()
+                    styles[index]["opposite_side"] = image.pixelColor(outside, y).name()
+            finally:
+                scroll.setValue(previous_position)
+            return styles
         raise ValueError(f"Unknown UI command: {action}")
