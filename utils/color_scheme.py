@@ -1,4 +1,4 @@
-from PyQt5 import QtGui, QtWidgets
+from PyQt6 import QtGui, QtWidgets
 
 from utils.theme_files import BUNDLED_THEME_DIRECTORY, find_theme, read_theme
 
@@ -6,25 +6,25 @@ from utils.theme_files import BUNDLED_THEME_DIRECTORY, find_theme, read_theme
 SCHEME_DIRECTORY = BUNDLED_THEME_DIRECTORY
 STATUS_COLORS = ("attention", "attention_selected", "outgoing")
 PALETTE_ROLES = {
-    "window": QtGui.QPalette.Window,
-    "window_text": QtGui.QPalette.WindowText,
-    "base": QtGui.QPalette.Base,
-    "alternate_base": QtGui.QPalette.AlternateBase,
-    "text": QtGui.QPalette.Text,
-    "button": QtGui.QPalette.Button,
-    "button_text": QtGui.QPalette.ButtonText,
-    "highlight": QtGui.QPalette.Highlight,
-    "highlighted_text": QtGui.QPalette.HighlightedText,
-    "tooltip_base": QtGui.QPalette.ToolTipBase,
-    "tooltip_text": QtGui.QPalette.ToolTipText,
-    "link": QtGui.QPalette.Link,
-    "link_visited": QtGui.QPalette.LinkVisited,
-    "light": QtGui.QPalette.Light,
-    "midlight": QtGui.QPalette.Midlight,
-    "mid": QtGui.QPalette.Mid,
-    "dark": QtGui.QPalette.Dark,
-    "shadow": QtGui.QPalette.Shadow,
-    "bright_text": QtGui.QPalette.BrightText,
+    "window": QtGui.QPalette.ColorRole.Window,
+    "window_text": QtGui.QPalette.ColorRole.WindowText,
+    "base": QtGui.QPalette.ColorRole.Base,
+    "alternate_base": QtGui.QPalette.ColorRole.AlternateBase,
+    "text": QtGui.QPalette.ColorRole.Text,
+    "button": QtGui.QPalette.ColorRole.Button,
+    "button_text": QtGui.QPalette.ColorRole.ButtonText,
+    "highlight": QtGui.QPalette.ColorRole.Highlight,
+    "highlighted_text": QtGui.QPalette.ColorRole.HighlightedText,
+    "tooltip_base": QtGui.QPalette.ColorRole.ToolTipBase,
+    "tooltip_text": QtGui.QPalette.ColorRole.ToolTipText,
+    "link": QtGui.QPalette.ColorRole.Link,
+    "link_visited": QtGui.QPalette.ColorRole.LinkVisited,
+    "light": QtGui.QPalette.ColorRole.Light,
+    "midlight": QtGui.QPalette.ColorRole.Midlight,
+    "mid": QtGui.QPalette.ColorRole.Mid,
+    "dark": QtGui.QPalette.ColorRole.Dark,
+    "shadow": QtGui.QPalette.ColorRole.Shadow,
+    "bright_text": QtGui.QPalette.ColorRole.BrightText,
 }
 
 
@@ -63,10 +63,10 @@ def apply_color_scheme(app: QtWidgets.QApplication, name: str):
     palette = QtGui.QPalette()
     for key, role in PALETTE_ROLES.items():
         palette.setColor(role, colors[key])
-    for role in (QtGui.QPalette.WindowText, QtGui.QPalette.Text, QtGui.QPalette.ButtonText,
-                 QtGui.QPalette.HighlightedText):
-        palette.setColor(QtGui.QPalette.Disabled, role, colors["disabled_text"])
-    palette.setColor(QtGui.QPalette.Disabled, QtGui.QPalette.Highlight, colors["mid"])
+    for role in (QtGui.QPalette.ColorRole.WindowText, QtGui.QPalette.ColorRole.Text, QtGui.QPalette.ColorRole.ButtonText,
+                 QtGui.QPalette.ColorRole.HighlightedText):
+        palette.setColor(QtGui.QPalette.ColorGroup.Disabled, role, colors["disabled_text"])
+    palette.setColor(QtGui.QPalette.ColorGroup.Disabled, QtGui.QPalette.ColorRole.Highlight, colors["mid"])
     app.setPalette(palette)
     app.setStyleSheet("""
         QToolTip {

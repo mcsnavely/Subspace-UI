@@ -34,7 +34,7 @@ cd "$HOME/SubSpace"
 
 ### From the source checkout
 
-Install the project's Python dependencies, including PyQt5, then start the
+Install the project's Python dependencies, including PyQt6, then start the
 graphical application (Python 3.11 or newer on macOS or Linux):
 
 ```sh
@@ -215,7 +215,7 @@ such a theme selected.
 
 ## Display requirements and color accuracy
 
-The application requires a graphical desktop supported by PyQt5. The preview
+The application requires a graphical desktop supported by PyQt6. The preview
 uses the exact `#RRGGBB` values saved to the theme file; subtle rendering
 differences can still vary with the platform's Qt style. The installer and tool
 support macOS and Linux.

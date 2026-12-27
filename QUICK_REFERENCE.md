@@ -15,7 +15,7 @@ controller/          → Business logic (Controllers + Services)
 
 model/              → Data models (no logic)
 
-view/               → PyQt5 UI components
+view/               → PyQt6 UI components
   └── custom_ui_components/
       ├── main_control_bar.py
       ├── admin/, notifications/, remote_client/
@@ -94,10 +94,10 @@ class MyController:
         return self.__service.method()
 ```
 
-### Creating UI Component (PyQt5)
+### Creating UI Component (PyQt6)
 
 ```python
-from PyQt5 import QtWidgets, QtCore
+from PyQt6 import QtWidgets, QtCore
 
 class MyWidget(QtWidgets.QWidget):
     def __init__(self, context):
@@ -120,7 +120,7 @@ class MyWidget(QtWidgets.QWidget):
 
 ```python
 import pytest
-from PyQt5.QtWidgets import QMainWindow
+from PyQt6.QtWidgets import QMainWindow
 from pytestqt.qtbot import QtBot
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 
@@ -130,7 +130,7 @@ class TestMyFeature(BaseServerTestWithUi):
         widget = create_widget()
         
         # Act
-        qtbot.mouseClick(widget.button, QtCore.Qt.LeftButton)
+        qtbot.mouseClick(widget.button, QtCore.Qt.MouseButton.LeftButton)
         qtbot.wait(100)
         
         # Assert
@@ -237,9 +237,9 @@ def on_state_changed(self, data):
 ## Common Imports
 
 ```python
-# PyQt5
-from PyQt5 import QtWidgets, QtCore, QtGui
-from PyQt5.QtCore import pyqtSignal, QObject, QThread
+# PyQt6
+from PyQt6 import QtWidgets, QtCore, QtGui
+from PyQt6.QtCore import pyqtSignal, QObject, QThread
 
 # Application
 from application_context import ApplicationContext
@@ -322,7 +322,7 @@ qtbot.waitUntil(lambda: condition_true)
 | `ConnectionRefusedError` | Server not running | Start SubSpace server on 127.0.0.1:1776 |
 | `json.JSONDecodeError` | Invalid JSON received | Check message format, ensure double quotes |
 | `AttributeError: 'NoneType' object` | Listener not registered | Check MessageMatcher pattern matches |
-| `RuntimeError: no running event loop` | PyQt5 context issue | Ensure QApplication initialized |
+| `RuntimeError: no running event loop` | PyQt6 context issue | Ensure QApplication initialized |
 | `ModuleNotFoundError` | Missing dependency | Run `pip install -r requirements.txt` |
 | `Incompatible server version ...` | Server and UI major.minor differ, or server predates `GET_SERVER_VERSION` | Install matching versions; keep `UI_VERSION` in `utils/version.py` in step with the server's `build.gradle` |
 | `assertion failed in qtbot.wait` | UI not updating | Increase wait time or use `waitUntil` |
@@ -363,7 +363,7 @@ qtbot.waitUntil(lambda: condition_true)
 
 ## Resources
 
-- **PyQt5 Docs**: https://www.riverbankcomputing.com/static/Docs/PyQt5/
+- **PyQt6 Docs**: https://www.riverbankcomputing.com/static/Docs/PyQt6/
 - **Python Logging**: https://docs.python.org/3/library/logging.html
 - **pytest**: https://docs.pytest.org/
 - **pytest-qt**: https://pytest-qt.readthedocs.io/

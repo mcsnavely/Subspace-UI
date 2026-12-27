@@ -30,7 +30,7 @@ From the UI project:
   --jar ~/IdeaProjects/SubSpace-Server/build/plugin-fixtures/system-graffiti-plugin.jar
 ```
 
-Output: `dist/system-graffiti-1.0.0.zip` in this example directory. The build
+Output: `dist/system-graffiti-2.0.0.zip` in this example directory. The build
 bundles the existing reusable ANSI terminal from the Zork example alongside
 the graffiti client; users do not need Zork installed. No external code or
 dependencies are downloaded.

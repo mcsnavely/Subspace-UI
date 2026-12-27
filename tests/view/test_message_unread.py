@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from PyQt5.QtCore import Qt
+from PyQt6.QtCore import Qt
 
 from controller.services.session.session_factory import SessionFactory
 from model.messages_model import MessagesModel
@@ -78,7 +78,7 @@ def test_switching_threads_renders_unread_fonts(qtbot, monkeypatch):
     view, session, controller = make_view(qtbot, monkeypatch)
     view.threads_tree.setCurrentItem(view.threads_tree.topLevelItem(1))
     assert view.messages_list.count() == 1
-    assert view.messages_list.item(0).data(Qt.UserRole)["id"] == 103
+    assert view.messages_list.item(0).data(Qt.ItemDataRole.UserRole)["id"] == 103
     assert view.messages_list.item(0).font().bold()
     session.messages_model.unread_by_topic = {}
     assert not view.messages_list.item(0).font().bold()

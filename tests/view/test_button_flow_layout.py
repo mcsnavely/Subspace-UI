@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from utils.button_visibility import install_button_visibility
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
@@ -107,7 +107,7 @@ def test_changed_labels_and_fonts_update_natural_width(qtbot):
 def test_margins_rtl_and_nonzero_origin(qtbot):
     widget, layout, buttons = group(qtbot, ("Save", "Cancel"))
     layout.setContentsMargins(7, 9, 11, 13)
-    widget.setLayoutDirection(QtCore.Qt.RightToLeft)
+    widget.setLayoutDirection(QtCore.Qt.LayoutDirection.RightToLeft)
     rect = QtCore.QRect(20, 30, 500, 100)
     layout.setGeometry(rect)
     assert buttons[0].geometry().right() == rect.right() - 11
@@ -155,4 +155,4 @@ def test_button_bar_and_factory_keep_behavior_and_natural_sizing(qtbot):
     assert not button.isEnabled()
     created = create_button(bar, "Tiny", True)
     assert created.minimumWidth() == 0
-    assert created.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Maximum
+    assert created.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Policy.Maximum

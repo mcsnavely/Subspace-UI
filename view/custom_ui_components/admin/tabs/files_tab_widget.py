@@ -1,7 +1,7 @@
 import re
 from copy import deepcopy
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from utils.file_catalog import validate_file_configuration
 from model.file_entries_model import FileEntriesModel
@@ -91,10 +91,10 @@ class FilesTab(QtWidgets.QWidget):
         self.table = QtWidgets.QTableView(self)
         self.table.setModel(self.entries_model)
         self.entries_model.dataChanged.connect(self.update_entry_buttons)
-        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
         self.table.selectionModel().selectionChanged.connect(self.update_entry_buttons)
-        self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setColumnWidth(0, 230)
         self.table.setColumnWidth(1, 85)
@@ -114,7 +114,7 @@ class FilesTab(QtWidgets.QWidget):
 
     def show_help(self):
         dialog = QtWidgets.QDialog(self)
-        dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.setWindowTitle("Admin Files Help")
         layout = QtWidgets.QVBoxLayout(dialog)
         instructions = QtWidgets.QTextBrowser(dialog)
@@ -143,7 +143,7 @@ class FilesTab(QtWidgets.QWidget):
             "and permanently delete it.</li>"
             "</ol>")
         layout.addWidget(instructions)
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close, dialog)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close, dialog)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         dialog.resize(560, 440)
@@ -177,8 +177,8 @@ class FilesTab(QtWidgets.QWidget):
             answer = QtWidgets.QMessageBox.question(
                 self, "Discard imported preview",
                 "Discard the imported preview and its unsaved edits, and reload the server's saved catalog?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if answer != QtWidgets.QMessageBox.Yes:
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
         self.loaded = False
         self.set_busy(True)
@@ -250,8 +250,8 @@ class FilesTab(QtWidgets.QWidget):
         return QtWidgets.QMessageBox.question(
             self, "Unsaved catalog changes",
             "This entry operation reloads the catalog and discards other unsaved changes. Continue?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-            QtWidgets.QMessageBox.No) == QtWidgets.QMessageBox.Yes
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No) == QtWidgets.QMessageBox.StandardButton.Yes
 
     def begin_entry_request(self):
         self.set_busy(True)
@@ -262,7 +262,7 @@ class FilesTab(QtWidgets.QWidget):
         if not self.import_preview and not self.confirm_entry_reload():
             return
         dialog = FileEditDialog(self)
-        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
         entry = dialog.to_entry()
         if self.import_preview:
@@ -296,8 +296,8 @@ class FilesTab(QtWidgets.QWidget):
             self, "Delete file entry",
             "Delete this metadata entry? Files on disk are not deleted.\n"
             "The catalog will reload, discarding unsaved changes.",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.begin_entry_request()
         self.controller.delete_file_entry(entry_id)
@@ -307,8 +307,8 @@ class FilesTab(QtWidgets.QWidget):
             self, "Delete file configuration",
             "Delete the root settings and all catalog metadata from the server?\n"
             "Files on disk are not deleted. Unsaved changes will be discarded.",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.begin_entry_request()
         self.controller.delete_file_configuration()
@@ -321,8 +321,8 @@ class FilesTab(QtWidgets.QWidget):
             self, "Compact file catalog",
             "Remove all {} missing file and directory entries and their catalog data from the database?\n"
             "Files on disk are not deleted. Unsaved changes will be discarded.".format(missing),
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.begin_entry_request()
         self.status_label.setText("Compacting missing file and directory entries...")
@@ -349,8 +349,8 @@ class FilesTab(QtWidgets.QWidget):
                 self, "Replace file catalog",
                 "Replace the displayed catalog and unsaved edits with a new scan?\n"
                 "The server's saved catalog is unchanged until you submit.",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if answer != QtWidgets.QMessageBox.Yes:
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
         self.set_busy(True)
         self.scanning = True

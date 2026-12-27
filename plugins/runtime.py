@@ -6,7 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.services.file_transfer_client import FileTransferClient
 from plugins.bundle import MAX_BUNDLE_BYTES

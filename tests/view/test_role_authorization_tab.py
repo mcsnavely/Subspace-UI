@@ -4,7 +4,7 @@ from threading import Thread
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.admin_controller import AdminController
 from utils.color_scheme import status_color
@@ -178,7 +178,7 @@ def test_sort_after_save_preserves_ids_and_does_not_move_rows_mid_save(admin):
     assert not tab.has_changes()
     for row in range(2):
         for column in range(3):
-            assert tab.table_widget.item(row, column).foreground().style() == QtCore.Qt.NoBrush
+            assert tab.table_widget.item(row, column).foreground().style() == QtCore.Qt.BrushStyle.NoBrush
 
 
 @pytest.mark.parametrize("column", range(3))
@@ -189,7 +189,7 @@ def test_edits_use_attention_color_until_success_and_revert_restores_color(admin
     item.setText(original + "Changed")
     assert item.foreground().color().name() == status_color("attention").name()
     item.setText(original)
-    assert item.foreground().style() == QtCore.Qt.NoBrush
+    assert item.foreground().style() == QtCore.Qt.BrushStyle.NoBrush
     assert not tab.has_changes()
     item.setText(original + "Changed")
     tab.save_changes()
@@ -199,7 +199,7 @@ def test_edits_use_attention_color_until_success_and_revert_restores_color(admin
     assert item.foreground().color().name() == status_color("attention").name()
     assert not tab.table_widget.isEnabled()
     network.respond([updated])
-    assert item.foreground().style() == QtCore.Qt.NoBrush
+    assert item.foreground().style() == QtCore.Qt.BrushStyle.NoBrush
     assert not tab.has_changes()
     assert tab.table_widget.isEnabled()
 
@@ -217,7 +217,7 @@ def test_save_click_commits_active_cell_editor(admin, qtbot):
     editor.setFocus()
     editor.selectAll()
     qtbot.keyClicks(editor, "editProps")
-    qtbot.mouseClick(tab.save_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(tab.save_button, QtCore.Qt.MouseButton.LeftButton)
     assert network.messages[-1]["targetAction"] == tab.UPDATE
     assert network.last_payload()["roleFieldMappings"][0]["fieldName"] == "editProps"
 
@@ -295,7 +295,7 @@ def test_partial_save_failure_does_not_repeat_successful_changes(admin):
     network.respond([dict(MAPPING, fieldName="editProps")])
     assert network.last_payload()["roleFieldMappings"][0]["id"] == 18
     network.respond("Rejected", code="BAD_REQUEST")
-    assert tab.table_widget.item(0, 2).foreground().style() == QtCore.Qt.NoBrush
+    assert tab.table_widget.item(0, 2).foreground().style() == QtCore.Qt.BrushStyle.NoBrush
     assert tab.table_widget.item(1, 2).foreground().color().name() == status_color("attention").name()
     tab.save_changes()
     assert network.last_payload()["roleFieldMappings"][0]["id"] == 18

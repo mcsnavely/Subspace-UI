@@ -1,6 +1,6 @@
-from PyQt5 import QtCore, QtWidgets
-from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import QFormLayout, QWidget, QVBoxLayout, QLineEdit
+from PyQt6 import QtCore, QtWidgets
+from PyQt6.QtCore import pyqtSignal, pyqtSlot
+from PyQt6.QtWidgets import QFormLayout, QWidget, QVBoxLayout, QLineEdit
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.password_line_edit import PasswordLineEdit
 
@@ -13,7 +13,7 @@ class UpdateSystemDialog(QWidget):
         super().__init__()
         self.__system_to_update = system_to_update
 
-        self.setWindowModality(QtCore.Qt.ApplicationModal)
+        self.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("Update Remote System")
         self.setMinimumSize(400, 160)
         self.setMaximumSize(480, 200)

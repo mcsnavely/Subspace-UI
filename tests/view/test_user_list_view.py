@@ -3,7 +3,7 @@ import json
 from unittest.mock import Mock, ANY
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.client_controller import ClientController
 from utils.color_scheme import status_color
@@ -210,7 +210,7 @@ def select_rows(view, *rows):
     for row in rows:
         view.users_table.selectionModel().select(
             view.users_table.model().index(row, 0),
-            QtCore.QItemSelectionModel.Select | QtCore.QItemSelectionModel.Rows)
+            QtCore.QItemSelectionModel.SelectionFlag.Select | QtCore.QItemSelectionModel.SelectionFlag.Rows)
 
 
 def test_force_offline_button_only_enabled_for_online_selection(user_list):
@@ -252,9 +252,9 @@ def test_force_offline_confirms_and_sends_request(user_list, monkeypatch, ban):
     def accept(dialog):
         shown["users"] = [dialog.users_list.item(i).text() for i in range(dialog.users_list.count())]
         dialog.ban_checkbox.setChecked(ban)
-        return QtWidgets.QDialog.Accepted
+        return QtWidgets.QDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(ForceOfflineDialog, "exec_", accept)
+    monkeypatch.setattr(ForceOfflineDialog, "exec", accept)
     view.force_offline_button.click()
     assert shown["users"] == ["Online User", "Other Online"]
     service.request_disconnect_users.assert_called_once_with(session.id, [7, 9], ban)
@@ -264,7 +264,7 @@ def test_force_offline_cancel_sends_nothing(user_list, monkeypatch):
     view, controller, service, session = user_list
     load_mixed_users(controller, session)
     select_rows(view, 0)
-    monkeypatch.setattr(ForceOfflineDialog, "exec_", lambda dialog: QtWidgets.QDialog.Rejected)
+    monkeypatch.setattr(ForceOfflineDialog, "exec", lambda dialog: QtWidgets.QDialog.DialogCode.Rejected)
     view.force_offline_button.click()
     service.request_disconnect_users.assert_not_called()
 

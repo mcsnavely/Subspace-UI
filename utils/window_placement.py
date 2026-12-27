@@ -1,6 +1,6 @@
 from weakref import WeakSet
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 
 class WindowPlacementManager(QtCore.QObject):
@@ -14,7 +14,7 @@ class WindowPlacementManager(QtCore.QObject):
 
     SETTINGS_GROUP = "WindowPlacement"
     SPLITTER_SETTINGS_GROUP = "SplitterPositions"
-    __TRACKED_WINDOW_TYPES = (QtCore.Qt.Window, QtCore.Qt.Dialog)
+    __TRACKED_WINDOW_TYPES = (QtCore.Qt.WindowType.Window, QtCore.Qt.WindowType.Dialog)
 
     def __init__(self, app: QtWidgets.QApplication, settings: QtCore.QSettings = None):
         super().__init__(app)
@@ -28,18 +28,18 @@ class WindowPlacementManager(QtCore.QObject):
     def eventFilter(self, watched, event):
         if (not self.__stopped and isinstance(watched, QtWidgets.QSplitter)
                 and watched.property("rememberPosition") and watched.objectName()
-                and event.type() == QtCore.QEvent.Show and watched not in self.__tracked_splitters):
+                and event.type() == QtCore.QEvent.Type.Show and watched not in self.__tracked_splitters):
             self.__tracked_splitters.add(watched)
             self.restore_splitter(watched)
             watched.splitterMoved.connect(lambda _position, _index: self.save_splitter(watched))
         if not self.__stopped and isinstance(watched, QtWidgets.QWidget) and self.__is_tracked(watched):
             event_type = event.type()
-            if event_type == QtCore.QEvent.Show and not event.spontaneous():
+            if event_type == QtCore.QEvent.Type.Show and not event.spontaneous():
                 self.restore(watched)
-            elif event_type in (QtCore.QEvent.Move, QtCore.QEvent.Resize, QtCore.QEvent.WindowStateChange):
+            elif event_type in (QtCore.QEvent.Type.Move, QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.WindowStateChange):
                 if watched.isVisible():
                     self.save(watched)
-            elif event_type in (QtCore.QEvent.Hide, QtCore.QEvent.Close):
+            elif event_type in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Close):
                 if not event.spontaneous():
                     self.save(watched)
         return False
@@ -68,7 +68,7 @@ class WindowPlacementManager(QtCore.QObject):
     def window_key(window: QtWidgets.QWidget) -> str:
         if window.objectName():
             name = window.objectName()
-        elif type(window).__module__.startswith("PyQt5"):
+        elif type(window).__module__.startswith("PyQt6"):
             # Plain Qt windows (QDialog, QMessageBox...) share a class name; the title tells them apart.
             # macOS ignores QMessageBox titles, so fall back to the message text there.
             label = window.windowTitle()
@@ -80,7 +80,7 @@ class WindowPlacementManager(QtCore.QObject):
         return name.replace("/", "_").replace("\\", "_")
 
     def save(self, window: QtWidgets.QWidget) -> None:
-        if window.windowState() & QtCore.Qt.WindowMinimized:
+        if window.windowState() & QtCore.Qt.WindowState.WindowMinimized:
             return
         maximized = self.__is_really_maximized(window)
         rect = window.normalGeometry() if maximized else window.geometry()
@@ -104,7 +104,7 @@ class WindowPlacementManager(QtCore.QObject):
             rect = self.__centered_on_primary_screen(rect.size())
         window.setGeometry(rect)
         if maximized and self.__is_resizable(window):
-            window.setWindowState(window.windowState() | QtCore.Qt.WindowMaximized)
+            window.setWindowState(window.windowState() | QtCore.Qt.WindowState.WindowMaximized)
         return True
 
     def saved_placement(self, window: QtWidgets.QWidget):
@@ -139,7 +139,7 @@ class WindowPlacementManager(QtCore.QObject):
     def __is_really_maximized(self, window: QtWidgets.QWidget) -> bool:
         # macOS reports any window that cannot be zoomed further (e.g. fixed-size windows) as maximized, so only
         # trust the flag when the window can grow and actually fills the screen it is on.
-        if not window.windowState() & (QtCore.Qt.WindowMaximized | QtCore.Qt.WindowFullScreen):
+        if not window.windowState() & (QtCore.Qt.WindowState.WindowMaximized | QtCore.Qt.WindowState.WindowFullScreen):
             return False
         if not self.__is_resizable(window):
             return False

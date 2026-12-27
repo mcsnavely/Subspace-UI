@@ -2,10 +2,10 @@ import base64
 import json
 import pytest
 
-from PyQt5 import QtCore, QtGui
-from PyQt5.QtCore import Qt
+from PyQt6 import QtCore, QtGui
+from PyQt6.QtCore import Qt
 from unittest.mock import Mock
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 from utils.color_scheme import apply_color_scheme, status_color
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
@@ -17,7 +17,7 @@ from view.custom_ui_components.remote_client.views.chat_view import ChatView
 class TestChatView(BaseServerTestWithUi):
     @pytest.fixture(autouse=True)
     def chat_settings(self, tmp_path, monkeypatch):
-        settings = QtCore.QSettings(str(tmp_path / "chat.ini"), QtCore.QSettings.IniFormat)
+        settings = QtCore.QSettings(str(tmp_path / "chat.ini"), QtCore.QSettings.Format.IniFormat)
         monkeypatch.setattr(
             "view.custom_ui_components.remote_client.views.chat_view.QSettings", lambda *_: settings)
         return settings
@@ -155,13 +155,13 @@ class TestChatView(BaseServerTestWithUi):
         assert not view.message_input.isEnabled()
 
         join.side_effect = OSError("Connection lost")
-        qtbot.mouseClick(view.join_room_button, Qt.LeftButton)
+        qtbot.mouseClick(view.join_room_button, Qt.MouseButton.LeftButton)
         assert view.status_label.text() == "Connection lost"
         assert not view.send_button.isEnabled()
         join.side_effect = None
         join.reset_mock()
 
-        qtbot.mouseClick(view.join_room_button, Qt.LeftButton)
+        qtbot.mouseClick(view.join_room_button, Qt.MouseButton.LeftButton)
         join.assert_called_once_with(session.id, "27")
         dialog.assert_not_called()
         assert not view.send_button.isEnabled()
@@ -181,7 +181,7 @@ class TestChatView(BaseServerTestWithUi):
         controller = context.get_controller("chat_controller")
         for action in ("refresh_rooms", "get_room_messages", "get_room_members", "delete_room"):
             monkeypatch.setattr(controller, action, Mock())
-        question = Mock(return_value=QtWidgets.QMessageBox.No)
+        question = Mock(return_value=QtWidgets.QMessageBox.StandardButton.No)
         monkeypatch.setattr(QtWidgets.QMessageBox, "question", question)
         session.chat_model.is_administrator = True
         room = {"id": 27, "roomName": "Another owner's room", "createdByUserId": 12}
@@ -195,20 +195,20 @@ class TestChatView(BaseServerTestWithUi):
         view.select_room("27")
         assert view.delete_room_button.isEnabled()
 
-        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        qtbot.mouseClick(view.delete_room_button, Qt.MouseButton.LeftButton)
         question.assert_called_once()
         assert "all of its messages" in question.call_args.args[2]
         controller.delete_room.assert_not_called()
 
-        question.return_value = QtWidgets.QMessageBox.Yes
+        question.return_value = QtWidgets.QMessageBox.StandardButton.Yes
         controller.delete_room.side_effect = OSError("Connection lost")
-        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        qtbot.mouseClick(view.delete_room_button, Qt.MouseButton.LeftButton)
         assert view.status_label.text() == "Connection lost"
         assert view.delete_room_button.isEnabled()
 
         controller.delete_room.side_effect = None
         controller.delete_room.reset_mock()
-        qtbot.mouseClick(view.delete_room_button, Qt.LeftButton)
+        qtbot.mouseClick(view.delete_room_button, Qt.MouseButton.LeftButton)
         controller.delete_room.assert_called_once_with(session.id, "27")
         view.chat_action_completed(session.id, "DELETE_ROOM", "27", "NOT_AUTHORIZED", "Delete refused")
         assert view.status_label.text() == "Delete refused"
@@ -453,7 +453,7 @@ class TestChatView(BaseServerTestWithUi):
         def visible_bottom_message_id():
             item = view.messages_list.itemAt(
                 5, max(0, view.messages_list.viewport().height() - 2))
-            return item.data(Qt.UserRole) if item is not None else None
+            return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
         qtbot.waitUntil(lambda: visible_bottom_message_id() == "25")
         view.messages_list.scrollToBottom()
@@ -479,7 +479,7 @@ class TestChatView(BaseServerTestWithUi):
 
         def bottom_id():
             item = view.messages_list.itemAt(5, max(0, view.messages_list.viewport().height() - 2))
-            return item.data(Qt.UserRole) if item is not None else None
+            return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
         view.select_room("1")
         view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
@@ -494,6 +494,52 @@ class TestChatView(BaseServerTestWithUi):
         view.resize(700, 500)
         qtbot.wait(20)
         qtbot.waitUntil(lambda: bottom_id() == "50")
+
+    @pytest.mark.parametrize("refresh", ["incoming", "reshown"])
+    @pytest.mark.parametrize("long_message_id", [10, 20])
+    def test_refresh_holds_position_inside_an_extra_long_bubble(
+            self, qtbot, context, monkeypatch, long_message_id, refresh):
+        session = context.get_local_session()
+        chat_controller = context.get_controller("chat_controller")
+        for action in ("refresh_rooms", "get_room_messages", "get_room_members", "mark_room_read"):
+            monkeypatch.setattr(chat_controller, action, Mock())
+        messages = [
+            {"id": message_id, "roomId": 1, "fromUserId": 8, "createdAtEpochMs": message_id,
+             "message": "\n".join("line {}".format(line) for line in range(200))
+             if message_id == long_message_id else "message {}".format(message_id)}
+            for message_id in range(1, 21)]
+        session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
+        session.chat_model.set_messages_for_room("1", messages)
+        view = ChatView(session.id, context.get_controller("client_controller"), chat_controller)
+        qtbot.addWidget(view)
+        view.resize(700, 450)
+        view.show()
+        view.select_room("1")
+        view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
+        qtbot.waitUntil(lambda: view.messages_list.count() == 20)
+        qtbot.wait(20)
+
+        long_item = view.messages_list.item(long_message_id - 1)
+        scrollbar = view.messages_list.verticalScrollBar()
+        viewport_height = view.messages_list.viewport().height()
+        assert view.messages_list.visualItemRect(long_item).height() > 3 * viewport_height
+        scrollbar.setValue(scrollbar.value() + view.messages_list.visualItemRect(long_item).top() +
+                           viewport_height)
+        qtbot.wait(20)
+        held_value = scrollbar.value()
+        rect = view.messages_list.visualItemRect(long_item)
+        assert rect.top() < 0 and rect.bottom() > viewport_height
+        assert held_value < scrollbar.maximum()
+
+        if refresh == "incoming":
+            session.chat_model.set_messages_for_room("1", [dict(message) for message in messages])
+        else:
+            # Selecting Chat again hides and re-shows the panel, which re-renders from the saved position.
+            view.hide()
+            view.show()
+        qtbot.wait(20)
+
+        assert scrollbar.value() == held_value
 
     def test_restore_while_collapsed_keeps_the_read_message_once_laid_out(
             self, qtbot, context, monkeypatch, chat_settings):
@@ -518,7 +564,7 @@ class TestChatView(BaseServerTestWithUi):
 
         def bottom_id():
             item = view.messages_list.itemAt(5, max(0, view.messages_list.viewport().height() - 2))
-            return item.data(Qt.UserRole) if item is not None else None
+            return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
         def saved_positions():
             return [chat_settings.value(key) for key in chat_settings.allKeys()]
@@ -576,12 +622,12 @@ class TestChatView(BaseServerTestWithUi):
 
         def bottom_id(view):
             item = view.messages_list.itemAt(5, view.messages_list.viewport().height() - 2)
-            return item.data(Qt.UserRole) if item else None
+            return item.data(Qt.ItemDataRole.UserRole) if item else None
 
         view = open_view()
         view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
         qtbot.waitUntil(lambda: bottom_id(view) == "80")
-        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.PositionAtBottom)
+        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.ScrollHint.PositionAtBottom)
         assert bottom_id(view) == "25"
         view.select_room("2")
         assert chat_settings.value(chat_settings.allKeys()[0], type=int) == 25
@@ -610,7 +656,7 @@ class TestChatView(BaseServerTestWithUi):
         reopened.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
         qtbot.waitUntil(lambda: bottom_id(reopened) == "25")
         controller.mark_room_read.assert_not_called()
-        disk_settings = QtCore.QSettings(chat_settings.fileName(), QtCore.QSettings.IniFormat)
+        disk_settings = QtCore.QSettings(chat_settings.fileName(), QtCore.QSettings.Format.IniFormat)
         assert disk_settings.value(disk_settings.allKeys()[0], type=int) == 25
 
     @pytest.mark.parametrize("count,position,corrupted", [
@@ -685,7 +731,7 @@ class TestChatView(BaseServerTestWithUi):
             return view
 
         view = open_view(session, "1")
-        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.PositionAtBottom)
+        view.messages_list.scrollToItem(view.messages_list.item(24), QtWidgets.QListWidget.ScrollHint.PositionAtBottom)
         view.hide()
         factory = SessionFactory.instance()
         new_id = factory.create_session(
@@ -711,7 +757,7 @@ class TestChatView(BaseServerTestWithUi):
         view.show()
         view.select_room("1")
         view.chat_action_completed(session.id, "GET_ROOM_MESSAGES_WITH_READ_POSITION", "1", "OK", "")
-        monkeypatch.setattr(chat_settings, "status", Mock(return_value=QtCore.QSettings.AccessError))
+        monkeypatch.setattr(chat_settings, "status", Mock(return_value=QtCore.QSettings.Status.AccessError))
         view.mark_displayed_messages_read()
         assert "Could not save chat position" in view.status_label.text()
         assert "Could not save chat view position" in caplog.text
@@ -726,7 +772,7 @@ class TestChatView(BaseServerTestWithUi):
             monkeypatch.setattr(controller, action, Mock())
         palette = chat_theme.palette()
         colors = {palette.color(role).name() for role in (
-            QtGui.QPalette.Text, QtGui.QPalette.Link, QtGui.QPalette.LinkVisited, QtGui.QPalette.BrightText)}
+            QtGui.QPalette.ColorRole.Text, QtGui.QPalette.ColorRole.Link, QtGui.QPalette.ColorRole.LinkVisited, QtGui.QPalette.ColorRole.BrightText)}
         colors.update(status_color(role).name() for role in ("attention", "outgoing"))
         senders = [str(session.user_id)] + [str(number) for number in range(100, 100 + len(colors))]
         senders += [senders[0], senders[1]]
@@ -746,8 +792,8 @@ class TestChatView(BaseServerTestWithUi):
             elif len(assigned) < len(colors):
                 assert color not in assigned.values()
             assigned[sender] = color
-            alignment = Qt.AlignRight if sender == str(session.user_id) else Qt.AlignLeft
-            assert item.textAlignment() & Qt.AlignHorizontal_Mask == alignment
+            alignment = Qt.AlignmentFlag.AlignRight if sender == str(session.user_id) else Qt.AlignmentFlag.AlignLeft
+            assert item.textAlignment() & Qt.AlignmentFlag.AlignHorizontal_Mask == alignment
         view.chat_model_changed()
         assert [view.messages_list.item(index).foreground().color().name()
                 for index in range(len(senders))] == [assigned[sender] for sender in senders]
@@ -772,8 +818,8 @@ class TestChatView(BaseServerTestWithUi):
         transcript = view.messages_list
         viewport = transcript.viewport()
         image = viewport.grab().toImage().scaled(viewport.size())
-        text = transcript.palette().color(QtGui.QPalette.Text)
-        base = transcript.palette().color(QtGui.QPalette.Base)
+        text = transcript.palette().color(QtGui.QPalette.ColorRole.Text)
+        base = transcript.palette().color(QtGui.QPalette.ColorRole.Base)
         colors = []
         for index, outgoing in enumerate((False, True)):
             row = transcript.visualItemRect(transcript.item(index))
@@ -821,7 +867,7 @@ class TestChatView(BaseServerTestWithUi):
             monkeypatch.setattr(chat_controller, action, Mock())
         kick = Mock()
         monkeypatch.setattr(chat_controller, "kick_room_member", kick)
-        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.Yes))
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.StandardButton.Yes))
         session.chat_model.created_rooms = [{"id": 1, "roomName": "lobby"}]
         session.chat_model.joined_rooms = [{"id": 1, "roomName": "lobby"}]
         session.chat_model.set_members_for_room("1", [
@@ -839,14 +885,14 @@ class TestChatView(BaseServerTestWithUi):
         view.select_room("1")
 
         member = next(view.members_list.item(index) for index in range(view.members_list.count())
-                      if view.members_list.item(index).data(Qt.UserRole) == "7")
+                      if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "7")
         view.members_list.setCurrentItem(member)
         assert view.kick_member_button.isEnabled()
         view.kick_selected_user()
         kick.assert_called_once_with(session.id, "1", 7)
 
         admin = next(view.members_list.item(index) for index in range(view.members_list.count())
-                     if view.members_list.item(index).data(Qt.UserRole) == "9")
+                     if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "9")
         view.members_list.setCurrentItem(admin)
         assert not view.kick_member_button.isEnabled()
         view.kick_selected_user()
@@ -855,14 +901,14 @@ class TestChatView(BaseServerTestWithUi):
         session.chat_model.is_administrator = True
         view.chat_model_changed()
         admin = next(view.members_list.item(index) for index in range(view.members_list.count())
-                     if view.members_list.item(index).data(Qt.UserRole) == "9")
+                     if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "9")
         view.members_list.setCurrentItem(admin)
         assert not view.kick_member_button.isEnabled()
         view.kick_selected_user()
         kick.assert_called_once_with(session.id, "1", 7)
 
         unknown = next(view.members_list.item(index) for index in range(view.members_list.count())
-                       if view.members_list.item(index).data(Qt.UserRole) == "10")
+                       if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "10")
         view.members_list.setCurrentItem(unknown)
         assert not view.kick_member_button.isEnabled()
 
@@ -870,7 +916,7 @@ class TestChatView(BaseServerTestWithUi):
         session.chat_model.created_rooms = []
         view.chat_model_changed()
         member = next(view.members_list.item(index) for index in range(view.members_list.count())
-                      if view.members_list.item(index).data(Qt.UserRole) == "7")
+                      if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "7")
         view.members_list.setCurrentItem(member)
         assert not view.kick_member_button.isEnabled()
         view.kick_selected_user()
@@ -878,11 +924,11 @@ class TestChatView(BaseServerTestWithUi):
         session.chat_model.is_administrator = True
         view.chat_model_changed()
         member = next(view.members_list.item(index) for index in range(view.members_list.count())
-                      if view.members_list.item(index).data(Qt.UserRole) == "7")
+                      if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == "7")
         view.members_list.setCurrentItem(member)
         assert view.kick_member_button.isEnabled()
         own = next(view.members_list.item(index) for index in range(view.members_list.count())
-                   if view.members_list.item(index).data(Qt.UserRole) == str(session.user_id))
+                   if view.members_list.item(index).data(Qt.ItemDataRole.UserRole) == str(session.user_id))
         view.members_list.setCurrentItem(own)
         assert not view.kick_member_button.isEnabled()
 
@@ -914,7 +960,7 @@ class TestChatView(BaseServerTestWithUi):
         assert offline.text() == "zed"
         assert offline.foreground().color() == ChatView.OFFLINE_MEMBER_COLOR
         assert online.foreground().color() != ChatView.OFFLINE_MEMBER_COLOR
-        assert online.flags() & Qt.ItemIsSelectable
+        assert online.flags() & Qt.ItemFlag.ItemIsSelectable
         assert ChatView.MEMBER_REFRESH_INTERVAL_MS == 5000
 
         member_requests.clear()
@@ -946,8 +992,8 @@ class TestChatView(BaseServerTestWithUi):
         updated = [{**members[0], "status": "OFFLINE", "administrator": True},
                    {**members[1], "status": "ONLINE"}]
         session.chat_model.set_members_for_room("1", updated)
-        qtbot.waitUntil(lambda: view.members_list.item(0).data(Qt.UserRole) == "8")
-        assert view.members_list.currentItem().data(Qt.UserRole) == "7"
+        qtbot.waitUntil(lambda: view.members_list.item(0).data(Qt.ItemDataRole.UserRole) == "8")
+        assert view.members_list.currentItem().data(Qt.ItemDataRole.UserRole) == "7"
         assert view.members_list.currentItem().isSelected()
         assert not view.kick_member_button.isEnabled()
 

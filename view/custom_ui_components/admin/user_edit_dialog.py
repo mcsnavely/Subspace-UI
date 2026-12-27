@@ -1,7 +1,7 @@
 from copy import deepcopy
 
-from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QListWidgetItem
+from PyQt6 import QtWidgets
+from PyQt6.QtWidgets import QListWidgetItem
 
 from controller.data_transfer_objects.user_model import User, UserBuilder
 from view.custom_ui_components.custom_ui_controls.list_item_mover_button import ListItemMoverButton
@@ -21,7 +21,7 @@ class UserEditDialog(QtWidgets.QDialog):
         self.first_name_input = QtWidgets.QLineEdit(self)
         self.last_name_input = QtWidgets.QLineEdit(self)
         self.password_input = QtWidgets.QLineEdit(self)
-        self.password_input.setEchoMode(QtWidgets.QLineEdit.Password)
+        self.password_input.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
         self.password_input.setAccessibleName("Plain-text password")
         self.password_input.setPlaceholderText(
             "Leave blank to keep the current password" if user is not None else "Optional")
@@ -77,7 +77,7 @@ class UserEditDialog(QtWidgets.QDialog):
         self.error_label.setStyleSheet("color: red")
         layout.addWidget(self.error_label)
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel, parent=self)
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel, parent=self)
         buttons.accepted.connect(self.validate_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

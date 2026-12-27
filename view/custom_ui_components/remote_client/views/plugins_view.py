@@ -1,7 +1,7 @@
 import logging
 import zipfile
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from plugins.runtime import PluginContext, PluginTasks
 from plugins.bundle import read_bundle, validate_manifest
@@ -27,7 +27,7 @@ class PluginsView(BaseView):
         layout.addWidget(self.selection)
         self.status = QtWidgets.QLabel(self)
         self.status.setWordWrap(True)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
         self.stack = QtWidgets.QStackedWidget(self)
         layout.addWidget(self.stack, 1)
@@ -77,8 +77,8 @@ class PluginsView(BaseView):
                 self, "Trust client plugin",
                 f"Install {manifest['name']} {manifest['version']} on this machine only?\n"
                 "This code has your application's OS privileges. Restart the UI afterward.",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-                QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         if self.require_management(self.INSTALL_PERMISSION):
             self.tasks.submit(lambda: self.runtime.install_client(path),
@@ -95,8 +95,8 @@ class PluginsView(BaseView):
         answer = QtWidgets.QMessageBox.warning(
             self, "Replace local client plugin?",
             f"{message}\n\nDelete {key} and its local data, then retry the installation?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.INSTALL_PERMISSION):
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.INSTALL_PERMISSION):
             self.tasks.submit(lambda: self.runtime.install_client(path, replace_client=True),
                               self.client_installed, self.failed)
 
@@ -115,8 +115,8 @@ class PluginsView(BaseView):
             self, "Delete local plugin data",
             f"Remove {key} and permanently delete its local data?\n"
             "This does not remove the server plugin. Restart the UI afterward.",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.REMOVE_PERMISSION):
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.REMOVE_PERMISSION):
             self.tasks.submit(lambda: self.runtime.registry.uninstall(key),
                               self.client_uninstalled, self.failed)
 

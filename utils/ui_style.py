@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 
 class UiStyle(QtWidgets.QProxyStyle):
@@ -8,11 +8,11 @@ class UiStyle(QtWidgets.QProxyStyle):
         super().__init__("Fusion")
 
     def pixelMetric(self, metric, option=None, widget=None):
-        if metric in (QtWidgets.QStyle.PM_LayoutHorizontalSpacing,
-                      QtWidgets.QStyle.PM_LayoutVerticalSpacing):
+        if metric in (QtWidgets.QStyle.PixelMetric.PM_LayoutHorizontalSpacing,
+                      QtWidgets.QStyle.PixelMetric.PM_LayoutVerticalSpacing):
             return 8
-        if metric in (QtWidgets.QStyle.PM_LayoutLeftMargin, QtWidgets.QStyle.PM_LayoutTopMargin,
-                      QtWidgets.QStyle.PM_LayoutRightMargin, QtWidgets.QStyle.PM_LayoutBottomMargin):
+        if metric in (QtWidgets.QStyle.PixelMetric.PM_LayoutLeftMargin, QtWidgets.QStyle.PixelMetric.PM_LayoutTopMargin,
+                      QtWidgets.QStyle.PixelMetric.PM_LayoutRightMargin, QtWidgets.QStyle.PixelMetric.PM_LayoutBottomMargin):
             return 12
         return super().pixelMetric(metric, option, widget)
 
@@ -22,14 +22,14 @@ class UiStyle(QtWidgets.QProxyStyle):
             return result
         for form in target.findChildren(QtWidgets.QFormLayout):
             for row in range(form.rowCount()):
-                label_item = form.itemAt(row, QtWidgets.QFormLayout.LabelRole)
-                field_item = form.itemAt(row, QtWidgets.QFormLayout.FieldRole)
+                label_item = form.itemAt(row, QtWidgets.QFormLayout.ItemRole.LabelRole)
+                field_item = form.itemAt(row, QtWidgets.QFormLayout.ItemRole.FieldRole)
                 if label_item is None or field_item is None:
                     continue
                 label, field = label_item.widget(), field_item.widget()
                 if not isinstance(label, QtWidgets.QLabel) or field is None:
                     continue
-                if label.buddy() is None and field.focusPolicy() != QtCore.Qt.NoFocus:
+                if label.buddy() is None and field.focusPolicy() != QtCore.Qt.FocusPolicy.NoFocus:
                     label.setBuddy(field)
                 if not field.accessibleName():
                     field.setAccessibleName(label.text().replace("&", "").rstrip(": "))

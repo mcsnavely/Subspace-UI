@@ -1,6 +1,6 @@
 import typing
 
-from PyQt5.QtCore import QObject
+from PyQt6.QtCore import QObject
 
 from controller.services.messaging import MessageMatcher
 from controller.services.network_service import NetworkService

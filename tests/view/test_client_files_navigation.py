@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore
+from PyQt6 import QtCore
 
 from model.available_services_model import AvailableServicesModel
 from model.network_status_model import NetworkStatusModel
@@ -41,8 +41,8 @@ def open_directory(view, path, qtbot):
     row = paths(view).index(path)
     index = view.model.index(row, 0)
     view.table.scrollTo(index)
-    qtbot.mouseClick(view.table.viewport(), QtCore.Qt.LeftButton, pos=view.table.visualRect(index).center())
-    qtbot.mouseDClick(view.table.viewport(), QtCore.Qt.LeftButton, pos=view.table.visualRect(index).center())
+    qtbot.mouseClick(view.table.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=view.table.visualRect(index).center())
+    qtbot.mouseDClick(view.table.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=view.table.visualRect(index).center())
 
 
 def test_double_click_displays_only_direct_children_and_up_restores_parent(files_view, qtbot):
@@ -66,9 +66,9 @@ def test_double_click_displays_only_direct_children_and_up_restores_parent(files
     assert view.download_button.isEnabled()
     open_directory(view, "folder/nested/file.txt", qtbot)
     assert view.current_directory == "folder/nested"
-    qtbot.mouseClick(view.up_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(view.up_button, QtCore.Qt.MouseButton.LeftButton)
     assert paths(view) == ["folder/nested", "folder/sibling.txt"]
-    qtbot.mouseClick(view.up_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(view.up_button, QtCore.Qt.MouseButton.LeftButton)
     assert paths(view) == ["folder", "root.txt"]
     assert not view.download_button.isEnabled()
 

@@ -1,8 +1,8 @@
 from threading import Timer
 
-from PyQt5 import QtWidgets, QtCore
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
+from PyQt6 import QtWidgets, QtCore
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QCheckBox, QLineEdit, QFileDialog
 
 from tools.filter.message_filter import SearchFilter
@@ -139,9 +139,9 @@ class NetworkMessageViewer(QtWidgets.QWidget):
 
         self.tab_widget = QtWidgets.QTabWidget()
         self.tab_widget.setGeometry(QtCore.QRect(10, 20, 971, 1071))
-        self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
-        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.South)
-        self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
+        self.tab_widget.setLayoutDirection(QtCore.Qt.LayoutDirection.LeftToRight)
+        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.TabPosition.South)
+        self.tab_widget.setTabShape(QtWidgets.QTabWidget.TabShape.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
         # instantiate tab widgets here

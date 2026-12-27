@@ -4,7 +4,7 @@ import zipfile
 import pytest
 
 
-WIDGET = '''from PyQt5.QtWidgets import QWidget, QVBoxLayout, QLabel
+WIDGET = '''from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel
 class EchoWidget(QWidget):
     API_VERSION = 1
     CAPABILITIES = frozenset({"text-display"})

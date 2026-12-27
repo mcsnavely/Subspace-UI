@@ -1,7 +1,7 @@
 import json
-from PyQt5 import QtGui, QtWidgets
-from PyQt5.QtCore import pyqtSignal, pyqtSlot, QSize, Qt
-from PyQt5.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
+from PyQt6 import QtGui, QtWidgets
+from PyQt6.QtCore import pyqtSignal, pyqtSlot, QSize, Qt
+from PyQt6.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidgetItem, \
     QListWidget, QPlainTextEdit, QPushButton, QToolButton
 
 from controller.services.session.session_factory import SessionFactory
@@ -11,15 +11,15 @@ from view.dialog.send_notification_dialog import SendNotificationDialog
 def _create_notification_action_icon(action, palette):
     icon = QtGui.QIcon()
     icon_colors = (
-        (QtGui.QIcon.Normal, palette.color(QtGui.QPalette.Active, QtGui.QPalette.ButtonText)),
-        (QtGui.QIcon.Disabled, palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.ButtonText)),
+        (QtGui.QIcon.Mode.Normal, palette.color(QtGui.QPalette.ColorGroup.Active, QtGui.QPalette.ColorRole.ButtonText)),
+        (QtGui.QIcon.Mode.Disabled, palette.color(QtGui.QPalette.ColorGroup.Disabled, QtGui.QPalette.ColorRole.ButtonText)),
     )
     for mode, color in icon_colors:
         pixmap = QtGui.QPixmap(32, 32)
-        pixmap.fill(Qt.transparent)
+        pixmap.fill(Qt.GlobalColor.transparent)
         painter = QtGui.QPainter(pixmap)
-        painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        painter.setPen(QtGui.QPen(color, 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setPen(QtGui.QPen(color, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         if action == "new":
             painter.drawLine(16, 5, 16, 27)
             painter.drawLine(5, 16, 27, 16)
@@ -123,7 +123,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.compose_button = QToolButton(self)
         self.compose_button.setIcon(_create_notification_action_icon("new", self.palette()))
         self.compose_button.setIconSize(QSize(18, 18))
-        self.compose_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.compose_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.compose_button.setFixedSize(26, 26)
         self.compose_button.setToolTip("New Notification")
         self.compose_button.setAccessibleName("New Notification")
@@ -134,7 +134,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.delete_button = QToolButton(self)
         self.delete_button.setIcon(_create_notification_action_icon("delete", self.palette()))
         self.delete_button.setIconSize(QSize(18, 18))
-        self.delete_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.delete_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.delete_button.setFixedSize(26, 26)
         self.delete_button.setToolTip("Delete notification")
         self.delete_button.setAccessibleName("Delete notification")
@@ -146,7 +146,7 @@ class NotificationsDash(QtWidgets.QWidget):
         self.mark_unread_button = QToolButton(self)
         self.mark_unread_button.setIcon(_create_notification_action_icon("unread", self.palette()))
         self.mark_unread_button.setIconSize(QSize(18, 18))
-        self.mark_unread_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.mark_unread_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.mark_unread_button.setFixedSize(26, 26)
         self.mark_unread_button.setToolTip("Mark unread")
         self.mark_unread_button.setAccessibleName("Mark unread")
@@ -191,7 +191,7 @@ class NotificationsDash(QtWidgets.QWidget):
         notif_list.currentItemChanged.connect(self.notification_selection_changed)
 
         (SessionFactory.instance().get_session(session_id).notification_model.
-         notification_model_changed.connect(self.notification_change, Qt.QueuedConnection))
+         notification_model_changed.connect(self.notification_change, Qt.ConnectionType.QueuedConnection))
         self.notification_selection_changed()
 
         self.setWindowTitle("Notifications")

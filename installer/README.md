@@ -1,6 +1,6 @@
 # SubSpace installer
 
-The installer is a Python/PyQt5 wizard, distributed as a native executable with
+The installer is a Python/PyQt6 wizard, distributed as a native executable with
 Python, Qt, the compiled desktop client, the PyQt theme builder, the client
 source, and the server boot JAR embedded. It supports **fresh installs and upgrades on macOS and Linux**, on the OS and CPU
 architecture where it was built. Java is **not bundled**: Java 19 or newer must

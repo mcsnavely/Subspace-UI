@@ -2,7 +2,7 @@ import base64
 import sqlite3
 
 import pytest
-from PyQt5 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui
 
 
 NAMES = {"system_banner": "SystemBanner", "owner_avatar": "OwnerAvatar"}
@@ -16,10 +16,10 @@ def legacy_property_groups():
 @pytest.fixture
 def live_database_seed(legacy_property_groups):
     def seed(database, users):
-        image = QtGui.QImage(32, 16, QtGui.QImage.Format_RGB32)
+        image = QtGui.QImage(32, 16, QtGui.QImage.Format.Format_RGB32)
         image.fill(QtGui.QColor("blue"))
         buffer = QtCore.QBuffer()
-        assert buffer.open(QtCore.QIODevice.WriteOnly)
+        assert buffer.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
         assert image.save(buffer, "PNG")
         encoded = base64.b64encode(buffer.data()).decode("ascii")
         buffer.close()

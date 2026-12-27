@@ -1,6 +1,6 @@
-from PyQt5 import QtWidgets, QtCore
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QTableWidgetItem
+from PyQt6 import QtWidgets, QtCore
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QTableWidgetItem
 from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
 
 from view.custom_ui_components.admin.plugin_installer import PluginInstaller
@@ -46,7 +46,7 @@ class PluginsTab(QtWidgets.QWidget):
             i = 0
             for id, plugin in new_plugins.items():
                 self.plugins_table_widget.setItem(i, 0, QTableWidgetItem(str(plugin.id)))
-                self.plugins_table_widget.item(i, 0).setFlags(QtCore.Qt.ItemIsEnabled)
+                self.plugins_table_widget.item(i, 0).setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
                 self.plugins_table_widget.setItem(i, 1, QTableWidgetItem(plugin.name))
                 self.plugins_table_widget.setItem(i, 2, QTableWidgetItem(plugin.version))
                 self.plugins_table_widget.setItem(i, 3, QTableWidgetItem(plugin.key))

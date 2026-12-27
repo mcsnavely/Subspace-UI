@@ -2,6 +2,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from PyQt6 import QtGui
 
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
@@ -135,7 +136,7 @@ def test_editor_lists_placeholders_and_previews_substituted_content(qtbot, setup
     assert editor.welcome_content_edit.toPlainText() == "Welcome to {{ SystemName }}"
     assert editor.welcome_content_preview.toPlainText() == "Welcome to Black Ice"
 
-    editor.welcome_content_edit.moveCursor(editor.welcome_content_edit.textCursor().End)
+    editor.welcome_content_edit.moveCursor(QtGui.QTextCursor.MoveOperation.End)
     editor.insert_placeholder(0)
     assert editor.welcome_content_edit.toPlainText() == "Welcome to {{ SystemName }}{{Motto}}"
     assert editor.welcome_content_preview.toPlainText() == "Welcome to Black IceJack in"
@@ -174,13 +175,13 @@ def test_old_server_placeholder_failure_marks_unavailable(qtbot, setup):
 
 def _png_base64(width=3, height=2) -> str:
     import base64
-    from PyQt5.QtCore import QBuffer, QByteArray, QIODevice
-    from PyQt5.QtGui import QImage
-    image = QImage(width, height, QImage.Format_RGB32)
+    from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+    from PyQt6.QtGui import QImage
+    image = QImage(width, height, QImage.Format.Format_RGB32)
     image.fill(0xff0000)
     data = QByteArray()
     buffer = QBuffer(data)
-    buffer.open(QIODevice.WriteOnly)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     image.save(buffer, "PNG")
     return base64.b64encode(bytes(data)).decode()
 
@@ -229,9 +230,9 @@ def test_editor_inserts_inline_image_for_html_and_previews_it(qtbot, setup):
     assert "subspace-placeholder:OwnerAvatar" in preview_html
     assert png not in preview_html
     assert "Black Ice" in editor.welcome_content_preview.toPlainText()
-    from PyQt5.QtCore import QUrl
-    from PyQt5.QtGui import QTextDocument
-    image = editor.welcome_content_preview.loadResource(QTextDocument.ImageResource,
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtGui import QTextDocument
+    image = editor.welcome_content_preview.loadResource(QTextDocument.ResourceType.ImageResource,
                                                         QUrl("subspace-placeholder:OwnerAvatar"))
     assert (image.width(), image.height()) == (50, 60)
 
@@ -241,7 +242,7 @@ def test_editor_inserts_inline_image_for_html_and_previews_it(qtbot, setup):
 
 
 def test_server_substituted_inline_image_renders_in_text_edit(qtbot):
-    from PyQt5.QtWidgets import QTextEdit
+    from PyQt6.QtWidgets import QTextEdit
     from utils.welcome_placeholders import substitute_placeholders
     png = _png_base64(60, 70)
     html = substitute_placeholders('<p>Hi</p><img src="data:image/png;base64,{{OwnerAvatar}}"/>', {"OwnerAvatar": png})

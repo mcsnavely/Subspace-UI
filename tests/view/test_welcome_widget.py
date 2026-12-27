@@ -1,6 +1,6 @@
 import pytest
 
-from PyQt5.QtWidgets import QMainWindow, qApp
+from PyQt6.QtWidgets import QApplication, QMainWindow
 from pytestqt.qt_compat import qt_api
 from pytestqt.qtbot import QtBot
 
@@ -68,13 +68,13 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         client_controller = context.get_controller("client_controller")
         qtbot.waitUntil(lambda: len(client_controller.remote_systems_model.contents) == 3)
         widget.client_window.remote_systems_change()
-        qApp.processEvents()
+        QApplication.processEvents()
 
         assert widget.client_window.systems_list.count() == 3
 
         # click the "client" button to open the remote client dialog
         widget.client_on_click()
-        qApp.processEvents()
+        QApplication.processEvents()
         assert widget.client_window.isVisible()
 
         # select the first remote system
@@ -140,7 +140,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         tabs.setCurrentWidget(remote)
         assert browser.button_bar.get_button("Request Access").isEnabled()
         assert browser.button_bar.get_button("Disconnect").isEnabled()
-        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert tabs.count() == 1
         assert tabs.currentWidget() is administrator
         assert not browser.button_bar.get_button("Request Access").isEnabled()
@@ -161,7 +161,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         browser.tab_changed()
         button = browser.button_bar.get_button("Request Access")
         qtbot.waitUntil(button.isVisible)
-        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         session.registration_form_model.contents = {"fields": []}
         session.registration_form_model.error_message = "Submission failed"
         session.registration_form_model.is_accepted = False
@@ -171,7 +171,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         if state == "background":
             tabs.setCurrentWidget(administrator)
         elif state == "other-content":
-            qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.LeftButton)
+            qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         session.registration_form_model.is_accepted = True
         tabs.setCurrentWidget(remote)
         qtbot.waitUntil(button.isHidden)
@@ -185,7 +185,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         tabs.setCurrentWidget(administrator)
         tabs.setCurrentWidget(remote)
         assert button.isHidden()
-        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert SessionFactory.instance().get_session(session.id) is None
 
     def test_welcome_get_welcome_assets(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
@@ -203,7 +203,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         remote_session = SessionFactory.instance().get_session(remote_tab.session_id)
         qtbot.waitUntil(lambda: len(remote_session.welcome_asset_model.contents) == 2)
         remote_tab.welcome.welcome_view.welcome_assets_changed()
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.waitUntil(lambda: len(remote_tab.welcome.welcome_view.remote_content_window.toPlainText()) > 0)
         assert widget.client_window.system_browser.remote_systems_tab_group.currentWidget().welcome.welcome_view.remote_content_window.toPlainText() == "Electric Gypsy\nSystem Info\n"
         # disconnect from remote system server

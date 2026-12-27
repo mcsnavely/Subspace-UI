@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from PyQt5.QtCore import QMetaObject, QObject, Qt, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QMetaObject, QObject, Qt, pyqtSignal, pyqtSlot
 
 
 class SystemStatusModel(QObject):
@@ -17,7 +17,7 @@ class SystemStatusModel(QObject):
     @contents.setter
     def contents(self, value):
         self.__contents = value
-        QMetaObject.invokeMethod(self, "_emit_changed", Qt.QueuedConnection)
+        QMetaObject.invokeMethod(self, "_emit_changed", Qt.ConnectionType.QueuedConnection)
 
     @pyqtSlot()
     def _emit_changed(self):

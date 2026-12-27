@@ -241,6 +241,34 @@ def test_chat_starts_at_first_message_without_leading_scroll_space(live_cluster)
     assert bounds["first_height"] < bounds["viewport_height"]
 
 
+def test_incoming_message_holds_position_inside_an_extra_long_bubble(live_cluster):
+    owner, reader = live_cluster.clients[:2]
+    users = live_cluster.users
+    room_id = owner.command("create_room", name="Long bubble scrolling")
+    owner.command("invite", user_ids=[users[1]["user_id"]])
+    reader.command("join_room", room_id=room_id)
+    long_text = " ".join(f"word{number}" for number in range(1500))
+    expected = []
+    for text in ["Before 1", "Before 2", long_text, "After 1", "After 2"]:
+        owner.command("send", message=text)
+        expected.append({"fromUserId": users[0]["user_id"], "message": text})
+    assert reader.command("messages", room_id=room_id, expected=expected) == expected
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        long_id, = connection.execute(
+            "SELECT id FROM Chat_Message WHERE roomId = ? AND message = ?", (room_id, long_text)).fetchone()
+
+    held = reader.command("scroll_into_chat_message", message_id=long_id)
+    assert held["item_top"] < 0 < held["viewport_height"] < held["item_bottom"]
+    assert held["value"] < held["maximum"]
+
+    owner.command("send", message="Arrived while reading the long message")
+    expected.append({"fromUserId": users[0]["user_id"], "message": "Arrived while reading the long message"})
+    assert reader.command("messages", room_id=room_id, expected=expected) == expected
+    after = reader.command("chat_scroll_position", message_id=long_id)
+    assert (after["value"], after["item_top"], after["item_bottom"]) == \
+        (held["value"], held["item_top"], held["item_bottom"])
+
+
 def test_scrollback_bookmark_survives_restart_and_messages_have_sender_styles(live_cluster):
     owner, reader = live_cluster.clients[:2]
     users = live_cluster.users

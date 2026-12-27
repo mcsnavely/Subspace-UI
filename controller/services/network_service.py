@@ -1,7 +1,7 @@
 import json
 import typing
 
-from PyQt5.QtCore import pyqtSignal
+from PyQt6.QtCore import pyqtSignal
 
 from controller.services.base_tcp_service import BaseTcpService
 from controller.services.messaging import MessageMatcher

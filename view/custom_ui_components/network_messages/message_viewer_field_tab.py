@@ -1,9 +1,9 @@
 import base64
 import re
 
-from PyQt5 import QtWidgets, QtCore
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import QTableWidgetItem
+from PyQt6 import QtWidgets, QtCore
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QTableWidgetItem
 
 
 class FieldViewTab(QtWidgets.QWidget):
@@ -28,24 +28,24 @@ class FieldViewTab(QtWidgets.QWidget):
         self._wrapped_message = None
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self)
+        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical, self)
         layout.addWidget(splitter)
 
         fields_table = QtWidgets.QTableWidget(self)
         self.fields_table = fields_table
         fields_table.setWordWrap(True)
         fields_table.setSortingEnabled(True)
-        fields_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        fields_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        fields_table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
-        fields_table.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollPerPixel)
-        fields_table.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollPerPixel)
+        fields_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        fields_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        fields_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        fields_table.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
+        fields_table.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
         fields_table.setColumnCount(2)
         fields_table.setHorizontalHeaderLabels(["Name", "Value"])
         fields_table.setRowCount(0)
-        fields_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        fields_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Interactive)
         fields_table.horizontalHeader().setStretchLastSection(True)
-        fields_table.verticalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+        fields_table.verticalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Interactive)
         fields_table.horizontalHeader().sectionResized.connect(self.resize_field_rows)
         fields_table.currentCellChanged.connect(self.show_field_value)
         splitter.addWidget(fields_table)
@@ -54,11 +54,11 @@ class FieldViewTab(QtWidgets.QWidget):
         detail_layout = QtWidgets.QVBoxLayout(detail)
         detail_layout.setContentsMargins(0, 0, 0, 0)
         self.field_label = QtWidgets.QLabel("Select a field to view its full value")
-        self.field_label.setTextFormat(QtCore.Qt.PlainText)
+        self.field_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         detail_layout.addWidget(self.field_label)
         self.field_value = QtWidgets.QPlainTextEdit()
         self.field_value.setReadOnly(True)
-        self.field_value.setLineWrapMode(QtWidgets.QPlainTextEdit.WidgetWidth)
+        self.field_value.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.WidgetWidth)
         detail_layout.addWidget(self.field_value)
         splitter.addWidget(detail)
         splitter.setChildrenCollapsible(False)

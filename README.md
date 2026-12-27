@@ -96,14 +96,14 @@ This is logical row cleanup, not SQLite `VACUUM`; freed pages are reusable witho
 rebuilding the live database file. No schema migration is required.
 
 Third-party plugins have separate, startup-discovered server JARs and local
-PyQt5 modules. One trusted ZIP bundle installs both through **Admin > Plug-ins**;
+PyQt6 modules. One trusted ZIP bundle installs both through **Admin > Plug-ins**;
 ordinary clients install their matching UI half through **Client > Plug-ins**.
 Built-in views remain unchanged. See the [plugin developer guide](docs/plugins-developer.md)
 and [plugin administrator guide](docs/plugins-admin.md) for descriptors, roles,
 containment, restart activation, and confirmed destructive uninstall.
 The [Zork I example](examples/zork1/README.md) bundles the open-source game
 with a self-contained Java interpreter and a separately installable ANSI-terminal
-PyQt5 client. Games persist per authenticated user on the server.
+PyQt6 client. Games persist per authenticated user on the server.
 The [OOII native-port research](examples/ooii/README.md) contains staged
 reverse-engineering documentation; it is not yet a playable plugin.
 Across the application, disabled action buttons are hidden and return when enabled;
@@ -423,7 +423,7 @@ Install all dependencies at once:
 ```
 
 Or individually:
-* pip3 install pyqt5
+* pip3 install pyqt6
 * pip3 install cryptography
 * pip3 install pycryptodome
 * pip3 install pytest
@@ -440,7 +440,9 @@ Or individually:
   alone does not mark it read.
   Each room also remembers the last message at the bottom of your chat window,
   including when you scroll back. Selecting the room or reopening Chat restores that
-  message at the bottom where the available scroll range allows. Short histories stay
+  message at the bottom where the available scroll range allows. If you are partway
+  through an extra-long message, new messages, refreshes and reopening Chat keep you
+  at the same point in it during the session. Short histories stay
   top-aligned, and scrolling cannot go before the first message. These local bookmarks
   survive logoff and application restarts
   and are separate for each server, user, and room; scrolling back does not move the

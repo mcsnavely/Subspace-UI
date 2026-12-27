@@ -373,7 +373,7 @@ jsonschema==4.17.3
 ```python
 # error_handler.py (NEW FILE)
 import logging
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 
 logger = logging.getLogger(__name__)
 
@@ -385,14 +385,14 @@ class ErrorHandler:
         logger.error(f"{title}: {message}")
         
         dialog = QtWidgets.QMessageBox(parent_widget)
-        dialog.setIcon(QtWidgets.QMessageBox.Critical)
+        dialog.setIcon(QtWidgets.QMessageBox.Icon.Critical)
         dialog.setWindowTitle(title)
         dialog.setText(message)
         
         if details:
             dialog.setDetailedText(details)
         
-        dialog.exec_()
+        dialog.exec()
     
     @staticmethod
     def show_warning(parent_widget, title: str, message: str):
@@ -400,10 +400,10 @@ class ErrorHandler:
         logger.warning(f"{title}: {message}")
         
         dialog = QtWidgets.QMessageBox(parent_widget)
-        dialog.setIcon(QtWidgets.QMessageBox.Warning)
+        dialog.setIcon(QtWidgets.QMessageBox.Icon.Warning)
         dialog.setWindowTitle(title)
         dialog.setText(message)
-        dialog.exec_()
+        dialog.exec()
 ```
 
 **Update UI components**:
@@ -685,7 +685,7 @@ Deploy all changes, enable with flags
 
 ### Current Versions
 ```
-PyQt5==5.15.11  (latest 5.x)
+PyQt6==6.12.2
 cryptography==44.0.1  (latest)
 pytest==7.2.0  (consider updating)
 ```

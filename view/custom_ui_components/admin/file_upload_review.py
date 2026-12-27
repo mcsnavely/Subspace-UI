@@ -1,6 +1,6 @@
 import logging
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 from controller.services.file_transfer_client import FileTransferClient, transfer_file
@@ -35,15 +35,15 @@ class FileUploadReview(QtWidgets.QGroupBox):
         settings_row.addWidget(self.refresh_button)
         layout.addLayout(settings_row)
         self.status = QtWidgets.QLabel(self)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.model = FileEntriesModel(self)
         self.table = QtWidgets.QTableView(self)
         self.table.setModel(self.model)
-        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table)
         self.directory_input = QtWidgets.QComboBox(self)
@@ -169,8 +169,8 @@ class FileUploadReview(QtWidgets.QGroupBox):
             return
         if QtWidgets.QMessageBox.question(self, "Delete uploaded file",
                 "Permanently delete this staged file and its pending metadata?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-                QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         payload = {"id": self.model.entries[row]["id"]}
         self.start(lambda: self.client.request("DELETE_FILE_UPLOAD", payload), self.deleted_entry)

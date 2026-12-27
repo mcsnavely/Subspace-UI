@@ -1,6 +1,6 @@
-from PyQt5 import QtWidgets, QtCore
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QTableWidgetItem
+from PyQt6 import QtWidgets, QtCore
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QTableWidgetItem
 
 from view.dialog.add_property_dialog import AddPropertyDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
@@ -67,7 +67,7 @@ class PropertiesTab(QtWidgets.QWidget):
     @staticmethod
     def populate_id_in_table_row(table_widget, received_properties, row):
         table_widget.setItem(row, 0, QTableWidgetItem(str(received_properties[row]["id"])))
-        table_widget.item(row, 0).setFlags(QtCore.Qt.ItemIsEnabled)
+        table_widget.item(row, 0).setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
         table_widget.setItem(row, 1, QTableWidgetItem(received_properties[row]["name"]))
 
     def get_properties(self):
@@ -82,7 +82,7 @@ class PropertiesTab(QtWidgets.QWidget):
             self.table_widget.setRowCount(len(received_properties))
             for i in range(len(received_properties)):
                 PropertiesTab.populate_id_in_table_row(self.table_widget, received_properties, i)
-                self.table_widget.item(i, 1).setFlags(QtCore.Qt.ItemIsEnabled)
+                self.table_widget.item(i, 1).setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
                 self.table_widget.setItem(i, 2, QTableWidgetItem(received_properties[i]["value"]))
                 self.table_widget.setRowHeight(i, 10)
 

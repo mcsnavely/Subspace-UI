@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from PyQt5 import QtGui, QtWidgets
+from PyQt6 import QtGui, QtWidgets
 from pytestqt.qt_compat import qt_api
 
 from SubSpace_Gui_Main import QtLogStream
@@ -65,10 +65,10 @@ class TestMainControlBar(BaseServerTestWithUi):
         session.available_services_model.contents = {"availableServices": [
             {"componentName": "AdminComponent", "targetAction": "COMPACT_DATABASE"}]}
         qtbot.waitUntil(lambda: widget.compact_button.isEnabled())
-        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.No))
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.StandardButton.No))
         widget.compact_button.click()
         run.assert_not_called()
-        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.Yes))
+        monkeypatch.setattr(QtWidgets.QMessageBox, "question", Mock(return_value=QtWidgets.QMessageBox.StandardButton.Yes))
         widget.compact_button.click()
         run.assert_called_once()
         assert widget.compact_status.text() == "Compacting database..."
@@ -81,7 +81,7 @@ class TestMainControlBar(BaseServerTestWithUi):
     @pytest.mark.parametrize("last_open", range(4))
     def test_dashboard_collapse_state_survives_rebuilding_dashboard(
             self, qtbot, qapp, widget, main_window, context, tmp_path, monkeypatch, last_open):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.IniFormat)
+        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
         manager = WindowPlacementManager(qapp, settings)
         monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
         qtbot.addWidget(main_window)
@@ -96,7 +96,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         ui = UiMainWindow(rebuilt, context, context.message_container)
         try:
             restored_settings = qt_api.QtCore.QSettings(
-                str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.IniFormat)
+                str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
             ui.dashboard_edges.remember_state(restored_settings)
             rebuilt.show()
             QtWidgets.QApplication.processEvents()
@@ -121,7 +121,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         ["main_panel", "notifications_panel", "client_panel", "admin_panel"]])
     def test_invalid_saved_collapse_state_keeps_dashboard_usable(
             self, qtbot, widget, main_window, context, tmp_path, monkeypatch, saved):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.IniFormat)
+        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
         settings.setValue("DashboardPanels/MainWindow/collapsed", saved)
         monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
         qtbot.addWidget(main_window)
@@ -164,7 +164,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         original_client_height = widget.client_panel.height()
 
         def click(rail, tab):
-            qtbot.mouseClick(rail, qt_api.QtCore.Qt.LeftButton, pos=rail.tabRect(tab).center())
+            qtbot.mouseClick(rail, qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rail.tabRect(tab).center())
             qApp = QtWidgets.QApplication.instance()
             qApp.processEvents()
 
@@ -363,7 +363,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.version_incompatible_dialog is not None
                         and widget.version_incompatible_dialog.isVisible())
         message = widget.version_incompatible_dialog.text()
-        assert widget.version_incompatible_dialog.icon() == QtWidgets.QMessageBox.Critical
+        assert widget.version_incompatible_dialog.icon() == QtWidgets.QMessageBox.Icon.Critical
         assert "the server is version 999.0.0 but this UI is version " + UI_VERSION in message
         assert "major and minor numbers must match" in message
         assert "Incompatible server version" in widget.application_log.toPlainText()
@@ -407,8 +407,8 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert main_window.maximumWidth() > main_window.minimumWidth()
         assert {button.text() for button in widget.main_panel.findChildren(QtWidgets.QPushButton)} == {
             "Network Messages", "Compact Database"}
-        assert widget.messages_button.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Maximum
-        assert widget.messages_button.sizePolicy().verticalPolicy() == QtWidgets.QSizePolicy.Fixed
+        assert widget.messages_button.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Policy.Maximum
+        assert widget.messages_button.sizePolicy().verticalPolicy() == QtWidgets.QSizePolicy.Policy.Fixed
         assert widget.messages_button.minimumWidth() == 0
         assert not hasattr(widget, "connect_button")
         assert not hasattr(widget, "shutdown_button")
@@ -433,10 +433,10 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert log_lines[0] == "line 2"
         assert log_lines[-1] == "line 1000"
 
-        qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert widget.application_log.isHidden()
-        assert widget.log_toggle_button.arrowType() == qt_api.QtCore.Qt.RightArrow
-        qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        assert widget.log_toggle_button.arrowType() == qt_api.QtCore.Qt.ArrowType.RightArrow
+        qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert not widget.application_log.isHidden()
 
     def test_application_log_respects_configured_utf8_byte_limit(self, qtbot, widget):
@@ -464,11 +464,11 @@ class TestMainControlBar(BaseServerTestWithUi):
             handle = splitter.handle(1)
             image = handle.grab().toImage()
             assert image.pixelColor(image.width() // 2, image.height() // 2).name() == (
-                splitter.palette().color(QtGui.QPalette.Dark).name())
+                splitter.palette().color(QtGui.QPalette.ColorRole.Dark).name())
 
     def test_all_dashboard_dividers_restore_in_a_new_dashboard(
             self, qtbot, qapp, widget, main_window, context, tmp_path):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "dashboard.ini"), qt_api.QtCore.QSettings.IniFormat)
+        settings = qt_api.QtCore.QSettings(str(tmp_path / "dashboard.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
         manager = WindowPlacementManager(qapp, settings)
         try:
             qtbot.addWidget(main_window)
@@ -537,7 +537,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         client, admin, notifications = widget.client_window, widget.admin_window, widget.notif_window
         widget.client_on_click()
         widget.admin_on_click()
-        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert (widget.client_window, widget.admin_window, widget.notif_window) == (client, admin, notifications)
 
         context.get_controller("main_controller").network_status_model.connected = False
@@ -569,8 +569,8 @@ class TestMainControlBar(BaseServerTestWithUi):
                 rect = qt_api.QtCore.QRect(control.mapTo(tab, qt_api.QtCore.QPoint()), control.size())
                 assert tab.rect().contains(rect)
             for scroll in tab.findChildren(QtWidgets.QScrollArea):
-                assert scroll.horizontalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
-                assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
+                assert scroll.horizontalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
 
     def test_system_status_displayed_after_connection(self, qtbot, server_good_logon, widget, main_window, context):
         assert not widget.system_status_panel.isVisible()
@@ -706,8 +706,8 @@ class TestMainControlBar(BaseServerTestWithUi):
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT, response_code="OK"))
         qtbot.waitUntil(
-            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() == status_color("attention").name())
+            lambda: widget.notification_indicator.palette().color(QtGui.QPalette.ColorRole.WindowText).name() == status_color("attention").name())
         assert widget.notification_indicator.text() == "New notifications"
-        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert widget.notification_indicator.text() == ""
-        assert widget.notification_indicator.palette().color(QtGui.QPalette.WindowText).name() != status_color("attention").name()
+        assert widget.notification_indicator.palette().color(QtGui.QPalette.ColorRole.WindowText).name() != status_color("attention").name()

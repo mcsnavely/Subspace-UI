@@ -1,7 +1,7 @@
 import json
 from uuid import uuid4
 
-from PyQt5.QtCore import QObject, pyqtSignal, QTimer, Qt
+from PyQt6.QtCore import QObject, pyqtSignal, QTimer, Qt
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
@@ -48,8 +48,8 @@ class ChatController(QObject):
         self.__history_cursors = {}
         self.__read_position_loaded = set()
         self.__read_position_pending = set()
-        self.message_pushed.connect(self.__apply_push, Qt.QueuedConnection)
-        self.push_mode_changed.connect(self.__stop_capability_timer, Qt.QueuedConnection)
+        self.message_pushed.connect(self.__apply_push, Qt.ConnectionType.QueuedConnection)
+        self.push_mode_changed.connect(self.__stop_capability_timer, Qt.ConnectionType.QueuedConnection)
 
     def register_session(self, session: RemoteSession) -> None:
         if session.id in self.__registered_sessions:

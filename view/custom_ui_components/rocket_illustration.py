@@ -1,6 +1,6 @@
-from PyQt5.QtCore import Qt, QPointF, QRectF
-from PyQt5.QtGui import QPainter, QColor, QPolygonF, QPen, QBrush
-from PyQt5.QtWidgets import QWidget
+from PyQt6.QtCore import Qt, QPointF, QRectF
+from PyQt6.QtGui import QPainter, QColor, QPolygonF, QPen, QBrush
+from PyQt6.QtWidgets import QWidget
 
 
 class RocketIllustrationWidget(QWidget):
@@ -12,7 +12,7 @@ class RocketIllustrationWidget(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.scale(self.width() / 220, self.height() / 320)
 
         cx = 110
@@ -21,7 +21,7 @@ class RocketIllustrationWidget(QWidget):
         flame = QPolygonF([
             QPointF(cx - 22, 230), QPointF(cx, 300), QPointF(cx + 22, 230),
         ])
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor("#ffb703")))
         painter.drawPolygon(flame)
         inner_flame = QPolygonF([
@@ -59,12 +59,12 @@ class RocketIllustrationWidget(QWidget):
         # antenna
         painter.setPen(QPen(QColor("#495057"), 3))
         painter.drawLine(QPointF(cx, 20), QPointF(cx, 4))
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor("#495057")))
         painter.drawEllipse(QPointF(cx, 4), 4, 4)
 
         # racing stripe
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor("#d00000")))
         painter.drawRect(QRectF(cx - 40, 150, 80, 14))
 
@@ -73,7 +73,7 @@ class RocketIllustrationWidget(QWidget):
             painter.setPen(QPen(QColor("#495057"), 3))
             painter.setBrush(QBrush(QColor("#8ecae6")))
             painter.drawEllipse(QPointF(cx, y), 16, 16)
-            painter.setPen(Qt.NoPen)
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(QColor("#ffffff")))
             painter.drawEllipse(QPointF(cx - 5, y - 5), 4, 4)
 

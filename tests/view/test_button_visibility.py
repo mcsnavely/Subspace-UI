@@ -1,5 +1,5 @@
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from utils.button_visibility import install_button_visibility
 
@@ -30,14 +30,14 @@ def test_qt_owned_dialog_button_returns_when_enabled_after_wrapper_is_collected(
     install_button_visibility(qapp)
     dialog = QtWidgets.QDialog()
     qtbot.addWidget(dialog)
-    box = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok, dialog)
+    box = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok, dialog)
     QtWidgets.QVBoxLayout(dialog).addWidget(box)
-    box.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(False)
+    box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setEnabled(False)
     dialog.show()
     gc.collect()
-    assert box.button(QtWidgets.QDialogButtonBox.Ok).isHidden()
-    box.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(True)
-    qtbot.waitUntil(box.button(QtWidgets.QDialogButtonBox.Ok).isVisible)
+    assert box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).isHidden()
+    box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setEnabled(True)
+    qtbot.waitUntil(box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).isVisible)
 
 
 def test_disabled_parent_hides_buttons_until_parent_enabled(qtbot, qapp):

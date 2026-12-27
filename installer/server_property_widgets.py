@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from installer.server_properties import (
     BOOLEAN_PROPERTIES,
@@ -30,7 +30,7 @@ def create_property_editor(key, parent=None, installation=False):
     if key == "spring.application.name":
         editor.setReadOnly(True)
     if key in PASSWORD_PROPERTIES:
-        editor.setEchoMode(QtWidgets.QLineEdit.Password)
+        editor.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
     if key in INTEGER_PROPERTIES:
         editor.setValidator(QtGui.QRegularExpressionValidator(
             QtCore.QRegularExpression("[1-9][0-9]{0,9}"), editor))

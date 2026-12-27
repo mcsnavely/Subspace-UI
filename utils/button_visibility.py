@@ -1,6 +1,6 @@
 from weakref import WeakKeyDictionary
 
-from PyQt5 import QtCore, QtWidgets, sip
+from PyQt6 import QtCore, QtWidgets, sip
 
 
 # Stored on the widget because Qt-created buttons (e.g. QDialogButtonBox) have transient
@@ -28,12 +28,12 @@ class EnabledButtonVisibility(QtCore.QObject):
         if self._updating or not isinstance(widget, QtWidgets.QWidget):
             return False
         event_type = event.type()
-        if event_type == QtCore.QEvent.DynamicPropertyChange:
+        if event_type == QtCore.QEvent.Type.DynamicPropertyChange:
             if event.propertyName() != b"serviceAvailable":
                 return False
-        elif event_type not in (QtCore.QEvent.EnabledChange, QtCore.QEvent.Show,
-                                QtCore.QEvent.ShowToParent, QtCore.QEvent.Hide,
-                                QtCore.QEvent.HideToParent, QtCore.QEvent.Polish):
+        elif event_type not in (QtCore.QEvent.Type.EnabledChange, QtCore.QEvent.Type.Show,
+                                QtCore.QEvent.Type.ShowToParent, QtCore.QEvent.Type.Hide,
+                                QtCore.QEvent.Type.HideToParent, QtCore.QEvent.Type.Polish):
             return False
         service_available = widget.property("serviceAvailable")
         if not is_action_button(widget) and service_available is None:
@@ -49,8 +49,8 @@ class EnabledButtonVisibility(QtCore.QObject):
                 if widget.property(RESTORE_PROPERTY) is None:
                     widget.setProperty(RESTORE_PROPERTY, (
                         not widget.isHidden()
-                        or not widget.testAttribute(QtCore.Qt.WA_WState_ExplicitShowHide)))
-                if event_type in (QtCore.QEvent.Show, QtCore.QEvent.ShowToParent):
+                        or not widget.testAttribute(QtCore.Qt.WidgetAttribute.WA_WState_ExplicitShowHide)))
+                if event_type in (QtCore.QEvent.Type.Show, QtCore.QEvent.Type.ShowToParent):
                     widget.setProperty(RESTORE_PROPERTY, True)
                 widget.hide()
             elif widget.property(RESTORE_PROPERTY) is not None:
@@ -108,5 +108,5 @@ def install_button_visibility(app):
         app._enabled_button_visibility = EnabledButtonVisibility(app)
         for widget in app.allWidgets():
             if is_action_button(widget):
-                app._enabled_button_visibility.eventFilter(widget, QtCore.QEvent(QtCore.QEvent.Polish))
+                app._enabled_button_visibility.eventFilter(widget, QtCore.QEvent(QtCore.QEvent.Type.Polish))
     return app._enabled_button_visibility

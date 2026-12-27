@@ -1,7 +1,7 @@
 """Qt-free reading, writing and discovery of SubSpace color theme files.
 
 Shared by the Qt client (utils.color_scheme) and the PyQt theme builder, so
-it must not import PyQt5.
+it must not import PyQt6.
 """
 from configparser import ConfigParser
 from dataclasses import dataclass

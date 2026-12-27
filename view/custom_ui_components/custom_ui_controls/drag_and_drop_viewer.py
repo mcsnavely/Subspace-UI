@@ -1,9 +1,9 @@
 import base64
 
-from PyQt5 import QtGui, QtCore, QtWidgets
-from PyQt5.QtCore import Qt, QByteArray, QBuffer, QIODevice
-from PyQt5.QtGui import QPixmap
-from PyQt5.QtWidgets import QLabel, QScrollArea, QMessageBox
+from PyQt6 import QtGui, QtCore, QtWidgets
+from PyQt6.QtCore import Qt, QByteArray, QBuffer, QIODevice
+from PyQt6.QtGui import QPixmap
+from PyQt6.QtWidgets import QLabel, QScrollArea, QMessageBox
 
 
 def encode_image(image):
@@ -11,7 +11,7 @@ def encode_image(image):
         return ""
     data = QByteArray()
     buffer = QBuffer(data)
-    if not buffer.open(QIODevice.WriteOnly):
+    if not buffer.open(QIODevice.OpenModeFlag.WriteOnly):
         raise ValueError("Unable to open the image buffer")
     try:
         if not image.save(buffer, "PNG"):
@@ -27,8 +27,8 @@ class DragAndDropViewer(QScrollArea):
         self.setAcceptDrops(True)
         self.ddi = DragAndDropImage(self)
         self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setWidget(self.ddi)
         self.image_error_dialog = None
         self._loaded_base64 = None
@@ -87,12 +87,12 @@ class DragAndDropViewer(QScrollArea):
             message = "Drop one readable local image file or an image."
             print("Image drop failed: " + message)
             self.image_error_dialog = QMessageBox(
-                QMessageBox.Warning, "Image could not be loaded", message, QMessageBox.Close, self)
+                QMessageBox.Icon.Warning, "Image could not be loaded", message, QMessageBox.StandardButton.Close, self)
             self.image_error_dialog.show()
             return
         self.ddi.file_path = file_path
         self.ddi.set_image(pixmap)
-        event.setDropAction(Qt.CopyAction)
+        event.setDropAction(Qt.DropAction.CopyAction)
         event.accept()
 
 
@@ -103,20 +103,20 @@ class DragAndDropImage(QLabel):
         self.file_path = None
         self.pixmap = None
         self.preview_pixmap = None
-        self.setAlignment(Qt.AlignCenter)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setMinimumSize(1, 1)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Ignored)
 
     def set_image(self, pixmap):
         self.pixmap = pixmap
-        self.preview_pixmap = (pixmap.scaled(1600, 1200, Qt.KeepAspectRatio, Qt.FastTransformation)
+        self.preview_pixmap = (pixmap.scaled(1600, 1200, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
                                if pixmap.width() > 1600 or pixmap.height() > 1200 else pixmap)
         self._update_preview()
 
     def _update_preview(self):
         if self.pixmap is not None and self.preview_pixmap is not None:
             self.setPixmap(self.preview_pixmap.scaled(
-                self.contentsRect().size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.contentsRect().size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

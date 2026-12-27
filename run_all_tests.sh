@@ -1,7 +1,7 @@
 #!/bin/sh
 
 echo "Testing..."
-pip3 install pyqt5
+pip3 install pyqt6
 pip3 install cryptography
 pip3 install pycryptodome
 pip3 install pytest

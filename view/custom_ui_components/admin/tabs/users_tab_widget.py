@@ -1,9 +1,9 @@
 import datetime
 
-from PyQt5 import QtGui, QtWidgets
-from PyQt5.QtCore import Qt, pyqtSlot
+from PyQt6 import QtGui, QtWidgets
+from PyQt6.QtCore import Qt, pyqtSlot
 
-from PyQt5.QtWidgets import QListWidgetItem
+from PyQt6.QtWidgets import QListWidgetItem
 
 from view.custom_ui_components.admin.user_edit_dialog import UserEditDialog
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
@@ -177,7 +177,7 @@ class UsersTab(QtWidgets.QWidget):
         group_layout.setSpacing(6)
         form = QtWidgets.QFormLayout()
         form.setVerticalSpacing(4)
-        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         for label, field in ((user_id_label, user_id_value_label),
                              (ip_address_label, ip_address_value_label),
                              (first_name_label, first_name_text),
@@ -190,31 +190,31 @@ class UsersTab(QtWidgets.QWidget):
                              (last_log_in_label, last_log_in_value_label)):
             form.addRow(label, field)
         for checkbox in (exclude_from_lookup_checkbox, banned_checkbox, black_listed_checkbox):
-            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
             checkbox.setEnabled(False)
         first_name_text.setReadOnly(True)
         last_name_text.setReadOnly(True)
-        assigned_roles_list.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
-        assigned_roles_list.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        assigned_roles_list.setDragDropMode(QtWidgets.QAbstractItemView.NoDragDrop)
+        assigned_roles_list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+        assigned_roles_list.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        assigned_roles_list.setDragDropMode(QtWidgets.QAbstractItemView.DragDropMode.NoDragDrop)
         group_layout.addLayout(form)
         first_name_text.setMaximumHeight(36)
         last_name_text.setMaximumHeight(36)
-        password_hash_label.setWordWrapMode(QtGui.QTextOption.WrapAnywhere)
+        password_hash_label.setWordWrapMode(QtGui.QTextOption.WrapMode.WrapAnywhere)
         password_hash_label.setMaximumHeight(password_hash_label.fontMetrics().lineSpacing() * 2 + 10)
         password_hash_label.setMinimumWidth(0)
-        password_hash_label.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        password_hash_label.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
         ip_address_value_label.setWordWrap(False)
         for value_label in (user_id_value_label, ip_address_value_label,
                             first_log_in_value_label, last_log_in_value_label):
-            value_label.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
-            value_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-            value_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            value_label.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
+            value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            value_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         group_layout.addWidget(assigned_roles_label)
         group_layout.addWidget(assigned_roles_list, 1)
-        assigned_roles_list.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Expanding)
-        assigned_roles_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        assigned_roles_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        assigned_roles_list.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Expanding)
+        assigned_roles_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        assigned_roles_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         totals = QtWidgets.QHBoxLayout()
         totals.addWidget(total_users_label)
         totals.addWidget(total_users_value_label)
@@ -283,7 +283,7 @@ class UsersTab(QtWidgets.QWidget):
             role = (self.roles or {}).get(role_id)
             text = "{}: {}".format(role.id, role.name) if role is not None else str(role_id)
             item = QListWidgetItem(text)
-            item.setFlags(Qt.ItemIsEnabled)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             self.assigned_roles_list.addItem(item)
 
     def get_users(self):
@@ -332,7 +332,7 @@ class UsersTab(QtWidgets.QWidget):
             (user.firstName, user.lastName) for user in (self.users or [])
         }
         dialog = UserEditDialog(self.roles, existing_names=existing_names, parent=self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.__controller.add_user(dialog.to_user())
 
     def user_save_completed(self, success, error):
@@ -345,7 +345,7 @@ class UsersTab(QtWidgets.QWidget):
             return
         selected_user = self.users[selected_index]
         dialog = UserEditDialog(self.roles, user=selected_user, parent=self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.__controller.update_user(dialog.to_user())
 
     def delete_user(self):

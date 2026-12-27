@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "subspace.system-graffiti",
   "name": "System Graffiti",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A shared ANSI brick wall of user-submitted sites, names, IP addresses, ports, and descriptions.",
   "server": {
     "provider": "example.systemgraffiti.GraffitiProvider",

@@ -1,7 +1,7 @@
 import threading
 from posixpath import basename, dirname
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from config import load_config
 from controller.services.file_transfer_client import FileTransferClient, transfer_file
@@ -31,11 +31,11 @@ class FileTask(QtCore.QThread):
 class DirectoryEntriesModel(FileEntriesModel):
     HEADERS = ("Name", "Type", "Size", "Description")
 
-    def data(self, index, role=QtCore.Qt.DisplayRole):
+    def data(self, index, role=QtCore.Qt.ItemDataRole.DisplayRole):
         if index.isValid() and index.column() == 0:
-            if role == QtCore.Qt.DisplayRole:
+            if role == QtCore.Qt.ItemDataRole.DisplayRole:
                 return basename(self.entries[index.row()]["path"])
-            if role == QtCore.Qt.ToolTipRole:
+            if role == QtCore.Qt.ItemDataRole.ToolTipRole:
                 return self.entries[index.row()]["path"]
         return super().data(index, role)
 
@@ -54,15 +54,15 @@ class FilesView(BaseView):
         self.up_button.clicked.connect(self.go_up)
         navigation.addWidget(self.up_button)
         self.directory_label = QtWidgets.QLabel("/", self)
-        self.directory_label.setTextFormat(QtCore.Qt.PlainText)
+        self.directory_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         navigation.addWidget(self.directory_label, 1)
         layout.addLayout(navigation)
         self.model = DirectoryEntriesModel(self)
         self.table = QtWidgets.QTableView(self)
         self.table.setModel(self.model)
-        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setColumnWidth(0, 240)
         layout.addWidget(self.table)
@@ -77,7 +77,7 @@ class FilesView(BaseView):
         self.progress = QtWidgets.QProgressBar(self)
         layout.addWidget(self.progress)
         self.status = QtWidgets.QLabel("Open Files to load the server catalog.", self)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.refresh_button.clicked.connect(self.refresh)
@@ -87,7 +87,7 @@ class FilesView(BaseView):
         self.table.selectionModel().selectionChanged.connect(self.update_buttons)
         self.table.doubleClicked.connect(self.open_directory)
         self.session.network_status_model.network_status_model_changed.connect(
-            self.connection_changed, QtCore.Qt.QueuedConnection)
+            self.connection_changed, QtCore.Qt.ConnectionType.QueuedConnection)
         self.session.available_services_model.available_services_model_changed.connect(self.update_buttons)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self.shutdown)
         self.update_buttons()
@@ -197,7 +197,7 @@ class FilesView(BaseView):
 
     def upload(self):
         dialog = UploadFileDialog(self)
-        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
         path = dialog.path_input.text()
         description = dialog.description_input.toPlainText()
@@ -230,11 +230,11 @@ class UploadFileDialog(QtWidgets.QDialog):
         self.description_input = QtWidgets.QPlainTextEdit(self)
         layout.addRow("Description (optional):", self.description_input)
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel, self)
-        buttons.button(QtWidgets.QDialogButtonBox.Ok).setText("Upload")
-        buttons.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(False)
+            QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel, self)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Upload")
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setEnabled(False)
         self.path_input.textChanged.connect(
-            lambda text: buttons.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(bool(text.strip())))
+            lambda text: buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setEnabled(bool(text.strip())))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addRow(buttons)

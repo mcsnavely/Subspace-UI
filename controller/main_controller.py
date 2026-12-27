@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from PyQt5.QtCore import QObject, QSettings, QTimer, Qt, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QSettings, QTimer, Qt, pyqtSignal, pyqtSlot
 
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -21,14 +21,14 @@ class MainController(QObject):
         self.__local_session = local_session
         self.chat_room_retention_days = chat_room_retention_days
         self.__settings = settings if settings is not None else QSettings(
-            QSettings.defaultFormat(), QSettings.UserScope, "SubSpace", "Maintenance")
+            QSettings.defaultFormat(), QSettings.Scope.UserScope, "SubSpace", "Maintenance")
         self.__last_compact_key = "last_compact/{}:{}".format(local_session.address, local_session.port)
         self.__compact_request = None
         self.__compact_timer = QTimer(self)
         self.__compact_timer.setSingleShot(True)
         self.__compact_timer.setInterval(60000)
         self.__compact_timer.timeout.connect(self.compact_timed_out)
-        self.compact_response.connect(self.received_compact_response, Qt.QueuedConnection)
+        self.compact_response.connect(self.received_compact_response, Qt.ConnectionType.QueuedConnection)
         local_session.network.add_message_listener(
             MessageMatcherBuilder(False).having("targetAction", "COMPACT_DATABASE").build(),
             self.compact_response.emit)
@@ -89,7 +89,7 @@ class MainController(QObject):
         previous = self.last_compact
         self.__settings.setValue(self.__last_compact_key, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         self.__settings.sync()
-        if self.__settings.status() != QSettings.NoError:
+        if self.__settings.status() != QSettings.Status.NoError:
             self.__settings.setValue(self.__last_compact_key, previous)
             self.finish_compact(False, "Server cleanup succeeded, but the local last-run timestamp could not be saved.")
             return

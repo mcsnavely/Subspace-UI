@@ -26,7 +26,7 @@ Comprehensive developer documentation for SubSpace UI application.
 - MVC Architecture Pattern
 - Service-Oriented Architecture
 - Event-Driven Message System
-- PyQt5 Signal/Slot Integration
+- PyQt6 Signal/Slot Integration
 - Testing with pytest-qt
 
 ---
@@ -66,7 +66,7 @@ Comprehensive developer documentation for SubSpace UI application.
 - Common code patterns (10 patterns documented)
 - Key classes reference table
 - Important methods quick lookup
-- PyQt5 signal/slot pattern
+- PyQt6 signal/slot pattern
 - Common imports by category
 - File naming conventions
 - Debugging tips and tricks
@@ -262,7 +262,7 @@ SubSpace UI Application
 │   ├── Services (Data/Network)
 │   └── DTOs (Data Transfer Objects)
 │
-├── View Layer (PyQt5)
+├── View Layer (PyQt6)
 │   ├── Main Control Bar
 │   ├── Modal Windows
 │   └── Dialogs
@@ -282,7 +282,7 @@ SubSpace UI Application
 
 ## 🛠️ Key Technologies
 
-- **GUI Framework**: PyQt5 5.15.11
+- **GUI Framework**: PyQt6 6.12.2
 - **Testing**: pytest 7.2.0, pytest-qt 4.2.0
 - **Cryptography**: cryptography 44.0.1, pycryptodome 3.16.0
 - **Networking**: Python socket module with select()

@@ -1,7 +1,7 @@
 from copy import deepcopy
 from typing import List
 
-from PyQt5.QtCore import pyqtSignal, QObject
+from PyQt6.QtCore import pyqtSignal, QObject
 
 from controller.data_transfer_objects.welcome_model import WelcomeAsset
 

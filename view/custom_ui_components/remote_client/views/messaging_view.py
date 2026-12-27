@@ -1,9 +1,9 @@
-from PyQt5.QtWidgets import (
+from PyQt6.QtWidgets import (
     QCheckBox, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QPushButton, QSizePolicy, QSplitter, QTextEdit, QToolButton,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
-from PyQt5.QtCore import pyqtSlot, Qt
+from PyQt6.QtCore import pyqtSlot, Qt
 
 from controller.client_controller import ClientController
 from controller.messaging_controller import MessagingController
@@ -22,10 +22,10 @@ class MessagingView(BaseView):
         super().__init__(session_id, client_controller)
         self.__messaging_controller = messaging_controller
         self.topics_list = QListWidget(self)
-        self.topics_list.setSelectionMode(QListWidget.SingleSelection)
-        self.topics_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.topics_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.topics_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.topics_list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self.topics_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.topics_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.topics_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.topics_list.itemSelectionChanged.connect(self.topic_selection_changed)
         self.add_topic_dialog = AddTopicDialog()
         self.add_topic_dialog.add_topic_ok.connect(self.add_topic)
@@ -61,17 +61,17 @@ class MessagingView(BaseView):
         toolbar.addWidget(board_title, 1)
         self.navigation_toggle = QToolButton(self)
         self.navigation_toggle.setText("Browse")
-        self.navigation_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.navigation_toggle.setArrowType(Qt.DownArrow)
+        self.navigation_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.navigation_toggle.setArrowType(Qt.ArrowType.DownArrow)
         self.navigation_toggle.setToolTip("Collapse message navigation")
         self.navigation_toggle.setAccessibleName("Collapse message navigation")
         self.navigation_toggle.clicked.connect(self.toggle_navigation)
         toolbar.addWidget(self.navigation_toggle)
         main_layout.addLayout(toolbar)
 
-        self.content_splitter = QSplitter(Qt.Vertical, self)
-        self.navigation_splitter = QSplitter(Qt.Horizontal, self.content_splitter)
-        self.thread_messages_splitter = QSplitter(Qt.Vertical)
+        self.content_splitter = QSplitter(Qt.Orientation.Vertical, self)
+        self.navigation_splitter = QSplitter(Qt.Orientation.Horizontal, self.content_splitter)
+        self.thread_messages_splitter = QSplitter(Qt.Orientation.Vertical)
         for splitter in (self.content_splitter, self.navigation_splitter, self.thread_messages_splitter):
             splitter.setChildrenCollapsible(False)
             splitter.setHandleWidth(5)
@@ -119,13 +119,13 @@ class MessagingView(BaseView):
         self.threads_tree.setHeaderLabels(["Threads", "Posts"])
         header = self.threads_tree.header()
         header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, QHeaderView.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.threads_tree.setRootIsDecorated(False)
         self.threads_tree.setUniformRowHeights(True)
-        self.threads_tree.setTextElideMode(Qt.ElideRight)
-        self.threads_tree.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.threads_tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.threads_tree.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.threads_tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.threads_tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.threads_tree.itemSelectionChanged.connect(self.thread_selection_changed)
         threads_vlayout.addWidget(self.threads_tree)
         self.messages_panel = QWidget()
@@ -136,15 +136,15 @@ class MessagingView(BaseView):
         posts_label.setProperty("forumSection", True)
         messages_layout.addWidget(posts_label)
         self.messages_list = QListWidget(self)
-        self.messages_list.setSelectionMode(QListWidget.SingleSelection)
-        self.messages_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.messages_list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self.messages_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.messages_list.itemSelectionChanged.connect(self.message_selection_changed)
         messages_layout.addWidget(self.messages_list)
         self.thread_messages_splitter.addWidget(self.threads_panel)
         self.thread_messages_splitter.addWidget(self.messages_panel)
         for listing in (self.topics_list, self.threads_tree, self.messages_list):
-            listing.setTextElideMode(Qt.ElideRight)
+            listing.setTextElideMode(Qt.TextElideMode.ElideRight)
             listing.setProperty("forumList", True)
         self.topics_list.setUniformItemSizes(True)
         self.messages_list.setUniformItemSizes(True)
@@ -158,7 +158,7 @@ class MessagingView(BaseView):
         post_header = QHBoxLayout()
         self.post_avatar = QLabel()
         self.post_avatar.setObjectName("forum_avatar")
-        self.post_avatar.setAlignment(Qt.AlignCenter)
+        self.post_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.post_avatar.setFixedSize(24, 24)
         self.post_avatar.hide()
         self.post_position = QLabel("No post selected")
@@ -196,16 +196,16 @@ class MessagingView(BaseView):
         self.message_private = QCheckBox("Private", self)
         self.message_private.setToolTip("Checked when the selected message is private")
         # Read-only display: ignore clicks and keyboard focus without greying the checkbox out.
-        self.message_private.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.message_private.setFocusPolicy(Qt.NoFocus)
+        self.message_private.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.message_private.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.message_private.clicked.connect(
             lambda: self.message_private.setChecked(self._is_private(self._selected_message())))
         self.message_content = message_content
         message_content.setObjectName("forum_body")
         message_content.setPlaceholderText("Select a post to read it here.")
-        message_content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        message_content.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        message_content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        message_content.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        message_content.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         message_content.setReadOnly(True)
         self.message_title.setEnabled(False)
         message_content.setEnabled(False)
@@ -305,7 +305,7 @@ class MessagingView(BaseView):
     def toggle_navigation(self):
         show = self.navigation_splitter.isHidden()
         self.navigation_splitter.setVisible(show)
-        self.navigation_toggle.setArrowType(Qt.DownArrow if show else Qt.RightArrow)
+        self.navigation_toggle.setArrowType(Qt.ArrowType.DownArrow if show else Qt.ArrowType.RightArrow)
         action = "Collapse message navigation" if show else "Expand message navigation"
         self.navigation_toggle.setToolTip(action)
         self.navigation_toggle.setAccessibleName(action)
@@ -313,14 +313,14 @@ class MessagingView(BaseView):
     @pyqtSlot()
     def topics_changed(self):
         selected = self.topics_list.selectedItems()
-        selected_id = selected[0].data(Qt.UserRole) if len(selected) == 1 else None
+        selected_id = selected[0].data(Qt.ItemDataRole.UserRole) if len(selected) == 1 else None
         self.topics_list.clear()
         topics = sorted(self.session.topics_model.contents, key=lambda topic: topic.name.casefold())
         selected_item = None
         for topic in topics:
             item = QListWidgetItem(topic.name)
             item.setToolTip(topic.name)
-            item.setData(Qt.UserRole, topic.id)
+            item.setData(Qt.ItemDataRole.UserRole, topic.id)
             self._set_unread_font(item, self._topic_unread(topic.id))
             self.topics_list.addItem(item)
             if selected_id is not None and str(topic.id) == str(selected_id):
@@ -347,7 +347,7 @@ class MessagingView(BaseView):
         self.message_content.clear()
         if has_single_selection:
             self.__messaging_controller.get_messages_by_topic(
-                self._session_id, self.topics_list.selectedItems()[0].data(Qt.UserRole))
+                self._session_id, self.topics_list.selectedItems()[0].data(Qt.ItemDataRole.UserRole))
 
     @pyqtSlot()
     def messages_changed(self):
@@ -367,8 +367,8 @@ class MessagingView(BaseView):
         for thread_name, messages in thread_messages.items():
             item = QTreeWidgetItem([thread_name, str(len(messages))])
             item.setToolTip(0, thread_name)
-            item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
-            item.setData(0, Qt.UserRole, messages)
+            item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            item.setData(0, Qt.ItemDataRole.UserRole, messages)
             font = item.font(0)
             font.setBold(any(self._message_unread(message) for message in messages))
             item.setFont(0, font)
@@ -414,10 +414,10 @@ class MessagingView(BaseView):
             self.remove_message_button.setEnabled(False)
             self.edit_message_button.setEnabled(False)
             return
-        for message in selected_items[0].data(0, Qt.UserRole) or []:
+        for message in selected_items[0].data(0, Qt.ItemDataRole.UserRole) or []:
             item = QListWidgetItem(message.get("title", ""))
             item.setToolTip(message.get("title", ""))
-            item.setData(Qt.UserRole, message)
+            item.setData(Qt.ItemDataRole.UserRole, message)
             self._set_unread_font(item, self._message_unread(message))
             self.messages_list.addItem(item)
         if self.messages_list.count() > 0:
@@ -461,7 +461,7 @@ class MessagingView(BaseView):
             self._show_message_details(None)
             self.message_content.clear()
             return
-        message = selected_items[0].data(Qt.UserRole)
+        message = selected_items[0].data(Qt.ItemDataRole.UserRole)
         self.message_title.setText(message.get("title", ""))
         self.message_content.setPlainText(message.get("body", ""))
         self._show_message_details(message)
@@ -487,16 +487,16 @@ class MessagingView(BaseView):
         self.read_status_label.clear()
         for index in range(self.topics_list.count()):
             item = self.topics_list.item(index)
-            self._set_unread_font(item, self._topic_unread(item.data(Qt.UserRole)))
+            self._set_unread_font(item, self._topic_unread(item.data(Qt.ItemDataRole.UserRole)))
         for index in range(self.threads_tree.topLevelItemCount()):
             item = self.threads_tree.topLevelItem(index)
             font = item.font(0)
             font.setBold(any(self._message_unread(message)
-                             for message in item.data(0, Qt.UserRole) or []))
+                             for message in item.data(0, Qt.ItemDataRole.UserRole) or []))
             item.setFont(0, font)
         for index in range(self.messages_list.count()):
             item = self.messages_list.item(index)
-            self._set_unread_font(item, self._message_unread(item.data(Qt.UserRole)))
+            self._set_unread_font(item, self._message_unread(item.data(Qt.ItemDataRole.UserRole)))
         self._mark_displayed_message_read()
 
     def _mark_displayed_message_read(self):
@@ -520,10 +520,10 @@ class MessagingView(BaseView):
             self.message_delete_error_dialog.close()
         dialog = QMessageBox(self)
         dialog.setWindowTitle("Message Removal Failed")
-        dialog.setIcon(QMessageBox.Critical)
+        dialog.setIcon(QMessageBox.Icon.Critical)
         dialog.setText("The message could not be removed.")
         dialog.setInformativeText(error)
-        dialog.setStandardButtons(QMessageBox.Close)
+        dialog.setStandardButtons(QMessageBox.StandardButton.Close)
         self.message_delete_error_dialog = dialog
         dialog.show()
 
@@ -591,7 +591,7 @@ class MessagingView(BaseView):
 
     def _selected_message(self):
         selected_items = self.messages_list.selectedItems()
-        return selected_items[0].data(Qt.UserRole) if len(selected_items) == 1 else None
+        return selected_items[0].data(Qt.ItemDataRole.UserRole) if len(selected_items) == 1 else None
 
     @pyqtSlot()
     def add_topic(self):
@@ -603,7 +603,7 @@ class MessagingView(BaseView):
         selected_items = self.topics_list.selectedItems()
         if len(selected_items) == 1:
             self.__messaging_controller.delete_topic(
-                self._session_id, selected_items[0].data(Qt.UserRole))
+                self._session_id, selected_items[0].data(Qt.ItemDataRole.UserRole))
 
     @pyqtSlot()
     def open_edit_topic_dialog(self):
@@ -616,7 +616,7 @@ class MessagingView(BaseView):
         selected_items = self.topics_list.selectedItems()
         if len(selected_items) == 1:
             self.__messaging_controller.update_topic(
-                self._session_id, selected_items[0].data(Qt.UserRole),
+                self._session_id, selected_items[0].data(Qt.ItemDataRole.UserRole),
                 self.edit_topic_dialog.name_input.text().strip())
 
     @pyqtSlot()
@@ -647,7 +647,7 @@ class MessagingView(BaseView):
     def open_edit_message_dialog(self):
         selected_items = self.messages_list.selectedItems()
         if len(selected_items) == 1:
-            message = selected_items[0].data(Qt.UserRole)
+            message = selected_items[0].data(Qt.ItemDataRole.UserRole)
             self._editing_message_id = message.get("id")
             self._editing_thread_id = self._thread_id_for_message(message)
             recipient_ids = [
@@ -692,7 +692,7 @@ class MessagingView(BaseView):
                 "before posting messages.")
             return False
 
-        topic_id = selected_items[0].data(Qt.UserRole)
+        topic_id = selected_items[0].data(Qt.ItemDataRole.UserRole)
         try:
             if message_id is not None:
                 self.__messaging_controller.update_message(
@@ -723,10 +723,10 @@ class MessagingView(BaseView):
 
         dialog = QMessageBox(self)
         dialog.setWindowTitle("Message Save Failed")
-        dialog.setIcon(QMessageBox.Critical)
+        dialog.setIcon(QMessageBox.Icon.Critical)
         dialog.setText("The message could not be saved.")
         dialog.setInformativeText(details)
-        dialog.setStandardButtons(QMessageBox.Close)
+        dialog.setStandardButtons(QMessageBox.StandardButton.Close)
         self.message_save_error_dialog = dialog
         dialog.show()
 
@@ -736,8 +736,8 @@ class MessagingView(BaseView):
         selected_messages = self.messages_list.selectedItems()
         if len(selected_topics) == 1 and len(selected_messages) == 1:
             self._pending_delete_index = self.messages_list.currentRow()
-            topic_id = selected_topics[0].data(Qt.UserRole)
-            message = selected_messages[0].data(Qt.UserRole)
+            topic_id = selected_topics[0].data(Qt.ItemDataRole.UserRole)
+            message = selected_messages[0].data(Qt.ItemDataRole.UserRole)
             message_id = message.get("id")
             self.__messaging_controller.delete_message(
                 self._session_id, topic_id, str(message_id))

@@ -1,4 +1,4 @@
-from PyQt5.QtCore import Qt
+from PyQt6.QtCore import Qt
 
 from view.dialog.add_topic_dialog import AddTopicDialog
 
@@ -10,7 +10,7 @@ def test_add_topic_dialog_rejects_blank_name(qtbot):
     dialog.add_topic_ok.connect(lambda: emitted.append(True))
 
     dialog.show()
-    qtbot.mouseClick(dialog.ok_button, Qt.LeftButton)
+    qtbot.mouseClick(dialog.ok_button, Qt.MouseButton.LeftButton)
 
     assert emitted == []
 
@@ -23,7 +23,7 @@ def test_add_topic_dialog_emits_name(qtbot):
 
     dialog.show()
     dialog.name_input.setText("General Chat")
-    qtbot.mouseClick(dialog.ok_button, Qt.LeftButton)
+    qtbot.mouseClick(dialog.ok_button, Qt.MouseButton.LeftButton)
 
     assert emitted == ["General Chat"]
 
@@ -36,7 +36,7 @@ def test_add_topic_dialog_enter_accepts_nonblank_name(qtbot):
 
     dialog.show()
     dialog.name_input.setText("General Chat")
-    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+    qtbot.keyClick(dialog.name_input, Qt.Key.Key_Return)
 
     assert emitted == ["General Chat"]
     assert not dialog.isVisible()
@@ -50,7 +50,7 @@ def test_add_topic_dialog_enter_cancels_blank_name(qtbot):
 
     dialog.show()
     dialog.name_input.setText("  ")
-    qtbot.keyClick(dialog.name_input, Qt.Key_Return)
+    qtbot.keyClick(dialog.name_input, Qt.Key.Key_Return)
 
     assert emitted == [True]
     assert dialog.name_input.text() == ""

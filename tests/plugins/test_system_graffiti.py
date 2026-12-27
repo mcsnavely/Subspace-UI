@@ -3,7 +3,7 @@ import json
 import shutil
 import zipfile
 
-from PyQt5 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui
 import pytest
 
 from plugins.registry import PluginRegistry
@@ -74,11 +74,11 @@ def test_wall_lists_and_searches_with_real_ansi_colors_and_centered_bricks(qtbot
         block = block.next()
     assert max(right_edges) - min(right_edges) < 1
     widget.search_input.setText("friendly")
-    qtbot.mouseClick(widget.search_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(widget.search_button, QtCore.Qt.MouseButton.LeftButton)
     assert context.requests[-1] == ("SEARCH", {"query": "friendly"})
     context.response.emit("SEARCH", {"entries": []})
     assert "No matching sites." in widget.terminal.toPlainText()
-    qtbot.mouseClick(widget.list_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(widget.list_button, QtCore.Qt.MouseButton.LeftButton)
     assert context.requests[-1] == ("LIST_ALL", {})
     context.response.emit("LIST_ALL", {"entries": []})
     assert "wall is empty" in widget.terminal.toPlainText()
@@ -95,7 +95,7 @@ def test_add_screen_retains_fields_on_failure_and_refreshes_only_after_confirmat
     widget.open_editor()
     editor = widget.editor
     fill_editor(editor)
-    qtbot.mouseClick(editor.save_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(editor.save_button, QtCore.Qt.MouseButton.LeftButton)
     assert context.requests[-1] == ("ADD", {key: ENTRY[key] for key in ("site", "name", "ip", "port", "description")})
     assert not editor.save_button.isEnabled()
     context.error.emit("ADD", "Storage unavailable")
@@ -103,7 +103,7 @@ def test_add_screen_retains_fields_on_failure_and_refreshes_only_after_confirmat
     assert editor.error.text() == "Storage unavailable"
     assert editor.fields["name"].text() == "My System"
     assert editor.save_button.isEnabled()
-    qtbot.mouseClick(editor.save_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(editor.save_button, QtCore.Qt.MouseButton.LeftButton)
     context.response.emit("ADD", {"entry": ENTRY})
     assert not editor.isVisible()
     assert all(not field.text() for field in editor.fields.values())
@@ -179,7 +179,7 @@ def test_bundle_is_versioned_self_contained_and_includes_documentation(tmp_path)
     with zipfile.ZipFile(jar, "w") as archive:
         archive.writestr("example/systemgraffiti/GraffitiProvider.class", b"fixture")
     output = BUILDER.build(jar, tmp_path / "dist/system-graffiti.zip")
-    assert output.name == "system-graffiti-1.0.0.zip"
+    assert output.name == "system-graffiti-2.0.0.zip"
     assert read_bundle(output)["key"] == "subspace.system-graffiti"
     with zipfile.ZipFile(output) as archive:
         assert {"plugin.json", "server/plugin.jar", "client/graffiti.py",

@@ -1,7 +1,7 @@
 import base64
 import re
 
-from PyQt5.QtCore import QObject
+from PyQt6.QtCore import QObject
 
 
 class Filter(QObject):

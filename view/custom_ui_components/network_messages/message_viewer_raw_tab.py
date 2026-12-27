@@ -1,5 +1,5 @@
-from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QPlainTextEdit
+from PyQt6 import QtWidgets
+from PyQt6.QtWidgets import QPlainTextEdit
 
 
 class RawViewTab(QtWidgets.QWidget):

@@ -1,7 +1,8 @@
 from time import sleep
 from utils.color_scheme import status_color
 
-from PyQt5 import QtGui, Qt
+from PyQt6 import QtGui
+from PyQt6.QtCore import Qt
 from pytestqt.qt_compat import qt_api
 
 from tests.base_server_test_with_ui import BaseServerTestWithUi
@@ -34,7 +35,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT_2, response_code="OK"))
-        qtbot.waitUntil(lambda: widget.notification_indicator.palette().color(QtGui.QPalette.WindowText) == status_color("attention"))
+        qtbot.waitUntil(lambda: widget.notification_indicator.palette().color(QtGui.QPalette.ColorRole.WindowText) == status_color("attention"))
 
         qtbot.mouseClick(widget.message_viewer.refresh_button, qt_api.QtCore.Qt.MouseButton.LeftButton, delay=1)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() > 1)
@@ -255,7 +256,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         sleep(1)
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "SysOp")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
 
     def test_message_browse_search_nothing_found(self, qtbot, server_good_logon, widget, main_window, context):
@@ -271,7 +272,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "FoShiZZle")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
 
     def test_message_browse_search_finds_in_key(self, qtbot, server_good_logon, widget, main_window, context):
@@ -288,7 +289,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         sleep(1)
         qtbot.keyClicks(widget.message_viewer.search_text, "responseCode")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 4)
 
     def test_message_browse_search_finds_in_value(self, qtbot, server_good_logon, widget, main_window, context):
@@ -304,7 +305,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "Super Chat")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
 
     def test_message_browse_search_finds_using_regex(self, qtbot, server_good_logon, widget, main_window, context):
@@ -320,7 +321,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "[Ss]uper [cC]h")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 1)
 
     def test_message_browse_search_finds_using_invalid_regex(self, qtbot, server_good_logon, widget, main_window, context):
@@ -336,7 +337,7 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "[Ssuper [cCh")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
 
     def test_message_browse_search_finds_using_invalid_regex_then_clear_search(self, qtbot, server_good_logon, widget,
@@ -353,9 +354,9 @@ class TestNetworkMessageViewer(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.message_viewer.search_text, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.keyClicks(widget.message_viewer.search_text, "[Ssuper [cCh")
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() == 0)
 
         widget.message_viewer.search_text.clear()
-        qtbot.keyClick(widget.message_viewer.search_text, Qt.Qt.Key_Return)
+        qtbot.keyClick(widget.message_viewer.search_text, Qt.Key.Key_Return)
         qtbot.waitUntil(lambda: widget.message_viewer.message_list.count() >= 5)

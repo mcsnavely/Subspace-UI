@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 
 class EchoWidget(QtWidgets.QWidget):
@@ -16,7 +16,7 @@ class EchoWidget(QtWidgets.QWidget):
         self.send.clicked.connect(self.send_echo)
         layout.addWidget(self.send)
         self.output = QtWidgets.QLabel(self)
-        self.output.setTextFormat(QtCore.Qt.PlainText)
+        self.output.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.output.setWordWrap(True)
         layout.addWidget(self.output)
         context.response.connect(self.received)

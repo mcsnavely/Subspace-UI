@@ -1,7 +1,7 @@
 import sys
 import argparse
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from application_context import ApplicationContext
 from config import load_config
 from utils.color_scheme import apply_color_scheme
@@ -33,7 +33,7 @@ def main(config_path=None):
         apply_color_scheme(app, config.color_scheme)
         launcher = ServerLauncher(Path(config.server_jar_path).parent)
         launcher.show()
-        return app.exec_()
+        return app.exec()
     apply_color_scheme(app, config.color_scheme)
     context = ApplicationContext(config=config)
     window_placement = WindowPlacementManager(app)
@@ -52,7 +52,7 @@ def main(config_path=None):
     sys.stderr = stderr_stream
     try:
         ui.start()
-        exit_code = app.exec_()
+        exit_code = app.exec()
     finally:
         ui.startup_progress.worker.wait()
         context.close()

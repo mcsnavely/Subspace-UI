@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 from utils.color_scheme import status_color
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import compact_layout
@@ -33,8 +33,8 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         self.table_widget = QtWidgets.QTableWidget(0, 3, self)
         self.table_widget.setObjectName("role_authorization_table")
         self.table_widget.setHorizontalHeaderLabels(["Component", "Action", "Role Fieldname"])
-        self.table_widget.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        self.table_widget.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        self.table_widget.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.table_widget.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table_widget.itemChanged.connect(self.cell_modified)
         self.table_widget.itemSelectionChanged.connect(self.update_controls)
         layout.addWidget(self.table_widget)
@@ -61,14 +61,14 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         compact_layout(self)
 
     def row_mapping(self, row):
-        original = self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)
+        original = self.table_widget.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole)
         return dict(id=original["id"] if original else 0,
                     **{field: self.table_widget.item(row, column).text()
                        for column, field in enumerate(self.FIELDS)})
 
     def has_changes(self):
         return bool(self._deleted) or any(
-            self.row_mapping(row) != self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)
+            self.row_mapping(row) != self.table_widget.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole)
             for row in range(self.table_widget.rowCount()))
 
     def update_controls(self):
@@ -85,13 +85,13 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
         for column, field in enumerate(self.FIELDS):
             item = QtWidgets.QTableWidgetItem(mapping[field] if mapping else "")
             self.table_widget.setItem(row, column, item)
-        self.table_widget.item(row, 0).setData(QtCore.Qt.UserRole, mapping)
+        self.table_widget.item(row, 0).setData(QtCore.Qt.ItemDataRole.UserRole, mapping)
         del blocker
         self.highlight_row(row)
         return row
 
     def highlight_row(self, row):
-        original = self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)
+        original = self.table_widget.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole)
         blocker = QtCore.QSignalBlocker(self.table_widget)
         for column, field in enumerate(self.FIELDS):
             item = self.table_widget.item(row, column)
@@ -126,7 +126,7 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
     def delete_rows(self):
         rows = sorted({item.row() for item in self.table_widget.selectedItems()}, reverse=True)
         for row in rows:
-            original = self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)
+            original = self.table_widget.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole)
             if original:
                 self._deleted.append(original)
             self.table_widget.removeRow(row)
@@ -156,7 +156,7 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
                     "Row {}: Component, Action, and Role Fieldname are required.".format(row + 1))
                 self._queue.clear()
                 return
-            original = self.table_widget.item(row, 0).data(QtCore.Qt.UserRole)
+            original = self.table_widget.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole)
             if mapping != original:
                 self._queue.append((self.UPDATE if original else self.CREATE, row, mapping))
         self.save_next()
@@ -201,7 +201,7 @@ class RoleAuthorizationTab(QtWidgets.QWidget):
             blocker = QtCore.QSignalBlocker(self.table_widget)
             for column, field in enumerate(self.FIELDS):
                 self.table_widget.item(row, column).setText(payload[0][field])
-            self.table_widget.item(row, 0).setData(QtCore.Qt.UserRole, payload[0])
+            self.table_widget.item(row, 0).setData(QtCore.Qt.ItemDataRole.UserRole, payload[0])
             del blocker
             self.highlight_row(row)
         if action != self.GET:

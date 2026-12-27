@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from model.available_services_model import AvailableServicesModel
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
@@ -69,4 +69,4 @@ def test_services_preserve_disabled_and_conditionally_hidden_controls(qtbot):
     assert disabled.isHidden()
     assert conditional.isHidden()
     parent.setProperty("unrelatedProperty", True)
-    QtWidgets.QApplication.sendEvent(disabled, QtCore.QEvent(QtCore.QEvent.User))
+    QtWidgets.QApplication.sendEvent(disabled, QtCore.QEvent(QtCore.QEvent.Type.User))

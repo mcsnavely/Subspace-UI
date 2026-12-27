@@ -4,8 +4,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QListWidgetItem, QTreeWidgetItem
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QListWidgetItem, QTreeWidgetItem
 
 from controller.messaging_controller import MessagingController
 from controller.services.messaging_service import MessagingService
@@ -47,7 +47,7 @@ def test_topic_refresh_preserves_selection_for_message_removal(qtbot, monkeypatc
     view.topics_changed()
     view.topics_list.setCurrentRow(0)
     view.topics_changed()
-    assert view.topics_list.selectedItems()[0].data(Qt.UserRole) == "42"
+    assert view.topics_list.selectedItems()[0].data(Qt.ItemDataRole.UserRole) == "42"
 
 
 def test_topics_are_sorted_and_list_scrolls_when_needed(qtbot, monkeypatch):
@@ -78,7 +78,7 @@ def test_topics_are_sorted_and_list_scrolls_when_needed(qtbot, monkeypatch):
     assert [view.topics_list.item(index).text() for index in range(view.topics_list.count())] == [
         "Alpha", "beta", "zeta"
     ]
-    assert view.topics_list.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+    assert view.topics_list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
 
 
 def test_message_containers_support_overflow_and_body_is_taller(qtbot, monkeypatch):
@@ -90,13 +90,13 @@ def test_message_containers_support_overflow_and_body_is_taller(qtbot, monkeypat
     view = MessagingView("session-1", Mock(), Mock())
     qtbot.addWidget(view)
 
-    assert view.threads_tree.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
-    assert view.threads_tree.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
-    assert view.messages_list.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
-    assert view.messages_list.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+    assert view.threads_tree.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert view.threads_tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert view.messages_list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert view.messages_list.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert view.message_content.minimumHeight() < 40
-    assert view.message_content.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
-    assert view.message_content.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+    assert view.message_content.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert view.message_content.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
 
 
 @pytest.mark.parametrize("size", [(440, 520), (760, 700)])
@@ -133,18 +133,18 @@ def test_navigation_resizes_and_collapses_without_losing_selection(qtbot, monkey
     thread_sizes = view.thread_messages_splitter.sizes()
     body_height = view.message_content.height()
     requests = controller.get_messages_by_topic.call_count
-    qtbot.mouseClick(view.navigation_toggle, Qt.LeftButton)
+    qtbot.mouseClick(view.navigation_toggle, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: view.message_content.height() > body_height)
     assert view.navigation_splitter.isHidden()
-    assert view.navigation_toggle.arrowType() == Qt.RightArrow
-    qtbot.mouseClick(view.navigation_toggle, Qt.LeftButton)
+    assert view.navigation_toggle.arrowType() == Qt.ArrowType.RightArrow
+    qtbot.mouseClick(view.navigation_toggle, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: view.navigation_splitter.isVisible())
     qtbot.waitUntil(lambda: all(size > 0 for size in view.thread_messages_splitter.sizes()))
     assert view.navigation_splitter.sizes() == navigation_sizes
     assert view.thread_messages_splitter.sizes() == thread_sizes
-    assert view.topics_list.currentItem().data(Qt.UserRole) == "42"
+    assert view.topics_list.currentItem().data(Qt.ItemDataRole.UserRole) == "42"
     assert view.threads_tree.currentItem().text(0) == "A thread"
-    assert view.messages_list.currentItem().data(Qt.UserRole)["id"] == 101
+    assert view.messages_list.currentItem().data(Qt.ItemDataRole.UserRole)["id"] == 101
     assert view.message_content.toPlainText() == "Message body"
     assert controller.get_messages_by_topic.call_count == requests
 
@@ -320,7 +320,7 @@ def test_edit_message_uses_cached_users_and_preselects_existing_recipients(qtbot
         "recipients": [{"userId": 24}],
     }
     item = QListWidgetItem("Original title")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
 
@@ -448,7 +448,7 @@ def test_edit_message_button_opens_same_dialog_prefilled(qtbot, monkeypatch):
     message = {"id": 101, "title": "Original title", "body": "Original body",
                "thread": {"id": 7, "name": "Original title"}}
     item = QListWidgetItem("Original title")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
 
@@ -478,7 +478,7 @@ def test_saving_edited_message_sends_update_not_add(qtbot, monkeypatch):
     message = {"id": 101, "title": "Original title", "body": "Original body",
                "thread": {"id": 7, "name": "Original title"}}
     item = QListWidgetItem("Original title")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
 
@@ -509,7 +509,7 @@ def test_new_message_after_edit_does_not_reuse_editing_state(qtbot, monkeypatch)
     message = {"id": 101, "title": "Original title", "body": "Original body",
                "thread": {"id": 7, "name": "Original title"}}
     item = QListWidgetItem("Original title")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
 
@@ -789,7 +789,7 @@ def test_editing_message_end_to_end_sends_update_message_to_network(qtbot, monke
     message = {"id": 101, "title": "Original title", "body": "Original body",
                "thread": {"id": 7, "name": "Original title"}}
     item = QListWidgetItem("Original title")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
 
@@ -866,7 +866,7 @@ def _view_with_selected_message(qtbot, monkeypatch, message, users):
     view = MessagingView("session-1", Mock(), Mock())
     qtbot.addWidget(view)
     item = QListWidgetItem(message.get("title", ""))
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
     return view, session
@@ -892,7 +892,7 @@ def test_reply_prefills_original_author_and_quotes_every_line(
     view.topics_changed()
     view.topics_list.setCurrentRow(0)
     item = QListWidgetItem("Hello")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
     view._editing_message_id = 99
@@ -926,7 +926,7 @@ def test_reply_uses_original_thread_and_new_message_does_not(qtbot, monkeypatch,
     view.topics_changed()
     view.topics_list.setCurrentRow(0)
     item = QListWidgetItem("Hi")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(0)
     controller = view._MessagingView__messaging_controller
@@ -966,7 +966,7 @@ def test_reply_disabled_without_selection_author_or_current_user(qtbot, monkeypa
     assert not view.reply_message_button.isEnabled()
     session.user_id = "8"
     item = view.messages_list.item(0)
-    item.setData(Qt.UserRole, {"title": "No author"})
+    item.setData(Qt.ItemDataRole.UserRole, {"title": "No author"})
     view.message_selection_changed()
     assert not view.reply_message_button.isEnabled()
 
@@ -1025,7 +1025,7 @@ def test_author_display_cleared_when_selection_changes(qtbot, monkeypatch):
     view, _ = _view_with_selected_message(
         qtbot, monkeypatch, {"authorUserId": 8}, [{"id": 8, "username": "Alice"}])
     item = QListWidgetItem("No author")
-    item.setData(Qt.UserRole, {"title": "No author"})
+    item.setData(Qt.ItemDataRole.UserRole, {"title": "No author"})
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(1)
 
@@ -1046,7 +1046,7 @@ def test_recipients_display_shows_everyone_or_no_recipients_when_message_has_non
     assert view.message_recipients.text() == "Everyone"
     assert not view.message_recipients_row.isHidden()
     item = QListWidgetItem("Private")
-    item.setData(Qt.UserRole, {"title": "Private", "isPrivate": True})
+    item.setData(Qt.ItemDataRole.UserRole, {"title": "Private", "isPrivate": True})
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(1)
     assert view.message_recipients.text() == "No recipients"
@@ -1081,11 +1081,11 @@ def test_private_display_reflects_selected_message(qtbot, monkeypatch):
         qtbot, monkeypatch, {"title": "Secret", "body": "b", "isPrivate": True}, [])
 
     assert view.message_private.isChecked()
-    assert view.message_private.testAttribute(Qt.WA_TransparentForMouseEvents)
+    assert view.message_private.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
     layout = view.reader_panel.layout()
     assert layout.indexOf(view.message_recipients_row) < layout.indexOf(view.message_title_row)
 
-    qtbot.mouseClick(view.message_private, Qt.LeftButton)
+    qtbot.mouseClick(view.message_private, Qt.MouseButton.LeftButton)
     assert view.message_private.isChecked()
 
     view.messages_list.clearSelection()
@@ -1124,7 +1124,7 @@ def test_new_and_edit_message_send_private_flag(qtbot, monkeypatch):
     message = {"id": 101, "title": "Secret", "body": "b", "isPrivate": True,
                "thread": {"id": 7, "name": "Secret"}}
     item = QListWidgetItem("Secret")
-    item.setData(Qt.UserRole, message)
+    item.setData(Qt.ItemDataRole.UserRole, message)
     view.messages_list.addItem(item)
     view.messages_list.setCurrentRow(view.messages_list.count() - 1)
 

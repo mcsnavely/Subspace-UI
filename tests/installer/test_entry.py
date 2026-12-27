@@ -27,7 +27,7 @@ def test_bundle_verification_rejects_theme_builder_without_themes(payload, monke
 
 def test_installation_entry_opens_the_themed_wizard(monkeypatch):
     app = Mock()
-    app.exec_.return_value = 0
+    app.exec.return_value = 0
     wizard = Mock()
     factory = Mock(return_value=wizard)
     style = Mock()
@@ -39,7 +39,7 @@ def test_installation_entry_opens_the_themed_wizard(monkeypatch):
     assert factory.call_args.args[0].name == "payload"
     style.assert_called_once_with(app, "brown")
     wizard.show.assert_called_once()
-    app.exec_.assert_called_once()
+    app.exec.assert_called_once()
 
 
 def test_entry_rejects_unsupported_os(monkeypatch):

@@ -1,5 +1,5 @@
 import pytest
-from PyQt5.QtGui import QImage
+from PyQt6.QtGui import QImage
 
 from tests.live.harness import LiveClient
 from utils.color_scheme import load_color_scheme

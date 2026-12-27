@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "example.echo",
   "name": "Echo",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Mediator echo example",
   "server": {
     "provider": "example.echo.EchoProvider",

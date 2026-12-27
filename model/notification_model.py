@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
 from controller.data_transfer_objects.notification_model import NotificationBuilder
 
 

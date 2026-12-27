@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QVBoxLayout
+from PyQt6.QtWidgets import QVBoxLayout
 
 from controller.client_controller import ClientController
 from controller.welcome_controller import WelcomeController

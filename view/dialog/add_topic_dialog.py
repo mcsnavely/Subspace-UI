@@ -1,6 +1,6 @@
-from PyQt5 import QtCore, QtWidgets
-from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import QFormLayout, QLineEdit, QVBoxLayout, QWidget
+from PyQt6 import QtCore, QtWidgets
+from PyQt6.QtCore import pyqtSignal, pyqtSlot
+from PyQt6.QtWidgets import QFormLayout, QLineEdit, QVBoxLayout, QWidget
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
@@ -10,7 +10,7 @@ class AddTopicDialog(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowModality(QtCore.Qt.ApplicationModal)
+        self.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("Add New Topic")
         self.setMinimumSize(400, 120)
         self.setMaximumSize(480, 160)

@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.services.messaging.Protocol import ProtocolFramingError
 
@@ -19,7 +19,7 @@ class ConnectionWorker(QtCore.QThread):
 
 class StartupProgress(QtWidgets.QWidget):
     def __init__(self, dashboard, ui, context):
-        super().__init__(None, QtCore.Qt.SplashScreen | QtCore.Qt.FramelessWindowHint)
+        super().__init__(None, QtCore.Qt.WindowType.SplashScreen | QtCore.Qt.WindowType.FramelessWindowHint)
         self.setObjectName("startupProgress")
         self.setWindowTitle("Connecting to Sub-Space")
         self.setFixedSize(320, 44)

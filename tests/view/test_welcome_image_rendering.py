@@ -4,7 +4,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from PyQt5 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui
 
 from model.welcome_asset_model import WelcomeAssetModel
 from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget, prepare_welcome
@@ -15,10 +15,10 @@ def asset(content, sequence=1):
 
 
 def encoded_image():
-    image = QtGui.QImage(2400, 1800, QtGui.QImage.Format_RGB32)
+    image = QtGui.QImage(2400, 1800, QtGui.QImage.Format.Format_RGB32)
     image.fill(QtGui.QColor("blue"))
     buffer = QtCore.QBuffer()
-    buffer.open(QtCore.QIODevice.WriteOnly)
+    buffer.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
     assert image.save(buffer, "PNG")
     return base64.b64encode(buffer.data()).decode()
 
@@ -71,7 +71,7 @@ def test_refresh_keeps_ui_responsive_and_latest_content_wins(qtbot, monkeypatch)
     assert "Latest" in view.remote_content_window.toPlainText()
     assert source not in view.remote_content_window.toHtml()
     resource = view.remote_content_window.document().resource(
-        QtGui.QTextDocument.ImageResource, QtCore.QUrl("subspace-welcome:/image-0"))
+        QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("subspace-welcome:/image-0"))
     assert isinstance(resource, (QtGui.QImage, QtGui.QPixmap))
     assert resource.width() == 1600
 

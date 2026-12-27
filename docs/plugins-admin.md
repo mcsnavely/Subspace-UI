@@ -27,7 +27,7 @@ custom terminal widget. Saved games are private server plugin data.
    checksum-verified chunks.
 5. Wait for confirmation. The server registers the plugin for role access.
    Neither half is activated during upload.
-6. Restart the server and UI. Server JARs and locally installed PyQt5 components
+6. Restart the server and UI. Server JARs and locally installed PyQt6 components
    are discovered on startup.
 7. Choose **Refresh Installed** to inspect activation/removal state.
 
@@ -50,7 +50,7 @@ Each user's UI must have its matching Python module installed by a Super Admin:
 2. Connect as a Super Admin and choose **Install Client Module** with the same trusted ZIP.
 3. Restart the UI and reconnect.
 4. The plugin selector is populated from server descriptors available to the
-   user's roles. Select a plugin to display its contained custom PyQt5 component.
+   user's roles. Select a plugin to display its contained custom PyQt6 component.
 
 Remote descriptors are not executable installers. A missing module, incompatible
 API/version, or absent required control displays an explicit error instead of
@@ -124,6 +124,8 @@ version supports it.
   an installed JAR or a newly installed Python module.
 - **Client plugin unavailable:** install the exact matching bundle locally; inspect
   the log for import/class/API/capability errors.
+- **Plugin was built for PyQt5:** the UI now uses PyQt6. Uninstall the client
+  module, restart the UI, and install a PyQt6 build of the plugin bundle.
 - **No plugins available:** verify server installation/activation and role grants.
 - **Upload timeout/error:** changes are not silently treated as successful.
   Inspect the server registry before retrying after uncertain confirmation.

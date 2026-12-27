@@ -18,25 +18,25 @@ def test_remote_login_hint_and_password_visibility(qtbot, editing):
     assert dialog.user_name_input.placeholderText() == "first last"
     assert dialog.user_name_input.text() == ""
     password = dialog.password_input
-    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.EchoMode.Password
     password.setText("test secret")
     action = password.visibility_action
     button = next(button for button in password.findChildren(qt_api.QtWidgets.QToolButton)
                   if button.defaultAction() is action)
     assert not action.icon().isNull()
-    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
-    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Normal
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.EchoMode.Normal
     assert password.displayText() == "test secret"
     assert action.text() == "Hide password"
-    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
-    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.EchoMode.Password
     assert password.text() == "test secret"
     assert password.displayText() != "test secret"
     assert action.text() == "Show password"
-    qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+    qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
     dialog.hide()
     dialog.show()
-    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.Password
+    assert password.echoMode() == qt_api.QtWidgets.QLineEdit.EchoMode.Password
     assert not action.isChecked()
 
 

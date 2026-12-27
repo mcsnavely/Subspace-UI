@@ -18,7 +18,7 @@ from controller.services.welcome_service import WelcomeService
 from controller.welcome_controller import WelcomeController
 from config import load_config
 from tools.network_message_container import MessageContainer
-from PyQt5.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication
 from utils.button_visibility import install_button_visibility
 from plugins.runtime import PluginRuntime
 

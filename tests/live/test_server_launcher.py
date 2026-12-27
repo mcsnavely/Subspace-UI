@@ -4,7 +4,7 @@ import socket
 from pathlib import Path
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from installer.core import InstallOptions, install, validate_java
 from installer.runtime_manager import RuntimeManager
@@ -107,7 +107,7 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
             "email.smtp.password": "launcher-test-password",
         },
     }))
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args, **kwargs: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes)
     launcher = ServerLauncher(home)
     qtbot.addWidget(launcher)
     launcher.show()
@@ -134,7 +134,7 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
                     for field, value in fields.items():
                         getattr(dialog, field).setText(value)
                     buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
-                    buttons.button(QtWidgets.QDialogButtonBox.Save).click()
+                    buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).click()
                     assert not dialog.isVisible(), dialog.error.text()
                 except (AssertionError, AttributeError) as error:
                     errors.append(error)
@@ -148,7 +148,7 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
             qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
 
         def select(table, value):
-            item, = table.findItems(value, QtCore.Qt.MatchExactly)
+            item, = table.findItems(value, QtCore.Qt.MatchFlag.MatchExactly)
             table.setCurrentItem(item)
 
         launcher.tabs.setCurrentIndex(2)
@@ -158,7 +158,7 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
         select(launcher.users_table, "Live Updated")
         launcher.delete_user_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
-        assert not launcher.users_table.findItems("Live Updated", QtCore.Qt.MatchExactly)
+        assert not launcher.users_table.findItems("Live Updated", QtCore.Qt.MatchFlag.MatchExactly)
 
         launcher.tabs.setCurrentIndex(3)
         edit(launcher.add_role_button, {"name": "Live role"})
@@ -167,6 +167,6 @@ def test_qt_launcher_creates_and_loads_a_fresh_database(request, tmp_path, qtbot
         select(launcher.roles_table, "Updated role")
         launcher.delete_role_button.click()
         qtbot.waitUntil(lambda: launcher.worker is None, timeout=20_000)
-        assert not launcher.roles_table.findItems("Updated role", QtCore.Qt.MatchExactly)
+        assert not launcher.roles_table.findItems("Updated role", QtCore.Qt.MatchFlag.MatchExactly)
     finally:
         launcher.close()

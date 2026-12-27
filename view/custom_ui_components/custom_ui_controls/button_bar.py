@@ -1,8 +1,8 @@
 import typing
 from typing import Callable
 
-from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QWidget
+from PyQt6 import QtWidgets
+from PyQt6.QtWidgets import QWidget
 from utils.color_scheme import status_color
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 

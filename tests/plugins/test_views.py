@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.services.session.session_factory import SessionFactory
 from model.available_services_model import AvailableServicesModel
@@ -63,7 +63,7 @@ def test_client_install_can_confirm_replacement_and_retry(
     runtime = view.runtime
     (runtime.registry.directory / "example.echo" / "data").mkdir()
     (runtime.registry.directory / "example.echo" / "data" / "private.db").write_text("private")
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
 
     view.client_install_failed(
         "FileExistsError: Client plugin is already installed.", str(plugin_bundle), "example.echo")
@@ -95,7 +95,7 @@ def test_admin_install_can_discard_failed_upload_and_retry(
     runtime.discard_plugin_uploads = Mock(return_value={"discarded": 1})
     runtime.install = Mock(return_value={"plugin": {"key": plugin_manifest["key"]}})
     installer, controller = make_installer(qtbot, runtime)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
 
     retry = lambda: runtime.install(controller.plugin_network, str(plugin_bundle))
     installer.install_failed(
@@ -113,7 +113,7 @@ def test_admin_install_can_fall_back_to_client_only_after_server_duplicate(
     runtime.install = Mock()
     runtime.install_client = Mock(return_value={"plugin": plugin_manifest, "restartRequired": True})
     installer, _ = make_installer(qtbot, runtime)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
 
     installer.install_failed(
         "ValueError: This plugin version is already installed.",
@@ -139,10 +139,10 @@ def test_admin_install_requires_trust_confirmation(qtbot, tmp_path, monkeypatch,
     runtime.install = Mock(return_value={"plugin": {"key": "example.echo"}, "restartRequired": True})
     installer, controller = make_installer(qtbot, runtime)
     monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *args: (str(plugin_bundle), ""))
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.No)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.No)
     installer.choose_bundle(True)
     runtime.install.assert_not_called()
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     installer.choose_bundle(True)
     qtbot.waitUntil(lambda: not installer.tasks.workers)
     runtime.install.assert_called_once_with(controller.plugin_network, str(plugin_bundle))
@@ -160,11 +160,11 @@ def test_admin_removal_requires_confirmation_and_can_list_a_local_only_module(
     assert installer.selection.currentData() == plugin_manifest["key"]
     choose = Mock(return_value=("Client Only", True))
     monkeypatch.setattr(QtWidgets.QInputDialog, "getItem", choose)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.No)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.No)
     installer.confirm_removal()
     assert choose.call_args.args[3] == ["Client Only"]
     assert (runtime.registry.directory / plugin_manifest["key"]).is_dir()
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     installer.confirm_removal()
     qtbot.waitUntil(lambda: not installer.tasks.workers)
     server_client.request.assert_not_called()
@@ -180,7 +180,7 @@ def test_pending_request_can_outlive_deleted_tab_without_destroying_thread(qtbot
     tasks = PluginTasks(tab)
     worker = tasks.submit(lambda: gate.wait(2), lambda result: None, lambda error: None)
     tab.deleteLater()
-    QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
     assert worker.isRunning()
     gate.set()
     qtbot.waitUntil(lambda: not tasks.workers)

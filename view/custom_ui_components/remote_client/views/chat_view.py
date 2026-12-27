@@ -3,10 +3,10 @@ import logging
 import random
 from urllib.parse import quote
 
-from PyQt5 import QtCore, QtWidgets
-from PyQt5.QtCore import QSettings, Qt, pyqtSlot
-from PyQt5.QtGui import QColor, QPalette
-from PyQt5.QtWidgets import (
+from PyQt6 import QtCore, QtWidgets
+from PyQt6.QtCore import QSettings, Qt, pyqtSlot
+from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtWidgets import (
     QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout
 )
@@ -34,7 +34,7 @@ class ChatRoomItem(QListWidgetItem):
         self.created = created
         self.joined = joined
         self.administrator_access = administrator_access
-        self.setData(Qt.UserRole, self.room_key)
+        self.setData(Qt.ItemDataRole.UserRole, self.room_key)
         detail = "Room #{} | Owner: {} ({})".format(room["id"], owner, room.get("createdByUserId", "?"))
         if created and not joined:
             detail += "\nCreated by you; you have left this room"
@@ -48,7 +48,7 @@ class ChatRoomItem(QListWidgetItem):
 class ChatView(BaseView):
     POLL_INTERVAL_MS = 3000
     MEMBER_REFRESH_INTERVAL_MS = 5000
-    OFFLINE_MEMBER_COLOR = QColor(Qt.darkGray)
+    OFFLINE_MEMBER_COLOR = QColor(Qt.GlobalColor.darkGray)
 
     def __init__(self, session_id: str, client_controller: ClientController,
                  chat_controller: ChatController):
@@ -69,7 +69,7 @@ class ChatView(BaseView):
         self.__pending_room_restore = None
         self.__closing = False
         self.__settings = QSettings(
-            QtCore.QSettings.defaultFormat(), QtCore.QSettings.UserScope, "SubSpace", "SubSpace-UI")
+            QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "SubSpace", "SubSpace-UI")
         self.__position_settings_group = "chatPositions/{}/{}/{}".format(
             quote(self.session.address, safe=""), self.session.port,
             quote(str(self.session.user_id), safe=""))
@@ -77,10 +77,12 @@ class ChatView(BaseView):
         self.__unused_sender_colors = []
         # Message shown at the bottom of the viewport; None follows the newest message.
         self.__bottom_anchor = None
+        # Per room: (message ID, pixels it extends below the viewport), so a tall bubble keeps its scrolled position.
+        self.__held_positions = {}
         self.__position_pending_layout = False
 
         self.__chat_controller.register_session(self.session)
-        self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.QueuedConnection)
+        self.__chat_model.chat_model_changed.connect(self.chat_model_changed, Qt.ConnectionType.QueuedConnection)
         self.__chat_controller.action_completed.connect(self.chat_action_completed)
         self.__chat_controller.room_kicked.connect(self.room_kicked)
         self.__chat_controller.room_deleted.connect(self.room_deleted)
@@ -118,7 +120,7 @@ class ChatView(BaseView):
         content_layout.addLayout(room_panel, 1)
         room_panel.addWidget(QLabel("Rooms"))
         self.rooms_list = QListWidget(self)
-        self.rooms_list.setSelectionMode(QListWidget.SingleSelection)
+        self.rooms_list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.rooms_list.currentItemChanged.connect(self.room_selection_changed)
         room_panel.addWidget(self.rooms_list)
 
@@ -129,7 +131,7 @@ class ChatView(BaseView):
         for listing in (self.rooms_list, self.members_list):
             listing.setMinimumHeight(2 * listing.fontMetrics().lineSpacing() + 2 * listing.frameWidth())
             listing.setMaximumHeight(100)
-        self.members_list.setSelectionMode(QListWidget.SingleSelection)
+        self.members_list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self.members_list.itemSelectionChanged.connect(self.__update_controls)
         member_panel.addWidget(self.members_list)
 
@@ -141,10 +143,10 @@ class ChatView(BaseView):
         self.messages_list.setObjectName("chat_transcript")
         message_delegate = ChatMessageDelegate(self.messages_list)
         self.messages_list.setItemDelegate(message_delegate)
-        self.messages_list.setSelectionMode(QListWidget.NoSelection)
-        self.messages_list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
-        self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.messages_list.setResizeMode(QListWidget.Adjust)
+        self.messages_list.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+        self.messages_list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.messages_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.messages_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         message_panel.addWidget(self.messages_list, 1)
 
         compose_layout = QHBoxLayout()
@@ -316,7 +318,7 @@ class ChatView(BaseView):
 
     def __render_members(self):
         selected = self.members_list.selectedItems()
-        selected_user_id = selected[0].data(Qt.UserRole) if selected and \
+        selected_user_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected and \
             self.__rendered_members_room_key == self.__active_room_key else None
         self.members_list.clear()
         self.__rendered_members_room_key = self.__active_room_key
@@ -335,10 +337,10 @@ class ChatView(BaseView):
             online = str(member.get("status", "")).upper() == "ONLINE"
             invited = str(member.get("membershipStatus", "JOINED")).upper() == "INVITED"
             item = QListWidgetItem(name + (" (invited)" if invited else ""))
-            item.setData(Qt.UserRole, user_id)
+            item.setData(Qt.ItemDataRole.UserRole, user_id)
             administrator = member.get("administrator")
-            item.setData(Qt.UserRole + 1, administrator if isinstance(administrator, bool) else None)
-            item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+            item.setData(Qt.ItemDataRole.UserRole + 1, administrator if isinstance(administrator, bool) else None)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             item.setToolTip(("Online" if online else "Offline") +
                             ("; Invitation pending" if invited else ""))
             if user_id == creator_user_id:
@@ -375,13 +377,13 @@ class ChatView(BaseView):
             caption = f"{author}  {timestamp}" if timestamp else author
             body = str(message.get("message", ""))
             item = QListWidgetItem(f"{caption}\n{body}")
-            item.setData(Qt.UserRole, str(message.get("id", "")))
+            item.setData(Qt.ItemDataRole.UserRole, str(message.get("id", "")))
             item.setData(ChatMessageDelegate.CAPTION_ROLE, caption)
             item.setData(ChatMessageDelegate.BODY_ROLE, body)
             item.setToolTip(caption)
             item.setForeground(self.__sender_color(user_id))
             item.setTextAlignment(
-                (Qt.AlignRight if user_id == str(self.session.user_id) else Qt.AlignLeft) | Qt.AlignBottom)
+                (Qt.AlignmentFlag.AlignRight if user_id == str(self.session.user_id) else Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignBottom)
             self.messages_list.addItem(item)
         self.messages_list.doItemsLayout()
         if self.messages_list.count() and self.messages_list.viewport().height() <= 0:
@@ -391,22 +393,24 @@ class ChatView(BaseView):
         target_message_id = visible_message_id if visible_message_id is not None else \
             saved_message_id or last_read_message_id
         target_item = next((self.messages_list.item(index) for index in range(self.messages_list.count())
-                            if str(self.messages_list.item(index).data(Qt.UserRole)) == str(target_message_id)), None)
+                            if str(self.messages_list.item(index).data(Qt.ItemDataRole.UserRole)) == str(target_message_id)), None)
         if target_item is None and saved_message_id is not None and not preserve_position:
             target_item = next((self.messages_list.item(index) for index in range(self.messages_list.count())
-                                if str(self.messages_list.item(index).data(Qt.UserRole)) ==
+                                if str(self.messages_list.item(index).data(Qt.ItemDataRole.UserRole)) ==
                                 str(last_read_message_id)), None)
         anchor = None
+        offset = self.__held_offset(target_message_id)
         if target_item is not None and not was_at_bottom and \
-                self.messages_list.row(target_item) < self.messages_list.count() - 1:
+                (self.messages_list.row(target_item) < self.messages_list.count() - 1 or offset > 0):
             # Keep the target even when the viewport is not laid out yet; the next resize scrolls to it.
-            anchor = target_item.data(Qt.UserRole)
+            anchor = target_item.data(Qt.ItemDataRole.UserRole)
         if self.messages_list.verticalScrollBar().maximum() > 0:
             if anchor is not None:
-                self.messages_list.scrollToItem(target_item, QListWidget.PositionAtBottom)
+                self.__scroll_item_bottom_to(target_item, offset)
             else:
                 self.messages_list.scrollToBottom()
         self.__bottom_anchor = anchor
+        self.__hold_position(anchor, offset)
         logger.debug("Displaying chat room %s through message %s (messages=%s, saved=%s, read=%s, pending=%s).",
                      self.__active_room_key, self.__last_visible_message_id(), self.messages_list.count(),
                      saved_message_id, last_read_message_id, self.__pending_room_restore)
@@ -419,7 +423,7 @@ class ChatView(BaseView):
             if not self.__unused_sender_colors:
                 palette = self.messages_list.palette()
                 colors = [palette.color(role) for role in (
-                    QPalette.Text, QPalette.Link, QPalette.LinkVisited, QPalette.BrightText)]
+                    QPalette.ColorRole.Text, QPalette.ColorRole.Link, QPalette.ColorRole.LinkVisited, QPalette.ColorRole.BrightText)]
                 colors.extend(status_color(role) for role in ("attention", "outgoing"))
                 self.__unused_sender_colors = list({color.name(): color for color in colors}.values())
                 random.shuffle(self.__unused_sender_colors)
@@ -453,7 +457,7 @@ class ChatView(BaseView):
                      self.__active_room_key, message_id)
         self.__settings.setValue(key, message_id)
         self.__settings.sync()
-        if self.__settings.status() != QtCore.QSettings.NoError:
+        if self.__settings.status() != QtCore.QSettings.Status.NoError:
             logger.error("Could not save chat view position for room %s.", self.__active_room_key)
             self.status_label.setText("Could not save chat position; check local settings permissions.")
         else:
@@ -468,7 +472,7 @@ class ChatView(BaseView):
         self.__closing = True
 
     def eventFilter(self, watched, event):
-        if watched is self.messages_list.viewport() and event.type() == QtCore.QEvent.Resize and \
+        if watched is self.messages_list.viewport() and event.type() == QtCore.QEvent.Type.Resize and \
                 self.messages_list.count() > 0:
             # Qt keeps the top row fixed on resize; chat positions are anchored to the bottom row.
             self.__reanchor_timer.start()
@@ -483,8 +487,9 @@ class ChatView(BaseView):
                 self.messages_list.viewport().height() <= 0:
             return
         scrollbar = self.messages_list.verticalScrollBar()
-        self.__bottom_anchor = None if scrollbar.value() >= scrollbar.maximum() else \
-            self.__last_visible_message_id()
+        item = None if scrollbar.value() >= scrollbar.maximum() else self.__last_visible_item()
+        self.__bottom_anchor = None if item is None else item.data(Qt.ItemDataRole.UserRole)
+        self.__hold_position(self.__bottom_anchor, 0 if item is None else self.__item_bottom_offset(item))
 
     def __restore_bottom_anchor(self):
         if self.messages_list.count() == 0 or self.messages_list.viewport().height() <= 0:
@@ -493,24 +498,47 @@ class ChatView(BaseView):
         anchor = self.__bottom_anchor
         item = None if anchor is None else next(
             (self.messages_list.item(index) for index in range(self.messages_list.count())
-             if self.messages_list.item(index).data(Qt.UserRole) == anchor), None)
+             if self.messages_list.item(index).data(Qt.ItemDataRole.UserRole) == anchor), None)
         if item is not None:
-            self.messages_list.scrollToItem(item, QListWidget.PositionAtBottom)
+            self.__scroll_item_bottom_to(item, self.__held_offset(anchor))
         else:
             self.messages_list.scrollToBottom()
         self.__position_pending_layout = False
         logger.debug("Kept chat room %s anchored at message %s after a resize.",
                      self.__active_room_key, anchor or "latest")
 
-    def __last_visible_message_id(self):
+    def __hold_position(self, message_id, offset: int) -> None:
+        if message_id is None:
+            self.__held_positions.pop(self.__active_room_key, None)
+        else:
+            self.__held_positions[self.__active_room_key] = (str(message_id), offset)
+
+    def __held_offset(self, message_id) -> int:
+        held_id, offset = self.__held_positions.get(self.__active_room_key, (None, 0))
+        return offset if message_id is not None and held_id == str(message_id) else 0
+
+    def __item_bottom_offset(self, item) -> int:
+        rect = self.messages_list.visualItemRect(item)
+        return max(0, rect.y() + rect.height() - self.messages_list.viewport().height())
+
+    def __scroll_item_bottom_to(self, item, offset: int) -> None:
+        # scrollToItem snaps to the top of a bubble taller than the viewport, so scroll by pixels instead.
+        rect = self.messages_list.visualItemRect(item)
+        scrollbar = self.messages_list.verticalScrollBar()
+        scrollbar.setValue(scrollbar.value() + rect.y() + rect.height() -
+                           self.messages_list.viewport().height() - offset)
+
+    def __last_visible_item(self):
         viewport = self.messages_list.viewport()
         # A collapsed viewport shows nothing, so it must not be saved or marked read as a position.
         if self.messages_list.count() == 0 or viewport.height() <= 0:
             return None
         item = self.messages_list.itemAt(5, max(0, viewport.height() - 2))
-        if item is None:
-            item = self.messages_list.item(self.messages_list.count() - 1)
-        return item.data(Qt.UserRole)
+        return item if item is not None else self.messages_list.item(self.messages_list.count() - 1)
+
+    def __last_visible_message_id(self):
+        item = self.__last_visible_item()
+        return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
     @pyqtSlot(str, bool)
     def push_mode_changed(self, session_id, enabled):
@@ -574,22 +602,22 @@ class ChatView(BaseView):
     def __can_kick_member(self, item):
         return self.__active_room_key is not None and \
             (self.__active_room_created or self.__chat_model.is_administrator) and \
-            item is not None and bool(item.data(Qt.UserRole)) and \
-            str(item.data(Qt.UserRole)) != str(self.session.user_id) and \
-            item.data(Qt.UserRole + 1) is False
+            item is not None and bool(item.data(Qt.ItemDataRole.UserRole)) and \
+            str(item.data(Qt.ItemDataRole.UserRole)) != str(self.session.user_id) and \
+            item.data(Qt.ItemDataRole.UserRole + 1) is False
 
     @pyqtSlot()
     def kick_selected_user(self):
         item = self.members_list.currentItem()
         if not self.__can_kick_member(item):
             return
-        target_user_id = str(item.data(Qt.UserRole))
+        target_user_id = str(item.data(Qt.ItemDataRole.UserRole))
         answer = QMessageBox.question(
             self, "Remove room member",
             "Remove {} from {} and revoke their invitation?".format(
                 item.text(), self.active_room_label.text()),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if answer != QMessageBox.Yes:
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
             return
         try:
             self.__chat_controller.kick_room_member(
@@ -679,22 +707,22 @@ class ChatView(BaseView):
         dialog.setWindowTitle("Invite users to {0}".format(self.active_room_label.text()))
         layout = QVBoxLayout(dialog)
         user_list = QListWidget(dialog)
-        user_list.setSelectionMode(QListWidget.MultiSelection)
+        user_list.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
         for user in candidates:
             user_id = str(user.get("id", ""))
             name = user.get("username") or " ".join(
                 part for part in (user.get("firstName"), user.get("lastName")) if part)
             item = QListWidgetItem("{0} ({1})".format(name or "User", user_id))
-            item.setData(Qt.UserRole, user_id)
+            item.setData(Qt.ItemDataRole.UserRole, user_id)
             user_list.addItem(item)
         layout.addWidget(user_list)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=dialog)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, parent=dialog)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
-        if dialog.exec_() != QDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        invitee_ids = [item.data(Qt.UserRole) for item in user_list.selectedItems()]
+        invitee_ids = [item.data(Qt.ItemDataRole.UserRole) for item in user_list.selectedItems()]
         if not invitee_ids:
             self.status_label.setText("Select at least one user to invite.")
             return
@@ -710,8 +738,8 @@ class ChatView(BaseView):
             return
         answer = QMessageBox.question(
             self, "Leave chat room", "Leave {0}?".format(self.active_room_label.text()),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if answer == QMessageBox.Yes:
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes:
             try:
                 self.__chat_controller.leave_room(self._session_id, self.__active_room_key)
             except (OSError, RuntimeError, ValueError) as error:
@@ -724,8 +752,8 @@ class ChatView(BaseView):
         answer = QMessageBox.question(
             self, "Delete chat room",
             "Permanently delete {0} and all of its messages?".format(self.active_room_label.text()),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if answer == QMessageBox.Yes:
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes:
             try:
                 logger.info("Requesting deletion of chat room %s.", self.__active_room_key)
                 self.__chat_controller.delete_room(self._session_id, self.__active_room_key)

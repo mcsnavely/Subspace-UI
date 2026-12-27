@@ -1,5 +1,5 @@
-from PyQt5 import QtCore, QtWidgets, QtGui, sip
-from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout
+from PyQt6 import QtCore, QtWidgets, QtGui, sip
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from controller.services.messaging.Protocol import ProtocolFramingError
 from utils.byte_size import format_byte_size
@@ -59,9 +59,9 @@ class UiMainWindow(QtCore.QObject):
         main_layout.setContentsMargins(12, 12, 12, 12)
         self.centralwidget.setLayout(main_layout)
 
-        self.dashboard_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self.centralwidget)
-        self.overview_splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        self.workspace_splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        self.dashboard_splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical, self.centralwidget)
+        self.overview_splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        self.workspace_splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         for name, splitter in (("dashboard_splitter", self.dashboard_splitter),
                                ("overview_splitter", self.overview_splitter),
                                ("workspace_splitter", self.workspace_splitter)):
@@ -108,7 +108,7 @@ class UiMainWindow(QtCore.QObject):
         self.refresh_notifications_button = QtWidgets.QToolButton(self.notifications_panel)
         self.refresh_notifications_button.setObjectName("refresh_notifications_button")
         self.refresh_notifications_button.setIcon(
-            self.refresh_notifications_button.style().standardIcon(QtWidgets.QStyle.SP_BrowserReload))
+            self.refresh_notifications_button.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_BrowserReload))
         self.refresh_notifications_button.setIconSize(QtCore.QSize(18, 18))
         self.refresh_notifications_button.setFixedSize(26, 26)
         self.refresh_notifications_button.setToolTip("Refresh notifications")
@@ -126,7 +126,7 @@ class UiMainWindow(QtCore.QObject):
 
         self.messages_button = QtWidgets.QPushButton(self.centralwidget)
         self.messages_button.setText("Network Messages")
-        self.messages_button.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
+        self.messages_button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Maximum, QtWidgets.QSizePolicy.Policy.Fixed)
         self.messages_button.clicked.connect(self.messages_on_click)
 
         content_layout = QVBoxLayout()
@@ -137,7 +137,7 @@ class UiMainWindow(QtCore.QObject):
         # line spans the full panel width below so the long path gets as much room as possible.
         self.system_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.system_status_panel.setObjectName("system_status_panel")
-        self.system_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        self.system_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
         status_layout = QtWidgets.QGridLayout(self.system_status_panel)
         status_layout.setContentsMargins(0, 0, 0, 0)
         status_layout.setHorizontalSpacing(10)
@@ -175,14 +175,14 @@ class UiMainWindow(QtCore.QObject):
                 label = QtWidgets.QLabel(title, self.system_status_panel)
                 status_labels.append(label)
                 self.__style_status_value(value)
-                value.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+                value.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
                 status_layout.addWidget(label, row, column)
                 status_layout.addWidget(value, row, column + 1)
         self.system_status_panel.hide()
 
         self.database_status_panel = QtWidgets.QWidget(self.centralwidget)
         self.database_status_panel.setObjectName("database_status_panel")
-        self.database_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        self.database_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
         database_layout = QHBoxLayout(self.database_status_panel)
         database_layout.setContentsMargins(6, 0, 0, 0)
         database_layout.setSpacing(10)
@@ -220,8 +220,8 @@ class UiMainWindow(QtCore.QObject):
         status_area.addWidget(self.messages_button)
         self.system_status_scroll = QtWidgets.QScrollArea(self.centralwidget)
         self.system_status_scroll.setWidgetResizable(True)
-        self.system_status_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.system_status_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.system_status_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.system_status_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.system_status_scroll.setWidget(self.system_status_panel)
         self.system_status_scroll.hide()
         status_area.addWidget(self.system_status_scroll)
@@ -246,12 +246,12 @@ class UiMainWindow(QtCore.QObject):
         compact_layout.addLayout(compact_controls)
         self.last_compact_value = QtWidgets.QLabel(self.compact_panel)
         self.last_compact_value.setObjectName("last_compact_value")
-        self.last_compact_value.setTextFormat(QtCore.Qt.PlainText)
+        self.last_compact_value.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.last_compact_value.setWordWrap(True)
-        self.last_compact_value.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.last_compact_value.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         compact_layout.addWidget(self.last_compact_value)
         self.compact_status = QtWidgets.QLabel(self.compact_panel)
-        self.compact_status.setTextFormat(QtCore.Qt.PlainText)
+        self.compact_status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.compact_status.setWordWrap(True)
         compact_layout.addWidget(self.compact_status)
         compact_layout.addStretch()
@@ -268,7 +268,7 @@ class UiMainWindow(QtCore.QObject):
         self.log_toggle_button = QtWidgets.QToolButton(self.centralwidget)
         self.log_toggle_button.setObjectName("log_toggle_button")
         self.log_toggle_button.setToolTip("Collapse application log")
-        self.log_toggle_button.setArrowType(QtCore.Qt.DownArrow)
+        self.log_toggle_button.setArrowType(QtCore.Qt.ArrowType.DownArrow)
         self.log_toggle_button.clicked.connect(self.toggle_application_log)
         log_header_layout.addWidget(self.log_toggle_button)
         content_layout.addLayout(log_header_layout)
@@ -288,13 +288,13 @@ class UiMainWindow(QtCore.QObject):
         content_layout.addWidget(self.application_log, 1)
 
         self.rocket_illustration = RocketIllustrationWidget(self.centralwidget)
-        controls_layout.addWidget(self.rocket_illustration, 0, QtCore.Qt.AlignTop)
+        controls_layout.addWidget(self.rocket_illustration, 0, QtCore.Qt.AlignmentFlag.AlignTop)
 
         self.client_placeholder = QtWidgets.QLabel("Connect to load the client.", self.client_panel)
         self.admin_placeholder = QtWidgets.QLabel("Connect to load administration.", self.admin_panel)
         for panel, placeholder in ((self.client_panel, self.client_placeholder),
                                    (self.admin_panel, self.admin_placeholder)):
-            placeholder.setAlignment(QtCore.Qt.AlignCenter)
+            placeholder.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             panel.layout().addWidget(placeholder)
         for panel in (self.client_panel, self.admin_panel, self.notifications_panel):
             panel.setEnabled(False)
@@ -323,7 +323,7 @@ class UiMainWindow(QtCore.QObject):
         main_window.installEventFilter(self)
 
     def eventFilter(self, watched, event):
-        if watched is self.parent() and event.type() == QtCore.QEvent.Show:
+        if watched is self.parent() and event.type() == QtCore.QEvent.Type.Show:
             watched.removeEventFilter(self)
             self.startup_connection_timer.start(0)
         return False
@@ -339,8 +339,8 @@ class UiMainWindow(QtCore.QObject):
     @staticmethod
     def create_panel(title, name):
         background = dashboard_panel_color(
-            QtWidgets.QApplication.palette().color(QtGui.QPalette.Window), name)
-        foreground = QtWidgets.QApplication.palette().color(QtGui.QPalette.WindowText)
+            QtWidgets.QApplication.palette().color(QtGui.QPalette.ColorRole.Window), name)
+        foreground = QtWidgets.QApplication.palette().color(QtGui.QPalette.ColorRole.WindowText)
         panel = DashboardPanel(title, name, background, foreground)
         panel.setMinimumWidth(280)
         layout = QVBoxLayout(panel)
@@ -375,7 +375,7 @@ class UiMainWindow(QtCore.QObject):
     def append_log_text(self, text):
         text = self.truncate_log_text(text)
         cursor = self.application_log.textCursor()
-        cursor.movePosition(QtGui.QTextCursor.End)
+        cursor.movePosition(QtGui.QTextCursor.MoveOperation.End)
         cursor.insertText(text)
         self._application_log_size_bytes += len(text.encode("utf-8"))
         if self._application_log_size_bytes > self.max_log_size_bytes:
@@ -384,7 +384,7 @@ class UiMainWindow(QtCore.QObject):
             self.application_log.setPlainText(retained)
             self._application_log_size_bytes = len(retained.encode("utf-8"))
             cursor = self.application_log.textCursor()
-            cursor.movePosition(QtGui.QTextCursor.End)
+            cursor.movePosition(QtGui.QTextCursor.MoveOperation.End)
         self.application_log.setTextCursor(cursor)
         self.application_log.ensureCursorVisible()
 
@@ -392,7 +392,7 @@ class UiMainWindow(QtCore.QObject):
     def toggle_application_log(self):
         should_show = self.application_log.isHidden()
         self.application_log.setVisible(should_show)
-        self.log_toggle_button.setArrowType(QtCore.Qt.DownArrow if should_show else QtCore.Qt.RightArrow)
+        self.log_toggle_button.setArrowType(QtCore.Qt.ArrowType.DownArrow if should_show else QtCore.Qt.ArrowType.RightArrow)
         self.log_toggle_button.setToolTip(
             "Collapse application log" if should_show else "Expand application log")
         self.update_main_panel_size()
@@ -402,7 +402,7 @@ class UiMainWindow(QtCore.QObject):
         font = value.font()
         font.setBold(True)
         value.setFont(font)
-        value.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        value.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
 
     def update_main_panel_size(self):
         self.system_status_scroll.setMinimumHeight(
@@ -473,7 +473,7 @@ class UiMainWindow(QtCore.QObject):
 
     def update_last_compact(self):
         timestamp = self.__controller.last_compact
-        date = QtCore.QDateTime.fromString(timestamp, QtCore.Qt.ISODate)
+        date = QtCore.QDateTime.fromString(timestamp, QtCore.Qt.DateFormat.ISODate)
         text = date.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") if date.isValid() else "Never"
         self.last_compact_value.setText("Last compact: " + text)
 
@@ -483,8 +483,8 @@ class UiMainWindow(QtCore.QObject):
             self.parent(), "Compact Database",
             "Permanently delete chat rooms with no messages in {} days, including their messages, "
             "memberships and invitations? Empty rooms use their creation date.".format(days),
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.compact_status.setText("Compacting database...")
         self.__controller.compact_database()
@@ -506,8 +506,8 @@ class UiMainWindow(QtCore.QObject):
 
             palette = QtGui.QPalette(self.notification_indicator.palette())
             if self.__notification_default_color is None:
-                self.__notification_default_color = palette.color(QtGui.QPalette.WindowText)
-            palette.setColor(QtGui.QPalette.WindowText, status_color("attention"))
+                self.__notification_default_color = palette.color(QtGui.QPalette.ColorRole.WindowText)
+            palette.setColor(QtGui.QPalette.ColorRole.WindowText, status_color("attention"))
             self.notification_indicator.setPalette(palette)
             self.notification_indicator.setText("New notifications")
             self.__notif_controller.receive_events(self.__session.id, payload_dict)
@@ -530,10 +530,10 @@ class UiMainWindow(QtCore.QObject):
     def show_version_incompatible(self, message):
         if self.version_incompatible_dialog is not None:
             self.version_incompatible_dialog.close()
-        dialog = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Critical, "Incompatible Server Version", message,
-                                       QtWidgets.QMessageBox.Ok, self.parent())
+        dialog = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Critical, "Incompatible Server Version", message,
+                                       QtWidgets.QMessageBox.StandardButton.Ok, self.parent())
         dialog.setObjectName("version_incompatible_dialog")
-        dialog.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        dialog.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         self.version_incompatible_dialog = dialog
         dialog.show()
 
@@ -564,7 +564,7 @@ class UiMainWindow(QtCore.QObject):
     def clear_notification_indicator(self, _=None):
         if self.__notification_default_color is not None:
             palette = QtGui.QPalette(self.notification_indicator.palette())
-            palette.setColor(QtGui.QPalette.WindowText, self.__notification_default_color)
+            palette.setColor(QtGui.QPalette.ColorRole.WindowText, self.__notification_default_color)
             self.notification_indicator.setPalette(palette)
         self.notification_indicator.clear()
 

@@ -1,7 +1,7 @@
 # import json
 # from time import sleep
 #
-# from PyQt5.QtWidgets import QLineEdit, QPlainTextEdit
+# from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit
 # from pytestqt.qt_compat import qt_api
 #
 # from controller.services.messaging.MessageMatcher import MessageMatcherBuilder

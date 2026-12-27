@@ -6,7 +6,7 @@ import json
 import subprocess
 import tempfile
 
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 
 from installer.wizard import InstallerWizard
 from installer.core import child_environment, extract_executable, verify_payload
@@ -44,7 +44,7 @@ def main():
     apply_color_scheme(app, "brown")
     wizard = InstallerWizard(payload)
     wizard.show()
-    return app.exec_()
+    return app.exec()
 
 
 if __name__ == "__main__":

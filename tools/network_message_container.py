@@ -4,7 +4,7 @@ from json import JSONDecodeError
 from threading import Lock
 from typing import List
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
 
 
 class MessageWrapper(QObject):

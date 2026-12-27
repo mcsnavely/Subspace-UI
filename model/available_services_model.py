@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from PyQt5.QtCore import QObject, pyqtSignal, pyqtSlot, QMetaObject, Qt
+from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, QMetaObject, Qt
 
 
 class AvailableServicesModel(QObject):
@@ -18,7 +18,7 @@ class AvailableServicesModel(QObject):
     def contents(self, value):
         self.__contents = value
         # Emit from the model's thread so UI listeners update reliably.
-        QMetaObject.invokeMethod(self, "_emit_changed", Qt.QueuedConnection)
+        QMetaObject.invokeMethod(self, "_emit_changed", Qt.ConnectionType.QueuedConnection)
 
     @pyqtSlot()
     def _emit_changed(self):

@@ -4,7 +4,7 @@ import logging
 import re
 from uuid import uuid4
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from controller.data_transfer_objects.plugin_model import PluginBuilder
 from controller.data_transfer_objects.system_properties import SystemPropertiesBuilder, SystemProperties

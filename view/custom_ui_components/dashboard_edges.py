@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 
 class DashboardEdges(QtCore.QObject):
@@ -14,7 +14,7 @@ class DashboardEdges(QtCore.QObject):
         for side, indices in (("left", (0, 2)), ("right", (1, 3))):
             rail = QtWidgets.QTabBar()
             rail.setObjectName("dashboard_{}_edge".format(side))
-            rail.setShape(QtWidgets.QTabBar.RoundedWest if side == "left" else QtWidgets.QTabBar.RoundedEast)
+            rail.setShape(QtWidgets.QTabBar.Shape.RoundedWest if side == "left" else QtWidgets.QTabBar.Shape.RoundedEast)
             rail.setExpanding(False)
             rail.setDrawBase(False)
             rail.setAccessibleName("{} dashboard panel controls".format(side.capitalize()))
@@ -58,7 +58,7 @@ class DashboardEdges(QtCore.QObject):
                 self.__settings_key,
                 [panel.objectName() for index, panel in enumerate(self.__panels) if index in self.__collapsed])
             self.__settings.sync()
-            if self.__settings.status() != QtCore.QSettings.NoError:
+            if self.__settings.status() != QtCore.QSettings.Status.NoError:
                 print("Unable to save dashboard collapse state.")
 
     def toggle(self, index):

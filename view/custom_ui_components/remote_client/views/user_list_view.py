@@ -1,14 +1,14 @@
 import logging
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from utils.color_scheme import status_color
 
 from view.custom_ui_components.remote_client.views.base_view import BaseView
 
 
-USER_ID_ROLE = QtCore.Qt.UserRole
-ONLINE_ROLE = QtCore.Qt.UserRole + 1
-SUPER_ADMIN_ROLE = QtCore.Qt.UserRole + 2
+USER_ID_ROLE = QtCore.Qt.ItemDataRole.UserRole
+ONLINE_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
+SUPER_ADMIN_ROLE = QtCore.Qt.ItemDataRole.UserRole + 2
 logger = logging.getLogger(__name__)
 
 
@@ -22,18 +22,18 @@ class ForceOfflineDialog(QtWidgets.QDialog):
             else "Disconnect the following user immediately?", self)
         layout.addWidget(prompt)
         self.users_list = QtWidgets.QListWidget(self)
-        self.users_list.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
-        self.users_list.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.users_list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+        self.users_list.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
         for username in usernames:
             item = QtWidgets.QListWidgetItem(username)
-            item.setFlags(QtCore.Qt.ItemIsEnabled)
+            item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
             self.users_list.addItem(item)
         layout.addWidget(self.users_list)
         self.ban_checkbox = QtWidgets.QCheckBox("Also ban these users from logging on again", self)
         layout.addWidget(self.ban_checkbox)
         self.button_box = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel, self)
-        self.button_box.button(QtWidgets.QDialogButtonBox.Ok).setText("Force Offline")
+            QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel, self)
+        self.button_box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Force Offline")
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
         layout.addWidget(self.button_box)
@@ -51,14 +51,14 @@ class UserListView(BaseView):
         self.setObjectName("user_list_tab")
         layout = QtWidgets.QVBoxLayout(self)
         self.status_label = QtWidgets.QLabel("Open List All Users to load users", self)
-        self.status_label.setTextFormat(QtCore.Qt.PlainText)
+        self.status_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.status_label)
         self.users_table = QtWidgets.QTableWidget(0, 3, self)
         self.users_table.setHorizontalHeaderLabels(["Username", "Last connection", "Last IP"])
-        self.users_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        self.users_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
-        self.users_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.users_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.users_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.users_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.users_table.verticalHeader().hide()
         layout.addWidget(self.users_table)
         button_layout = QtWidgets.QHBoxLayout()
@@ -84,7 +84,7 @@ class UserListView(BaseView):
         client_controller.register_user_list_session(self.session)
         client_controller.user_list_received.connect(self.show_users)
         client_controller.user_list_failed.connect(self.show_error)
-        client_controller.user_status_changed.connect(self.refresh_if_visible, QtCore.Qt.QueuedConnection)
+        client_controller.user_status_changed.connect(self.refresh_if_visible, QtCore.Qt.ConnectionType.QueuedConnection)
         client_controller.users_disconnected.connect(self.show_disconnect_result)
         client_controller.users_disconnect_failed.connect(self.show_disconnect_error)
 
@@ -167,7 +167,7 @@ class UserListView(BaseView):
             if user.get("id") in selected_ids:
                 self.users_table.selectionModel().select(
                     self.users_table.model().index(row, 0),
-                    QtCore.QItemSelectionModel.Select | QtCore.QItemSelectionModel.Rows)
+                    QtCore.QItemSelectionModel.SelectionFlag.Select | QtCore.QItemSelectionModel.SelectionFlag.Rows)
         del blocker
         self.users_table.setUpdatesEnabled(True)
         status = "{0} users".format(len(users)) if users else "No users found"
@@ -211,7 +211,7 @@ class UserListView(BaseView):
         if not users:
             return
         dialog = ForceOfflineDialog([username for _, username in users], self)
-        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
         self._pending_result_message = None
         try:

@@ -1,6 +1,6 @@
-from PyQt5.QtCore import QRegExp, pyqtSlot, Qt
-from PyQt5.QtGui import QRegExpValidator
-from PyQt5.QtWidgets import QVBoxLayout, QFormLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout, QLabel
+from PyQt6.QtCore import QRegularExpression, pyqtSlot, Qt
+from PyQt6.QtGui import QRegularExpressionValidator
+from PyQt6.QtWidgets import QVBoxLayout, QFormLayout, QPushButton, QLineEdit, QPlainTextEdit, QLayout, QLabel
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
@@ -26,11 +26,11 @@ class AccessRequestView(BaseView):
 
         window_layout = QVBoxLayout()
         self.form_layout = QFormLayout()
-        self.form_layout.setFormAlignment(Qt.AlignCenter)
+        self.form_layout.setFormAlignment(Qt.AlignmentFlag.AlignCenter)
         window_layout.addLayout(self.form_layout)
         self.error_label = QLabel(self)
         self.error_label.setWordWrap(True)
-        self.error_label.setTextFormat(Qt.PlainText)
+        self.error_label.setTextFormat(Qt.TextFormat.PlainText)
         window_layout.addWidget(self.error_label)
         self.setLayout(window_layout)
 
@@ -68,7 +68,7 @@ class AccessRequestView(BaseView):
                 self.form_layout.addRow(row["name"], form_input)
                 self.form_fields.append(form_input)
                 if row["pattern"] is not None and len(row["pattern"]) > 0:
-                    validator = QRegExpValidator(QRegExp(row["pattern"]), form_input)
+                    validator = QRegularExpressionValidator(QRegularExpression(row["pattern"]), form_input)
                     form_input.setValidator(validator)
             elif row["type"] == 2:  # test area
                 form_input = QPlainTextEdit(self)

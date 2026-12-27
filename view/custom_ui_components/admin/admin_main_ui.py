@@ -1,5 +1,5 @@
-from PyQt5 import QtCore, QtWidgets
-from PyQt5.QtWidgets import QWidget
+from PyQt6 import QtCore, QtWidgets
+from PyQt6.QtWidgets import QWidget
 
 from controller.admin_controller import AdminController
 from view.custom_ui_components.admin.tabs.files_tab_widget import FilesTab
@@ -33,10 +33,10 @@ class UiAdminWindow(QWidget):
         self.tab_widget = AdminTabWidget(self.centralwidget)
         content_layout.addWidget(self.tab_widget)
         self.tab_widget.setUsesScrollButtons(True)
-        self.tab_widget.setElideMode(QtCore.Qt.ElideRight)
-        self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
-        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.North)
-        self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
+        self.tab_widget.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
+        self.tab_widget.setLayoutDirection(QtCore.Qt.LayoutDirection.LeftToRight)
+        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.TabPosition.North)
+        self.tab_widget.setTabShape(QtWidgets.QTabWidget.TabShape.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
         SystemPropertiesTab(self.tab_widget, admin_controller, welcome_edit_window)

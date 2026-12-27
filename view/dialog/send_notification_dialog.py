@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
@@ -32,7 +32,7 @@ class SendNotificationDialog(QtWidgets.QDialog):
         layout.addWidget(QtWidgets.QLabel("Message", self))
         layout.addWidget(self.message, 1)
         self.status = QtWidgets.QLabel("Loading users...", self)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         buttons = ButtonFlowLayout()
@@ -78,9 +78,9 @@ class SendNotificationDialog(QtWidgets.QDialog):
             self.request_completed(self.__session_id, self.__request_id, "ERROR", None, str(error))
 
     def send_notification(self):
-        recipients = [self.recipients.item(row).data(QtCore.Qt.UserRole)
+        recipients = [self.recipients.item(row).data(QtCore.Qt.ItemDataRole.UserRole)
                       for row in range(self.recipients.count())
-                      if self.recipients.item(row).checkState() == QtCore.Qt.Checked]
+                      if self.recipients.item(row).checkState() == QtCore.Qt.CheckState.Checked]
         if not recipients or not self.subject.text().strip() or not self.message.toPlainText().strip():
             self.status.setText("Choose at least one recipient and enter a subject and message.")
             return
@@ -110,21 +110,21 @@ class SendNotificationDialog(QtWidgets.QDialog):
             self.message.clear()
             self.search.clear()
             for row in range(self.recipients.count()):
-                self.recipients.item(row).setCheckState(QtCore.Qt.Unchecked)
+                self.recipients.item(row).setCheckState(QtCore.Qt.CheckState.Unchecked)
             self.status.setText("Notification sent. Offline recipients will receive it when they log in.")
             self.accept()
         else:
-            checked = {self.recipients.item(row).data(QtCore.Qt.UserRole)
+            checked = {self.recipients.item(row).data(QtCore.Qt.ItemDataRole.UserRole)
                        for row in range(self.recipients.count())
-                       if self.recipients.item(row).checkState() == QtCore.Qt.Checked}
+                       if self.recipients.item(row).checkState() == QtCore.Qt.CheckState.Checked}
             self.recipients.clear()
             for user in payload:
                 item = QtWidgets.QListWidgetItem(
                     "{} (#{}; {})".format(user["username"], user["id"], user["status"].lower()),
                     self.recipients)
-                item.setData(QtCore.Qt.UserRole, user["id"])
-                item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-                item.setCheckState(QtCore.Qt.Checked if user["id"] in checked else QtCore.Qt.Unchecked)
+                item.setData(QtCore.Qt.ItemDataRole.UserRole, user["id"])
+                item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(QtCore.Qt.CheckState.Checked if user["id"] in checked else QtCore.Qt.CheckState.Unchecked)
             self.filter_recipients(self.search.text())
             self.status.setText("Select one or more recipients.")
 

@@ -4,7 +4,7 @@ import threading
 import time
 from uuid import uuid4
 
-from PyQt5.QtCore import pyqtSignal, QObject, pyqtSlot
+from PyQt6.QtCore import pyqtSignal, QObject, pyqtSlot
 
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder

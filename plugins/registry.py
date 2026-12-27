@@ -10,7 +10,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from PyQt5.QtWidgets import QWidget
+from PyQt6.QtWidgets import QWidget
 
 from plugins.bundle import archive_source, normalize_installed_manifest, read_bundle, validate_manifest
 
@@ -62,10 +62,15 @@ class PluginRegistry:
             package.__path__ = [str(client)]
             sys.modules[namespace] = package
         module_name, class_name = manifest["ui"]["component"].split(":")
-        module = importlib.import_module(namespace + "." + module_name)
+        try:
+            module = importlib.import_module(namespace + "." + module_name)
+        except ModuleNotFoundError as error:
+            if error.name and error.name.split(".")[0] == "PyQt5":
+                raise ValueError("Plugin was built for PyQt5; install a PyQt6 build of this plugin.") from error
+            raise
         widget = getattr(module, class_name)
         if not isinstance(widget, type) or not issubclass(widget, QWidget):
-            raise ValueError("Plugin UI entry point must be a PyQt5 QWidget subclass.")
+            raise ValueError("Plugin UI entry point must be a PyQt6 QWidget subclass.")
         api_version = getattr(widget, "API_VERSION", None)
         if type(api_version) is not int or api_version != 1:
             raise ValueError("Plugin QWidget API_VERSION must be 1.")

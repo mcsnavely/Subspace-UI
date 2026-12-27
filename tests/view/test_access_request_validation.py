@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt5.QtCore import Qt
+from PyQt6.QtCore import Qt
 
 from controller.access_request_controller import AccessRequestController
 from controller.services.session.session_factory import SessionFactory
@@ -74,10 +74,10 @@ def test_access_form_displays_error_and_allows_correction(qtbot, registration_se
     registration_session.registration_form_model.is_accepted = False
     assert view.isVisible()
     assert view.error_label.text() == error
-    assert view.error_label.textFormat() == Qt.PlainText
+    assert view.error_label.textFormat() == Qt.TextFormat.PlainText
     assert [field.text() for field in view.form_fields] == ["Ada", "Lovelace", "ada@example.com"]
     view.form_fields[0].setText("Augusta")
-    qtbot.mouseClick(view.submit_button, Qt.LeftButton)
+    qtbot.mouseClick(view.submit_button, Qt.MouseButton.LeftButton)
     assert view.error_label.text() == ""
     assert controller.submit_access_request.call_args.args[1][0][1] == "Augusta"
     view.reset()

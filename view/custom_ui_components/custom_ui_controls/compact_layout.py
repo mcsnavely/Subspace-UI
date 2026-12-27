@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
@@ -36,7 +36,7 @@ class CompactLayout(QtCore.QObject):
         page.installEventFilter(self)
 
     def eventFilter(self, watched, event):
-        if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.LayoutRequest, QtCore.QEvent.Show):
+        if event.type() in (QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.LayoutRequest, QtCore.QEvent.Type.Show):
             self.timer.start(0)
         return False
 
@@ -83,7 +83,7 @@ def compact_layout(page):
             margins.left(), margins.top(), margins.right(), margins.bottom())))
         layout.setSpacing(2)
         if isinstance(layout, QtWidgets.QFormLayout):
-            layout.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+            layout.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
 
     for widget in page.findChildren(QtWidgets.QWidget):
         if _inside_content_viewport(widget, page):
@@ -92,17 +92,17 @@ def compact_layout(page):
             maximum = widget.maximumHeight()
             widget.setMinimumSize(32, widget.fontMetrics().lineSpacing() + 2 * widget.frameWidth() + 8)
             widget.setMaximumHeight(maximum)
-            widget.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+            widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         elif isinstance(widget, QtWidgets.QAbstractItemView) and not isinstance(widget, QtWidgets.QHeaderView):
             height = widget.fontMetrics().height() + 4 + 2 * widget.frameWidth()
             if isinstance(widget, QtWidgets.QTableView):
                 height += widget.horizontalHeader().sizeHint().height()
             height += widget.horizontalScrollBar().sizeHint().height()
             widget.setMinimumSize(64, height)
-            widget.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+            widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         elif isinstance(widget, (QtWidgets.QLineEdit, QtWidgets.QComboBox)):
             widget.setMinimumWidth(32)
-            widget.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Fixed)
+            widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
 
     containers = [page] + [widget for widget in page.findChildren(QtWidgets.QWidget)
                            if widget.layout() is not None

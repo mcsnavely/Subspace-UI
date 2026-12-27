@@ -1,8 +1,8 @@
 import re
 
-from PyQt5 import QtWidgets, QtGui, QtCore
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QTextEdit
+from PyQt6 import QtWidgets, QtGui, QtCore
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QTextEdit
 
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
@@ -23,11 +23,11 @@ def prepare_welcome(assets):
         if source not in sources:
             data = QtCore.QByteArray(image_bytes(source))
             buffer = QtCore.QBuffer(data)
-            buffer.open(QtCore.QIODevice.ReadOnly)
+            buffer.open(QtCore.QIODevice.OpenModeFlag.ReadOnly)
             reader = QtGui.QImageReader(buffer)
             size = reader.size()
             if size.isValid() and (size.width() > 1600 or size.height() > 1200):
-                reader.setScaledSize(size.scaled(1600, 1200, QtCore.Qt.KeepAspectRatio))
+                reader.setScaledSize(size.scaled(1600, 1200, QtCore.Qt.AspectRatioMode.KeepAspectRatio))
             image = reader.read()
             if image.isNull():
                 raise ValueError("Unable to render welcome image: " + reader.errorString())
@@ -120,7 +120,7 @@ class WelcomeWidget(QtWidgets.QWidget):
         self.__saved_scroll_position = scroll_bar.value()
         document = QtGui.QTextDocument(self.remote_content_window)
         for url, image in images.items():
-            document.addResource(QtGui.QTextDocument.ImageResource, QtCore.QUrl(url), image)
+            document.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(url), image)
         self.remote_content_window.setDocument(document)
         self.remote_content_window.setText(content)
         QtCore.QTimer.singleShot(0, lambda: scroll_bar.setValue(self.__saved_scroll_position))

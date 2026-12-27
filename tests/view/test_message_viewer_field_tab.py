@@ -1,7 +1,7 @@
 import base64
 import json
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from tools.network_message_container import MessageWrapper, MessageContainer
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
@@ -23,14 +23,14 @@ def test_fields_expand_wrap_and_show_complete_scrollable_values(qtbot):
     assert view.field_value.toPlainText() == content
     assert view.field_label.text() == "payload"
     assert table.rowHeight(row) > table.verticalHeader().minimumSectionSize()
-    assert table.horizontalHeader().sectionResizeMode(0) == QtWidgets.QHeaderView.Interactive
-    assert table.verticalHeader().sectionResizeMode(row) == QtWidgets.QHeaderView.Interactive
+    assert table.horizontalHeader().sectionResizeMode(0) == QtWidgets.QHeaderView.ResizeMode.Interactive
+    assert table.verticalHeader().sectionResizeMode(row) == QtWidgets.QHeaderView.ResizeMode.Interactive
     table.setRowHeight(row, 240)
     assert table.rowHeight(row) == 240
     qtbot.waitUntil(lambda: view.field_value.verticalScrollBar().maximum() > 0)
     view.field_value.verticalScrollBar().setValue(view.field_value.verticalScrollBar().maximum())
     cursor = view.field_value.textCursor()
-    cursor.movePosition(cursor.End)
+    cursor.movePosition(QtGui.QTextCursor.MoveOperation.End)
     view.field_value.setTextCursor(cursor)
     assert view.field_value.textCursor().atEnd()
     before = table.width()
@@ -47,7 +47,7 @@ def test_sorted_fields_stay_paired_and_invalid_message_clears_detail(qtbot):
     qtbot.addWidget(tabs)
     view = FieldViewTab(tabs)
     view.decode_fields = False
-    view.fields_table.sortItems(0, QtCore.Qt.DescendingOrder)
+    view.fields_table.sortItems(0, QtCore.Qt.SortOrder.DescendingOrder)
     for values in ({"z": "last", "a": "first"}, {"b": "second", "y": "next"}):
         view.try_parse_message(MessageWrapper("server", json.dumps(values), True))
         table = view.fields_table
@@ -77,7 +77,7 @@ def test_incoming_messages_preserve_selected_field_scroll_and_text_selection(qtb
     qtbot.waitUntil(lambda: fields.field_value.hasFocus())
     cursor = fields.field_value.textCursor()
     cursor.setPosition(50)
-    cursor.setPosition(80, cursor.KeepAnchor)
+    cursor.setPosition(80, QtGui.QTextCursor.MoveMode.KeepAnchor)
     fields.field_value.setTextCursor(cursor)
     qtbot.waitUntil(lambda: fields.field_value.verticalScrollBar().maximum() > 0)
     fields.field_value.verticalScrollBar().setValue(100)

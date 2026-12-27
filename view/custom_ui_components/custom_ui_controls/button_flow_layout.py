@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 
 class ButtonFlowLayout(QtWidgets.QLayout):
@@ -13,7 +13,7 @@ class ButtonFlowLayout(QtWidgets.QLayout):
     def addItem(self, item):
         widget = item.widget()
         if isinstance(widget, QtWidgets.QAbstractButton):
-            widget.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
+            widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Maximum, QtWidgets.QSizePolicy.Policy.Fixed)
         self._items.append(item)
         self.invalidate()
 
@@ -31,7 +31,7 @@ class ButtonFlowLayout(QtWidgets.QLayout):
         return None
 
     def expandingDirections(self):
-        return QtCore.Qt.Orientations(0)
+        return QtCore.Qt.Orientation(0)
 
     def hasHeightForWidth(self):
         return True
@@ -83,7 +83,7 @@ class ButtonFlowLayout(QtWidgets.QLayout):
             if apply:
                 position = QtCore.QRect(QtCore.QPoint(x, y), size)
                 geometry = QtWidgets.QStyle.visualRect(
-                    self.parentWidget().layoutDirection() if self.parentWidget() else QtCore.Qt.LeftToRight,
+                    self.parentWidget().layoutDirection() if self.parentWidget() else QtCore.Qt.LayoutDirection.LeftToRight,
                     area, position)
                 if widget is None:
                     item.setGeometry(geometry)

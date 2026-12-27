@@ -1,6 +1,6 @@
 """Exercises the theme-builder's GUI workflow without starting a server."""
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QInputDialog
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QInputDialog
 
 from utils.color_scheme import load_color_scheme
 from utils.theme_files import (BUNDLED_THEME_DIRECTORY, COLOR_KEYS, load_theme,
@@ -16,12 +16,12 @@ def test_user_creates_edits_saves_and_activates_a_theme(
     window.show()
     monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("ocean", True))
 
-    qtbot.mouseClick(window.new_button, Qt.LeftButton)
+    qtbot.mouseClick(window.new_button, Qt.MouseButton.LeftButton)
     window.color_list.setCurrentRow(COLOR_KEYS.index("window_text"))
     window.color_edit.setText("#123456")
     window.color_edit.editingFinished.emit()
-    qtbot.mouseClick(window.save_button, Qt.LeftButton)
-    qtbot.mouseClick(window.activate_button, Qt.LeftButton)
+    qtbot.mouseClick(window.save_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(window.activate_button, Qt.MouseButton.LeftButton)
 
     base = load_theme("aurora", (BUNDLED_THEME_DIRECTORY,))
     saved = read_theme(workspace.theme_directory / "ocean.properties")

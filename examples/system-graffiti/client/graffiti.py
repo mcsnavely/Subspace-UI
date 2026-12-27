@@ -3,7 +3,7 @@ import logging
 import unicodedata
 from urllib.parse import urlsplit
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from .ansi_terminal import AnsiTerminal
 
@@ -103,16 +103,16 @@ class GraffitiWidget(QtWidgets.QWidget):
             actions.addWidget(widget)
         layout.addLayout(actions)
         self.terminal = AnsiTerminal(self, columns=80, rows=20, history=0)
-        font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)
+        font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont)
         font.setFamily("monospace")
-        font.setStyleHint(QtGui.QFont.Monospace)
+        font.setStyleHint(QtGui.QFont.StyleHint.Monospace)
         font.setFixedPitch(True)
         self.terminal.setFont(font)
         self.terminal.setMinimumSize(160, 60)
         layout.addWidget(self.terminal, 1)
         self.status = QtWidgets.QLabel(self)
         self.status.setWordWrap(True)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
         self.add_button.clicked.connect(self.open_editor)
         self.list_button.clicked.connect(self.list_all)
@@ -127,7 +127,7 @@ class GraffitiWidget(QtWidgets.QWidget):
         self.redraw()
 
     def eventFilter(self, watched, event):
-        if event.type() == QtCore.QEvent.Resize:
+        if event.type() == QtCore.QEvent.Type.Resize:
             self.redraw_timer.start(0)
         return False
 
@@ -257,10 +257,10 @@ class SiteEditor(QtWidgets.QDialog):
         layout.addLayout(form)
         self.error = QtWidgets.QLabel(self)
         self.error.setWordWrap(True)
-        self.error.setTextFormat(QtCore.Qt.PlainText)
+        self.error.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.error)
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel, self)
-        self.save_button = buttons.button(QtWidgets.QDialogButtonBox.Save)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel, self)
+        self.save_button = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save)
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

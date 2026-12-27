@@ -2,9 +2,9 @@
 import configparser
 import logging
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QPalette
-from PyQt5.QtWidgets import (QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtWidgets import (QColorDialog, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                              QPushButton, QScrollArea, QSplitter, QStatusBar, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget, QInputDialog)
@@ -77,8 +77,8 @@ class ThemePreviewWidget(QWidget):
         self.file_table = QTableWidget(4, 3)
         self.file_table.setHorizontalHeaderLabels(("Name", "Size", "Owner"))
         self.file_table.setAlternatingRowColors(True)
-        self.file_table.setSelectionBehavior(QTableWidget.SelectRows)
-        self.file_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.file_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.file_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.file_table.verticalHeader().hide()
         self.file_table.horizontalHeader().setStretchLastSection(True)
         for row, values in enumerate((("report.txt", "4 KB", "admin"),
@@ -98,7 +98,7 @@ class ThemePreviewWidget(QWidget):
         visited_link = QLabel('<a href="https://subspace.local/faq">Visited: subspace.local/faq</a>')
         visited_link.setObjectName("visitedLink")
         for link in (help_link, visited_link):
-            link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+            link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
             link.setOpenExternalLinks(False)
             links.addWidget(link)
         links.addStretch(1)
@@ -123,8 +123,8 @@ class ThemePreviewWidget(QWidget):
 
         bevel = QFrame()
         bevel.setObjectName("bevelPanel")
-        bevel.setFrameShape(QFrame.Panel)
-        bevel.setFrameShadow(QFrame.Raised)
+        bevel.setFrameShape(QFrame.Shape.Panel)
+        bevel.setFrameShadow(QFrame.Shadow.Raised)
         bevel_layout = QVBoxLayout(bevel)
         bevel_layout.setContentsMargins(12, 8, 12, 8)
         bevel_title = QLabel("3D bevel panel")
@@ -154,35 +154,35 @@ class ThemePreviewWidget(QWidget):
         colors = self.colors
         palette = QPalette()
         role_keys = {
-            QPalette.Window: "window",
-            QPalette.WindowText: "window_text",
-            QPalette.Base: "base",
-            QPalette.AlternateBase: "alternate_base",
-            QPalette.Text: "text",
-            QPalette.Button: "button",
-            QPalette.ButtonText: "button_text",
-            QPalette.Highlight: "highlight",
-            QPalette.HighlightedText: "highlighted_text",
-            QPalette.ToolTipBase: "tooltip_base",
-            QPalette.ToolTipText: "tooltip_text",
-            QPalette.Link: "link",
-            QPalette.LinkVisited: "link_visited",
-            QPalette.Light: "light",
-            QPalette.Midlight: "midlight",
-            QPalette.Mid: "mid",
-            QPalette.Dark: "dark",
-            QPalette.Shadow: "shadow",
-            QPalette.BrightText: "bright_text",
+            QPalette.ColorRole.Window: "window",
+            QPalette.ColorRole.WindowText: "window_text",
+            QPalette.ColorRole.Base: "base",
+            QPalette.ColorRole.AlternateBase: "alternate_base",
+            QPalette.ColorRole.Text: "text",
+            QPalette.ColorRole.Button: "button",
+            QPalette.ColorRole.ButtonText: "button_text",
+            QPalette.ColorRole.Highlight: "highlight",
+            QPalette.ColorRole.HighlightedText: "highlighted_text",
+            QPalette.ColorRole.ToolTipBase: "tooltip_base",
+            QPalette.ColorRole.ToolTipText: "tooltip_text",
+            QPalette.ColorRole.Link: "link",
+            QPalette.ColorRole.LinkVisited: "link_visited",
+            QPalette.ColorRole.Light: "light",
+            QPalette.ColorRole.Midlight: "midlight",
+            QPalette.ColorRole.Mid: "mid",
+            QPalette.ColorRole.Dark: "dark",
+            QPalette.ColorRole.Shadow: "shadow",
+            QPalette.ColorRole.BrightText: "bright_text",
         }
         for role, key in role_keys.items():
-            palette.setColor(QPalette.Active, role, QColor(colors[key]))
-            palette.setColor(QPalette.Inactive, role, QColor(colors[key]))
-        for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText,
-                     QPalette.HighlightedText, QPalette.Link):
-            palette.setColor(QPalette.Disabled, role, QColor(colors["disabled_text"]))
-        palette.setColor(QPalette.Disabled, QPalette.Base, QColor(colors["window"]))
-        palette.setColor(QPalette.Disabled, QPalette.Button, QColor(colors["button"]))
-        palette.setColor(QPalette.Disabled, QPalette.Highlight, QColor(colors["mid"]))
+            palette.setColor(QPalette.ColorGroup.Active, role, QColor(colors[key]))
+            palette.setColor(QPalette.ColorGroup.Inactive, role, QColor(colors[key]))
+        for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText,
+                     QPalette.ColorRole.HighlightedText, QPalette.ColorRole.Link):
+            palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(colors["disabled_text"]))
+        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor(colors["window"]))
+        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor(colors["button"]))
+        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor(colors["mid"]))
         self.setPalette(palette)
 
         css = """
@@ -258,7 +258,7 @@ class ThemeBuilderWindow(QMainWindow):
         actions.addStretch(1)
         root.addLayout(actions)
 
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         editor = QWidget()
         editor_layout = QVBoxLayout(editor)
         editor_layout.addWidget(QLabel("Theme"))
@@ -278,7 +278,7 @@ class ThemeBuilderWindow(QMainWindow):
         color_editor = QHBoxLayout()
         self.color_swatch = QLabel()
         self.color_swatch.setFixedSize(34, 28)
-        self.color_swatch.setFrameShape(QFrame.Box)
+        self.color_swatch.setFrameShape(QFrame.Shape.Box)
         self.color_edit = QLineEdit()
         self.color_edit.setObjectName("colorHex")
         self.color_edit.setMaxLength(7)
@@ -389,7 +389,7 @@ class ThemeBuilderWindow(QMainWindow):
             for key in COLOR_KEYS:
                 color = self.draft.colors[key]
                 item = QListWidgetItem("{}    {}".format(key, color))
-                item.setData(Qt.UserRole, key)
+                item.setData(Qt.ItemDataRole.UserRole, key)
                 item.setBackground(QColor(color))
                 item.setForeground(QColor(_contrast_color(color)))
                 self.color_list.addItem(item)
@@ -500,7 +500,7 @@ class ThemeBuilderWindow(QMainWindow):
                 and QMessageBox.question(
                     self, "Overwrite theme",
                     "{} already exists. Overwrite it?".format(name),
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes):
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes):
             self._show_message("Save cancelled.")
             return False
         try:
@@ -556,8 +556,8 @@ class ThemeBuilderWindow(QMainWindow):
         result = QMessageBox.question(
             self, "Discard changes",
             "Discard unsaved changes to {}?".format(self.draft.name),
-            QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Cancel)
-        return result == QMessageBox.Discard
+            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
+        return result == QMessageBox.StandardButton.Discard
 
     def _show_message(self, message):
         self.statusBar().showMessage(message)
@@ -571,11 +571,11 @@ class ThemeBuilderWindow(QMainWindow):
 
 
 def run(workspace):
-    from PyQt5.QtWidgets import QApplication
+    from PyQt6.QtWidgets import QApplication
     import sys
 
     application = QApplication.instance() or QApplication(sys.argv[:1])
     application.setApplicationName("SubSpace Theme Builder")
     window = ThemeBuilderWindow(workspace)
     window.show()
-    return application.exec_()
+    return application.exec()

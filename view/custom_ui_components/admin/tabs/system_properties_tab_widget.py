@@ -1,6 +1,6 @@
-from PyQt5 import QtWidgets, QtGui
-from PyQt5.QtCore import pyqtSlot, QTimer, Qt, QThread, pyqtSignal
-from PyQt5.QtWidgets import QTabWidget
+from PyQt6 import QtWidgets, QtGui
+from PyQt6.QtCore import pyqtSlot, QTimer, Qt, QThread, pyqtSignal
+from PyQt6.QtWidgets import QTabWidget
 
 from controller.admin_controller import AdminController
 from controller.data_transfer_objects.system_properties import SystemProperties
@@ -118,7 +118,7 @@ class SystemPropertiesTab(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(group_box, 1)
         form = QtWidgets.QFormLayout(group_box)
-        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         image_labels = []
         for name, label, viewer in (("system_banner", system_banner_label, system_banner_view),
                                     ("owner_avatar", owner_avatar_label, owner_avatar_view)):

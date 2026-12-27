@@ -1,7 +1,7 @@
 from configparser import NoOptionError
 
 import pytest
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from utils.color_scheme import (
     PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, dashboard_panel_color, load_color_scheme, status_color,
@@ -34,38 +34,38 @@ def test_schemes_apply_application_wide_and_use_status_colors(themed_app, qtbot,
     apply_color_scheme(themed_app, name)
     palette = themed_app.palette()
     for key, role in PALETTE_ROLES.items():
-        assert palette.color(QtGui.QPalette.Active, role) == colors[key]
-        assert palette.color(QtGui.QPalette.Inactive, role) == colors[key]
-    assert palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.Text) == colors["disabled_text"]
+        assert palette.color(QtGui.QPalette.ColorGroup.Active, role) == colors[key]
+        assert palette.color(QtGui.QPalette.ColorGroup.Inactive, role) == colors[key]
+    assert palette.color(QtGui.QPalette.ColorGroup.Disabled, QtGui.QPalette.ColorRole.Text) == colors["disabled_text"]
 
     dialog = QtWidgets.QDialog()
     qtbot.addWidget(dialog)
     editor = QtWidgets.QLineEdit(dialog)
-    assert editor.palette().color(QtGui.QPalette.Base) == colors["base"]
+    assert editor.palette().color(QtGui.QPalette.ColorRole.Base) == colors["base"]
     table = QtWidgets.QTableWidget(1, 1, dialog)
     item = QtWidgets.QTableWidgetItem("Unsaved edit")
     item.setForeground(status_color("attention"))
     table.setItem(0, 0, item)
     assert item.foreground().color() == colors["attention"]
     item.setForeground(QtGui.QBrush())
-    assert table.palette().color(QtGui.QPalette.Text) == colors["text"]
+    assert table.palette().color(QtGui.QPalette.ColorRole.Text) == colors["text"]
 
     bar = ButtonBar(True, "Welcome", "Notifications")
     qtbot.addWidget(bar)
     button = bar.get_button("Notifications")
-    assert button.palette().color(QtGui.QPalette.Button) == colors["button"]
+    assert button.palette().color(QtGui.QPalette.ColorRole.Button) == colors["button"]
     bar.highlight_button("Notifications")
     bar.set_notification_unread(True)
     button.ensurePolished()
-    assert button.palette().color(QtGui.QPalette.Button) == colors["highlight"]
-    assert button.palette().color(QtGui.QPalette.ButtonText) == colors["attention_selected"]
+    assert button.palette().color(QtGui.QPalette.ColorRole.Button) == colors["highlight"]
+    assert button.palette().color(QtGui.QPalette.ColorRole.ButtonText) == colors["attention_selected"]
     bar.highlight_button("Welcome")
     button.ensurePolished()
-    assert button.palette().color(QtGui.QPalette.ButtonText) == colors["attention"]
+    assert button.palette().color(QtGui.QPalette.ColorRole.ButtonText) == colors["attention"]
     bar.highlight_button("Notifications")
     bar.set_notification_unread(False)
     button.ensurePolished()
-    assert button.palette().color(QtGui.QPalette.ButtonText) == colors["highlighted_text"]
+    assert button.palette().color(QtGui.QPalette.ColorRole.ButtonText) == colors["highlighted_text"]
     incoming = MessageListItem(MessageWrapper("Server", '{"targetAction":"GET"}', True))
     outgoing = MessageListItem(MessageWrapper("Server", '{"targetAction":"GET"}', False))
     assert incoming.foreground().color() == colors["attention"]
@@ -96,7 +96,7 @@ def test_buttons_and_tabs_render_rounded_theme_surfaces(themed_app, qtbot, name)
     assert image.pixelColor(button_rect.right() - 10, button_rect.center().y()) == colors["button"]
 
     bar = tabs.tabBar()
-    qtbot.mouseClick(bar, QtCore.Qt.LeftButton, pos=bar.tabRect(1).center())
+    qtbot.mouseClick(bar, QtCore.Qt.MouseButton.LeftButton, pos=bar.tabRect(1).center())
     assert tabs.currentIndex() == 1
     image = window.grab().toImage().scaled(window.size())
     for index, role in enumerate(("button", "highlight")):
@@ -212,12 +212,12 @@ def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot,
     for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
         panel = UiMainWindow.create_panel("Panel", panel_name)
         qtbot.addWidget(panel)
-        background = panel.palette().color(QtGui.QPalette.Window)
+        background = panel.palette().color(QtGui.QPalette.ColorRole.Window)
         shades.append(background.name())
         assert background != colors["window"]
         assert contrast_ratio(colors["window_text"], background) >= 4.5
         assert contrast_ratio(colors["attention"], background) >= 4.5
-        assert panel.palette().color(QtGui.QPalette.Base) == colors["base"]
+        assert panel.palette().color(QtGui.QPalette.ColorRole.Base) == colors["base"]
         child = QtWidgets.QWidget(panel)
         child.setGeometry(10, 30, 80, 40)
         panel.show()
@@ -226,7 +226,7 @@ def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot,
         assert image.pixelColor(40, 20) == background
         editor = QtWidgets.QLineEdit(child)
         editor.ensurePolished()
-        assert editor.palette().color(QtGui.QPalette.Base) == colors["base"]
+        assert editor.palette().color(QtGui.QPalette.ColorRole.Base) == colors["base"]
     assert len(set(shades)) == 4
 
 
@@ -248,9 +248,9 @@ def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, 
         panel.ensurePolished()
         title = panel.title_bar
         title.ensurePolished()
-        background = panel.palette().color(QtGui.QPalette.Window)
-        title_background = title.palette().color(QtGui.QPalette.Window)
-        foreground = title.palette().color(QtGui.QPalette.WindowText)
+        background = panel.palette().color(QtGui.QPalette.ColorRole.Window)
+        title_background = title.palette().color(QtGui.QPalette.ColorRole.Window)
+        foreground = title.palette().color(QtGui.QPalette.ColorRole.WindowText)
         assert title_background.lightnessF() < background.lightnessF()
         assert contrast_ratio(foreground, title_background) >= 4.5
         assert title.font().weight() > content.font().weight()

@@ -3,7 +3,7 @@ import json
 import sqlite3
 
 import pytest
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 
 from installer.runtime_manager import RuntimeManager, default_role, hash_password
 from installer.server_properties import PROPERTY_DEFAULTS
@@ -172,7 +172,7 @@ def test_launcher_settings_edit_all_non_database_server_properties(qtbot, runtim
     launcher = ServerLauncher(runtime.directory)
     qtbot.addWidget(launcher)
     assert set(launcher.property_fields) == set(PROPERTY_DEFAULTS)
-    assert launcher.property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.Password
+    assert launcher.property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.EchoMode.Password
     assert launcher.property_fields["spring.application.name"].isReadOnly()
     assert not launcher.property_fields["spring.main.allow-bean-definition-overriding"].isEnabled()
     launcher.property_fields["spring.main.allow-bean-definition-overriding"].setCurrentIndex(1)
@@ -196,7 +196,7 @@ def test_user_editor_uses_a_single_form_and_hashes_new_password(qtbot):
     dialog.password.setText("  secret  ")
     dialog.role_checks[0].setChecked(True)
     dialog.accept()
-    assert dialog.result() == QtWidgets.QDialog.Accepted
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Accepted
     assert dialog.user["passwordHash"] == hash_password("secret")
     assert dialog.user["assignedRoleIds"] == ["13"]
 
@@ -207,7 +207,7 @@ def test_user_editor_requires_password_for_new_accounts(qtbot):
     dialog.first_name.setText("Ada")
     dialog.last_name.setText("Lovelace")
     dialog.accept()
-    assert dialog.result() == QtWidgets.QDialog.Rejected
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Rejected
     assert "password is required" in dialog.error.text().lower()
 
 
@@ -222,7 +222,7 @@ def test_role_editor_captures_permission_flags_and_plugin_ids(qtbot):
         assert dialog.permission_checks[field].text()
     dialog.plugins.setText("1, plugin-a")
     dialog.accept()
-    assert dialog.result() == QtWidgets.QDialog.Accepted
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Accepted
     assert dialog.role["enabled"] is True
     assert dialog.role["viewMessages"] is True
     assert all(dialog.role[field] is True for field in ("viewUsers", "chatRooms", "sixDegrees"))
@@ -233,5 +233,5 @@ def test_role_editor_requires_a_name(qtbot):
     dialog = RoleEditorDialog()
     qtbot.addWidget(dialog)
     dialog.accept()
-    assert dialog.result() == QtWidgets.QDialog.Rejected
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Rejected
     assert "enter a role name" in dialog.error.text().lower()

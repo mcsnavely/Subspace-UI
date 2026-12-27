@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui
 from utils.byte_size import format_byte_size
 
 
@@ -16,26 +16,26 @@ class FileEntriesModel(QtCore.QAbstractTableModel):
     def columnCount(self, parent=QtCore.QModelIndex()):
         return 0 if parent.isValid() else len(self.FIELDS)
 
-    def headerData(self, section, orientation, role=QtCore.Qt.DisplayRole):
-        if role == QtCore.Qt.DisplayRole:
-            return self.HEADERS[section] if orientation == QtCore.Qt.Horizontal else str(section + 1)
+    def headerData(self, section, orientation, role=QtCore.Qt.ItemDataRole.DisplayRole):
+        if role == QtCore.Qt.ItemDataRole.DisplayRole:
+            return self.HEADERS[section] if orientation == QtCore.Qt.Orientation.Horizontal else str(section + 1)
         return None
 
-    def data(self, index, role=QtCore.Qt.DisplayRole):
+    def data(self, index, role=QtCore.Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
         entry = self.entries[index.row()]
-        if role == QtCore.Qt.UserRole:
+        if role == QtCore.Qt.ItemDataRole.UserRole:
             return entry.get("id")
-        if role == QtCore.Qt.ForegroundRole and not entry.get("exists", True):
+        if role == QtCore.Qt.ItemDataRole.ForegroundRole and not entry.get("exists", True):
             return QtGui.QBrush(QtGui.QColor("#808080"))
-        if role == QtCore.Qt.ToolTipRole and not entry.get("exists", True):
+        if role == QtCore.Qt.ItemDataRole.ToolTipRole and not entry.get("exists", True):
             return "Missing from the server filesystem. Use Compact to remove its catalog metadata."
-        if index.column() == 2 and role == QtCore.Qt.ToolTipRole and entry["size"] is not None:
+        if index.column() == 2 and role == QtCore.Qt.ItemDataRole.ToolTipRole and entry["size"] is not None:
             return f"{entry['size']} bytes; edit in bytes."
-        if role in (QtCore.Qt.DisplayRole, QtCore.Qt.EditRole):
+        if role in (QtCore.Qt.ItemDataRole.DisplayRole, QtCore.Qt.ItemDataRole.EditRole):
             value = entry[self.FIELDS[index.column()]]
-            if index.column() == 2 and role == QtCore.Qt.DisplayRole and value is not None:
+            if index.column() == 2 and role == QtCore.Qt.ItemDataRole.DisplayRole and value is not None:
                 try:
                     size = int(value)
                 except (ValueError, TypeError):
@@ -48,11 +48,11 @@ class FileEntriesModel(QtCore.QAbstractTableModel):
         flags = super().flags(index)
         if index.isValid() and index.column() != 1 and not (
                 index.column() == 2 and self.entries[index.row()]["type"] == "directory"):
-            flags |= QtCore.Qt.ItemIsEditable
+            flags |= QtCore.Qt.ItemFlag.ItemIsEditable
         return flags
 
-    def setData(self, index, value, role=QtCore.Qt.EditRole):
-        if role != QtCore.Qt.EditRole or not self.flags(index) & QtCore.Qt.ItemIsEditable:
+    def setData(self, index, value, role=QtCore.Qt.ItemDataRole.EditRole):
+        if role != QtCore.Qt.ItemDataRole.EditRole or not self.flags(index) & QtCore.Qt.ItemFlag.ItemIsEditable:
             return False
         # Copy only an edited row so the saved/received snapshot remains immutable.
         entry = dict(self.entries[index.row()])
@@ -61,8 +61,8 @@ class FileEntriesModel(QtCore.QAbstractTableModel):
         entry[self.FIELDS[index.column()]] = str(value)
         self.entries[index.row()] = entry
         self.dataChanged.emit(index, index, [
-            QtCore.Qt.DisplayRole, QtCore.Qt.EditRole,
-            QtCore.Qt.ForegroundRole, QtCore.Qt.ToolTipRole])
+            QtCore.Qt.ItemDataRole.DisplayRole, QtCore.Qt.ItemDataRole.EditRole,
+            QtCore.Qt.ItemDataRole.ForegroundRole, QtCore.Qt.ItemDataRole.ToolTipRole])
         return True
 
     @property

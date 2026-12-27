@@ -1,5 +1,5 @@
 import pytest
-from PyQt5 import QtCore
+from PyQt6 import QtCore
 
 from model.file_entries_model import FileEntriesModel
 from view.custom_ui_components.admin.file_edit_dialog import FileEditDialog
@@ -15,8 +15,8 @@ def test_shared_file_tables_format_display_but_keep_byte_edits(size, display):
     model.replace_entries([{"id": 1, "path": "file", "type": "file", "size": size, "description": ""}])
     index = model.index(0, 2)
     assert index.data() == display
-    assert index.data(QtCore.Qt.EditRole) == str(size)
-    assert str(size) in index.data(QtCore.Qt.ToolTipRole)
+    assert index.data(QtCore.Qt.ItemDataRole.EditRole) == str(size)
+    assert str(size) in index.data(QtCore.Qt.ItemDataRole.ToolTipRole)
     assert model.entries[0]["size"] == size
     assert model.setData(index, str(size))
     assert index.data() == display

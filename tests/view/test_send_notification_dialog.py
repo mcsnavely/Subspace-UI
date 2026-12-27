@@ -3,7 +3,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from tests.base_server_test_with_ui import BaseServerTestWithUi
 from utils.utilities import decode_and_parse
@@ -43,7 +43,7 @@ class TestSendNotificationDialog(BaseServerTestWithUi):
             {"id": 13, "username": "Offline User", "status": "OFFLINE"}])
         assert dialog.recipients.count() == 2
         for row in range(2):
-            dialog.recipients.item(row).setCheckState(QtCore.Qt.Checked)
+            dialog.recipients.item(row).setCheckState(QtCore.Qt.CheckState.Checked)
         dialog.search.setText("Offline")
         assert dialog.recipients.item(0).isHidden()
         assert not dialog.recipients.item(1).isHidden()
@@ -73,7 +73,7 @@ class TestSendNotificationDialog(BaseServerTestWithUi):
         assert not dialog.isVisible()
         assert dialog.subject.text() == ""
         assert dialog.message.toPlainText() == ""
-        assert all(dialog.recipients.item(row).checkState() == QtCore.Qt.Unchecked
+        assert all(dialog.recipients.item(row).checkState() == QtCore.Qt.CheckState.Unchecked
                    for row in range(dialog.recipients.count()))
         calls = send.call_count
         dash.compose_button.click()
@@ -104,7 +104,7 @@ class TestSendNotificationDialog(BaseServerTestWithUi):
         request = json.loads(send.call_args.args[0])
         self.respond(controller, request["requestId"], payload=[
             {"id": 12, "username": "Offline User", "status": "OFFLINE"}])
-        dialog.recipients.item(0).setCheckState(QtCore.Qt.Checked)
+        dialog.recipients.item(0).setCheckState(QtCore.Qt.CheckState.Checked)
         dialog.subject.setText("Draft")
         dialog.message.setPlainText("Keep me")
         dialog.send_button.click()

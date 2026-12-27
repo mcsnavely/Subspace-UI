@@ -1,6 +1,6 @@
-from PyQt5 import QtCore, QtWidgets
-from PyQt5.QtCore import pyqtSignal, pyqtSlot
-from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PyQt6 import QtCore, QtWidgets
+from PyQt6.QtCore import pyqtSignal, pyqtSlot
+from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                               QPushButton, QTextEdit, QVBoxLayout, QWidget)
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
@@ -11,7 +11,7 @@ class NewMessageDialog(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowModality(QtCore.Qt.ApplicationModal)
+        self.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("New Message")
         self.setMinimumSize(760, 420)
         self.setMaximumSize(960, 600)
@@ -49,7 +49,7 @@ class NewMessageDialog(QWidget):
         recipients_layout.addWidget(self.recipients_status_label)
 
         self.recipients_list = QListWidget()
-        self.recipients_list.setSelectionMode(QListWidget.ExtendedSelection)
+        self.recipients_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.recipients_list.itemSelectionChanged.connect(self.__sync_selection_controls)
         recipients_layout.addWidget(self.recipients_list)
 
@@ -113,7 +113,7 @@ class NewMessageDialog(QWidget):
         if self.__default_recipient_id:
             recipient_ids.add(self.__default_recipient_id)
         recipient_ids.update(
-            str(item.data(QtCore.Qt.UserRole)) for item in self.recipients_list.selectedItems())
+            str(item.data(QtCore.Qt.ItemDataRole.UserRole)) for item in self.recipients_list.selectedItems())
         return sorted(recipient_ids, key=lambda recipient_id: int(recipient_id))
 
     def set_users(self, users) -> None:
@@ -124,7 +124,7 @@ class NewMessageDialog(QWidget):
             if not user_id or user_id == self.__default_recipient_id:
                 continue
             item = QListWidgetItem(str(user.get("username", "")))
-            item.setData(QtCore.Qt.UserRole, user_id)
+            item.setData(QtCore.Qt.ItemDataRole.UserRole, user_id)
             self.recipients_list.addItem(item)
             item.setSelected(user_id in self.__pending_recipient_ids)
 

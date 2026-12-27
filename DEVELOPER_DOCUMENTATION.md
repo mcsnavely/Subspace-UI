@@ -16,7 +16,7 @@
 ## Application Overview
 
 ### Purpose
-SubSpace UI is a PyQt5-based desktop application that implements a **Peer-to-Peer (P2P) connectivity system**. The application manages connections to remote systems, handles notifications, processes access requests, and provides administrative interfaces for system configuration.
+SubSpace UI is a PyQt6-based desktop application that implements a **Peer-to-Peer (P2P) connectivity system**. The application manages connections to remote systems, handles notifications, processes access requests, and provides administrative interfaces for system configuration.
 
 ### Key Features
 - **P2P Networking**: Direct connections between client instances
@@ -26,7 +26,7 @@ SubSpace UI is a PyQt5-based desktop application that implements a **Peer-to-Pee
 - **Message Filtering**: Sophisticated pattern-based message matching for event routing
 
 ### Technology Stack
-- **GUI Framework**: PyQt5 5.15.11
+- **GUI Framework**: PyQt6 6.12.2
 - **Networking**: Custom TCP/IP implementation with non-blocking sockets
 - **Cryptography**: cryptography 44.0.1, pycryptodome 3.23.0
 - **Testing**: pytest 9.1.1, pytest-qt 4.5.0
@@ -42,7 +42,7 @@ The application follows a three-tier MVC architecture:
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    VIEW LAYER (PyQt5)                   │
+│                    VIEW LAYER (PyQt6)                   │
 │  - UiMainWindow (main control bar)                      │
 │  - Admin UI, Client UI, Notification Dashboard          │
 │  - Dialogs (Add System, Update Property, etc.)          │
@@ -118,7 +118,7 @@ BaseService (QObject) ◄── Wraps NetworkService
    - Provides message sending (objects, strings, bytes)
    - Manages message listeners
 
-3. **BaseService**: PyQt5 integration layer
+3. **BaseService**: PyQt6 integration layer
    - Extends QObject for signal support
    - Wraps NetworkService
    - Provides convenient listener registration
@@ -215,7 +215,7 @@ SubSpace-UI/
 │   ├── roles_model.py
 │   └── ...
 │
-├── view/                          # UI Components (PyQt5)
+├── view/                          # UI Components (PyQt6)
 │   ├── custom_ui_components/
 │   │   ├── main_control_bar.py     # Main window
 │   │   ├── admin/
@@ -298,7 +298,7 @@ app = QtWidgets.QApplication(sys.argv)
 MainWindow = QtWidgets.QMainWindow()
 ui = UiMainWindow(MainWindow, context, context.message_container)
 MainWindow.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())
 ```
 
 ### 2. **Connection Flow**
@@ -349,7 +349,7 @@ Matching listeners called (async)
     ↓
 EventController dispatches by eventType
     ↓
-UI updates via PyQt5 signals
+UI updates via PyQt6 signals
 ```
 
 ### 4. **Message Sending**
@@ -392,7 +392,7 @@ The primary user interface is a **compact control bar** (900x74px):
 - Signal connection: `network_status_model.network_status_model_changed.connect(connected_status_change)`
 - UI updates via `connected_status_change()` callback
 
-#### PyQt5 Signal Integration
+#### PyQt6 Signal Integration
 ```python
 # From main_control_bar.py, line 98
 self.__controller.network_status_model.network_status_model_changed.connect(
@@ -437,7 +437,7 @@ class UiComponent:
         self.__context = context
         self.__controller = context.get_controller("name")
         
-        # Setup PyQt5 widgets
+        # Setup PyQt6 widgets
         # Connect signals to slots
         # Register event listeners
 ```
@@ -483,7 +483,7 @@ tests/
 - Base class: `BaseServerTestWithUi`
 
 #### 3. **UI Tests (pytest-qt)**
-Uses `qtbot` fixture for PyQt5 GUI automation:
+Uses `qtbot` fixture for PyQt6 GUI automation:
 
 ```python
 class TestWelcomeWidget(BaseServerTestWithUi):
@@ -817,7 +817,7 @@ def connect_on_click(self):
 - Receive UI events, delegate to services
 - Expose signals for state changes
 
-**Views** → PyQt5 UI components
+**Views** → PyQt6 UI components
 - Location: `view/`
 - Connect signals to controller methods
 - No business logic
@@ -877,7 +877,7 @@ class MyFeatureWidget(QtWidgets.QWidget):
         self.setup_ui()
     
     def setup_ui(self):
-        # Create PyQt5 widgets
+        # Create PyQt6 widgets
         # Connect signals
         pass
 ```
@@ -943,11 +943,11 @@ def on_message_received(self, message):
     # Process message
 ```
 
-### 4. **PyQt5 Best Practices**
+### 4. **PyQt6 Best Practices**
 
 #### Using Signals for State Management
 ```python
-from PyQt5.QtCore import pyqtSignal, QObject
+from PyQt6.QtCore import pyqtSignal, QObject
 
 class StateModel(QObject):
     state_changed = pyqtSignal(str)  # Emitted when state changes
@@ -967,7 +967,7 @@ state_model.state_changed.connect(self.on_state_changed)
 #### Async Operations
 Use `QThread` or `QTimer` for non-blocking operations:
 ```python
-from PyQt5.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QThread, pyqtSignal
 
 class WorkerThread(QThread):
     finished = pyqtSignal(object)
@@ -1021,7 +1021,7 @@ class TestMyUI(BaseServerTestWithUi):
         widget = create_widget()
         
         # Act
-        qtbot.mouseClick(widget.button, QtCore.Qt.LeftButton)
+        qtbot.mouseClick(widget.button, QtCore.Qt.MouseButton.LeftButton)
         qtbot.wait(100)  # Wait for signal processing
         
         # Assert
@@ -1098,7 +1098,7 @@ def _on_resource_received(self, message_bytes):
 
 1. **Architecture**: Three-tier MVC with service-oriented pattern and dependency injection
 2. **Communication**: Event-driven with pattern-based message routing via SocketMonitor
-3. **UI**: PyQt5 signals/slots for responsive UI, modal dialogs for features
+3. **UI**: PyQt6 signals/slots for responsive UI, modal dialogs for features
 4. **Testing**: pytest + pytest-qt with MockServer for integration testing
 5. **Critical Issues**: Thread safety, hard-coded credentials, resource management
 6. **Best Practices**: Follow MVC, use proper logging, validate inputs, handle errors

@@ -25,7 +25,7 @@
 │                                                                      │
 │  ┌────────────────────────────────────────────────────────────┐    │
 │  │                   PRESENTATION LAYER                       │    │
-│  │  (PyQt5 Widgets, Dialogs, Main Control Bar)               │    │
+│  │  (PyQt6 Widgets, Dialogs, Main Control Bar)               │    │
 │  │                                                             │    │
 │  │  UiMainWindow                                             │    │
 │  │  ├── Admin Window                                         │    │
@@ -35,7 +35,7 @@
 │  │  └── Network Message Viewer                               │    │
 │  └────────────────────────────────────────────────────────────┘    │
 │          ▲                                   ▼                       │
-│          │ PyQt5 Signals/Slots              │                       │
+│          │ PyQt6 Signals/Slots              │                       │
 │          │                                   │                       │
 │  ┌────────────────────────────────────────────────────────────┐    │
 │  │                 CONTROLLER LAYER                           │    │
@@ -115,7 +115,7 @@
 │  │                                                            │  │
 │  │ 5. MainWindow.show()                                     │  │
 │  │                                                            │  │
-│  │ 6. app.exec_()  [Event Loop Starts]                     │  │
+│  │ 6. app.exec()  [Event Loop Starts]                      │  │
 │  └──────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                               │
@@ -230,7 +230,7 @@ network_status_model.network_status_model_changed
               │
               ▼
     Update NotificationsDash
-    Emit PyQt5 signal
+    Emit PyQt6 signal
     UI refreshes
 ```
 
@@ -297,8 +297,8 @@ NetworkService.send_bytes(message_bytes)
 │                      Main Qt Event Thread                        │
 │                                                                  │
 │  ┌────────────────────────────────────────────────────────────┐ │
-│  │ • QApplication.exec_()                                    │ │
-│  │ • PyQt5 Signal/Slot Processing                            │ │
+│  │ • QApplication.exec()                                     │ │
+│  │ • PyQt6 Signal/Slot Processing                            │ │
 │  │ • UI Event Handling                                        │ │
 │  │ • User Input (Button Clicks, etc.)                        │ │
 │  │ • UI Updates/Redraws                                      │ │
@@ -777,14 +777,14 @@ Recommendations:
 
 ```
 Minimum:
-    • Python 3.6+
-    • PyQt5 5.15+
+    • Python 3.10+
+    • PyQt6 6.12+
     • 100 MB RAM
     • Network connectivity
 
 Recommended:
-    • Python 3.8+
-    • PyQt5 latest
+    • Python 3.11+
+    • PyQt6 latest
     • 256 MB RAM
     • Stable network connection
 

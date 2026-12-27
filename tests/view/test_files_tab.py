@@ -4,7 +4,7 @@ from time import perf_counter
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from controller.admin_controller import AdminController
 from controller.data_transfer_objects.user_role_model import RoleBuilder
@@ -85,7 +85,7 @@ def test_import_save_reload_edit_and_replace(files, monkeypatch):
         "id": 101, "path": "renamed.txt", "type": "file", "size": 7, "description": 'Description with "quotes"'}
     network.respond({})
     network.respond(saved(edited))
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.import_button.click()
     assert network.messages[-1]["targetAction"] == "SCAN_FILE_DIRECTORY"
     network.respond(scanned(root, "new.txt", size=11))
@@ -103,7 +103,7 @@ def test_preview_edit_remove_and_add_are_local_until_submit(files, monkeypatch, 
     if existing:
         tab.reload()
         network.respond(saved(scanned("/old/root")))
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.root_input.setText("/new/root")
     tab.import_button.click()
     count = len(network.messages)
@@ -122,8 +122,8 @@ def test_preview_edit_remove_and_add_are_local_until_submit(files, monkeypatch, 
         dialog.path_input.setText("added.txt")
         dialog.size_input.setText("9")
         dialog.description_input.setPlainText("Reviewed file")
-        return QtWidgets.QDialog.Accepted
-    monkeypatch.setattr(FileEditDialog, "exec_", accept)
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(FileEditDialog, "exec", accept)
     tab.new_entry_button.click()
     assert len(network.messages) == count
     assert tab.entries_model.rowCount() == 2
@@ -143,7 +143,7 @@ def test_reload_cancel_keeps_unsaved_preview(files, monkeypatch):
     tab, controller, network = files
     tab.import_completed(True, "", scanned("/server/root"))
     count = len(network.messages)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.No)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.No)
     tab.reload_button.click()
     assert tab.import_preview
     assert len(network.messages) == count
@@ -181,7 +181,7 @@ def test_import_failure_preserves_edits(files, tmp_path, monkeypatch):
     catalog = {"root": str(tmp_path), "excludeRegex": "", "entries": [
         {"path": ".", "type": "directory", "size": None, "description": "Keep description"}]}
     tab.populate(catalog)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.root_input.setText(str(tmp_path / "missing"))
     count = len(network.messages)
     tab.import_button.click()
@@ -203,7 +203,7 @@ def test_replace_cancel_preserves_catalog(files, tmp_path, monkeypatch):
     catalog = {"root": str(tmp_path), "excludeRegex": "", "entries": [
         {"path": ".", "type": "directory", "size": None, "description": "Keep"}]}
     tab.populate(catalog)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.No)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.No)
     count = len(network.messages)
     tab.import_button.click()
     assert tab.configuration() == dict(catalog, id=0)
@@ -276,13 +276,13 @@ def test_files_help_opens_without_catalog_access(files, qtbot):
     tab.window().show()
     assert not tab.import_button.isEnabled()
     request_count = len(network.messages)
-    qtbot.mouseClick(tab.help_button, QtCore.Qt.LeftButton)
+    qtbot.mouseClick(tab.help_button, QtCore.Qt.MouseButton.LeftButton)
     dialog = QtWidgets.QApplication.activeModalWidget()
     assert isinstance(dialog, QtWidgets.QDialog)
     assert dialog.screen().availableGeometry().contains(dialog.frameGeometry())
     buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
     with qtbot.waitSignal(dialog.finished):
-        qtbot.mouseClick(buttons.button(QtWidgets.QDialogButtonBox.Close), QtCore.Qt.LeftButton)
+        qtbot.mouseClick(buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Close), QtCore.Qt.MouseButton.LeftButton)
     assert len(network.messages) == request_count
 
 
@@ -339,7 +339,7 @@ def test_malformed_scan_result_does_not_replace_catalog(files, monkeypatch, entr
     original = saved(scanned("/server/root"))
     tab.reload_button.click()
     network.respond(original)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.import_button.click()
     count = len(network.messages)
     network.respond({"id": 0, "root": "/server/root", "excludeRegex": "", "entries": entries})
@@ -409,8 +409,8 @@ def test_individual_entry_buttons_use_crud_api(files, monkeypatch):
         dialog.path_input.setText("new")
         dialog.size_input.setText("6")
         dialog.description_input.setPlainText("New description")
-        return QtWidgets.QDialog.Accepted
-    monkeypatch.setattr(FileEditDialog, "exec_", accept)
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(FileEditDialog, "exec", accept)
     tab.new_entry_button.click()
     assert network.messages[-1]["targetAction"] == "CREATE_FILE_ENTRY"
     assert network.last_payload()["entry"] == {
@@ -420,7 +420,7 @@ def test_individual_entry_buttons_use_crud_api(files, monkeypatch):
     catalog["entries"].append(new_entry)
     network.respond(catalog)
 
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.table.selectRow(1)
     tab.delete_entry_button.click()
     assert network.messages[-1]["targetAction"] == "DELETE_FILE_ENTRY"
@@ -447,11 +447,11 @@ def test_missing_entries_are_gray_and_compact_reloads_only_when_needed(files, mo
         {"path": "present.txt", "type": "file", "size": 4, "description": "", "exists": True}]})
     network.respond(catalog)
 
-    missing_color = tab.entries_model.index(0, 0).data(QtCore.Qt.ForegroundRole).color()
-    present_color = tab.entries_model.index(1, 0).data(QtCore.Qt.ForegroundRole)
+    missing_color = tab.entries_model.index(0, 0).data(QtCore.Qt.ItemDataRole.ForegroundRole).color()
+    present_color = tab.entries_model.index(1, 0).data(QtCore.Qt.ItemDataRole.ForegroundRole)
     assert missing_color == QtGui.QColor("#808080")
     assert present_color is None
-    assert "Missing from the server filesystem" in tab.entries_model.index(0, 0).data(QtCore.Qt.ToolTipRole)
+    assert "Missing from the server filesystem" in tab.entries_model.index(0, 0).data(QtCore.Qt.ItemDataRole.ToolTipRole)
     assert tab.compact_button.isEnabled()
     tab.entries_model.setData(tab.entries_model.index(0, 0), "renamed.txt")
     assert not tab.compact_button.isEnabled()
@@ -459,7 +459,7 @@ def test_missing_entries_are_gray_and_compact_reloads_only_when_needed(files, mo
     network.respond(catalog)
     assert tab.compact_button.isEnabled()
 
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
     tab.compact_button.click()
     assert network.messages[-1]["targetAction"] == "COMPACT_FILE_ENTRIES"
     assert network.messages[-1]["payload"] == ""
@@ -476,7 +476,7 @@ def test_compaction_failure_is_reported_and_keeps_missing_entries(files, monkeyp
     tab.reload()
     network.respond(saved({"root": "/root", "excludeRegex": "", "entries": [
         {"path": "missing.txt", "type": "file", "size": 3, "description": "", "exists": False}]}))
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Yes)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Yes)
 
     tab.compact_button.click()
     network.respond("Unable to inspect server filesystem", code="BAD_REQUEST")
@@ -492,7 +492,7 @@ def test_individual_save_warns_before_discarding_other_changes(files, monkeypatc
         {"path": "file", "type": "file", "size": 3, "description": ""}]}))
     tab.root_input.setText("/changed")
     tab.table.selectRow(0)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.No)
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.No)
     count = len(network.messages)
     tab.save_entry_button.click()
     assert len(network.messages) == count
@@ -519,13 +519,13 @@ def test_file_dialog_validation_and_directory_description(qtbot):
     qtbot.addWidget(dialog)
     dialog.path_input.setText("../outside")
     dialog.validate_and_accept()
-    assert dialog.result() != QtWidgets.QDialog.Accepted
+    assert dialog.result() != QtWidgets.QDialog.DialogCode.Accepted
     assert dialog.error_label.text()
     dialog.path_input.setText("directory")
     dialog.type_input.setCurrentText("directory")
     dialog.description_input.setPlainText("Description")
     dialog.validate_and_accept()
-    assert dialog.result() == QtWidgets.QDialog.Accepted
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Accepted
     assert dialog.to_entry() == {
         "id": 0, "path": "directory", "type": "directory", "size": None, "description": "Description"}
 

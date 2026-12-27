@@ -23,7 +23,7 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
         context = None
         ui = None
         try:
-            from PyQt5 import QtCore, QtWidgets, QtTest
+            from PyQt6 import QtCore, QtWidgets, QtTest
             from application_context import ApplicationContext
             from config import AppConfig
             from utils.color_scheme import apply_color_scheme
@@ -32,9 +32,9 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
                 import controller.services.session.remote_session as remote_session
                 remote_session.UI_VERSION = ui_version
 
-            QtCore.QSettings.setDefaultFormat(QtCore.QSettings.IniFormat)
+            QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
             QtCore.QSettings.setPath(
-                QtCore.QSettings.IniFormat, QtCore.QSettings.UserScope, str(directory / "settings"))
+                QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, str(directory / "settings"))
             app = QtWidgets.QApplication(["SubSpace live test"])
             app.setQuitOnLastWindowClosed(False)
             config = AppConfig(**config_values)
@@ -43,7 +43,7 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
             window = QtWidgets.QMainWindow()
             ui = UiMainWindow(window, context, context.message_container)
             ui.dashboard_edges.remember_state(
-                QtCore.QSettings(str(directory / "dashboard.ini"), QtCore.QSettings.IniFormat))
+                QtCore.QSettings(str(directory / "dashboard.ini"), QtCore.QSettings.Format.IniFormat))
             ui.start()
             driver = UiDriver(app, window, ui, context, QtCore, QtWidgets, QtTest, directory)
             driver.wait(lambda: window.isVisible(), "startup dashboard")
@@ -74,7 +74,7 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
 
             timer.timeout.connect(dispatch)
             timer.start(25)
-            app.exec_()
+            app.exec()
         except Exception:
             error = traceback.format_exc()
             print(error)
@@ -214,14 +214,14 @@ class UiDriver:
             selected = set()
             for index in range(dialog.recipients.count()):
                 item = dialog.recipients.item(index)
-                user_id = item.data(self.core.Qt.UserRole)
+                user_id = item.data(self.core.Qt.ItemDataRole.UserRole)
                 if user_id in wanted:
                     assert f"; {wanted[user_id].lower()})" in item.text(), item.text()
                     dialog.recipients.scrollToItem(item)
                     self.test.QTest.mouseClick(
-                        dialog.recipients.viewport(), self.core.Qt.LeftButton,
+                        dialog.recipients.viewport(), self.core.Qt.MouseButton.LeftButton,
                         pos=self.core.QPoint(8, dialog.recipients.visualItemRect(item).center().y()))
-                    assert item.checkState() == self.core.Qt.Checked
+                    assert item.checkState() == self.core.Qt.CheckState.Checked
                     selected.add(user_id)
             assert selected == set(wanted)
             self.test.QTest.keyClicks(dialog.subject, request["subject"])
@@ -274,7 +274,7 @@ class UiDriver:
                         if str(dashboard.notif_list.item(index).id) == notification_id)
             dashboard.notif_list.scrollToItem(item)
             self.test.QTest.mouseClick(
-                dashboard.notif_list.viewport(), self.core.Qt.LeftButton,
+                dashboard.notif_list.viewport(), self.core.Qt.MouseButton.LeftButton,
                 pos=dashboard.notif_list.visualItemRect(item).center())
             self.wait(lambda: dashboard.text_area.toPlainText() == request["message"],
                       "notification body displayed")
@@ -413,7 +413,7 @@ class UiDriver:
         selected, _ = self.invitation_items(notifications, room_id)[0]
         notifications.notif_list.scrollToItem(selected)
         self.test.QTest.mouseClick(
-            notifications.notif_list.viewport(), self.core.Qt.LeftButton,
+            notifications.notif_list.viewport(), self.core.Qt.MouseButton.LeftButton,
             pos=notifications.notif_list.visualItemRect(selected).center())
         self.wait(lambda: notifications.join_chat_room_button.isVisible() and
                   notifications.ignore_chat_invite_button.isVisible(), "Join and Ignore controls")
@@ -451,7 +451,7 @@ class UiDriver:
         # Newly shown views apply their layout on a posted event; clicking a
         # zero-sized button would miss, so let pending layout settle first.
         self.wait(lambda: not button.size().isEmpty(), f"laid-out button {label}")
-        self.test.QTest.mouseClick(button, self.core.Qt.LeftButton)
+        self.test.QTest.mouseClick(button, self.core.Qt.MouseButton.LeftButton)
 
     def chat_view(self):
         client = self.ui.client_window
@@ -483,7 +483,7 @@ class UiDriver:
                 line.selectAll()
                 self.test.QTest.keyClicks(line, text)
                 buttons = dialog.findChild(self.widgets.QDialogButtonBox)
-                self.click(buttons.button(self.widgets.QDialogButtonBox.Ok))
+                self.click(buttons.button(self.widgets.QDialogButtonBox.StandardButton.Ok))
             except Exception:
                 errors.append(traceback.format_exc())
                 dialog = self.app.activeModalWidget()
@@ -513,7 +513,7 @@ class UiDriver:
                             if button.text() == "Messaging"))
             topic = request["topic"]
             self.wait(lambda: topic_named(topic) is not None, f"topic {topic}")
-            topic_id = topic_named(topic).data(self.core.Qt.UserRole)
+            topic_id = topic_named(topic).data(self.core.Qt.ItemDataRole.UserRole)
             view.topics_list.setCurrentItem(topic_named(topic))
             if action == "board_edit_topic":
                 self.click(view.edit_topic_button)
@@ -524,7 +524,7 @@ class UiDriver:
                 self.click(dialog.ok_button)
                 self.wait(lambda: topic_named(request["name"]) is not None and topic_named(topic) is None,
                           "renamed topic from server")
-                return topic_named(request["name"]).data(self.core.Qt.UserRole)
+                return topic_named(request["name"]).data(self.core.Qt.ItemDataRole.UserRole)
             if action == "board_delete_topic":
                 self.click(view.remove_topic_button)
                 self.wait(lambda: topic_named(topic) is None, "topic removed from server list")
@@ -534,14 +534,14 @@ class UiDriver:
             if "message_id" in request:
                 def message_item():
                     return next((view.messages_list.item(index) for index in range(view.messages_list.count())
-                                 if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+                                 if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] ==
                                  request["message_id"]), None)
 
                 self.wait(lambda: message_item() is not None, "message in selected topic")
                 item = message_item()
                 view.messages_list.scrollToItem(item)
                 self.test.QTest.mouseClick(
-                    view.messages_list.viewport(), self.core.Qt.LeftButton,
+                    view.messages_list.viewport(), self.core.Qt.MouseButton.LeftButton,
                     pos=view.messages_list.visualItemRect(item).center())
             if action == "board_read_message":
                 self.wait(lambda: view.message_content.toPlainText() == request["body"], "rendered message body")
@@ -566,10 +566,10 @@ class UiDriver:
             for user_id in request.get("recipients", []):
                 recipient = next(dialog.recipients_list.item(index)
                                  for index in range(dialog.recipients_list.count())
-                                 if str(dialog.recipients_list.item(index).data(self.core.Qt.UserRole)) == user_id)
+                                 if str(dialog.recipients_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == user_id)
                 dialog.recipients_list.scrollToItem(recipient)
-                self.test.QTest.mouseClick(dialog.recipients_list.viewport(), self.core.Qt.LeftButton,
-                                           self.core.Qt.ControlModifier,
+                self.test.QTest.mouseClick(dialog.recipients_list.viewport(), self.core.Qt.MouseButton.LeftButton,
+                                           self.core.Qt.KeyboardModifier.ControlModifier,
                                            dialog.recipients_list.visualItemRect(recipient).center())
             for field, text in ((dialog.title_input, request["title"]), (dialog.body_input, request["body"])):
                 field.selectAll()
@@ -620,12 +620,12 @@ class UiDriver:
             view.threads_tree.setCurrentItem(next(
                 view.threads_tree.topLevelItem(index) for index in range(view.threads_tree.topLevelItemCount())
                 if view.threads_tree.topLevelItem(index).text(0) == request["thread"]))
-            self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+            self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] ==
                                   request["message_id"] for index in range(view.messages_list.count())),
                       "message to remove")
             view.messages_list.setCurrentItem(next(
                 view.messages_list.item(index) for index in range(view.messages_list.count())
-                if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] == request["message_id"]))
+                if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] == request["message_id"]))
             updated = []
             def changed():
                 updated.append(True)
@@ -642,7 +642,7 @@ class UiDriver:
                 self.wait(lambda: updated, "message removal refresh")
                 if "remains" in request:
                     self.wait(lambda: any(
-                        view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] == request["message_id"]
+                        view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] == request["message_id"]
                         for index in range(view.messages_list.count())) == request["remains"],
                         "message visibility after removal")
             finally:
@@ -663,7 +663,7 @@ class UiDriver:
                 self.wait(lambda: topic_named(request["absent_topic"]) is None,
                           "pushed topic removal " + request["absent_topic"])
             if request.get("message"):
-                self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.UserRole)["title"] ==
+                self.wait(lambda: any(view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["title"] ==
                                       request["message"] for index in range(view.messages_list.count())),
                           "pushed message " + request["message"])
             return [view.topics_list.item(index).text() for index in range(view.topics_list.count())]
@@ -672,9 +672,9 @@ class UiDriver:
             self.wait(lambda: view.topics_list.count() == 2, "message-board topics")
             # Fetch while hidden to verify automatic selection does not acknowledge reads.
             selected = view.topics_list.currentItem()
-            if selected is None or str(selected.data(self.core.Qt.UserRole)) != request["topic_id"]:
+            if selected is None or str(selected.data(self.core.Qt.ItemDataRole.UserRole)) != request["topic_id"]:
                 topic = next(view.topics_list.item(index) for index in range(view.topics_list.count())
-                             if str(view.topics_list.item(index).data(self.core.Qt.UserRole)) ==
+                             if str(view.topics_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) ==
                              request["topic_id"])
                 view.topics_list.setCurrentItem(topic)
             self.wait(lambda: view.messages_list.count() == 2, "hidden message-board messages")
@@ -700,24 +700,24 @@ class UiDriver:
                               if view.threads_tree.topLevelItem(index).text(0) == request["thread"])
                 view.threads_tree.setCurrentItem(thread)
             message = next(view.messages_list.item(index) for index in range(view.messages_list.count())
-                           if view.messages_list.item(index).data(self.core.Qt.UserRole)["id"] ==
+                           if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] ==
                            request["message_id"])
             view.messages_list.scrollToItem(message)
             self.test.QTest.mouseClick(
-                view.messages_list.viewport(), self.core.Qt.LeftButton,
+                view.messages_list.viewport(), self.core.Qt.MouseButton.LeftButton,
                 pos=view.messages_list.visualItemRect(message).center())
         else:
             raise ValueError(f"Unknown message-board action: {request['action']}")
 
         def state():
             return {
-                "topics": [str(view.topics_list.item(index).data(self.core.Qt.UserRole))
+                "topics": [str(view.topics_list.item(index).data(self.core.Qt.ItemDataRole.UserRole))
                            for index in range(view.topics_list.count())
                            if view.topics_list.item(index).font().bold()],
                 "threads": [view.threads_tree.topLevelItem(index).text(0)
                             for index in range(view.threads_tree.topLevelItemCount())
                             if view.threads_tree.topLevelItem(index).font(0).bold()],
-                "messages": [view.messages_list.item(index).data(self.core.Qt.UserRole)["id"]
+                "messages": [view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"]
                              for index in range(view.messages_list.count())
                              if view.messages_list.item(index).font().bold()],
             }
@@ -839,7 +839,7 @@ class UiDriver:
             index = view.users_table.model().index(rows[name]["row"], 0)
             view.users_table.scrollTo(index)
             self.test.QTest.mouseClick(
-                view.users_table.viewport(), self.core.Qt.LeftButton, self.core.Qt.ControlModifier,
+                view.users_table.viewport(), self.core.Qt.MouseButton.LeftButton, self.core.Qt.KeyboardModifier.ControlModifier,
                 view.users_table.visualRect(index).center())
         assert {view.users_table.item(index.row(), 0).text()
                 for index in view.users_table.selectionModel().selectedRows()} == set(usernames)
@@ -859,12 +859,12 @@ class UiDriver:
                 if sorted(listed) != sorted(usernames):
                     raise RuntimeError(f"Confirmation lists {listed}, expected {usernames}")
                 if request.get("ban"):
-                    self.test.QTest.mouseClick(dialog.ban_checkbox, self.core.Qt.LeftButton,
+                    self.test.QTest.mouseClick(dialog.ban_checkbox, self.core.Qt.MouseButton.LeftButton,
                                                pos=self.core.QPoint(6, dialog.ban_checkbox.height() // 2))
                     if not dialog.ban_checkbox.isChecked():
                         raise RuntimeError("Ban checkbox did not toggle")
                 confirmed.append(listed)
-                self.click(dialog.button_box.button(self.widgets.QDialogButtonBox.Ok))
+                self.click(dialog.button_box.button(self.widgets.QDialogButtonBox.StandardButton.Ok))
             except Exception:
                 errors.append(traceback.format_exc())
                 dialog = self.app.activeModalWidget()
@@ -915,7 +915,7 @@ class UiDriver:
                 raise RuntimeError("Expected the Files help dialog")
             text = dialog.findChild(self.widgets.QTextBrowser).toPlainText()
             buttons = dialog.findChild(self.widgets.QDialogButtonBox)
-            self.click(buttons.button(self.widgets.QDialogButtonBox.Close))
+            self.click(buttons.button(self.widgets.QDialogButtonBox.StandardButton.Close))
             return text
         self.wait(lambda: not tab.busy, "Files configuration load")
         if action.startswith("files_review_"):
@@ -1007,7 +1007,7 @@ class UiDriver:
         }
 
     def confirm_files(self):
-        yes = self.widgets.QMessageBox.Yes
+        yes = self.widgets.QMessageBox.StandardButton.Yes
         dialog = next(widget for widget in self.app.topLevelWidgets()
                       if isinstance(widget, self.widgets.QMessageBox) and widget.isVisible() and widget.button(yes))
         dialog.button(yes).click()
@@ -1058,7 +1058,7 @@ class UiDriver:
                     self.wait(upload.isVisible, "Visible upload dialog button")
                     self.click(upload)
                     return dialog.result()
-                with patch.object(UploadFileDialog, "exec_", accept):
+                with patch.object(UploadFileDialog, "exec", accept):
                     self.click(view.upload_button)
             elif action in ("client_files_download", "client_files_start_download"):
                 while view.current_directory != ".":
@@ -1072,9 +1072,9 @@ class UiDriver:
                     index = view.model.index(row, 0)
                     view.table.scrollTo(index)
                     self.test.QTest.mouseClick(
-                        view.table.viewport(), self.core.Qt.LeftButton, pos=view.table.visualRect(index).center())
+                        view.table.viewport(), self.core.Qt.MouseButton.LeftButton, pos=view.table.visualRect(index).center())
                     self.test.QTest.mouseDClick(
-                        view.table.viewport(), self.core.Qt.LeftButton, pos=view.table.visualRect(index).center())
+                        view.table.viewport(), self.core.Qt.MouseButton.LeftButton, pos=view.table.visualRect(index).center())
                     self.wait(lambda: view.current_directory == directory, "Client directory navigation")
                 row = next(row for row, entry in enumerate(view.model.entries) if entry["path"] == request["path"])
                 view.table.selectRow(row)
@@ -1099,7 +1099,7 @@ class UiDriver:
                 "download_enabled": view.download_button.isEnabled()}
 
     def welcome_template(self, request):
-        from PyQt5.QtGui import QTextCursor
+        from PyQt6.QtGui import QTextCursor
         from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
 
         action = request["action"]
@@ -1140,14 +1140,14 @@ class UiDriver:
             assert editor.welcome_content_edit.toPlainText() == request["previous"]
         editor.sequence_field.setText("999")
         editor.welcome_content_edit.setPlainText(request["prefix"])
-        editor.welcome_content_edit.moveCursor(QTextCursor.End)
+        editor.welcome_content_edit.moveCursor(QTextCursor.MoveOperation.End)
         table = editor.placeholder_table
         row = next(row for row in range(table.rowCount()) if table.item(row, 0).text() == "{{SystemName}}")
         item = table.item(row, 0)
         table.scrollToItem(item)
         position = table.visualItemRect(item).center()
-        self.test.QTest.mouseClick(table.viewport(), self.core.Qt.LeftButton, pos=position)
-        self.test.QTest.mouseDClick(table.viewport(), self.core.Qt.LeftButton, pos=position)
+        self.test.QTest.mouseClick(table.viewport(), self.core.Qt.MouseButton.LeftButton, pos=position)
+        self.test.QTest.mouseDClick(table.viewport(), self.core.Qt.MouseButton.LeftButton, pos=position)
         raw = request["prefix"] + "{{SystemName}}"
         assert editor.welcome_content_edit.toPlainText() == raw, editor.welcome_content_edit.toPlainText()
         preview = request["prefix"] + table.item(row, 1).text()
@@ -1163,7 +1163,7 @@ class UiDriver:
         return result
 
     def system_images(self, request):
-        from PyQt5 import QtGui
+        from PyQt6 import QtGui
         from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
         welcome = self.ui.client_window.findChild(WelcomeWidget)
         welcome_document = welcome.remote_content_window.document() if welcome is not None else None
@@ -1192,14 +1192,14 @@ class UiDriver:
                     width, height = request.get("dimensions", [32, 16])
                     if request.get("noise"):
                         pixels = os.urandom(width * height * 4)
-                        image = QtGui.QImage(pixels, width, height, QtGui.QImage.Format_RGB32).copy()
+                        image = QtGui.QImage(pixels, width, height, QtGui.QImage.Format.Format_RGB32).copy()
                     else:
-                        image = QtGui.QImage(width, height, QtGui.QImage.Format_RGB32)
+                        image = QtGui.QImage(width, height, QtGui.QImage.Format.Format_RGB32)
                         image.fill(QtGui.QColor(request.get("color", "green")))
                     mime = self.core.QMimeData()
                     mime.setImageData(image)
-                    event = QtGui.QDropEvent(self.core.QPointF(5, 5), self.core.Qt.CopyAction, mime,
-                                            self.core.Qt.LeftButton, self.core.Qt.NoModifier)
+                    event = QtGui.QDropEvent(self.core.QPointF(5, 5), self.core.Qt.DropAction.CopyAction, mime,
+                                            self.core.Qt.MouseButton.LeftButton, self.core.Qt.KeyboardModifier.NoModifier)
                     viewer.dropEvent(event)
                     assert event.isAccepted()
                 else:
@@ -1302,7 +1302,7 @@ class UiDriver:
                     dialog.accept()
                 elif isinstance(dialog, self.widgets.QMessageBox):
                     prompts["confirmation"] = dialog.text()
-                    dialog.button(self.widgets.QMessageBox.Yes).click()
+                    dialog.button(self.widgets.QMessageBox.StandardButton.Yes).click()
 
             timer.timeout.connect(confirm_removal)
             timer.start(50)
@@ -1324,16 +1324,16 @@ class UiDriver:
 
                 def accept_prompt():
                     dialog = self.app.activeModalWidget()
-                    if isinstance(dialog, self.widgets.QMessageBox) and dialog.button(self.widgets.QMessageBox.Yes):
+                    if isinstance(dialog, self.widgets.QMessageBox) and dialog.button(self.widgets.QMessageBox.StandardButton.Yes):
                         prompts.append(dialog.text())
-                        dialog.button(self.widgets.QMessageBox.Yes).click()
+                        dialog.button(self.widgets.QMessageBox.StandardButton.Yes).click()
 
                 timer.timeout.connect(accept_prompt)
                 timer.start(50)
             try:
                 self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
                 if not request.get("confirm_replacement"):
-                    self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
+                    self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.StandardButton.Yes
                 self.click(installer.install_button)
                 self.wait(lambda: not installer.tasks.workers, "Plugin bundle installation")
             finally:
@@ -1379,7 +1379,7 @@ class UiDriver:
             try:
                 self.widgets.QFileDialog.getOpenFileName = lambda *args: (request["path"], "")
                 self.widgets.QInputDialog.getItem = lambda *args, **kwargs: (request["key"], True)
-                self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.Yes
+                self.widgets.QMessageBox.warning = lambda *args: self.widgets.QMessageBox.StandardButton.Yes
                 button = view.install_button if operation == "install" else view.uninstall_button
                 self.wait(button.isVisible, f"Client module {operation} control")
                 self.click(button)
@@ -1450,7 +1450,7 @@ class UiDriver:
                 try:
                     widget.input.setText(request["command"])
                     widget.input.setFocus()
-                    self.test.QTest.keyClick(widget.input, self.core.Qt.Key_Return)
+                    self.test.QTest.keyClick(widget.input, self.core.Qt.Key.Key_Return)
                     self.wait(lambda: bool(replies) or "failed:" in widget.status.text(),
                               "Zork command response")
                     self.wait(lambda: not widget.busy, "Zork command controls")
@@ -1543,7 +1543,7 @@ class UiDriver:
                 roles.setCurrentRow(index)
                 self.click(dialog.assign_role_button)
             buttons = dialog.findChild(self.widgets.QDialogButtonBox)
-            self.click(buttons.button(self.widgets.QDialogButtonBox.Save))
+            self.click(buttons.button(self.widgets.QDialogButtonBox.StandardButton.Save))
 
         self.core.QTimer.singleShot(100, configure_user)
         self.click(tab.submit_button if editing else tab.new_user_button)
@@ -1592,7 +1592,7 @@ class UiDriver:
             editor = next(editor for editor in table.findChildren(self.widgets.QLineEdit) if editor.isVisible())
             editor.selectAll()
             self.test.QTest.keyClicks(editor, text)
-            self.test.QTest.keyClick(editor, self.core.Qt.Key_Return)
+            self.test.QTest.keyClick(editor, self.core.Qt.Key.Key_Return)
             self.wait(lambda: table.item(row, column).text() == text, f"committed cell {column}: {text}")
 
         row = find_row()
@@ -1644,7 +1644,7 @@ class UiDriver:
                 assert isinstance(dialog, RoleEditDialog)
                 dialog.name_input.setText(name)
                 dialog.view_users_checkbox.setChecked(operation == "edit")
-                save = dialog.findChild(self.widgets.QDialogButtonBox).button(self.widgets.QDialogButtonBox.Save)
+                save = dialog.findChild(self.widgets.QDialogButtonBox).button(self.widgets.QDialogButtonBox.StandardButton.Save)
                 self.click(save)
 
             if operation == "edit":
@@ -1696,7 +1696,7 @@ class UiDriver:
         return {"id": table.item(row_named(name), 0).text()}
 
     def role_permissions(self, request):
-        from PyQt5.QtWidgets import QDialogButtonBox
+        from PyQt6.QtWidgets import QDialogButtonBox
         from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
 
         self.ui.admin_on_click()
@@ -1740,7 +1740,7 @@ class UiDriver:
             dialog.name_input.setText(request["name"])
             for checkbox in ("view_users_checkbox", "chat_rooms_checkbox", "six_degrees_checkbox"):
                 getattr(dialog, checkbox).setChecked(True)
-            save_button = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Save)
+            save_button = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save)
             self.click(save_button)
 
         self.core.QTimer.singleShot(100, configure_role)
@@ -1906,7 +1906,7 @@ class UiDriver:
 
         action = "GET_NOTIFICATIONS_FOR_USER"
         self.test.QTest.keyClicks(viewer.search_text, action)
-        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Return)
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key.Key_Return)
 
         def action_messages(incoming):
             return [item for item in traffic() if item.is_incoming == incoming
@@ -1933,7 +1933,7 @@ class UiDriver:
 
         tab_bar = viewer.tab_widget.tabBar()
         self.test.QTest.mouseClick(
-            tab_bar, self.core.Qt.LeftButton, pos=tab_bar.tabRect(viewer.FIELDS_TAB).center())
+            tab_bar, self.core.Qt.MouseButton.LeftButton, pos=tab_bar.tabRect(viewer.FIELDS_TAB).center())
         assert viewer.tab_widget.currentIndex() == viewer.FIELDS_TAB
         fields = viewer.tab_widget.currentWidget()
 
@@ -1952,15 +1952,15 @@ class UiDriver:
         assert json.loads(destination.read_text(encoding="utf-8")) == parsed
 
         self.test.QTest.mouseClick(
-            tab_bar, self.core.Qt.LeftButton, pos=tab_bar.tabRect(viewer.RAW_TAB).center())
+            tab_bar, self.core.Qt.MouseButton.LeftButton, pos=tab_bar.tabRect(viewer.RAW_TAB).center())
         assert viewer.tab_widget.currentIndex() == viewer.RAW_TAB
         assert viewer.tab_widget.currentWidget().text_area.toPlainText() == raw
 
         viewer.outgoing_checkbox.click()
         assert traffic() and all(item.is_outgoing for item in traffic())
         viewer.search_text.selectAll()
-        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Backspace)
-        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key_Return)
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key.Key_Backspace)
+        self.test.QTest.keyClick(viewer.search_text, self.core.Qt.Key.Key_Return)
         viewer.match_req_resp_checkbox.click()
         grouped = traffic()
         index = next(i for i, item in enumerate(grouped) if item.id == response_id)
@@ -2021,7 +2021,7 @@ class UiDriver:
         dialog = client.add_system_dialog
         assert dialog.user_name_input.placeholderText() == "first last"
         assert not dialog.user_name_input.text()
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Password
         dialog.name_input.setText(request["name"])
         dialog.ip_input.setText(request["ip_address"])
         dialog.user_id_input.setText(request["user_id"])
@@ -2030,9 +2030,9 @@ class UiDriver:
         eye_button = next(button for button in dialog.password_input.findChildren(self.widgets.QToolButton)
                           if button.defaultAction() is dialog.password_input.visibility_action)
         self.click(eye_button)
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Normal
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Normal
         self.click(eye_button)
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Password
         self.click(dialog.ok_button)
         self.wait(lambda: entry_named(request["name"]) is not None,
                   "server-confirmed remote system add")
@@ -2042,7 +2042,7 @@ class UiDriver:
         self.click(client.update_system_button)
         dialog = client.update_system_dialog
         assert dialog.user_name_input.placeholderText() == "first last"
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Password
         dialog.name_input.setText(request["updated_name"])
         dialog.ip_input.setText(request["updated_ip_address"])
         dialog.user_id_input.setText(request["updated_user_id"])
@@ -2051,7 +2051,7 @@ class UiDriver:
         eye_button = next(button for button in dialog.password_input.findChildren(self.widgets.QToolButton)
                           if button.defaultAction() is dialog.password_input.visibility_action)
         self.click(eye_button)
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Normal
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Normal
         self.click(dialog.ok_button)
         self.wait(lambda: entry_named(request["updated_name"]) is not None,
                   "server-confirmed remote system update")
@@ -2072,7 +2072,7 @@ class UiDriver:
         self.wait(lambda: client.update_system_button.isEnabled(), "remote system selection")
         self.click(client.update_system_button)
         dialog = client.update_system_dialog
-        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.Password
+        assert dialog.password_input.echoMode() == self.widgets.QLineEdit.EchoMode.Password
         result = {
             "name": dialog.name_input.text(),
             "ip_address": dialog.ip_input.text(),
@@ -2090,7 +2090,7 @@ class UiDriver:
         self.wait(lambda: entries.count() == request["initial_count"], "remote systems loaded")
         item = entries.item(request["index"])
         removed = item.text()
-        self.test.QTest.mouseClick(entries.viewport(), self.core.Qt.LeftButton,
+        self.test.QTest.mouseClick(entries.viewport(), self.core.Qt.MouseButton.LeftButton,
                                    pos=entries.visualItemRect(item).center())
         self.wait(client.delete_system_button.isEnabled, "remote system selected")
         self.click(client.delete_system_button)
@@ -2209,8 +2209,8 @@ class UiDriver:
                             admin.tab_widget.tabText(index), admin.size(), admin.minimumSizeHint(),
                             page.minimumSize(), page.minimumSizeHint(), self.ui.dashboard_splitter.sizes())
                         for scroll in page.findChildren(self.widgets.QScrollArea):
-                            assert scroll.verticalScrollBarPolicy() == self.core.Qt.ScrollBarAlwaysOff
-                            assert scroll.horizontalScrollBarPolicy() == self.core.Qt.ScrollBarAlwaysOff
+                            assert scroll.verticalScrollBarPolicy() == self.core.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                            assert scroll.horizontalScrollBarPolicy() == self.core.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
                     results.append(admin.tab_widget.tabText(index))
                 client.tab_widget.setCurrentWidget(browser)
                 for name in ("Welcome", "Messaging"):
@@ -2259,13 +2259,13 @@ class UiDriver:
                         field.setText(value)
                     else:
                         field.setPlainText(value)
-                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.LeftButton)
+                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.MouseButton.LeftButton)
                 self.wait(lambda: "already exists" in view.error_label.text(), "Duplicate name error")
                 error = view.error_label.text()
                 assert view.isVisible()
                 assert view.form_fields[2].text() == "live@example.com"
                 view.form_fields[0].setText("UniqueLive")
-                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.LeftButton)
+                self.test.QTest.mouseClick(view.submit_button, self.core.Qt.MouseButton.LeftButton)
                 self.wait(lambda: session.registration_form_model.is_accepted is True and not view.isVisible(),
                           "Corrected access request")
                 assert not view.isVisible()
@@ -2327,7 +2327,7 @@ class UiDriver:
             controller = self.context.get_controller("main_controller")
             session = self.context.get_local_session()
             settings = self.core.QSettings(
-                self.core.QSettings.defaultFormat(), self.core.QSettings.UserScope, "SubSpace", "Maintenance")
+                self.core.QSettings.defaultFormat(), self.core.QSettings.Scope.UserScope, "SubSpace", "Maintenance")
             settings.sync()
             return {"last_compact": controller.last_compact,
                     "persisted": settings.value(
@@ -2355,7 +2355,7 @@ class UiDriver:
                     def confirm():
                         dialog = self.app.activeModalWidget()
                         assert isinstance(dialog, self.widgets.QMessageBox)
-                        button = self.widgets.QMessageBox.No if request.get("cancel") else self.widgets.QMessageBox.Yes
+                        button = self.widgets.QMessageBox.StandardButton.No if request.get("cancel") else self.widgets.QMessageBox.StandardButton.Yes
                         dialog.button(button).click()
 
                     self.core.QTimer.singleShot(100, confirm)
@@ -2507,7 +2507,7 @@ class UiDriver:
                 return next((
                     view.rooms_list.item(index) for index in range(view.rooms_list.count())
                     if getattr(view.rooms_list.item(index), "administrator_access", False)
-                    and str(view.rooms_list.item(index).data(self.core.Qt.UserRole)) == room_id
+                    and str(view.rooms_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == room_id
                 ), None)
 
             self.wait(lambda: administrator_room() is not None, "administrator-visible room list")
@@ -2543,14 +2543,14 @@ class UiDriver:
                     selected = set()
                     for index in range(users.count()):
                         item = users.item(index)
-                        user_id = item.data(self.core.Qt.UserRole)
+                        user_id = item.data(self.core.Qt.ItemDataRole.UserRole)
                         if user_id in wanted:
                             item.setSelected(True)
                             selected.add(user_id)
                     if selected != wanted:
                         raise RuntimeError(f"Missing invitees: {wanted - selected}")
                     buttons = dialog.findChild(self.widgets.QDialogButtonBox)
-                    self.click(buttons.button(self.widgets.QDialogButtonBox.Ok))
+                    self.click(buttons.button(self.widgets.QDialogButtonBox.StandardButton.Ok))
                 except Exception:
                     errors.append(traceback.format_exc())
                     dialog = self.app.activeModalWidget()
@@ -2571,7 +2571,7 @@ class UiDriver:
             def target_item():
                 return next((view.members_list.item(index)
                              for index in range(view.members_list.count())
-                             if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id),
+                             if str(view.members_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == target_id),
                             None)
 
             self.chat_action("GET_ROOM_MEMBERS", view.refresh_room_members)
@@ -2579,9 +2579,9 @@ class UiDriver:
             self.wait(lambda: target_item() is not None, "room member list")
             item = target_item()
             self.test.QTest.mouseClick(
-                view.members_list.viewport(), self.core.Qt.LeftButton,
+                view.members_list.viewport(), self.core.Qt.MouseButton.LeftButton,
                 pos=view.members_list.visualItemRect(item).center())
-            assert view.members_list.currentItem().data(self.core.Qt.UserRole) == target_id
+            assert view.members_list.currentItem().data(self.core.Qt.ItemDataRole.UserRole) == target_id
             assert view.kick_member_button.isEnabled()
             offset = len(self.completed)
             requests = self.requests.count("GET_ROOM_MEMBERS")
@@ -2591,7 +2591,7 @@ class UiDriver:
                       "automatic member refresh")
             self.test.QTest.qWait(100)
             selected = view.members_list.selectedItems()
-            return {"selected_user_id": selected[0].data(self.core.Qt.UserRole) if selected else None,
+            return {"selected_user_id": selected[0].data(self.core.Qt.ItemDataRole.UserRole) if selected else None,
                     "kick_enabled": view.kick_member_button.isEnabled()}
         if action == "kick_user":
             room_id = str(request["room_id"])
@@ -2601,7 +2601,7 @@ class UiDriver:
             def target_item():
                 return next((view.members_list.item(index)
                              for index in range(view.members_list.count())
-                             if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id),
+                             if str(view.members_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == target_id),
                             None)
 
             self.wait(lambda: target_item() is not None, "room member list")
@@ -2613,7 +2613,7 @@ class UiDriver:
                     dialog = self.app.activeModalWidget()
                     if not isinstance(dialog, self.widgets.QMessageBox):
                         raise RuntimeError("Expected the remove-member confirmation dialog")
-                    self.click(dialog.button(self.widgets.QMessageBox.Yes))
+                    self.click(dialog.button(self.widgets.QMessageBox.StandardButton.Yes))
                 except Exception:
                     errors.append(traceback.format_exc())
                     dialog = self.app.activeModalWidget()
@@ -2633,11 +2633,11 @@ class UiDriver:
             view.select_room(room_id)
             self.chat_action("GET_ROOM_MEMBERS", view.refresh_room_members)
             self.wait(lambda: any(
-                str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id
+                str(view.members_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == target_id
                 for index in range(view.members_list.count())), "kick target in member list")
             view.members_list.setCurrentItem(next(
                 view.members_list.item(index) for index in range(view.members_list.count())
-                if str(view.members_list.item(index).data(self.core.Qt.UserRole)) == target_id))
+                if str(view.members_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)) == target_id))
             return view.kick_member_button.isVisible() and view.kick_member_button.isEnabled()
         if action == "kick_request_rejected":
             from uuid import uuid4
@@ -2664,7 +2664,7 @@ class UiDriver:
             room_id = str(request["room_id"])
             view.select_room(room_id)
             box = self.widgets.QMessageBox
-            with patch.object(box, "question", return_value=box.Yes):
+            with patch.object(box, "question", return_value=box.StandardButton.Yes):
                 self.chat_action("LEAVE_ROOM", lambda: self.click(view.leave_room_button))
             self.wait(lambda: not view.send_button.isEnabled() and not view.leave_room_button.isEnabled(),
                       "composer disabled after leaving room")
@@ -2682,7 +2682,7 @@ class UiDriver:
                     if not isinstance(dialog, self.widgets.QMessageBox):
                         raise RuntimeError("Expected the delete-room confirmation dialog")
                     assert "all of its messages" in dialog.text()
-                    button = self.widgets.QMessageBox.No if request.get("cancel") else self.widgets.QMessageBox.Yes
+                    button = self.widgets.QMessageBox.StandardButton.No if request.get("cancel") else self.widgets.QMessageBox.StandardButton.Yes
                     self.click(dialog.button(button))
                 except Exception:
                     errors.append(traceback.format_exc())
@@ -2725,7 +2725,7 @@ class UiDriver:
                 dialog = self.app.activeModalWidget()
                 if isinstance(dialog, self.widgets.QMessageBox):
                     warnings.append(dialog.text())
-                    self.click(dialog.button(self.widgets.QMessageBox.Ok))
+                    self.click(dialog.button(self.widgets.QMessageBox.StandardButton.Ok))
 
             timer.timeout.connect(dismiss_warning)
             timer.start(25)
@@ -2776,7 +2776,7 @@ class UiDriver:
                     5, max(0, view.messages_list.viewport().height() - 2))
                 if item is None and view.messages_list.count():
                     item = view.messages_list.item(view.messages_list.count() - 1)
-                return int(item.data(self.core.Qt.UserRole)) if item is not None else 0
+                return int(item.data(self.core.Qt.ItemDataRole.UserRole)) if item is not None else 0
 
             if "expected" in request:
                 self.wait(lambda: visible_id() == request["expected"], "restored bottom message")
@@ -2790,12 +2790,34 @@ class UiDriver:
                 message_id = str(request["message_id"])
                 item = next((view.messages_list.item(index)
                              for index in range(view.messages_list.count())
-                             if view.messages_list.item(index).data(self.core.Qt.UserRole) == message_id), None)
+                             if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole) == message_id), None)
                 assert item is not None, f"Chat message {message_id} not rendered"
-                view.messages_list.scrollToItem(item, self.widgets.QListWidget.PositionAtBottom)
+                view.messages_list.scrollToItem(item, self.widgets.QListWidget.ScrollHint.PositionAtBottom)
             else:
                 view.messages_list.scrollToBottom()
             return None
+        if action in ("scroll_into_chat_message", "chat_scroll_position"):
+            message_id = str(request["message_id"])
+
+            def find_item():
+                found = next((view.messages_list.item(index)
+                              for index in range(view.messages_list.count())
+                              if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole) == message_id),
+                             None)
+                assert found is not None, f"Chat message {message_id} not rendered"
+                return found
+
+            scrollbar = view.messages_list.verticalScrollBar()
+            viewport_height = view.messages_list.viewport().height()
+            if action == "scroll_into_chat_message":
+                rect = view.messages_list.visualItemRect(find_item())
+                assert rect.height() > 2 * viewport_height, "Chat bubble is not taller than the transcript"
+                # Show the middle of the bubble with both of its edges off screen, as a reader would.
+                scrollbar.setValue(scrollbar.value() + rect.top() + rect.height() // 2 - viewport_height // 2)
+                self.app.processEvents()
+            rect = view.messages_list.visualItemRect(find_item())
+            return {"value": scrollbar.value(), "maximum": scrollbar.maximum(), "item_top": rect.top(),
+                    "item_bottom": rect.bottom(), "viewport_height": viewport_height}
         if action == "chat_scroll_bounds":
             assert view.messages_list.count() > 0
             assert view.messages_list.geometry().bottom() < view.message_input.geometry().top()
@@ -2813,14 +2835,14 @@ class UiDriver:
             styles = [{"sender": str(message["fromUserId"]),
                        "color": transcript.item(index).foreground().color().name(),
                        "alignment": "right" if transcript.item(index).textAlignment() &
-                       self.core.Qt.AlignRight else "left"}
+                       self.core.Qt.AlignmentFlag.AlignRight else "left"}
                       for index, message in enumerate(messages)]
             scroll = transcript.verticalScrollBar()
             previous_position = scroll.value()
             try:
                 for index in range(max(0, len(styles) - 2), len(styles)):
                     item = transcript.item(index)
-                    transcript.scrollToItem(item, self.widgets.QListWidget.PositionAtBottom)
+                    transcript.scrollToItem(item, self.widgets.QListWidget.ScrollHint.PositionAtBottom)
                     viewport = transcript.viewport()
                     image = viewport.grab().toImage().scaled(viewport.size())
                     y = transcript.visualItemRect(item).bottom() - 7

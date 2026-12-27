@@ -1,5 +1,5 @@
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from utils.window_placement import WindowPlacementManager
 
@@ -10,7 +10,7 @@ class PlacedWindow(QtWidgets.QWidget):
 
 @pytest.fixture
 def settings(tmp_path):
-    return QtCore.QSettings(str(tmp_path / "placement.ini"), QtCore.QSettings.IniFormat)
+    return QtCore.QSettings(str(tmp_path / "placement.ini"), QtCore.QSettings.Format.IniFormat)
 
 
 @pytest.fixture
@@ -148,7 +148,7 @@ def test_fixed_size_window_reported_as_maximized_is_not_saved_as_maximized(qtbot
     window.setFixedSize(300, 200)
     window.show()
     window.move(inside_rect(qapp).topLeft())
-    window.setWindowState(QtCore.Qt.WindowMaximized)
+    window.setWindowState(QtCore.Qt.WindowState.WindowMaximized)
 
     manager.save(window)
 
@@ -197,13 +197,13 @@ def splitter_window(qtbot, orientation):
     return window, splitter
 
 
-@pytest.mark.parametrize("orientation", [QtCore.Qt.Horizontal, QtCore.Qt.Vertical])
+@pytest.mark.parametrize("orientation", [QtCore.Qt.Orientation.Horizontal, QtCore.Qt.Orientation.Vertical])
 def test_splitter_drag_is_persisted_and_restored_for_new_window(qtbot, settings, manager, orientation):
     window, splitter = splitter_window(qtbot, orientation)
     window.show()
     splitter.moveSplitter(140, 1)
     expected = splitter.sizes()
-    disk_settings = QtCore.QSettings(settings.fileName(), QtCore.QSettings.IniFormat)
+    disk_settings = QtCore.QSettings(settings.fileName(), QtCore.QSettings.Format.IniFormat)
     assert disk_settings.value("SplitterPositions/MainWindow/dashboard_splitter") == splitter.saveState()
     window.close()
 
@@ -217,7 +217,7 @@ def test_splitter_drag_is_persisted_and_restored_for_new_window(qtbot, settings,
 
 
 def test_unmarked_splitter_does_not_save_positions(qtbot, settings, manager):
-    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Orientation.Horizontal)
     splitter.setProperty("rememberPosition", False)
     window.show()
     splitter.moveSplitter(140, 1)
@@ -227,14 +227,14 @@ def test_unmarked_splitter_does_not_save_positions(qtbot, settings, manager):
 @pytest.mark.parametrize("state", ["invalid", QtCore.QByteArray(b"invalid")])
 def test_invalid_splitter_state_reports_error_and_keeps_defaults(qtbot, settings, manager, capsys, state):
     settings.setValue("SplitterPositions/MainWindow/dashboard_splitter", state)
-    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Orientation.Horizontal)
     window.show()
     assert "Unable to restore splitter position" in capsys.readouterr().out
     assert all(size > 0 for size in splitter.sizes())
 
 
 def test_splitter_positions_are_not_overwritten_during_shutdown(qtbot, settings, manager):
-    window, splitter = splitter_window(qtbot, QtCore.Qt.Horizontal)
+    window, splitter = splitter_window(qtbot, QtCore.Qt.Orientation.Horizontal)
     window.show()
     splitter.moveSplitter(140, 1)
     key = "SplitterPositions/MainWindow/dashboard_splitter"

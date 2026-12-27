@@ -1,9 +1,9 @@
 import logging
 
-from PyQt5 import QtWidgets
-from PyQt5.QtCore import Qt, pyqtSlot
+from PyQt6 import QtWidgets
+from PyQt6.QtCore import Qt, pyqtSlot
 
-from PyQt5.QtWidgets import QListWidgetItem
+from PyQt6.QtWidgets import QListWidgetItem
 
 from utils.utilities import extract_id_from_label, build_id_name_label
 from view.custom_ui_components.admin.role_edit_dialog import RoleEditDialog, RolePermissionGroup
@@ -136,9 +136,9 @@ class UserRolesTab(QtWidgets.QWidget):
         accessible_plugins_list = QtWidgets.QListWidget(role_group_box)
         self.accessible_plugins_list = accessible_plugins_list
         accessible_plugins_list.setObjectName("accessible_plugins_list")
-        accessible_plugins_list.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
-        accessible_plugins_list.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        accessible_plugins_list.setDragDropMode(QtWidgets.QAbstractItemView.NoDragDrop)
+        accessible_plugins_list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+        accessible_plugins_list.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        accessible_plugins_list.setDragDropMode(QtWidgets.QAbstractItemView.DragDropMode.NoDragDrop)
 
         minutes_label = QtWidgets.QLabel(role_group_box)
         minutes_label.setObjectName("minutes_label")
@@ -156,12 +156,12 @@ class UserRolesTab(QtWidgets.QWidget):
             for index, (_, attribute, text) in enumerate(group_permissions):
                 checkbox = QtWidgets.QCheckBox(text, permission_group)
                 checkbox.setObjectName(attribute)
-                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
                 setattr(self, attribute, checkbox)
                 self.permission_checkboxes[attribute] = checkbox
                 permission_layout.addWidget(checkbox, 1 + index // 2, index % 2)
             permissions.addWidget(
-                permission_group, group_index // 2, group_index % 2, Qt.AlignTop | Qt.AlignLeft)
+                permission_group, group_index // 2, group_index % 2, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         layout = QtWidgets.QVBoxLayout(self)
         accepted_role_form = QtWidgets.QFormLayout()
@@ -174,10 +174,10 @@ class UserRolesTab(QtWidgets.QWidget):
         layout.addWidget(role_group_box, 1)
         group_layout = QtWidgets.QVBoxLayout(role_group_box)
         form = QtWidgets.QFormLayout()
-        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow(role_name_label, role_name_text)
         form.addRow(role_enabled_label, role_enabled_checkbox)
-        role_enabled_checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+        role_enabled_checkbox.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
         form.addRow(date_created_label, date_created_value_label)
         role_name_text.setMaximumHeight(36)
         group_layout.addLayout(form)
@@ -185,7 +185,7 @@ class UserRolesTab(QtWidgets.QWidget):
         group_layout.addLayout(permissions)
         limits = QtWidgets.QFormLayout()
         for checkbox in (limit_connection_time_checkbox, limit_daily_connections_checkbox):
-            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+            checkbox.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
         limits.addRow(limit_connection_time_checkbox)
         time_limit = QtWidgets.QHBoxLayout()
         time_limit.addWidget(minutes_per_connection_text)
@@ -283,8 +283,8 @@ class UserRolesTab(QtWidgets.QWidget):
         self.role_prompt = QtWidgets.QMessageBox(self.window())
         self.role_prompt.setWindowTitle("Accepted user role required")
         self.role_prompt.setText("Choose an enabled, non-superadmin role in Admin > User Roles before approving access requests.")
-        self.role_prompt.setStandardButtons(QtWidgets.QMessageBox.Ok)
-        self.role_prompt.setWindowModality(Qt.NonModal)
+        self.role_prompt.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Ok)
+        self.role_prompt.setWindowModality(Qt.WindowModality.NonModal)
         self.role_prompt.show()
 
     def save_accepted_role(self):
@@ -377,13 +377,13 @@ class UserRolesTab(QtWidgets.QWidget):
             plugin = (self.plug_ins or {}).get(plugin_id)
             text = build_id_name_label(plugin.id, plugin.name) if plugin is not None else str(plugin_id)
             item = QListWidgetItem(text)
-            item.setFlags(Qt.ItemIsEnabled)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             self.accessible_plugins_list.addItem(item)
 
     def add_role(self):
         existing_names = {role.name for role in (self.roles or {}).values()}
         dialog = RoleEditDialog(self.plug_ins, existing_names=existing_names, parent=self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.__controller.add_role(dialog.to_role())
 
     def edit_role(self):
@@ -394,7 +394,7 @@ class UserRolesTab(QtWidgets.QWidget):
             role.name for role_id, role in self.roles.items() if role_id != selected_role.id
         }
         dialog = RoleEditDialog(self.plug_ins, role=selected_role, existing_names=existing_names, parent=self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.__controller.update_role(dialog.to_role())
 
     def delete_role(self):

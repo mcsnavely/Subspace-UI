@@ -1,14 +1,14 @@
 import base64
 
 import pytest
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from view.custom_ui_components.custom_ui_controls.drag_and_drop_viewer import DragAndDropViewer
 
 
 def drop(viewer, mime):
     event = QtGui.QDropEvent(
-        QtCore.QPointF(5, 5), QtCore.Qt.CopyAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtCore.QPointF(5, 5), QtCore.Qt.DropAction.CopyAction, mime, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier)
     viewer.dropEvent(event)
     return event
 
@@ -16,7 +16,7 @@ def drop(viewer, mime):
 def test_local_image_drop_roundtrips_without_changing_pixels(qtbot, tmp_path):
     viewer = DragAndDropViewer(None)
     qtbot.addWidget(viewer)
-    image = QtGui.QImage(128, 64, QtGui.QImage.Format_ARGB32)
+    image = QtGui.QImage(128, 64, QtGui.QImage.Format.Format_ARGB32)
     image.fill(QtGui.QColor("red"))
     path = tmp_path / "banner.png"
     assert image.save(str(path))
@@ -24,14 +24,14 @@ def test_local_image_drop_roundtrips_without_changing_pixels(qtbot, tmp_path):
     mime.setUrls([QtCore.QUrl.fromLocalFile(str(path))])
     assert drop(viewer, mime).isAccepted()
     restored = QtGui.QImage.fromData(base64.b64decode(viewer.image_to_base64()))
-    assert restored.convertToFormat(QtGui.QImage.Format_ARGB32) == image
+    assert restored.convertToFormat(QtGui.QImage.Format.Format_ARGB32) == image
 
 
 @pytest.mark.parametrize("use_pixmap", [False, True])
 def test_raw_image_drop_without_urls(qtbot, use_pixmap):
     viewer = DragAndDropViewer(None)
     qtbot.addWidget(viewer)
-    image = QtGui.QImage(32, 32, QtGui.QImage.Format_RGB32)
+    image = QtGui.QImage(32, 32, QtGui.QImage.Format.Format_RGB32)
     image.fill(QtGui.QColor("blue"))
     mime = QtCore.QMimeData()
     mime.setImageData(QtGui.QPixmap.fromImage(image) if use_pixmap else image)
@@ -109,7 +109,7 @@ def test_clear_image_resets_preview_and_file_path_and_allows_replacement(qtbot):
 
 @pytest.mark.parametrize("dimensions", [(2000, 500), (500, 2000), (20, 20)])
 def test_preview_fits_resizing_display_without_changing_saved_image(qtbot, dimensions):
-    from PyQt5.QtWidgets import QLabel
+    from PyQt6.QtWidgets import QLabel
     viewer = DragAndDropViewer(None)
     qtbot.addWidget(viewer)
     source = QtGui.QPixmap(*dimensions)
@@ -122,7 +122,7 @@ def test_preview_fits_resizing_display_without_changing_saved_image(qtbot, dimen
         qtbot.waitUntil(lambda: viewer.ddi.size() == viewer.viewport().size())
         preview = QLabel.pixmap(viewer.ddi)
         target = viewer.ddi.contentsRect().size()
-        expected = source.size().scaled(target, QtCore.Qt.KeepAspectRatio)
+        expected = source.size().scaled(target, QtCore.Qt.AspectRatioMode.KeepAspectRatio)
         assert preview.size() == expected
         assert preview.width() <= target.width()
         assert preview.height() <= target.height()

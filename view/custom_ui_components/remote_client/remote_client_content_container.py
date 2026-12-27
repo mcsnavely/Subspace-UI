@@ -1,8 +1,8 @@
 import logging
 
-from PyQt5 import QtWidgets, QtCore
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem
+from PyQt6 import QtWidgets, QtCore
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem
 from utils.color_scheme import status_color
 
 from controller.access_request_controller import AccessRequestController
@@ -218,9 +218,9 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.setLayout(QVBoxLayout())
 
         self.remote_systems_tab_group = CompactTabWidget()
-        self.remote_systems_tab_group.setLayoutDirection(QtCore.Qt.LeftToRight)
-        self.remote_systems_tab_group.setTabPosition(QtWidgets.QTabWidget.North)
-        self.remote_systems_tab_group.setTabShape(QtWidgets.QTabWidget.Rounded)
+        self.remote_systems_tab_group.setLayoutDirection(QtCore.Qt.LayoutDirection.LeftToRight)
+        self.remote_systems_tab_group.setTabPosition(QtWidgets.QTabWidget.TabPosition.North)
+        self.remote_systems_tab_group.setTabShape(QtWidgets.QTabWidget.TabShape.Rounded)
         self.remote_systems_tab_group.currentChanged.connect(self.tab_changed)
         self.layout().addWidget(self.remote_systems_tab_group)
 
@@ -349,8 +349,8 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
     def __init__(self, system_key, settings=None, parent=None):
         super().__init__(parent)
         self.setObjectName("connection_status_banner")
-        self.setFrameShape(QtWidgets.QFrame.StyledPanel)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        self.setFrameShape(QtWidgets.QFrame.Shape.StyledPanel)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
 
         self.__settings = settings or QtCore.QSettings("SubSpace", "SubSpace-UI")
         self.__settings_group = "connectionStats/{0}".format(system_key)
@@ -381,7 +381,7 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
         self.last_connection_duration_label.setObjectName("last_connection_duration")
         layout.addWidget(self.last_connection_duration_label, 1, 1)
         for label in (self.connection_start_label, self.last_connection_label):
-            label.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+            label.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
 
         self.__load_last_connection()
         self.connection_start_label.setText(
@@ -396,7 +396,7 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
 
     def __load_last_connection(self):
         stored_timestamp = self.__settings.value(self.__start_timestamp_key, "", type=str)
-        last_connection = QtCore.QDateTime.fromString(stored_timestamp, QtCore.Qt.ISODate)
+        last_connection = QtCore.QDateTime.fromString(stored_timestamp, QtCore.Qt.DateFormat.ISODate)
         if last_connection.isValid():
             display_value = last_connection.toLocalTime().toString(self.TIMESTAMP_FORMAT)
         else:
@@ -430,7 +430,7 @@ class ConnectionStatusBanner(QtWidgets.QFrame):
     def stop(self):
         self.__duration_timer.stop()
         self.__settings.setValue(
-            self.__start_timestamp_key, self.__connection_started_at.toString(QtCore.Qt.ISODate))
+            self.__start_timestamp_key, self.__connection_started_at.toString(QtCore.Qt.DateFormat.ISODate))
         self.__settings.setValue(self.__duration_key, self.__elapsed_timer.elapsed() // 1000)
         self.__settings.sync()
 

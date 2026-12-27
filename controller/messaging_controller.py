@@ -1,6 +1,6 @@
 import json
 from uuid import uuid4
-from PyQt5.QtCore import QObject, QTimer, pyqtSignal, Qt
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal, Qt
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging_service import MessagingService
@@ -37,11 +37,11 @@ class MessagingController(QObject):
         self.__poll_interval_ms = poll_interval_seconds * 1000
         self.__poll_timers = {}
         self.__last_addressed_counts = {}
-        self.read_response_received.connect(self.__apply_read_response, Qt.QueuedConnection)
-        self.unread_refresh_requested.connect(self.get_unread_message_ids, Qt.QueuedConnection)
-        self.read_session_disconnected.connect(self.__cancel_session_reads, Qt.QueuedConnection)
-        self.poll_connection_changed.connect(self.__update_poll_connection, Qt.QueuedConnection)
-        self.board_change_pushed.connect(self.__apply_board_change, Qt.QueuedConnection)
+        self.read_response_received.connect(self.__apply_read_response, Qt.ConnectionType.QueuedConnection)
+        self.unread_refresh_requested.connect(self.get_unread_message_ids, Qt.ConnectionType.QueuedConnection)
+        self.read_session_disconnected.connect(self.__cancel_session_reads, Qt.ConnectionType.QueuedConnection)
+        self.poll_connection_changed.connect(self.__update_poll_connection, Qt.ConnectionType.QueuedConnection)
+        self.board_change_pushed.connect(self.__apply_board_change, Qt.ConnectionType.QueuedConnection)
         self.__register_listeners(messaging_service.network)  # add listeners to the default network connection
 
     def get_unread_message_ids(self, session_id):

@@ -1,4 +1,4 @@
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 
 class DashboardPanel(QtWidgets.QGroupBox):
@@ -7,7 +7,7 @@ class DashboardPanel(QtWidgets.QGroupBox):
         self.setObjectName(name)
         self.setAccessibleName(title)
         palette = self.palette()
-        palette.setColor(QtGui.QPalette.Window, background)
+        palette.setColor(QtGui.QPalette.ColorRole.Window, background)
         self.setPalette(palette)
         self.setStyleSheet("""
             QGroupBox#%(name)s {
@@ -24,7 +24,7 @@ class DashboardPanel(QtWidgets.QGroupBox):
 
         self.title_bar = QtWidgets.QLabel(title, self)
         self.title_bar.setObjectName(name + "_title")
-        self.title_bar.setAlignment(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft)
+        self.title_bar.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft)
         self.title_bar.setStyleSheet("""
             QLabel {
                 background-color: %s;

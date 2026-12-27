@@ -1,4 +1,4 @@
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 
 from controller.client_controller import ClientController
 from controller.services.session.session_factory import SessionFactory

@@ -24,7 +24,7 @@ For example, `--output dist/example-echo.zip` with version `1.2.0` produces
 No arbitrary installer scripts are run, no Python modules are downloaded from a
 server descriptor, and no dependencies are automatically fetched. Package your
 Python modules/resources in `client/`; use relative imports for sibling modules.
-PyQt5 and the versioned `plugins` API are provided by the host. Other dependencies
+PyQt6 and the versioned `plugins` API are provided by the host. Other dependencies
 must be bundled legally or installed separately by the administrator.
 
 ## Shared descriptor, schema version 1
@@ -84,7 +84,7 @@ database, and migrations. Close private resources on component shutdown.
 Avoid writing plugin data into the host's shared database: uninstall deletes the
 private storage, not arbitrary tables created by third-party code.
 
-## PyQt5 containable UI
+## PyQt6 containable UI
 
 The entry point must be a `QWidget` subclass with this interface:
 
@@ -122,10 +122,20 @@ ownership of the application's main window.
 
 `ui.controls` declares required custom capabilities. The widget class must
 advertise every required capability in `CAPABILITIES`. For example, a real ANSI
-terminal implementation can declare `ansi-terminal`; package its PyQt5 control
+terminal implementation can declare `ansi-terminal`; package its PyQt6 control
 and supporting modules yourself. The host validates the declared implementation
 class/API/capabilities; it does not synthesize an ANSI terminal or prove that
 third-party code implements its advertised behavior.
+
+### Porting a PyQt5 client module
+
+The host runs on PyQt6. A client module that imports `PyQt5` is rejected with
+"Plugin was built for PyQt5; install a PyQt6 build of this plugin." Port it by
+importing from `PyQt6`, using fully scoped enums (for example
+`Qt.AlignmentFlag.AlignCenter` instead of `Qt.AlignCenter`), calling `exec()`
+instead of `exec_()`, and replacing removed classes such as `QRegExp` with
+`QRegularExpression`. The UI `apiVersion` remains 1. Rebuild the bundle and
+publish it as a new version so administrators can use the normal update workflow.
 
 ## Build the shared installer
 

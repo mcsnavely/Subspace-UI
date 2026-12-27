@@ -1,7 +1,7 @@
 import logging
 import sqlite3
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from installer.runtime_manager import ROLE_BOOLEAN_FIELDS, RuntimeManager, hash_password
 from installer.server_properties import PROPERTY_DEFAULTS, PROPERTY_LABELS
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 def _label(text):
     label = QtWidgets.QLabel(text)
     label.setWordWrap(True)
-    label.setTextFormat(QtCore.Qt.PlainText)
+    label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
     return label
 
 
@@ -33,7 +33,7 @@ class UserEditorDialog(QtWidgets.QDialog):
         self.first_name = QtWidgets.QLineEdit(str(self.existing.get("firstName", "")))
         self.last_name = QtWidgets.QLineEdit(str(self.existing.get("lastName", "")))
         self.password = QtWidgets.QLineEdit()
-        self.password.setEchoMode(QtWidgets.QLineEdit.Password)
+        self.password.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
         self.password.setPlaceholderText("Leave blank to keep the current password" if existing else "Required")
         self.ip_address = QtWidgets.QLineEdit(str(self.existing.get("ipAddress", "")))
         for label, field in (("First name", self.first_name), ("Last name", self.last_name),
@@ -78,7 +78,7 @@ class UserEditorDialog(QtWidgets.QDialog):
         self.error.setStyleSheet("color: #b3261e")
         layout.addWidget(self.error)
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -172,7 +172,7 @@ class RoleEditorDialog(QtWidgets.QDialog):
         self.error.setStyleSheet("color: #b3261e")
         layout.addWidget(self.error)
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -230,7 +230,7 @@ class ServerLauncher(QtWidgets.QDialog):
             "Control your installed server, initialize its database, and open the SubSpace client. "
             "The server continues running when this window closes."))
         self.runtime_summary = QtWidgets.QLabel()
-        self.runtime_summary.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.runtime_summary.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         self.runtime_summary.setWordWrap(True)
         layout.addWidget(self.runtime_summary)
 
@@ -259,7 +259,7 @@ class ServerLauncher(QtWidgets.QDialog):
         self.client_button = QtWidgets.QPushButton("Open client")
         self.client_button.setDefault(True)
         self.client_button.clicked.connect(self.client)
-        layout.addWidget(self.client_button, 0, QtCore.Qt.AlignLeft)
+        layout.addWidget(self.client_button, 0, QtCore.Qt.AlignmentFlag.AlignLeft)
         help_group = QtWidgets.QGroupBox("Getting started")
         help_layout = QtWidgets.QVBoxLayout(help_group)
         help_layout.addWidget(_label(
@@ -290,7 +290,7 @@ class ServerLauncher(QtWidgets.QDialog):
         layout.addLayout(form)
         self.save_settings_button = QtWidgets.QPushButton("Save settings")
         self.save_settings_button.clicked.connect(self.save_settings)
-        layout.addWidget(self.save_settings_button, 0, QtCore.Qt.AlignLeft)
+        layout.addWidget(self.save_settings_button, 0, QtCore.Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
         self.tabs.addTab(page, "Settings")
         self._load_settings()
@@ -310,9 +310,9 @@ class ServerLauncher(QtWidgets.QDialog):
         layout.addWidget(_label("Add, edit, or remove accounts and assign their roles. Passwords are never displayed."))
         self.users_table = QtWidgets.QTableWidget(0, 4)
         self.users_table.setHorizontalHeaderLabels(["ID", "Name", "Roles", "Status"])
-        self.users_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
-        self.users_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.users_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        self.users_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.users_table.horizontalHeader().setStretchLastSection(True)
         self.users_table.itemSelectionChanged.connect(self._update_user_actions)
         layout.addWidget(self.users_table, 1)
@@ -335,9 +335,9 @@ class ServerLauncher(QtWidgets.QDialog):
         layout.addWidget(_label("Define role permissions and optional connection limits."))
         self.roles_table = QtWidgets.QTableWidget(0, 4)
         self.roles_table.setHorizontalHeaderLabels(["ID", "Role", "Enabled", "Super administrator"])
-        self.roles_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
-        self.roles_table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
-        self.roles_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.roles_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.roles_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        self.roles_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.roles_table.horizontalHeader().setStretchLastSection(True)
         self.roles_table.itemSelectionChanged.connect(self._update_role_actions)
         layout.addWidget(self.roles_table, 1)
@@ -368,7 +368,7 @@ class ServerLauncher(QtWidgets.QDialog):
         layout.addLayout(bar)
         self.log_view = QtWidgets.QPlainTextEdit()
         self.log_view.setReadOnly(True)
-        self.log_view.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+        self.log_view.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
         layout.addWidget(self.log_view, 1)
         self.tabs.addTab(page, "Logs")
 
@@ -461,8 +461,8 @@ class ServerLauncher(QtWidgets.QDialog):
         answer = QtWidgets.QMessageBox.question(
             self, "Confirm database operation",
             f"This will {label} in:\n{self.manager.database_path}\n\nContinue?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
 
         def complete(output):
@@ -491,8 +491,8 @@ class ServerLauncher(QtWidgets.QDialog):
             answer = QtWidgets.QMessageBox.question(
                 self, "Restart server",
                 "Settings are saved. Restart the running server now to apply them?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.Yes)
-            if answer == QtWidgets.QMessageBox.Yes:
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.Yes)
+            if answer == QtWidgets.QMessageBox.StandardButton.Yes:
                 self._run(lambda progress: self.manager.restart(progress),
                           lambda process: self.status.setText(
                               f"Settings saved and server restarted (PID {process.pid}).{warning}"))
@@ -513,7 +513,7 @@ class ServerLauncher(QtWidgets.QDialog):
 
     def _selected_id(self, table):
         items = table.selectedItems()
-        return int(items[0].data(QtCore.Qt.UserRole)) if items else None
+        return int(items[0].data(QtCore.Qt.ItemDataRole.UserRole)) if items else None
 
     def load_users(self):
         try:
@@ -532,7 +532,7 @@ class ServerLauncher(QtWidgets.QDialog):
                                   if user.get(key))
                 for column, value in enumerate((entry["id"], name, ", ".join(assigned), state or "Active")):
                     item = QtWidgets.QTableWidgetItem(str(value))
-                    item.setData(QtCore.Qt.UserRole, entry["id"])
+                    item.setData(QtCore.Qt.ItemDataRole.UserRole, entry["id"])
                     self.users_table.setItem(row, column, item)
             self.users_table.resizeColumnsToContents()
             self._update_user_actions()
@@ -572,7 +572,7 @@ class ServerLauncher(QtWidgets.QDialog):
             self.status.setText(f"Unable to load roles: {error}")
             return
         dialog = UserEditorDialog(roles, entry["user"] if entry else None, self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             property_id = entry["id"] if entry else None
             self._run(lambda _progress: self._with_server_stopped(
                 lambda: self.manager.save_user(property_id, dialog.user)),
@@ -585,9 +585,9 @@ class ServerLauncher(QtWidgets.QDialog):
             return
         name = f"{entry['user'].get('firstName', '')} {entry['user'].get('lastName', '')}".strip()
         answer = QtWidgets.QMessageBox.question(
-            self, "Delete user", f"Delete {name}?", QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-            QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes:
+            self, "Delete user", f"Delete {name}?", QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes:
             self._run(lambda _progress: self._with_server_stopped(
                 lambda: self.manager.delete_user(property_id)),
                 lambda _result: (self.status.setText("User deleted."), self.load_users()))
@@ -602,7 +602,7 @@ class ServerLauncher(QtWidgets.QDialog):
                                                 bool(role.get("enabled", False)),
                                                 bool(role.get("superAdmin", False)))):
                     item = QtWidgets.QTableWidgetItem(str(value))
-                    item.setData(QtCore.Qt.UserRole, entry["id"])
+                    item.setData(QtCore.Qt.ItemDataRole.UserRole, entry["id"])
                     self.roles_table.setItem(row, column, item)
             self.roles_table.resizeColumnsToContents()
             self._update_role_actions()
@@ -625,7 +625,7 @@ class ServerLauncher(QtWidgets.QDialog):
 
     def _edit_role(self, entry):
         dialog = RoleEditorDialog(entry["role"] if entry else None, self)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             property_id = entry["id"] if entry else None
             self._run(lambda _progress: self._with_server_stopped(
                 lambda: self.manager.save_role(property_id, dialog.role)),
@@ -638,9 +638,9 @@ class ServerLauncher(QtWidgets.QDialog):
             return
         name = str(entry["role"].get("name") or entry["property_name"])
         answer = QtWidgets.QMessageBox.question(
-            self, "Delete role", f"Delete role '{name}'?", QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-            QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes:
+            self, "Delete role", f"Delete role '{name}'?", QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes:
             self._run(lambda _progress: self._with_server_stopped(
                 lambda: self.manager.delete_role(property_id)),
                 lambda _result: (self.status.setText("Role deleted."), self.load_roles()))
@@ -648,7 +648,7 @@ class ServerLauncher(QtWidgets.QDialog):
     def load_logs(self, *_):
         try:
             self.log_view.setPlainText(self.manager.logs(full=bool(self.log_mode.currentData())))
-            self.log_view.moveCursor(QtGui.QTextCursor.End)
+            self.log_view.moveCursor(QtGui.QTextCursor.MoveOperation.End)
         except RuntimeError as error:
             self.status.setText(f"Unable to load logs: {error}")
 

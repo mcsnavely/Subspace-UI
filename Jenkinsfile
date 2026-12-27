@@ -9,7 +9,7 @@ pipeline {
     stage('Test Setup') {
       steps {
         echo "Setup for Testing..."
-        sh 'sudo -E pip3 install pyqt5'
+        sh 'sudo -E pip3 install pyqt6'
         sh 'sudo -E pip3 install cryptography'
         sh 'sudo -E pip3 install pycryptodome'
         sh 'sudo -E pip3 install pytest'

@@ -3,7 +3,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from PyQt5.QtTest import QSignalSpy
+from PyQt6.QtTest import QSignalSpy
 
 from controller.messaging_controller import MessagingController
 from controller.services.session.session_factory import SessionFactory

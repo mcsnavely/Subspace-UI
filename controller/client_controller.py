@@ -3,7 +3,7 @@ import logging
 from threading import Lock
 from uuid import uuid4
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder

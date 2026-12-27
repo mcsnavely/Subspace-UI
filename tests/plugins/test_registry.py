@@ -15,7 +15,7 @@ def test_bundle_install_discovery_containment_and_delete(qtbot, tmp_path, plugin
     restarted = PluginRegistry(tmp_path / "plugins")
     restarted.discover()
     widget_class = restarted.resolve({**plugin_manifest, "active": True})
-    from PyQt5.QtWidgets import QWidget
+    from PyQt6.QtWidgets import QWidget
     parent = QWidget()
     qtbot.addWidget(parent)
     widget = widget_class(None, parent)
@@ -102,6 +102,20 @@ def test_bad_plugin_import_is_reported_without_breaking_discovery(qtbot, tmp_pat
     assert "example.echo" in runtime.registry.errors
     with pytest.raises(ValueError, match="broken plugin"):
         runtime.registry.resolve(plugin_manifest)
+
+
+@pytest.mark.parametrize("statement, message", [
+    ("from PyQt5 import QtWidgets", "built for PyQt5"),
+    ("import PyQt5.QtWidgets", "built for PyQt5"),
+    ("import missing_plugin_dependency", "No module named 'missing_plugin_dependency'"),
+])
+def test_missing_plugin_import_reports_pyqt5_builds(qtbot, tmp_path, plugin_bundle, plugin_manifest, statement, message):
+    runtime = PluginRuntime(tmp_path / "plugins")
+    runtime.install_client(plugin_bundle)
+    module = runtime.registry.directory / "example.echo" / "client" / "echo.py"
+    module.write_text(statement, encoding="utf-8")
+    runtime.registry.discover()
+    assert message in runtime.registry.errors["example.echo"]
 
 
 def test_server_requirement_and_missing_controls_are_rejected(qtbot, tmp_path, plugin_bundle, plugin_manifest):

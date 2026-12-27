@@ -2,7 +2,7 @@ import base64
 import json
 
 import pytest
-from PyQt5.QtWidgets import qApp
+from PyQt6.QtWidgets import QApplication
 from pytestqt.qt_compat import qt_api
 
 from controller.data_transfer_objects.system_properties import SystemProperties
@@ -27,7 +27,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         client = widget.client_window
         browser = client.system_browser
         remote = browser.remote_systems_tab_group.currentWidget()
-        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert remote.chat.isVisible()
         assert remote.chat.new_room_button.isVisible()
         outside = widget.notif_window
@@ -75,7 +75,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         tabs = browser.remote_systems_tab_group
         administrator = tabs.currentWidget()
         self.select_list_box_item(qtbot, client.systems_list, 0)
-        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: tabs.count() == 2)
         remote = tabs.currentWidget()
         session = SessionFactory.instance().get_session(remote.session_id)
@@ -87,12 +87,12 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         ]}
         qtbot.waitUntil(remote.chat.new_room_button.isHidden)
         assert browser.button_bar.get_button("Chat").isVisible()
-        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert remote.chat.isVisible()
         assert remote.chat.new_room_button.isHidden()
         assert client.add_system_button.isVisible()
         tabs.setCurrentWidget(administrator)
-        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert administrator.chat.new_room_button.isVisible()
         session.available_services_model.contents = {"availableServices": []}
         qtbot.waitUntil(lambda: not remote.can_select_content("Chat"))
@@ -108,7 +108,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == expected_count
                         or len(client_controller.search_model.contents) > 0)
         widget.client_window.tab_widget.currentWidget().search_results_change()
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == expected_count)
 
     # initialize the ui to where we have selected Client, and have received known systems...
@@ -129,7 +129,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         client_controller = context.get_controller("client_controller")
         qtbot.waitUntil(lambda: len(client_controller.remote_systems_model.contents) == 3)
         widget.client_window.remote_systems_change()
-        qApp.processEvents()
+        QApplication.processEvents()
 
         assert widget.client_window.systems_list.count() == 3
 
@@ -167,7 +167,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             "Connect", "Add System", "Delete System", "Edit System")
         for button in buttons:
             button.show()
-        qApp.processEvents()
+        QApplication.processEvents()
         assert len({button.y() for button in buttons}) == 1
         assert [button.x() for button in buttons] == sorted(button.x() for button in buttons)
         assert client.systems_sidebar.height() - buttons[-1].geometry().bottom() <= 2
@@ -194,7 +194,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         for label in ("Disconnect", "Request Access"):
             button = browser.button_bar.get_button(label)
             assert not button.isEnabled()
-            qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+            qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         browser.disconnect_button_clicked_listener(browser.button_bar.get_button("Disconnect"))
         administrator.destroy_tab()
         administrator.select_content("Request Access")
@@ -207,7 +207,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         for label in ("Welcome", "Messaging", "Chat", "Notifications"):
             assert browser.button_bar.get_button(label).isEnabled()
 
-        qtbot.mouseClick(browser.button_bar.get_button("Notifications"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Notifications"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(
             matcher=MessageMatcherBuilder(False).having("targetAction", "GET_NOTIFICATIONS_FOR_USER").build())) > 0)
         widget.client_window.close()
@@ -236,7 +236,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: client_window.isVisible())
         expanded_tab_width = client_window.tab_widget.width()
 
-        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: client_window.systems_sidebar.isHidden())
         qtbot.waitUntil(lambda: client_window.tab_widget.width() > expanded_tab_width)
         assert not client_window.systems_list.isVisible()
@@ -244,13 +244,13 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert not client_window.add_system_button.isVisible()
         assert not client_window.delete_system_button.isVisible()
         assert not client_window.update_system_button.isVisible()
-        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.RightArrow
+        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.ArrowType.RightArrow
 
         collapsed_tab_width = client_window.tab_widget.width()
-        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(client_window.sidebar_toggle_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: client_window.systems_sidebar.isVisible())
         qtbot.waitUntil(lambda: client_window.tab_widget.width() < collapsed_tab_width)
-        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.LeftArrow
+        assert client_window.sidebar_toggle_button.arrowType() == qt_api.QtCore.Qt.ArrowType.LeftArrow
 
     def test_list_all_users_opens_selected_session_view_and_refreshes(
             self, qtbot, server_good_logon, widget, main_window, context):
@@ -260,7 +260,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         remote_tab = browser.remote_systems_tab_group.currentWidget()
         button = browser.button_bar.get_button("List All Users")
         assert button.isEnabled()
-        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         matcher = MessageMatcherBuilder(False).having("targetAction", "GET_ALL_USERS_WITH_STATUS").build()
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 1)
         assert remote_tab.user_list.isVisible()
@@ -276,9 +276,9 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: remote_tab.user_list.users_table.rowCount() == 1)
         assert remote_tab.user_list.users_table.item(0, 0).text() == "Test User"
         assert remote_tab.user_list.users_table.item(0, 0).font().bold()
-        qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert remote_tab.user_list.isHidden()
-        qtbot.mouseClick(button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 2)
 
     def test_failed_connection_shows_close_only_error(self, qtbot, server_good_logon, widget, main_window,
@@ -303,7 +303,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert "ConnectionRefusedError" in details.text()
         assert "Connection refused" in details.text()
         assert dialog.findChildren(qt_api.QtWidgets.QPushButton) == []
-        assert dialog.windowFlags() & qt_api.QtCore.Qt.WindowCloseButtonHint
+        assert dialog.windowFlags() & qt_api.QtCore.Qt.WindowType.WindowCloseButtonHint
         dialog.close()
 
     def test_failed_connection_discards_remote_session(self, context, monkeypatch):
@@ -327,7 +327,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         client = widget.client_window
         browser = client.system_browser
         self.select_list_box_item(qtbot, client.systems_list, 0)
-        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.LeftButton)
+        qtbot.mouseClick(client.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: browser.remote_systems_tab_group.count() == 2)
         session_id = browser.remote_systems_tab_group.currentWidget().session_id
         qtbot.waitUntil(client.connect_button.isHidden)
@@ -340,7 +340,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         if lost:
             remote_server_good_logon.shutdown()
         else:
-            qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.LeftButton)
+            qtbot.mouseClick(browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(client.connect_button.isVisible, timeout=10000)
         assert browser.remote_systems_tab_group.count() == 1
         assert SessionFactory.instance().get_session(session_id) is None
@@ -361,7 +361,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.add_system_dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -387,7 +387,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         qtbot.waitUntil(lambda: widget.client_window.delete_system_button.isEnabled())
         qtbot.mouseClick(widget.client_window.delete_system_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -457,7 +457,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.update_system_dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 3)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -490,7 +490,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
         qtbot.mouseClick(search_tab.search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         search_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -522,7 +522,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         qtbot.waitUntil(
@@ -554,7 +554,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
@@ -574,7 +574,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
@@ -594,7 +594,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().update_search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
@@ -611,7 +611,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.client_window.tab_widget.currentWidget().search_input.setText("abc")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
@@ -634,7 +634,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.client_window.tab_widget.currentWidget().search_input.setText("joe")
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().search_button.isEnabled())
         qtbot.mouseClick(widget.client_window.tab_widget.currentWidget().search_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(

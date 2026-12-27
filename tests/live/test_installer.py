@@ -7,7 +7,7 @@ import sqlite3
 import zipfile
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from config import load_config
 from installer.core import InstallOptions, install, validate_java
@@ -22,7 +22,7 @@ def start_upgrade_wizard(qtbot, payload, options):
     wizard = InstallerWizard(payload)
     qtbot.addWidget(wizard)
     wizard.show()
-    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.NextButton), QtCore.Qt.LeftButton)
+    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.NextButton), QtCore.Qt.MouseButton.LeftButton)
     settings = wizard.settings
     settings.directory.setText(str(options.directory))
     settings.user_id.setText(str(options.user_id))
@@ -33,9 +33,9 @@ def start_upgrade_wizard(qtbot, payload, options):
     settings.port.setValue(options.port)
     for key, value in options.server_properties.items():
         settings.server_property_fields[key].setText(value)
-    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.NextButton), QtCore.Qt.LeftButton)
+    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.NextButton), QtCore.Qt.MouseButton.LeftButton)
     assert wizard.currentPage() is wizard.review
-    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.CommitButton), QtCore.Qt.LeftButton)
+    qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.CommitButton), QtCore.Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: not wizard.busy, timeout=60000)
     return wizard
 

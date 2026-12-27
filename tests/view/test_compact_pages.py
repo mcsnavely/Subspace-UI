@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from controller.services.session.session_factory import SessionFactory
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
@@ -45,8 +45,8 @@ def test_admin_pages_shrink_without_page_scroll_or_clipping(qtbot, admin_window,
     admin_window.resize(width, 900)
     qtbot.wait(20)
     page = tabs.currentWidget()
-    assert all(scroll.horizontalScrollBarPolicy() == QtCore.Qt.ScrollBarAlwaysOff
-               and scroll.verticalScrollBarPolicy() == QtCore.Qt.ScrollBarAlwaysOff
+    assert all(scroll.horizontalScrollBarPolicy() == QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+               and scroll.verticalScrollBarPolicy() == QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
                for scroll in page.findChildren(QtWidgets.QScrollArea))
     admin_window.resize(width, 1)
     qtbot.wait(30)

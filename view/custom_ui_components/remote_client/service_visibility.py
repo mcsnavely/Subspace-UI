@@ -1,6 +1,6 @@
 import logging
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from utils.button_visibility import install_button_visibility
 

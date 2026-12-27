@@ -4,8 +4,8 @@ import string
 from time import sleep
 
 import pytest
-from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import qApp
+from PyQt6 import QtWidgets
+from PyQt6.QtWidgets import QApplication
 from pytestqt.qt_compat import qt_api
 
 from application_context import ApplicationContext
@@ -98,7 +98,7 @@ class BaseServerTestWithUi:
         _dispose(widget)
         _dispose(main_window)
         # Process pending events to ensure cleanup is complete
-        from PyQt5.QtWidgets import QApplication
+        from PyQt6.QtWidgets import QApplication
         try:
             QApplication.closeAllWindows()
             QApplication.instance().processEvents()
@@ -201,7 +201,7 @@ class BaseServerTestWithUi:
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
         widget.admin_on_click()
-        qApp.processEvents()
+        QApplication.processEvents()
         if request_id:
             qtbot.waitUntil(lambda: BaseServerTestWithUi.__received_response(context, request_id))
             # The listener thread hands the response to the UI via queued signals; let them run.
@@ -253,7 +253,7 @@ class BaseServerTestWithUi:
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
         widget.admin_on_click()
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.waitUntil(lambda: BaseServerTestWithUi.__admin_tabs_loaded(widget.admin_window))
 
         if tab_index is not None:

@@ -1,8 +1,8 @@
 from copy import deepcopy
 
-from PyQt5 import QtWidgets
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QListWidgetItem
+from PyQt6 import QtWidgets
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QListWidgetItem
 
 from controller.data_transfer_objects.user_role_model import RoleBuilder
 from utils.utilities import build_id_name_label, extract_id_from_label, get_now_timestamp
@@ -98,11 +98,11 @@ class RoleEditDialog(QtWidgets.QDialog):
             group_layout = group_box.permission_layout
             for permission_index, (_, attribute, text) in enumerate(group_permissions):
                 checkbox = QtWidgets.QCheckBox(text, group_box)
-                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+                checkbox.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
                 setattr(self, attribute, checkbox)
                 group_layout.addWidget(checkbox, 1 + permission_index // 2, permission_index % 2)
             group_box.update_minimum_size()
-            permissions.addWidget(group_box, index // 2, index % 2, Qt.AlignTop | Qt.AlignLeft)
+            permissions.addWidget(group_box, index // 2, index % 2, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(permissions)
 
         limits = QtWidgets.QFormLayout()
@@ -165,11 +165,11 @@ class RoleEditDialog(QtWidgets.QDialog):
         self.error_label.setStyleSheet("color: red")
         layout.addWidget(self.error_label)
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel, parent=self)
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel, parent=self)
         buttons.accepted.connect(self.validate_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        layout.setSizeConstraint(QtWidgets.QLayout.SetMinimumSize)
+        layout.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetMinimumSize)
 
     def validate_and_accept(self):
         name = self.name_input.text()

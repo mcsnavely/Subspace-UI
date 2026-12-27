@@ -1,4 +1,4 @@
-from PyQt5.QtCore import Qt
+from PyQt6.QtCore import Qt
 
 from view.dialog.new_message_dialog import NewMessageDialog
 
@@ -23,7 +23,7 @@ def test_new_message_dialog_rejects_blank_title_or_body(qtbot):
 
     dialog.show()
     dialog.title_input.setText("Hello")
-    qtbot.mouseClick(dialog.save_button, Qt.LeftButton)
+    qtbot.mouseClick(dialog.save_button, Qt.MouseButton.LeftButton)
 
     assert emitted == []
     assert dialog.isVisible() is True
@@ -39,7 +39,7 @@ def test_new_message_dialog_waits_for_save_confirmation(qtbot):
     dialog.show()
     dialog.title_input.setText("Hello")
     dialog.body_input.setPlainText("Body text")
-    qtbot.mouseClick(dialog.save_button, Qt.LeftButton)
+    qtbot.mouseClick(dialog.save_button, Qt.MouseButton.LeftButton)
 
     assert emitted == [("Hello", "Body text")]
     assert dialog.isVisible() is True
@@ -60,7 +60,7 @@ def test_new_message_dialog_cancel_hides_without_emitting_ok(qtbot):
     dialog.show()
     dialog.title_input.setText("Hello")
     dialog.body_input.setPlainText("Body text")
-    qtbot.mouseClick(dialog.cancel_button, Qt.LeftButton)
+    qtbot.mouseClick(dialog.cancel_button, Qt.MouseButton.LeftButton)
 
     assert ok_emitted == []
     assert cancel_emitted == [True]
@@ -96,7 +96,7 @@ def test_users_display_names_exclude_current_user_and_store_ids(qtbot):
 
     assert dialog.recipients_list.count() == 2
     assert dialog.recipients_list.item(0).text() == "Alice.User"
-    assert dialog.recipients_list.item(0).data(Qt.UserRole) == "23"
+    assert dialog.recipients_list.item(0).data(Qt.ItemDataRole.UserRole) == "23"
     assert dialog.recipients_list.item(1).text() == "Bob.User"
     assert dialog.recipients() == ["8"]
 
@@ -128,13 +128,13 @@ def test_select_all_and_deselect_all_are_mutually_exclusive(qtbot):
     assert dialog.select_all_control.isChecked() is False
     assert dialog.deselect_all_control.isChecked() is True
 
-    qtbot.mouseClick(dialog.select_all_control, Qt.LeftButton)
+    qtbot.mouseClick(dialog.select_all_control, Qt.MouseButton.LeftButton)
 
     assert dialog.select_all_control.isChecked() is True
     assert dialog.deselect_all_control.isChecked() is False
     assert dialog.recipients() == ["8", "23", "24"]
 
-    qtbot.mouseClick(dialog.deselect_all_control, Qt.LeftButton)
+    qtbot.mouseClick(dialog.deselect_all_control, Qt.MouseButton.LeftButton)
 
     assert dialog.select_all_control.isChecked() is False
     assert dialog.deselect_all_control.isChecked() is True

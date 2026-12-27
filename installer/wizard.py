@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from installer.core import InstallOptions, install, installation_destination
 from installer.launch import start_client, start_server
@@ -44,7 +44,7 @@ class OperationWorker(QtCore.QThread):
 def description(text):
     label = QtWidgets.QLabel(text)
     label.setWordWrap(True)
-    label.setTextFormat(QtCore.Qt.PlainText)
+    label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
     return label
 
 
@@ -79,7 +79,7 @@ class SettingsPage(QtWidgets.QWizardPage):
         self.password = QtWidgets.QLineEdit()
         self.confirm_password = QtWidgets.QLineEdit()
         for field in (self.password, self.confirm_password):
-            field.setEchoMode(QtWidgets.QLineEdit.Password)
+            field.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
         for name, field in (("Administrator user ID:", self.user_id), ("First name:", self.first_name),
                             ("Last name:", self.last_name), ("Password:", self.password),
                             ("Confirm password:", self.confirm_password)):
@@ -159,7 +159,7 @@ class ReviewPage(QtWidgets.QWizardPage):
         super().__init__()
         self.setTitle("Verify your installation")
         self.setCommitPage(True)
-        self.setButtonText(QtWidgets.QWizard.CommitButton, "Install")
+        self.setButtonText(QtWidgets.QWizard.WizardButton.CommitButton, "Install")
         layout = QtWidgets.QVBoxLayout(self)
         self.summary = description("")
         self.upgrading = False
@@ -243,7 +243,7 @@ class InstallPage(QtWidgets.QWizardPage):
         self.status.setText(f"Installation failed: {error}\n\n"
                             "No partial installation was published. Close this wizard and retry "
                             "after resolving the error. Existing files have not been overwritten.")
-        self.wizard().button(QtWidgets.QWizard.CancelButton).setEnabled(True)
+        self.wizard().button(QtWidgets.QWizard.WizardButton.CancelButton).setEnabled(True)
         self.completeChanged.emit()
 
 class InstallerWizard(QtWidgets.QWizard):
@@ -253,8 +253,8 @@ class InstallerWizard(QtWidgets.QWizard):
         self.busy = False
         self.worker = None
         self.setWindowTitle("SubSpace Installer")
-        self.setWizardStyle(QtWidgets.QWizard.ModernStyle)
-        self.setOption(QtWidgets.QWizard.NoBackButtonOnLastPage)
+        self.setWizardStyle(QtWidgets.QWizard.WizardStyle.ModernStyle)
+        self.setOption(QtWidgets.QWizard.WizardOption.NoBackButtonOnLastPage)
         self.resize(680, 560)
         intro = QtWidgets.QWizardPage()
         intro.setTitle("Welcome to SubSpace")
@@ -277,8 +277,8 @@ class InstallerWizard(QtWidgets.QWizard):
 
     def run_operation(self, operation, succeeded, failed):
         self.busy = True
-        for button in (QtWidgets.QWizard.BackButton, QtWidgets.QWizard.CancelButton,
-                       QtWidgets.QWizard.FinishButton):
+        for button in (QtWidgets.QWizard.WizardButton.BackButton, QtWidgets.QWizard.WizardButton.CancelButton,
+                       QtWidgets.QWizard.WizardButton.FinishButton):
             self.button(button).setEnabled(False)
         self.worker = OperationWorker(operation, self)
         self.worker.progress.connect(self.progress)
@@ -294,7 +294,7 @@ class InstallerWizard(QtWidgets.QWizard):
 
     def operation_finished(self):
         self.busy = False
-        cancel_button = self.button(QtWidgets.QWizard.CancelButton)
+        cancel_button = self.button(QtWidgets.QWizard.WizardButton.CancelButton)
         cancel_button.setEnabled(not self.install_page.complete)
         cancel_button.setVisible(not self.install_page.complete)
         self.install_page.completeChanged.emit()

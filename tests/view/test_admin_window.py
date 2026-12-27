@@ -6,8 +6,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from PyQt5 import QtGui, QtWidgets
-from PyQt5.QtWidgets import qApp
+from PyQt6 import QtGui, QtWidgets
+from PyQt6.QtWidgets import QApplication
 from pytestqt.qt_compat import qt_api
 
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -35,7 +35,7 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         for width, height in ((600, 500), (800, 650)):
             dialog.resize(width, height)
-            qApp.processEvents()
+            QApplication.processEvents()
             assigned = dialog.assigned_roles_list.geometry()
             available = dialog.unassigned_roles_list.geometry()
             assign = dialog.assign_role_button.geometry()
@@ -125,7 +125,7 @@ class TestAdminWindow(BaseServerTestWithUi):
             assert value.geometry().top() == label.geometry().top()
             assert value.geometry().center().y() == label.geometry().center().y()
         tab.user_id_value_label.setText("123456789")
-        qApp.processEvents()
+        QApplication.processEvents()
         assert tab.user_id_value_label.size() == tab.user_id_value_label.sizeHint()
 
     def test_user_info_displays_iso_connection_time(self, qtbot):
@@ -159,12 +159,12 @@ class TestAdminWindow(BaseServerTestWithUi):
         assigned.addItems([f"{index}: Role {index}" for index in range(40)])
         qtbot.waitUntil(lambda: assigned.verticalScrollBar().maximum() > 0)
         assert assigned.height() == initial_height
-        assert assigned.selectionMode() == QtWidgets.QAbstractItemView.NoSelection
-        assert assigned.editTriggers() == QtWidgets.QAbstractItemView.NoEditTriggers
-        assert assigned.dragDropMode() == QtWidgets.QAbstractItemView.NoDragDrop
+        assert assigned.selectionMode() == QtWidgets.QAbstractItemView.SelectionMode.NoSelection
+        assert assigned.editTriggers() == QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers
+        assert assigned.dragDropMode() == QtWidgets.QAbstractItemView.DragDropMode.NoDragDrop
         assigned.setFocus()
         qtbot.keyClicks(assigned, "Changed")
-        qtbot.keyClick(assigned, qt_api.QtCore.Qt.Key_Delete)
+        qtbot.keyClick(assigned, qt_api.QtCore.Qt.Key.Key_Delete)
         assert assigned.count() == 40
         assert assigned.item(0).text() == "0: Role 0"
         width = assigned.width()
@@ -198,15 +198,15 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert small_heights == [normal_editor.sizeHint().height() // 3] * 2
         assert all(field.verticalScrollBar().maximum() > 0 for field in fields)
         tabs.resize(1000, 1600)
-        qApp.processEvents()
+        QApplication.processEvents()
         assert [field.height() for field in fields] == small_heights
         assert all(field.verticalScrollBar().maximum() > 0 for field in fields)
         assert tab.system_name_edit.height() == tab.owner_name_edit.height() == 36
         scroll = tab.findChild(QtWidgets.QScrollArea)
-        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
+        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         tabs.resize(700, 400)
         qtbot.waitUntil(lambda: all(field.height() < height for field, height in zip(fields, small_heights)))
-        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarAlwaysOff
+        assert scroll.verticalScrollBarPolicy() == qt_api.QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert all(field.toPlainText().endswith("Line 11") for field in fields)
 
     def test_roles_plugin_list_uses_spare_space_without_stretching_form_controls(self, qtbot):
@@ -227,7 +227,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert tab.minutes_per_connection_text.height() == 36
         assert tab.findChild(QtWidgets.QScrollArea) is None
         plugins.clear()
-        qApp.processEvents()
+        QApplication.processEvents()
         assert plugins.height() > initial_height
         tabs.resize(700, 450)
         qtbot.waitUntil(lambda: plugins.height() < initial_height)
@@ -243,7 +243,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         user = UserBuilder().with_id("7").with_first_name("Test").with_last_name("User") \
             .with_password(password_hash).build()
         dialog = UserEditDialog({}, user=user)
-        assert dialog.password_input.echoMode() == QtWidgets.QLineEdit.Password
+        assert dialog.password_input.echoMode() == QtWidgets.QLineEdit.EchoMode.Password
         dialog.first_name_input.setText("Updated")
         updated_user = dialog.to_user()
         assert updated_user.firstName == "Updated"
@@ -262,7 +262,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert not tab.exclude_from_lookup_checkbox.isEnabled()
         label = tab.password_hash_label
         qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() > 1)
-        assert label.wordWrapMode() == QtGui.QTextOption.WrapAnywhere
+        assert label.wordWrapMode() == QtGui.QTextOption.WrapMode.WrapAnywhere
         assert label.toPlainText() == password_hash
         assert label.isReadOnly()
         assert label.height() < 70
@@ -272,7 +272,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         tabs.resize(850, 820)
         qtbot.waitUntil(lambda: label.document().firstBlock().layout().lineCount() < narrow_rows)
         cursor = label.textCursor()
-        cursor.select(QtGui.QTextCursor.Document)
+        cursor.select(QtGui.QTextCursor.SelectionType.Document)
         assert cursor.selectedText() == password_hash
 
     @staticmethod
@@ -308,11 +308,11 @@ class TestAdminWindow(BaseServerTestWithUi):
         assert tab.selected_role_id == "2"
         TestAdminWindow.verify_listbox(tab.accessible_plugins_list, ["15: Super Chat", "99"])
         plugins = tab.accessible_plugins_list
-        assert plugins.selectionMode() == QtWidgets.QAbstractItemView.NoSelection
-        assert plugins.editTriggers() == QtWidgets.QAbstractItemView.NoEditTriggers
-        assert plugins.dragDropMode() == QtWidgets.QAbstractItemView.NoDragDrop
-        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemIsEditable
-        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemIsSelectable
+        assert plugins.selectionMode() == QtWidgets.QAbstractItemView.SelectionMode.NoSelection
+        assert plugins.editTriggers() == QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers
+        assert plugins.dragDropMode() == QtWidgets.QAbstractItemView.DragDropMode.NoDragDrop
+        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEditable
+        assert not plugins.item(0).flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsSelectable
 
         controller.roles_model.contents = {
             "3": self.build_role("3", "Third Role"),
@@ -452,7 +452,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.verify_listbox(dialog.unaccessible_plugins_list, ["16: Operation Overkill"])
         dialog.name_input.setText("Other")
         dialog.validate_and_accept()
-        assert dialog.result() != QtWidgets.QDialog.Accepted
+        assert dialog.result() != QtWidgets.QDialog.DialogCode.Accepted
         assert "already exists" in dialog.error_label.text()
         dialog.name_input.setText("Renamed")
         dialog.super_admin_checkbox.setChecked(True)
@@ -487,7 +487,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         dialog.show()
         qtbot.waitExposed(dialog)
         dialog.resize(700, 650)
-        qApp.processEvents()
+        QApplication.processEvents()
         accessible = dialog.accessible_plugins_list.geometry()
         available = dialog.unaccessible_plugins_list.geometry()
         add = dialog.access_plugin_add_button.geometry()
@@ -502,18 +502,18 @@ class TestAdminWindow(BaseServerTestWithUi):
         def exec_dialog(dialog):
             assert isinstance(dialog, RoleEditDialog)
             configure(dialog)
-            return QtWidgets.QDialog.Accepted
+            return QtWidgets.QDialog.DialogCode.Accepted
 
-        monkeypatch.setattr(RoleEditDialog, "exec_", exec_dialog)
+        monkeypatch.setattr(RoleEditDialog, "exec", exec_dialog)
 
     @staticmethod
     def configure_user_dialog(monkeypatch, configure):
         def exec_dialog(dialog):
             assert isinstance(dialog, UserEditDialog)
             configure(dialog)
-            return QtWidgets.QDialog.Accepted
+            return QtWidgets.QDialog.DialogCode.Accepted
 
-        monkeypatch.setattr(UserEditDialog, "exec_", exec_dialog)
+        monkeypatch.setattr(UserEditDialog, "exec", exec_dialog)
 
     @staticmethod
     def check_plugin(id=None, name=None, version=None, key=None, description=None, row=0, table_widget=None):
@@ -564,7 +564,7 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().system_info_submit_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
@@ -683,7 +683,7 @@ class TestAdminWindow(BaseServerTestWithUi):
             request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
         tab = widget.admin_window.tab_widget.currentWidget()
         pixels = os.urandom(512 * 512 * 4)
-        image = QtGui.QImage(pixels, 512, 512, QtGui.QImage.Format_RGB32).copy()
+        image = QtGui.QImage(pixels, 512, 512, QtGui.QImage.Format.Format_RGB32).copy()
         pixmap = QtGui.QPixmap.fromImage(image)
         tab.system_banner_view.ddi.set_image(pixmap)
         tab.owner_avatar_view.ddi.set_image(pixmap)
@@ -727,7 +727,7 @@ class TestAdminWindow(BaseServerTestWithUi):
             request_id="system", action="GET_GROUP_PROPERTIES", payload=SYSTEM_PROPS_RESPONSE, navigate_to_tab=0)
         tab = widget.admin_window.tab_widget.currentWidget()
         pixels = os.urandom(2048 * 2048 * 4)
-        image = QtGui.QImage(pixels, 2048, 2048, QtGui.QImage.Format_RGB32).copy()
+        image = QtGui.QImage(pixels, 2048, 2048, QtGui.QImage.Format.Format_RGB32).copy()
         pixmap = QtGui.QPixmap.fromImage(image)
         tab.system_banner_view.ddi.set_image(pixmap)
         tab.owner_avatar_view.ddi.set_image(pixmap)
@@ -851,7 +851,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().table_widget.viewport(), "x")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().table_widget, 3, 2)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -874,7 +874,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "DELETE_NAMED_PROPERTIES")
@@ -902,7 +902,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.ok_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "CREATE_NAMED_PROPERTIES")
@@ -932,7 +932,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().add_property_dialog.cancel_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         add_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "CREATE_NAMED_PROPERTIES")
@@ -958,7 +958,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 3)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -985,7 +985,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1014,7 +1014,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 4)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1043,7 +1043,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().plugins_table_widget.viewport(), "a")
         TestAdminWindow.select_grid_cell(qtbot, widget.admin_window.tab_widget.currentWidget().plugins_table_widget, 0, 1)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         update_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                   .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1094,7 +1094,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_user_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "DELETE_PROPERTIES_BY_ID")
@@ -1133,7 +1133,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1186,7 +1186,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1243,7 +1243,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().new_user_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "CREATE_NAMED_PROPERTIES")
@@ -1279,7 +1279,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         TestAdminWindow.setup_server_and_all_listeners(server_good_logon, qtbot, main_window, widget, context, tab_index=5)
         qtbot.keyClicks(widget.admin_window.tab_widget.currentWidget().role_selection_box, "29: Registered User")
 
-        qApp.processEvents()
+        QApplication.processEvents()
         assert widget.admin_window.tab_widget.currentWidget().role_name_text.toPlainText() == "Registered User"
         assert widget.admin_window.tab_widget.currentWidget().role_enabled_checkbox.isChecked()
         assert len(widget.admin_window.tab_widget.currentWidget().date_created_value_label.text()) > 0
@@ -1310,7 +1310,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().delete_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         delete_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "DELETE_NAMED_PROPERTIES")
@@ -1368,7 +1368,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1417,7 +1417,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "SET_PROPERTIES_BY_ID")
@@ -1498,7 +1498,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().new_role_button,
                          qt_api.QtCore.Qt.MouseButton.LeftButton)
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
         modify_messages = server_good_logon.get_received_messages(matcher=MessageMatcherBuilder(False)
                                                                .having("targetAction", "CREATE_NAMED_PROPERTIES")
@@ -1552,7 +1552,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload=PLUGINS_RESPONSE_2, response_code="OK"))
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         qtbot.mouseClick(widget.admin_window.tab_widget.currentWidget().submit_role_button,
@@ -1568,7 +1568,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="plugins", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         assert len(widget.admin_window.tab_widget.currentWidget().accessible_plugins_list) == 0
@@ -1582,7 +1582,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="roles", target_action="GET_GROUP_PROPERTIES", payload=ROLES_RESPONSE_2, response_code="OK"))
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         tab = widget.admin_window.tab_widget.currentWidget()
@@ -1601,7 +1601,7 @@ class TestAdminWindow(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="roles", target_action="GET_GROUP_PROPERTIES", payload="{\"properties\":[]}", response_code="OK"))
 
-        qApp.processEvents()
+        QApplication.processEvents()
         qtbot.wait(100)
 
         assert len(widget.admin_window.tab_widget.currentWidget().assigned_roles_list) == 0

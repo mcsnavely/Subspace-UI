@@ -1,15 +1,15 @@
 from math import ceil
 
-from PyQt5.QtCore import QRectF, QSize, Qt
-from PyQt5.QtGui import (
+from PyQt6.QtCore import QRectF, QSize, Qt
+from PyQt6.QtGui import (
     QAbstractTextDocumentLayout, QColor, QPainter, QPalette, QTextDocument, QTextOption,
 )
-from PyQt5.QtWidgets import QListWidget, QStyledItemDelegate
+from PyQt6.QtWidgets import QListWidget, QStyledItemDelegate
 
 
 class ChatMessageDelegate(QStyledItemDelegate):
-    CAPTION_ROLE = Qt.UserRole + 1
-    BODY_ROLE = Qt.UserRole + 2
+    CAPTION_ROLE = Qt.ItemDataRole.UserRole + 1
+    BODY_ROLE = Qt.ItemDataRole.UserRole + 2
     GUTTER = 9
     PADDING_X = 10
     PADDING_Y = 5
@@ -35,7 +35,7 @@ class ChatMessageDelegate(QStyledItemDelegate):
 
     def paint(self, painter, option, index):
         row = option.rect
-        outgoing = bool(index.data(Qt.TextAlignmentRole) & Qt.AlignRight)
+        outgoing = bool(index.data(Qt.ItemDataRole.TextAlignmentRole) & Qt.AlignmentFlag.AlignRight)
         palette = self._view.palette()
         document = self._body_document(option, index, row.width())
         text_width = min(document.textWidth(), ceil(document.idealWidth()))
@@ -47,19 +47,19 @@ class ChatMessageDelegate(QStyledItemDelegate):
                         width, ceil(document.size().height()) + 2 * self.PADDING_Y)
 
         painter.save()
-        painter.setClipRect(row, Qt.IntersectClip)
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
+        painter.setClipRect(row, Qt.ClipOperation.IntersectClip)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(self._bubble_color(palette, index, outgoing))
         painter.drawRoundedRect(bubble, 12, 12)
 
         caption_rect = QRectF(row.x() + self.GUTTER, row.y(), row.width() - 2 * self.GUTTER, caption_height)
-        caption = option.fontMetrics.elidedText(index.data(self.CAPTION_ROLE), Qt.ElideRight,
+        caption = option.fontMetrics.elidedText(index.data(self.CAPTION_ROLE), Qt.TextElideMode.ElideRight,
                                                 max(0, int(caption_rect.width())))
         painter.setFont(option.font)
-        painter.setPen(palette.color(QPalette.Text))
-        alignment = Qt.AlignRight if outgoing else Qt.AlignLeft
-        painter.drawText(caption_rect, int(alignment | Qt.AlignVCenter), caption)
+        painter.setPen(palette.color(QPalette.ColorRole.Text))
+        alignment = Qt.AlignmentFlag.AlignRight if outgoing else Qt.AlignmentFlag.AlignLeft
+        painter.drawText(caption_rect, int(alignment | Qt.AlignmentFlag.AlignVCenter), caption)
 
         painter.translate(bubble.x() + self.PADDING_X, bubble.y() + self.PADDING_Y)
         context = QAbstractTextDocumentLayout.PaintContext()
@@ -72,7 +72,7 @@ class ChatMessageDelegate(QStyledItemDelegate):
         document.setDefaultFont(option.font)
         document.setDocumentMargin(0)
         text_option = document.defaultTextOption()
-        text_option.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        text_option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         document.setDefaultTextOption(text_option)
         document.setPlainText(index.data(self.BODY_ROLE))
         # Leave space on the opposite side even when a message wraps at the full bubble width.
@@ -82,8 +82,8 @@ class ChatMessageDelegate(QStyledItemDelegate):
 
     @staticmethod
     def _bubble_color(palette, index, outgoing):
-        base = palette.color(QPalette.Base)
-        accent = palette.color(QPalette.Highlight) if outgoing else index.data(Qt.ForegroundRole).color()
+        base = palette.color(QPalette.ColorRole.Base)
+        accent = palette.color(QPalette.ColorRole.Highlight) if outgoing else index.data(Qt.ItemDataRole.ForegroundRole).color()
         tint = 0.26 if outgoing else 0.18
         return QColor.fromRgbF(
             base.redF() * (1 - tint) + accent.redF() * tint,

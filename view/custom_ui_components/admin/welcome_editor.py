@@ -1,7 +1,7 @@
-from PyQt5 import QtWidgets
-from PyQt5.QtCore import pyqtSlot, Qt, QUrl
-from PyQt5.QtGui import QImage, QTextDocument
-from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineEdit, QLabel, QTableWidget, \
+from PyQt6 import QtWidgets
+from PyQt6.QtCore import pyqtSlot, Qt, QUrl
+from PyQt6.QtGui import QImage, QTextDocument
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineEdit, QLabel, QTableWidget, \
     QTableWidgetItem, QAbstractItemView, QHeaderView
 
 from controller.data_transfer_objects.welcome_model import WelcomeAsset
@@ -29,7 +29,7 @@ class PlaceholderPreview(QTextEdit):
         self.__images = {}
 
     def loadResource(self, resource_type: int, url: QUrl):
-        if resource_type == QTextDocument.ImageResource and url.scheme() == PREVIEW_IMAGE_SCHEME:
+        if resource_type == QTextDocument.ResourceType.ImageResource and url.scheme() == PREVIEW_IMAGE_SCHEME:
             name = url.path()
             if name not in self.__images and name in self.image_values:
                 self.__images[name] = QImage.fromData(image_bytes(self.image_values[name]))
@@ -93,11 +93,11 @@ class WelcomeEditWindow(QWidget):
         placeholder_column.addWidget(QLabel("Available placeholders (double-click to insert)"))
         self.placeholder_table = QTableWidget(0, 2)
         self.placeholder_table.setHorizontalHeaderLabels(["Placeholder", "Value"])
-        self.placeholder_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.placeholder_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.placeholder_table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.placeholder_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.placeholder_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.placeholder_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.placeholder_table.verticalHeader().setVisible(False)
-        self.placeholder_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.placeholder_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.placeholder_table.horizontalHeader().setStretchLastSection(True)
         self.placeholder_table.setMinimumWidth(320)
         self.placeholder_table.setToolTip("Use {{Name}} in welcome content; names come from the "
@@ -175,7 +175,7 @@ class WelcomeEditWindow(QWidget):
         for row, name in enumerate(sorted(self.placeholders)):
             self.placeholder_table.insertRow(row)
             token_item = QTableWidgetItem(placeholder_token(name))
-            token_item.setData(Qt.UserRole, name)
+            token_item.setData(Qt.ItemDataRole.UserRole, name)
             self.placeholder_table.setItem(row, 0, token_item)
             value = self.placeholders[name]
             mime = image_types[name]
@@ -194,7 +194,7 @@ class WelcomeEditWindow(QWidget):
         item = self.placeholder_table.item(row, 0)
         if item is None:
             return
-        name = item.data(Qt.UserRole)
+        name = item.data(Qt.ItemDataRole.UserRole)
         self.welcome_content_edit.insertPlainText(
             placeholder_insert_text(name, self.placeholders.get(name), self.is_html()))
         self.welcome_content_edit.setFocus()

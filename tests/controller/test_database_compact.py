@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt5.QtCore import QSettings
+from PyQt6.QtCore import QSettings
 
 from controller.main_controller import MainController
 from model.network_status_model import NetworkStatusModel
@@ -14,7 +14,7 @@ from model.network_status_model import NetworkStatusModel
 def compact(qtbot, tmp_path):
     session = SimpleNamespace(address="localhost", port=700, network=Mock(),
                               network_status_model=NetworkStatusModel())
-    settings = QSettings(str(tmp_path / "maintenance.ini"), QSettings.IniFormat)
+    settings = QSettings(str(tmp_path / "maintenance.ini"), QSettings.Format.IniFormat)
     controller = MainController(session, 30, settings)
     session.network_status_model.connected = True
     completed = []
@@ -46,7 +46,7 @@ def test_success_persists_local_timestamp_and_refreshes_statistics(compact, qtbo
     assert not controller.compact_pending
     assert controller.last_compact
     assert json.loads(session.network.send_bytes.call_args.args[0])["targetAction"] == "GET_SYSTEM_STATUS"
-    reloaded = MainController(session, settings=QSettings(settings.fileName(), QSettings.IniFormat))
+    reloaded = MainController(session, settings=QSettings(settings.fileName(), QSettings.Format.IniFormat))
     assert reloaded.last_compact == controller.last_compact
     other = SimpleNamespace(**{**vars(session), "port": 701})
     assert MainController(other, settings=settings).last_compact == ""
@@ -114,7 +114,7 @@ def test_local_timestamp_write_failure_is_reported(compact, qtbot):
     controller, session, _, completed = compact
     settings = Mock()
     settings.value.return_value = ""
-    settings.status.return_value = QSettings.AccessError
+    settings.status.return_value = QSettings.Status.AccessError
     controller._MainController__settings = settings
     controller.compact_database()
     reply(controller, session, {"deletedChatRooms": 0})

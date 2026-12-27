@@ -1,8 +1,8 @@
 from unittest.mock import Mock
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QColorDialog, QMessageBox
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import QColorDialog, QMessageBox
 
 from theme_builder.app import ThemeBuilderWindow
 from utils.theme_files import COLOR_KEYS, read_theme
@@ -32,7 +32,7 @@ def test_color_picker_updates_draft_swatch_and_preview(workspace, qtbot, monkeyp
     window.color_list.setCurrentRow(selected_row)
     monkeypatch.setattr(QColorDialog, "getColor", lambda *args, **kwargs: QColor("#123456"))
 
-    qtbot.mouseClick(window.choose_color_button, Qt.LeftButton)
+    qtbot.mouseClick(window.choose_color_button, Qt.MouseButton.LeftButton)
 
     assert window.draft.colors["window_text"] == "#123456"
     assert window.color_edit.text() == "#123456"
@@ -58,7 +58,7 @@ def test_reset_color_restores_saved_value(workspace, qtbot):
     original = window.draft.colors[key]
     window._set_color("#123456")
 
-    qtbot.mouseClick(window.reset_color_button, Qt.LeftButton)
+    qtbot.mouseClick(window.reset_color_button, Qt.MouseButton.LeftButton)
 
     assert window.draft.colors[key] == original
     assert not window.draft.dirty
@@ -85,13 +85,13 @@ def test_save_as_requires_confirmation_before_overwriting(workspace, qtbot, monk
     window = create_window(workspace, qtbot)
     original = read_theme(workspace.theme_directory / "mine.properties")
     window._set_color("#123456")
-    question = Mock(return_value=QMessageBox.No)
+    question = Mock(return_value=QMessageBox.StandardButton.No)
     monkeypatch.setattr(QMessageBox, "question", question)
 
     assert not window.save_theme_as("mine")
     assert read_theme(workspace.theme_directory / "mine.properties") == original
 
-    question.return_value = QMessageBox.Yes
+    question.return_value = QMessageBox.StandardButton.Yes
     assert window.save_theme_as("mine")
     assert read_theme(workspace.theme_directory / "mine.properties")["window"] == "#123456"
 
@@ -102,7 +102,7 @@ def test_discard_prompt_can_cancel_theme_switch(workspace, qtbot, monkeypatch):
     window._set_color("#123456")
     monkeypatch.setattr(
         window, "_confirm_discard", lambda: ThemeBuilderWindow._confirm_discard(window))
-    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.Cancel))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.StandardButton.Cancel))
 
     window.theme_combo.setCurrentIndex(window.theme_combo.findData("brown"))
 
@@ -136,7 +136,7 @@ def test_activation_does_not_overwrite_a_new_theme_without_confirmation(
     window.create_theme("ocean")
     (workspace.theme_directory / "ocean.properties").write_text(
         (workspace.theme_directory / "mine.properties").read_text())
-    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.No))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.StandardButton.No))
 
     assert not window.activate_theme()
     assert "Save cancelled" in window.statusBar().currentMessage()
@@ -148,7 +148,7 @@ def test_save_failure_is_shown_to_the_user(workspace, qtbot, monkeypatch):
     window._set_color("#123456")
     monkeypatch.setattr(workspace, "save", Mock(side_effect=PermissionError("read-only")))
 
-    qtbot.mouseClick(window.save_button, Qt.LeftButton)
+    qtbot.mouseClick(window.save_button, Qt.MouseButton.LeftButton)
 
     assert "Could not save" in window.statusBar().currentMessage()
     assert "read-only" in window.statusBar().currentMessage()

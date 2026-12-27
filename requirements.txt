@@ -1,6 +1,6 @@
 cryptography==44.0.1
 pycryptodome==3.23.0
-PyQt5==5.15.11
+PyQt6==6.12.2
 pytest==9.1.1
 pytest-cov==7.0.0
 pytest_qt==4.5.0

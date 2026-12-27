@@ -1,6 +1,6 @@
-from PyQt5 import QtWidgets, QtCore, QtGui
-from PyQt5.QtCore import pyqtSlot
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
+from PyQt6 import QtWidgets, QtCore, QtGui
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
@@ -22,15 +22,15 @@ from view.dialog.update_system_dialog import UpdateSystemDialog
 def _create_system_action_icon(action, palette):
     icon = QtGui.QIcon()
     icon_colors = (
-        (QtGui.QIcon.Normal, palette.color(QtGui.QPalette.Active, QtGui.QPalette.ButtonText)),
-        (QtGui.QIcon.Disabled, palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.ButtonText)),
+        (QtGui.QIcon.Mode.Normal, palette.color(QtGui.QPalette.ColorGroup.Active, QtGui.QPalette.ColorRole.ButtonText)),
+        (QtGui.QIcon.Mode.Disabled, palette.color(QtGui.QPalette.ColorGroup.Disabled, QtGui.QPalette.ColorRole.ButtonText)),
     )
     for mode, color in icon_colors:
         pixmap = QtGui.QPixmap(32, 32)
-        pixmap.fill(QtCore.Qt.transparent)
+        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
         painter = QtGui.QPainter(pixmap)
-        painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        painter.setPen(QtGui.QPen(color, 3, QtCore.Qt.SolidLine, QtCore.Qt.RoundCap, QtCore.Qt.RoundJoin))
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setPen(QtGui.QPen(color, 3, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
         painter.setBrush(color)
         if action == "connect":
             painter.drawRoundedRect(QtCore.QRectF(8, 8, 16, 12), 2, 2)
@@ -95,7 +95,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.sidebar_toggle_button = QtWidgets.QToolButton(self)
         self.sidebar_toggle_button.setObjectName("sidebar_toggle_button")
-        self.sidebar_toggle_button.setArrowType(QtCore.Qt.LeftArrow)
+        self.sidebar_toggle_button.setArrowType(QtCore.Qt.ArrowType.LeftArrow)
         self.sidebar_toggle_button.setToolTip("Collapse systems list")
         self.sidebar_toggle_button.setAccessibleName("Collapse systems list")
         self.sidebar_toggle_button.clicked.connect(self.toggle_systems_sidebar)
@@ -135,9 +135,9 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.tab_widget = CompactTabWidget()
         self.tab_widget.setUsesScrollButtons(True)
-        self.tab_widget.setLayoutDirection(QtCore.Qt.LeftToRight)
-        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.South)
-        self.tab_widget.setTabShape(QtWidgets.QTabWidget.Rounded)
+        self.tab_widget.setLayoutDirection(QtCore.Qt.LayoutDirection.LeftToRight)
+        self.tab_widget.setTabPosition(QtWidgets.QTabWidget.TabPosition.South)
+        self.tab_widget.setTabShape(QtWidgets.QTabWidget.TabShape.Rounded)
         self.tab_widget.setObjectName("tab_widget")
 
         self.search_tab = SearchTab(self.tab_widget, self.__controller, self.__system_properties_model)
@@ -206,7 +206,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
     def toggle_systems_sidebar(self):
         collapsed = self.systems_sidebar.isVisible()
         self.systems_sidebar.setVisible(not collapsed)
-        self.sidebar_toggle_button.setArrowType(QtCore.Qt.RightArrow if collapsed else QtCore.Qt.LeftArrow)
+        self.sidebar_toggle_button.setArrowType(QtCore.Qt.ArrowType.RightArrow if collapsed else QtCore.Qt.ArrowType.LeftArrow)
         tooltip = "Expand systems list" if collapsed else "Collapse systems list"
         self.sidebar_toggle_button.setToolTip(tooltip)
         self.sidebar_toggle_button.setAccessibleName(tooltip)
@@ -272,21 +272,21 @@ class RemoteClientWindow(QtWidgets.QWidget):
             self.connection_error_dialog.close()
 
         dialog = QtWidgets.QDialog(self)
-        dialog.setWindowFlags(QtCore.Qt.Dialog | QtCore.Qt.WindowTitleHint | QtCore.Qt.WindowCloseButtonHint)
+        dialog.setWindowFlags(QtCore.Qt.WindowType.Dialog | QtCore.Qt.WindowType.WindowTitleHint | QtCore.Qt.WindowType.WindowCloseButtonHint)
         dialog.setWindowTitle("Connection Failed")
         dialog.setMinimumWidth(420)
         dialog_layout = QVBoxLayout(dialog)
 
         summary_label = QtWidgets.QLabel("Unable to connect to {0}.".format(system_name), dialog)
         summary_label.setObjectName("connection_error_summary")
-        summary_label.setTextFormat(QtCore.Qt.PlainText)
+        summary_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         summary_label.setWordWrap(True)
         dialog_layout.addWidget(summary_label)
 
         details_label = QtWidgets.QLabel(details, dialog)
         details_label.setObjectName("connection_error_details")
-        details_label.setTextFormat(QtCore.Qt.PlainText)
-        details_label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        details_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        details_label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         details_label.setWordWrap(True)
         dialog_layout.addWidget(details_label)
 

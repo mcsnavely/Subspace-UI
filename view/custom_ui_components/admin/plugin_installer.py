@@ -1,7 +1,7 @@
 import logging
 import zipfile
 
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 
@@ -28,7 +28,7 @@ class PluginInstaller(QtWidgets.QGroupBox):
         self.status = QtWidgets.QLabel(
             "Install only trusted plugin bundles. Installed code has this application's OS privileges.", self)
         self.status.setWordWrap(True)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
         buttons = ButtonFlowLayout()
         layout.addLayout(buttons)
@@ -137,8 +137,8 @@ class PluginInstaller(QtWidgets.QGroupBox):
             "This executes trusted code with application OS privileges after restart.\n"
             + ("The JAR will be installed on the connected server and the Python module on this machine."
                if both else "Only the Python module will be installed on this machine."),
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes or not self.require_management(self.INSTALL_PERMISSION):
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes or not self.require_management(self.INSTALL_PERMISSION):
             return
         operation = lambda: (
             self.runtime.install(self.controller.plugin_network, path) if both
@@ -158,8 +158,8 @@ class PluginInstaller(QtWidgets.QGroupBox):
             answer = QtWidgets.QMessageBox.warning(
                 self, "Discard unfinished server upload?",
                 f"{message}\n\nDelete unfinished temporary upload data for {key} and retry?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.INSTALL_PERMISSION):
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.INSTALL_PERMISSION):
                 self.run(
                     lambda: self.discard_and_retry(key, path, both),
                     self.installed,
@@ -171,8 +171,8 @@ class PluginInstaller(QtWidgets.QGroupBox):
                 self, "Server plugin already installed",
                 f"{message}\n\nInstall only the matching client module instead? "
                 "Existing server code and data will be preserved; replacing the client module deletes its local data.",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.INSTALL_PERMISSION):
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.INSTALL_PERMISSION):
                 self.run(lambda: self.runtime.install_client(path, replace_client=True), self.installed)
             return
         if any(detail in message for detail in (
@@ -181,8 +181,8 @@ class PluginInstaller(QtWidgets.QGroupBox):
             answer = QtWidgets.QMessageBox.warning(
                 self, "Replace local client plugin?",
                 f"{message}\n\nDelete the existing client plugin and its local data, then retry?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.INSTALL_PERMISSION):
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.INSTALL_PERMISSION):
                 if "local publication failed" in message:
                     self.run(lambda: self.runtime.install_client(path, replace_client=True), self.installed)
                 else:
@@ -237,8 +237,8 @@ class PluginInstaller(QtWidgets.QGroupBox):
             consequences.append("Local code and private data will be permanently deleted. Restart this UI.")
         answer = QtWidgets.QMessageBox.warning(
             self, "Delete plug-in and its data", f"Remove {key} ({choice})?\n" + "\n".join(consequences),
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-        if answer == QtWidgets.QMessageBox.Yes and self.require_management(self.REMOVE_PERMISSION):
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes and self.require_management(self.REMOVE_PERMISSION):
             logger.info("Removing plug-in %s (%s)", key, choice)
             self.run(lambda: self.runtime.uninstall(self.controller.plugin_network, key, server=server, client=client),
                      lambda _: self.removed(key, server, client))

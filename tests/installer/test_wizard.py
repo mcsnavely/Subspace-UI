@@ -2,7 +2,7 @@ import json
 import socket
 import sqlite3
 
-from PyQt5 import QtWidgets
+from PyQt6 import QtWidgets
 import pytest
 
 from installer import wizard as module
@@ -65,7 +65,7 @@ def test_wizard_review_install_progress_and_completion(qtbot, payload, options):
     assert not options.directory.exists()
     wizard.next()
     assert wizard.busy
-    assert not wizard.button(QtWidgets.QWizard.CancelButton).isEnabled()
+    assert not wizard.button(QtWidgets.QWizard.WizardButton.CancelButton).isEnabled()
     wizard.close()
     assert wizard.isVisible()
     qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy)
@@ -75,10 +75,10 @@ def test_wizard_review_install_progress_and_completion(qtbot, payload, options):
         line.split("=", 1) for line in (options.directory / "server.properties").read_text().splitlines())
     assert set(server_properties) == set(PROPERTY_DEFAULTS)
     assert server_properties["subspace.system.name"] == "Installed Test System"
-    assert wizard.button(QtWidgets.QWizard.FinishButton).isEnabled()
-    assert wizard.button(QtWidgets.QWizard.FinishButton).isVisible()
-    for button in (QtWidgets.QWizard.BackButton, QtWidgets.QWizard.NextButton,
-                   QtWidgets.QWizard.CancelButton, QtWidgets.QWizard.CommitButton):
+    assert wizard.button(QtWidgets.QWizard.WizardButton.FinishButton).isEnabled()
+    assert wizard.button(QtWidgets.QWizard.WizardButton.FinishButton).isVisible()
+    for button in (QtWidgets.QWizard.WizardButton.BackButton, QtWidgets.QWizard.WizardButton.NextButton,
+                   QtWidgets.QWizard.WizardButton.CancelButton, QtWidgets.QWizard.WizardButton.CommitButton):
         assert not wizard.button(button).isVisible()
     assert not wizard.install_page.findChildren(QtWidgets.QAbstractButton)
     assert not wizard.settings.password.text()
@@ -162,7 +162,7 @@ def test_email_settings_are_required_and_password_is_masked(qtbot, payload, opti
     wizard.next()
     populate(wizard, options)
     wizard.settings.server_property_fields["email.smtp.username"].clear()
-    assert wizard.settings.server_property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.Password
+    assert wizard.settings.server_property_fields["email.smtp.password"].echoMode() == QtWidgets.QLineEdit.EchoMode.Password
     wizard.next()
     assert wizard.currentPage() is wizard.settings
     assert "email.smtp.username" in wizard.settings.error.text()
@@ -191,8 +191,8 @@ def test_install_failure_is_visible_and_wizard_can_close(qtbot, payload, options
     wizard.next()
     qtbot.waitUntil(lambda: not wizard.busy)
     assert "not enough space" in wizard.install_page.status.text()
-    assert not wizard.button(QtWidgets.QWizard.FinishButton).isEnabled()
-    assert wizard.button(QtWidgets.QWizard.CancelButton).isEnabled()
+    assert not wizard.button(QtWidgets.QWizard.WizardButton.FinishButton).isEnabled()
+    assert wizard.button(QtWidgets.QWizard.WizardButton.CancelButton).isEnabled()
     assert not options.directory.exists()
 
 
