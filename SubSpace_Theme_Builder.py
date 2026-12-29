@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 import sys
 
-from config import DEFAULT_CONFIG_PATH
+from config import DEFAULT_CONFIG_PATH, SYSTEM_COLOR_SCHEME
 from theme_builder.app import run
 from theme_builder.workspace import ThemeWorkspace
 from utils.theme_files import BUNDLED_THEME_DIRECTORY, INSTALLED_THEME_DIRECTORY
@@ -28,6 +28,8 @@ def parse_arguments(argv):
 
 def print_themes(workspace):
     active = workspace.active_theme()
+    flags = ["active"] if active == SYSTEM_COLOR_SCHEME else []
+    print("{}\t{}\t{}".format(SYSTEM_COLOR_SCHEME, ",".join(flags + ["built-in"]), "(operating system)"))
     for theme in workspace.themes():
         flags = ["active"] if theme.name == active else []
         flags.append("built-in" if theme.built_in else "installed")

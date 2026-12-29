@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import zipfile
@@ -18,8 +19,9 @@ def test_packaged_source_is_allowlisted_and_excludes_local_credentials(tmp_path)
         assert "SubSpace_Gui_Main.py" in names
         assert "utils/ui_style.py" in names
         assert "installer/wizard.py" in names
-        assert "installer/runtime_manager.py" in names
-        assert "installer/runtime_ui.py" in names
+        assert "SubSpace_Server_Manager.py" in names
+        assert "server_manager/supervisor.py" in names
+        assert "server_manager/ui/menu_bar.py" in names
         assert "installer/server_properties.py" in names
         assert "installer/server_property_widgets.py" in names
         assert "color_scheme/brown.properties" in names
@@ -67,12 +69,19 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     monkeypatch.setattr(module, "validate_java", lambda: Path("/usr/bin/java"))
     monkeypatch.setattr(module, "build_server", lambda project: (payload / "server.jar", "0.35.2-SNAPSHOT"))
     freezes = []
+    packaged = []
 
-    def freeze(entry, name, work, data, hidden_imports=()):
+    def freeze(entry, name, work, data, hidden_imports=(), bundle_identifier=None):
         work.mkdir(parents=True)
+        freezes.append((entry.name, name))
+        if bundle_identifier:
+            app = work / f"{name}.app"
+            (app / "Contents").mkdir(parents=True)
+            with (app / "Contents" / "Info.plist").open("wb") as info:
+                plistlib.dump({"CFBundleIdentifier": bundle_identifier}, info)
+            return app
         executable = work / name
         executable.write_bytes(b"executable")
-        freezes.append((entry.name, name))
         if entry.name == "SubSpace_Installer.py":
             embedded = data[1][0]
             manifest = verify_payload(embedded)
@@ -81,11 +90,20 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
                 assert "application.properties" not in archive.namelist()
             with zipfile.ZipFile(embedded / "theme-builder.zip") as archive:
                 assert archive.namelist() == ["SubSpace-theme-builder"]
+            assert (embedded / "server-manager.zip").is_file()
         elif entry.name == "SubSpace_Theme_Builder.py":
             assert [destination for source, destination in data] == ["color_scheme"]
         return executable
 
+    def package_application(app, archive):
+        packaged.append(app)
+        with (app / "Contents" / "Info.plist").open("rb") as info:
+            assert plistlib.load(info)["LSUIElement"] is True
+        with zipfile.ZipFile(archive, "w") as target:
+            target.writestr(f"{app.name}/Contents/Info.plist", b"<plist/>")
+
     monkeypatch.setattr(module, "freeze", freeze)
+    monkeypatch.setattr(module, "package_application", package_application)
     output = module.build(project, tmp_path / "output")
     assert output.is_file()
     assert output.stat().st_mode & 0o777 == 0o700
@@ -97,7 +115,10 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
         assert archive.read("VERSION.txt").decode() == "0.35.2-SNAPSHOT\n"
     assert freezes[0] == ("SubSpace_Gui_Main.py", "SubSpace-client")
     assert freezes[1] == ("SubSpace_Theme_Builder.py", "SubSpace-theme-builder")
-    assert freezes[2][0] == "SubSpace_Installer.py"
+    assert freezes[2] == ("SubSpace_Server_Manager.py",
+                          "SubSpace Server" if sys.platform == "darwin" else "SubSpace-server-manager")
+    assert len(packaged) == (1 if sys.platform == "darwin" else 0)
+    assert freezes[3][0] == "SubSpace_Installer.py"
     assert sys.platform in output.name
     assert os.uname().machine in output.name
     with pytest.raises(FileExistsError):
@@ -117,6 +138,50 @@ def test_freezer_arguments_are_native_and_include_only_requested_assets(tmp_path
     assert command[command.index("--hidden-import") + 1] == "example.module"
     assert command[command.index("--add-data") + 1] == f"{tmp_path / 'data'}{os.pathsep}data"
     assert result == tmp_path / "dist" / "Test"
+
+
+def test_menu_bar_app_freezes_as_a_bundle(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: calls.append(args[0]))
+    result = module.freeze(tmp_path / "entry.py", "SubSpace Server", tmp_path, [],
+                           bundle_identifier="app.example")
+    assert {"--onedir", "--windowed"} <= set(calls[0])
+    assert "--onefile" not in calls[0]
+    assert calls[0][calls[0].index("--osx-bundle-identifier") + 1] == "app.example"
+    assert result == tmp_path / "dist" / "SubSpace Server.app"
+
+
+def test_menu_bar_bundle_hides_dock_icon_and_is_resigned_before_archiving(tmp_path, monkeypatch):
+    app = tmp_path / "SubSpace Server.app"
+    (app / "Contents").mkdir(parents=True)
+    with (app / "Contents" / "Info.plist").open("wb") as info:
+        plistlib.dump({"CFBundleIdentifier": "app.example", "CFBundleShortVersionString": "0.0.0"}, info)
+    module.configure_menu_bar_bundle(app)
+    with (app / "Contents" / "Info.plist").open("rb") as info:
+        properties = plistlib.load(info)
+    assert properties["LSUIElement"] is True
+    assert properties["CFBundleIdentifier"] == "app.example"
+    assert properties["CFBundleShortVersionString"] == module.MANAGER_VERSION
+    calls = []
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: calls.append(args[0]))
+    module.package_application(app, tmp_path / "manager.zip")
+    assert calls == [["codesign", "--force", "--deep", "--sign", "-", str(app)],
+                     ["ditto", "-c", "-k", "--keepParent", str(app), str(tmp_path / "manager.zip")]]
+
+
+def test_menu_bar_app_is_a_single_executable_outside_macos(tmp_path, monkeypatch):
+    monkeypatch.setattr(module.sys, "platform", "linux")
+
+    def freeze(entry, name, work, data, hidden_imports=(), bundle_identifier=None):
+        assert bundle_identifier is None
+        work.mkdir(parents=True)
+        (work / name).write_bytes(b"manager")
+        return work / name
+
+    monkeypatch.setattr(module, "freeze", freeze)
+    module.build_server_manager(tmp_path / "work", tmp_path / "manager.zip")
+    with zipfile.ZipFile(tmp_path / "manager.zip") as archive:
+        assert archive.read("SubSpace-server-manager") == b"manager"
 
 
 @pytest.mark.parametrize("missing", ["platform", "dependency", "wrapper"])

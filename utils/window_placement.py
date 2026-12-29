@@ -1,6 +1,6 @@
 from weakref import WeakSet
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets, sip
 
 
 class WindowPlacementManager(QtCore.QObject):
@@ -10,6 +10,9 @@ class WindowPlacementManager(QtCore.QObject):
     placement that no longer fits on any connected screen (e.g. resolution changed, monitor removed) is
     replaced by centering the window on the primary screen. Named splitters with rememberPosition enabled
     also restore their saved divider positions when first shown.
+
+    Once a dashboard is set with center_popups_on, popups (dialog windows and modal windows) open centered on it,
+    keeping only their remembered size; other windows keep restoring their own position.
     """
 
     SETTINGS_GROUP = "WindowPlacement"
@@ -22,6 +25,9 @@ class WindowPlacementManager(QtCore.QObject):
         self.__settings = settings or QtCore.QSettings("SubSpace", "SubSpace-UI")
         self.__stopped = False
         self.__tracked_splitters = WeakSet()
+        self.__dashboard = None
+        # Popups shown but not yet painted: Qt may still resize or reposition them (e.g. QMessageBox), so re-center.
+        self.__centering = WeakSet()
         app.installEventFilter(self)
         app.aboutToQuit.connect(self.save_all_visible)
 
@@ -37,9 +43,14 @@ class WindowPlacementManager(QtCore.QObject):
             if event_type == QtCore.QEvent.Type.Show and not event.spontaneous():
                 self.restore(watched)
             elif event_type in (QtCore.QEvent.Type.Move, QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.WindowStateChange):
+                if watched in self.__centering and event_type != QtCore.QEvent.Type.WindowStateChange:
+                    self.__center_on_dashboard(watched)
                 if watched.isVisible():
                     self.save(watched)
+            elif event_type == QtCore.QEvent.Type.Paint:
+                self.__centering.discard(watched)
             elif event_type in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Close):
+                self.__centering.discard(watched)
                 if not event.spontaneous():
                     self.save(watched)
         return False
@@ -96,8 +107,17 @@ class WindowPlacementManager(QtCore.QObject):
         self.__settings.endGroup()
         self.__settings.endGroup()
 
+    def center_popups_on(self, dashboard: QtWidgets.QWidget) -> None:
+        self.__dashboard = dashboard
+
     def restore(self, window: QtWidgets.QWidget) -> bool:
         rect, maximized = self.saved_placement(window)
+        if self.__is_popup(window) and self.__dashboard_is_showing():
+            if rect is not None:
+                window.resize(rect.size())
+            self.__centering.add(window)
+            self.__center_on_dashboard(window)
+            return True
         if rect is None:
             return False
         if not self.__fits_on_a_screen(rect):
@@ -132,6 +152,30 @@ class WindowPlacementManager(QtCore.QObject):
         # Windows torn down during shutdown must not overwrite placements (or touch already-deleted settings).
         self.__stopped = True
         self.__app.removeEventFilter(self)
+
+    def __is_popup(self, window: QtWidgets.QWidget) -> bool:
+        return window is not self.__dashboard and (
+            window.windowType() == QtCore.Qt.WindowType.Dialog or window.isModal())
+
+    def __dashboard_is_showing(self) -> bool:
+        dashboard = self.__dashboard
+        return (dashboard is not None and not sip.isdeleted(dashboard) and dashboard.isVisible()
+                and not dashboard.isMinimized())
+
+    def __center_on_dashboard(self, window: QtWidgets.QWidget) -> None:
+        if not self.__dashboard_is_showing():
+            return
+        dashboard = self.__dashboard.geometry()
+        available = self.__dashboard.screen().availableGeometry()
+        size = window.size().boundedTo(available.size())
+        # Keep the whole popup on the dashboard's screen even when the dashboard is partly off it.
+        x = min(max(dashboard.center().x() - (size.width() - 1) // 2, available.left()),
+                available.right() - size.width() + 1)
+        y = min(max(dashboard.center().y() - (size.height() - 1) // 2, available.top()),
+                available.bottom() - size.height() + 1)
+        target = QtCore.QRect(x, y, size.width(), size.height())
+        if window.geometry() != target:
+            window.setGeometry(target)
 
     def __is_tracked(self, widget: QtWidgets.QWidget) -> bool:
         return widget.isWindow() and widget.windowType() in self.__TRACKED_WINDOW_TYPES

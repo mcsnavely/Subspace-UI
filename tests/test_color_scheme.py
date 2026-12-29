@@ -4,7 +4,8 @@ import pytest
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 from utils.color_scheme import (
-    PALETTE_ROLES, SCHEME_DIRECTORY, apply_color_scheme, dashboard_panel_color, load_color_scheme, status_color,
+    PALETTE_ROLES, SCHEME_DIRECTORY, STATUS_COLORS, apply_color_scheme, dashboard_panel_color, load_color_scheme,
+    status_color,
 )
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from tools.network_message_container import MessageWrapper
@@ -21,7 +22,9 @@ def themed_app(qapp):
     palette = QtGui.QPalette(qapp.palette())
     stylesheet = qapp.styleSheet()
     status_colors = qapp.property("statusColors")
+    native_style = qapp.property("nativeStyle")
     yield qapp
+    qapp.setProperty("nativeStyle", native_style)
     qapp.setStyle(style)
     qapp.setPalette(palette)
     qapp.setStyleSheet(stylesheet)
@@ -288,3 +291,76 @@ def test_installed_theme_overrides_bundled_theme_by_default(tmp_path, monkeypatc
     assert load_color_scheme("dark")["window"].name() == "#010203"
     assert load_color_scheme("custom")["window"].name() == "#20252e"
     assert load_color_scheme("light") == load_color_scheme("light", SCHEME_DIRECTORY)
+
+
+def os_palette(name):
+    """Stands in for the palette the OS provides in light or dark mode."""
+    colors = load_color_scheme(name)
+    palette = QtGui.QPalette()
+    for key, role in PALETTE_ROLES.items():
+        palette.setColor(role, colors[key])
+    return colors, palette
+
+
+def test_system_scheme_hands_style_and_colors_back_to_the_operating_system(themed_app):
+    apply_color_scheme(themed_app, "brown")
+    native_style = themed_app.property("nativeStyle")
+
+    apply_color_scheme(themed_app, "system")
+
+    assert themed_app.style().name() == native_style
+    assert themed_app.styleSheet() == ""
+    brown = load_color_scheme("brown")
+    for key in ("window", "window_text", "base", "text", "button", "highlight"):
+        assert themed_app.palette().color(PALETTE_ROLES[key]) != brown[key]
+    assert themed_app.property("statusColors") is None
+
+
+@pytest.mark.parametrize("appearance", ["light", "dark"])
+def test_system_status_colors_follow_the_operating_system_appearance(themed_app, appearance):
+    apply_color_scheme(themed_app, "system")
+    colors, palette = os_palette(appearance)
+
+    themed_app.setPalette(palette)
+
+    for role in STATUS_COLORS:
+        assert status_color(role) == colors[role]
+
+
+def test_dashboard_panels_and_unread_buttons_recolor_when_the_os_appearance_changes(themed_app, qtbot):
+    apply_color_scheme(themed_app, "system")
+    dashboard = QtWidgets.QWidget()
+    qtbot.addWidget(dashboard)
+    panel = UiMainWindow.create_panel("Panel", "client_panel")
+    panel.setParent(dashboard)
+    bar = ButtonBar(True, "Welcome", "Notifications")
+    bar.setParent(dashboard)
+    bar.set_notification_unread(True)
+
+    for appearance in ("light", "dark"):
+        colors, palette = os_palette(appearance)
+        themed_app.setPalette(palette)
+        background = dashboard_panel_color(colors["window"], "client_panel")
+        assert panel.palette().color(QtGui.QPalette.ColorRole.Window) == background
+        assert background.darker(115).name() in panel.title_bar.styleSheet()
+        assert colors["window_text"].name() in panel.title_bar.styleSheet()
+        assert background.name() in panel.styleSheet()
+        assert colors["attention"].name() in bar.get_button("Notifications").styleSheet()
+
+
+def test_palette_changes_that_keep_the_colors_do_not_restyle_panels_or_read_buttons(themed_app, qtbot, monkeypatch):
+    apply_color_scheme(themed_app, "system")
+    panel = UiMainWindow.create_panel("Panel", "client_panel")
+    qtbot.addWidget(panel)
+    bar = ButtonBar(True, "Welcome", "Notifications")
+    qtbot.addWidget(bar)
+    colors, palette = os_palette("dark")
+    themed_app.setPalette(palette)
+    restyled = []
+    monkeypatch.setattr(panel, "setStyleSheet", restyled.append)
+    monkeypatch.setattr(bar, "highlight_button", restyled.append)
+
+    palette.setColor(QtGui.QPalette.ColorRole.Highlight, QtGui.QColor("#123456"))
+    themed_app.setPalette(palette)
+
+    assert restyled == []

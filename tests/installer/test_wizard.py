@@ -1,6 +1,5 @@
-import json
-import socket
 import sqlite3
+import sys
 
 from PyQt6 import QtWidgets
 import pytest
@@ -9,23 +8,6 @@ from installer import wizard as module
 from installer.core import install
 from installer.server_properties import PROPERTY_DEFAULTS
 from installer.wizard import InstallerWizard
-
-
-def unused_port():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def launcher_installation(directory):
-    # A real server on the default port would make the launcher report an unmanaged server.
-    port = unused_port()
-    directory.mkdir(exist_ok=True)
-    (directory / "installation.json").write_text(json.dumps({
-        "java": "/usr/bin/java",
-        "port": port,
-        "spring": {"server.port": port, "spring.datasource.url": f"jdbc:sqlite:{directory / 'db.sqlite'}"},
-    }))
 
 
 def populate(wizard, options):
@@ -193,6 +175,7 @@ def test_install_failure_is_visible_and_wizard_can_close(qtbot, payload, options
     assert "not enough space" in wizard.install_page.status.text()
     assert not wizard.button(QtWidgets.QWizard.WizardButton.FinishButton).isEnabled()
     assert wizard.button(QtWidgets.QWizard.WizardButton.CancelButton).isEnabled()
+    assert wizard.button(QtWidgets.QWizard.WizardButton.CancelButton).isVisible()
     assert not options.directory.exists()
 
 
@@ -207,53 +190,116 @@ def test_folder_chooser_preserves_entry_on_cancel(qtbot, payload, monkeypatch):
     assert wizard.settings.directory.text() == "/chosen"
 
 
-@pytest.mark.parametrize("failure", [True, False])
-def test_server_launcher_handles_start_and_client_failures(qtbot, tmp_path, monkeypatch, failure):
-    launcher_installation(tmp_path)
-
-    def server(directory, progress):
-        progress(0, "Starting")
-        if failure:
-            raise RuntimeError("server failed")
-        return type("Process", (), {"pid": 4567})()
-
-    def client(directory):
-        raise OSError("client failed")
-
-    monkeypatch.setattr(module, "start_server", server)
-    monkeypatch.setattr(module, "start_client", client)
-    launcher = module.ServerLauncher(tmp_path)
-    qtbot.addWidget(launcher)
-    launcher.show()
-    launcher.start()
-    qtbot.waitUntil(lambda: launcher.worker is None or not launcher.worker.isRunning())
-    qtbot.waitUntil(lambda: ("failed" if failure else "4567") in launcher.status.text())
-    assert launcher.start_button.isEnabled() == failure
-    launcher.client()
-    assert "client failed" in launcher.status.text()
-    launcher.close()
+@pytest.mark.parametrize("start_at_login", [True, False])
+def test_finished_installation_is_handed_to_the_menu_bar_app(qtbot, payload, options, start_at_login):
+    calls = []
+    wizard = InstallerWizard(payload, registration=lambda directory, login: calls.append(
+        ("register", directory, login)), opener=lambda directory: calls.append(("open", directory)))
+    qtbot.addWidget(wizard)
+    wizard.show()
+    assert wizard.settings.start_at_login.isChecked() == (sys.platform == "darwin")
+    wizard.next()
+    populate(wizard, options)
+    wizard.settings.start_at_login.setChecked(start_at_login)
+    wizard.next()
+    assert ("start now and at every login" in wizard.review.summary.text()) == start_at_login
+    wizard.next()
+    qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy, timeout=30000)
+    assert calls == [("register", options.directory, start_at_login)]
+    assert "SubSpace Server menu-bar app" in wizard.install_page.status.text()
+    wizard.accept()
+    assert calls[-1] == ("open", options.directory)
 
 
-def test_server_launcher_cannot_close_during_startup(qtbot, tmp_path, monkeypatch):
-    import threading
+@pytest.mark.parametrize("failure", ["start", "setup", "open"])
+def test_menu_bar_hand_off_failures_do_not_fail_the_installation(qtbot, payload, options, failure, caplog):
+    def register(directory, login):
+        if failure == "setup":
+            raise OSError("launchctl unavailable")
+        return "The server could not be started: port in use" if failure == "start" else None
 
-    launcher_installation(tmp_path)
-    release = threading.Event()
+    def open_manager(directory):
+        raise OSError("cannot open")
 
-    def server(directory, progress):
-        release.wait(5)
-        return type("Process", (), {"pid": 4567})()
+    wizard = InstallerWizard(payload, registration=register, opener=open_manager)
+    qtbot.addWidget(wizard)
+    wizard.show()
+    wizard.next()
+    populate(wizard, options)
+    wizard.next()
+    wizard.next()
+    qtbot.waitUntil(lambda: wizard.install_page.complete and not wizard.busy, timeout=30000)
+    status = wizard.install_page.status.text()
+    assert (options.directory / "subspace_db.sqlite").is_file()
+    if failure == "start":
+        assert "could not be started: port in use" in status
+    elif failure == "setup":
+        assert "could not be set up: launchctl unavailable" in status
+    else:
+        wizard.accept()
+        assert "Unable to open the SubSpace Server menu-bar app" in caplog.text
+        assert not wizard.isVisible()
 
-    monkeypatch.setattr(module, "start_server", server)
-    launcher = module.ServerLauncher(tmp_path)
-    qtbot.addWidget(launcher)
-    launcher.show()
-    launcher.start()
-    try:
-        launcher.close()
-        launcher.reject()
-        assert launcher.isVisible()
-    finally:
-        release.set()
-        launcher.worker.wait()
-    launcher.close()
+
+def test_closing_without_installing_does_not_open_the_menu_bar_app(qtbot, payload):
+    opened = []
+    wizard = InstallerWizard(payload, opener=opened.append)
+    qtbot.addWidget(wizard)
+    wizard.accept()
+    assert opened == []
+
+
+def test_fresh_install_defaults_enable_encryption(qtbot, payload):
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    settings = wizard.settings
+    assert settings.server_property_fields["useEncryption"].currentData() == "true"
+    assert (settings.user_id.text(), settings.first_name.text(), settings.last_name.text()) == ("1000", "Admin", "User")
+    assert settings.previous_installation.text() == ""
+
+
+def test_existing_installation_settings_become_the_defaults(qtbot, payload, options, tmp_path):
+    customized = {**options.server_properties, "useEncryption": "false", "subspace.system.name": "Old System",
+                  "server.port": "1999", "logging.level.root": "info"}
+    install(payload, module.InstallOptions(options.directory, 77, "Ada", "King Lovelace", "old%secret", 1999,
+                                           customized), lambda *args: None)
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    settings = wizard.settings
+    fields = settings.server_property_fields
+    settings.user_id.setText("555")
+
+    settings.directory.setText(str(options.directory))
+
+    assert settings.user_id.text() == "555"
+    assert (settings.first_name.text(), settings.last_name.text()) == ("Ada", "King Lovelace")
+    assert settings.password.text() == settings.confirm_password.text() == "old%secret"
+    assert fields["useEncryption"].currentData() == "false"
+    assert fields["server.port"].value() == 1999
+    assert fields["logging.level.root"].currentText() == "info"
+    assert fields["subspace.system.name"].text() == "Old System"
+    assert fields["email.smtp.password"].text() == options.server_properties["email.smtp.password"]
+    assert fields["plugins.directory"].text() == str(options.directory / "server-plugins")
+    assert "loaded from the existing installation" in settings.previous_installation.text()
+
+    fields["subspace.system.name"].setText("Edited")
+    settings.directory.setText(str(tmp_path / "fresh"))
+
+    assert fields["subspace.system.name"].text() == "Edited"
+    assert fields["useEncryption"].currentData() == "true"
+    assert fields["server.port"].value() == 1776
+    assert settings.password.text() == ""
+    assert (settings.first_name.text(), settings.last_name.text()) == ("Admin", "User")
+    assert fields["plugins.directory"].text() == str(tmp_path / "fresh" / "server-plugins")
+    assert settings.previous_installation.text() == ""
+
+
+def test_unrecognized_folder_keeps_fresh_defaults(qtbot, payload, tmp_path):
+    folder = tmp_path / "other"
+    folder.mkdir()
+    (folder / "notes.txt").write_text("not SubSpace")
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    wizard.settings.directory.setText(str(folder))
+    assert wizard.settings.first_name.text() == "Admin"
+    assert wizard.settings.previous_installation.text() == ""

@@ -15,7 +15,7 @@ stargazers, retro gamers and movie-night fans. It's hosted by Ada, with her frie
 
 1. [Why SubSpace? 🤔](#why-subspace)
 2. [Installing SubSpace 🛠️](#installing-subspace)
-3. [The Server Launcher 🎛️](#the-server-launcher)
+3. [The SubSpace Server Menu-Bar App 🎛️](#the-server-menu-bar-app)
 4. [A Tour of the Dashboard 🗺️](#a-tour-of-the-dashboard)
 5. [Your Address Book 📇](#your-address-book)
 6. [Visiting a System 🛸](#visiting-a-system)
@@ -74,8 +74,10 @@ The installer sets up both halves of SubSpace in one go:
 4. Click **Next**.
 
 To upgrade an existing installation, stop its server first and choose its folder.
-The installer preserves and migrates the database when possible, applies the
-entered settings and administrator login, and keeps the original installation in
+The installer fills in that installation's settings, administrator and password for
+you, so you only change what you want to. 🔁 It preserves and migrates the database
+when possible, applies the entered settings and administrator login, keeps your
+theme and other client settings, and keeps the original installation in
 a neighboring backup folder. If it cannot safely migrate the database, it stops
 without replacing the old installation. A fresh install elsewhere will not include
 your old data.
@@ -86,51 +88,85 @@ your old data.
 
 ![Installer review page](docs/user-guide/images/installer-3-review.png)
 
-**Step 4: Finish.** 🎉 Click **Finish** to close the installer. When you're
-ready, open the installed SubSpace client to start the server.
+**Step 4: Finish.** 🎉 Click **Finish** to close the installer. On a Mac, the
+**SubSpace Server** menu-bar app opens, and if you left **Start SubSpace Server at
+login** checked, your server is already running. On Linux, start the server from
+the installed `SubSpace-server-manager` app.
 
 ![Installer complete page](docs/user-guide/images/installer-4-complete.png)
 
 ---
 
-<a id="the-server-launcher"></a>
+<a id="the-server-menu-bar-app"></a>
 
-## 🎛️ The Server Launcher
+## 🎛️ The SubSpace Server Menu-Bar App
 
-The launcher is your system's control room. It opens after installation, or whenever you start the client with the `--server` option.
+On a Mac, your server runs quietly in the background, and **SubSpace Server** lives in the menu bar
+at the top of the screen. It has no Dock icon. Its icon is a rocket with fire coming out of the back
+while the server is running (a short flame while it starts or stops), no fire while it's stopped,
+and a warning mark if something went wrong. The installer opens it for you
+when you click **Finish**. You can reopen it at any time by double-clicking **SubSpace Server** in your
+SubSpace installation folder.
 
-### Overview tab
+### The menu
 
-| Button | What it does |
+Click the menu-bar icon to see the server's status and do everyday tasks:
+
+![The SubSpace Server menu](docs/user-guide/images/server-manager-menu.png)
+
+| Item | What it does |
 |---|---|
-| **Start server** / **Stop server** / **Restart server** | Turns your system on, off, or both |
-| **Create database** | Builds a fresh, empty database (first-time setup) |
-| **Load seed data** | Fills the database with starter roles and settings |
-| **Open client** | Opens the SubSpace window |
+| **Start Server** / **Stop Server** / **Restart Server** | Turns your system on, off, or both. The server keeps running after you close the window or quit the menu-bar app. |
+| **Open SubSpace Client** | Opens the SubSpace window. |
+| **Server ▸** | Switches between servers, adds an installed server or a development build, or removes one from the list (its files are kept). |
+| **Database ▸** | **Create Database…** builds a fresh, empty database; **Load Seed Data…** adds starter roles and settings. |
+| **Overview… / Server Settings… / Users… / Roles… / View Logs…** | Opens the matching pane of the SubSpace Server window. |
+| **Keep Mac Awake While Running** | Stops your Mac from going to sleep on its own while the server runs (on by default). |
+| **Start Server at Login** | Starts the server automatically every time you log in. |
+| **Open at Login** | Shows the menu-bar icon every time you log in. |
 
-![Launcher while the server is stopped](docs/user-guide/images/launcher-overview-stopped.png)
+### The window
 
-Click **Start server** and watch the status turn to running. 🟢
+The window works like macOS System Settings: pick a pane from the toolbar.
 
-![Launcher while the server is running](docs/user-guide/images/launcher-overview-running.png)
+- **General:** status, Start / Stop / Restart / Open Client, details about the selected server, the
+  options above, and the database buttons.
 
-### The other tabs
+  ![General pane while the server is stopped](docs/user-guide/images/server-manager-general-stopped.png)
 
-- **Settings:** change the port and other server options.
+  Click **Start** and watch the light turn green. 🟢
 
-  ![Launcher settings tab](docs/user-guide/images/launcher-settings.png)
+  ![General pane while the server is running](docs/user-guide/images/server-manager-general-running.png)
 
-- **Users:** manage accounts with **Add user**, **Edit selected** and **Delete selected**.
+- **Settings:** change the port, email settings and other server options, then click **Save**. If
+  the server is running, you'll be asked whether to restart it so the changes take effect.
 
-  ![Launcher users tab](docs/user-guide/images/launcher-users.png)
+  ![Settings pane](docs/user-guide/images/server-manager-settings.png)
 
-- **Roles:** see which permission roles exist.
+- **Users:** add, edit and remove accounts.
 
-  ![Launcher roles tab](docs/user-guide/images/launcher-roles.png)
+  ![Users pane](docs/user-guide/images/server-manager-users.png)
 
-- **Logs:** peek at what the server is doing. This is handy if something goes wrong.
+- **Roles:** add, edit and remove permission roles.
 
-  ![Launcher logs tab](docs/user-guide/images/launcher-logs.png)
+  ![Roles pane](docs/user-guide/images/server-manager-roles.png)
+
+- **Logs:** see the newest 500 lines or the entire retained log. This is handy if something goes wrong.
+
+  ![Logs pane](docs/user-guide/images/server-manager-logs.png)
+
+**Create Database…** and **Load Seed Data…** briefly stop a running server and start it again afterwards.
+
+### Good to know
+
+- 💤 **Keep Mac Awake** prevents only *idle* sleep. Closing a laptop's lid or choosing **Apple menu ▸
+  Sleep** still puts the Mac to sleep, and the server pauses until it wakes.
+- 🚪 Logging out or shutting down stops the server. With **Start Server at Login** turned on, it starts
+  again the next time you log in.
+- 🔔 The first time you turn on a login option, macOS may show a **Background Items Added** notice.
+  You can review these items in **System Settings ▸ General ▸ Login Items**.
+- ⚠️ If the server can't start or stops unexpectedly, you'll get a notification and the status shows
+  **Stopped unexpectedly**. Open **View Logs…** to see why.
 
 ---
 
@@ -656,7 +692,11 @@ Clean out old, quiet chat rooms. This is available to super-admins.
 
 ### Pick a built-in theme
 
-SubSpace comes with eight themes:
+SubSpace uses the **System** theme (`system`) unless you choose another one. It looks just
+like your other apps: native buttons and lists, your accent color, and Light or Dark mode.
+Switch your computer between Light and Dark and SubSpace follows along right away. 🖥️
+
+It also comes with eight color themes:
 
 **Aurora** pairs dark navy surfaces with brighter borders and violet selections.
 Cyan links, pink unread alerts, and mint outgoing messages are easy to tell apart.
@@ -681,6 +721,8 @@ To switch themes:
    ```
 
 3. Save the file and restart SubSpace. ✨
+
+To go back to your computer's look, set `color_scheme = system`.
 
 ### Build your own theme with the Theme Builder 🖌️
 
@@ -719,6 +761,7 @@ python SubSpace_Theme_Builder.py
 - **s** saves the theme.
 - **a** saves it under a new name.
 - **i** saves it *and* makes it your active theme.
+- **o** (from the theme list) switches back to the System theme.
 
 Restart SubSpace to see your masterpiece! 🎉
 

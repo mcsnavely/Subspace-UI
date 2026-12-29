@@ -8,7 +8,28 @@ import zipfile
 
 import pytest
 
-from installer.core import InstallOptions, PAYLOAD_FILES
+from installer.core import MANAGER_APP, MANAGER_EXECUTABLE, InstallOptions, PAYLOAD_FILES
+
+
+@pytest.fixture(autouse=True)
+def menu_bar_handoff(monkeypatch):
+    """Record the wizard's hand-off to the menu-bar app instead of touching launchd or opening apps."""
+    from installer import wizard
+
+    calls = []
+    monkeypatch.setattr(wizard, "register_installation",
+                        lambda directory, start_at_login: calls.append(("register", directory, start_at_login)))
+    monkeypatch.setattr(wizard, "open_manager", lambda directory: calls.append(("open", directory)))
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path, monkeypatch):
+    """Keep the wizard's default ~/SubSpace folder from reading a real installation on this machine."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    return home
 
 
 @pytest.fixture
@@ -48,6 +69,12 @@ def payload(tmp_path, monkeypatch):
         archive.writestr("SubSpace-client", b"mock executable")
     with zipfile.ZipFile(directory / "theme-builder.zip", "w") as archive:
         archive.writestr("SubSpace-theme-builder", b"mock theme builder")
+    with zipfile.ZipFile(directory / "server-manager.zip", "w") as archive:
+        if sys.platform == "darwin":
+            archive.writestr(f"{MANAGER_APP}/Contents/MacOS/SubSpace Server", b"mock menu-bar app")
+            archive.writestr(f"{MANAGER_APP}/Contents/Info.plist", b"<plist/>")
+        else:
+            archive.writestr(MANAGER_EXECUTABLE, b"mock server manager")
     with zipfile.ZipFile(directory / "ui.zip", "w") as archive:
         archive.writestr("SubSpace_Gui_Main.py", "print('client source')")
         archive.writestr("utils/example.py", "example = True")

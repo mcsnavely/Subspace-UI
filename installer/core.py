@@ -15,8 +15,10 @@ import sys
 import tempfile
 import zipfile
 
+from config import SYSTEM_COLOR_SCHEME
 from controller.data_transfer_objects.user_model import UserBuilder
 from installer.database_upgrade import DatabaseUpgradeError, upgrade_database
+from installer.previous_installation import CLIENT_PROPERTIES, DATABASE_NAME, update_client_properties
 from installer.server_properties import (
     default_server_properties,
     spring_application_values,
@@ -26,8 +28,9 @@ from installer.server_properties import (
 
 logger = logging.getLogger(__name__)
 JAVA_MINIMUM = 19
-DATABASE_NAME = "subspace_db.sqlite"
-PAYLOAD_FILES = ("server.jar", "client.zip", "theme-builder.zip", "ui.zip")
+PAYLOAD_FILES = ("server.jar", "client.zip", "theme-builder.zip", "ui.zip", "server-manager.zip")
+MANAGER_APP = "SubSpace Server.app"
+MANAGER_EXECUTABLE = "SubSpace-server-manager"
 
 
 @dataclass(frozen=True)
@@ -144,7 +147,8 @@ def _check_installation_stopped(directory):
 
 
 def _copy_installation(directory, stage):
-    replaced = {"server.jar", "SubSpace-client", "SubSpace-theme-builder", "ui", "application.properties",
+    replaced = {"server.jar", "SubSpace-client", "SubSpace-theme-builder", MANAGER_APP, MANAGER_EXECUTABLE,
+                "ui", CLIENT_PROPERTIES,
                 "installation.json", "server.properties", "server.pid", DATABASE_NAME,
                 DATABASE_NAME + "-wal", DATABASE_NAME + "-shm", DATABASE_NAME + "-journal"}
 
@@ -264,6 +268,31 @@ def extract_executable(archive_path, target):
     target.chmod(0o700)
 
 
+def extract_application_bundle(archive_path, directory, name):
+    """Extract a macOS .app archived with ditto, keeping the symlinks and signature the bundle relies on."""
+    with zipfile.ZipFile(archive_path) as archive:
+        for entry in archive.infolist():
+            relative = PurePosixPath(entry.filename)
+            if (relative.is_absolute() or ".." in relative.parts or "\\" in entry.filename
+                    or not relative.parts or relative.parts[0] != name):
+                raise ValueError(f"The embedded archive must contain only the {name} application.")
+    result = subprocess.run(["ditto", "-x", "-k", str(archive_path), str(directory)],
+                            capture_output=True, text=True, timeout=300, check=False)
+    if result.returncode:
+        raise RuntimeError(f"Unable to extract {name}: {(result.stderr or result.stdout).strip()}")
+    bundle = (directory / name).resolve()
+    for path in bundle.rglob("*"):
+        if path.is_symlink() and not path.resolve().is_relative_to(bundle):
+            raise ValueError(f"The embedded {name} contains a link outside the application.")
+
+
+def extract_server_manager(archive_path, directory):
+    if sys.platform == "darwin":
+        extract_application_bundle(archive_path, directory, MANAGER_APP)
+    else:
+        extract_executable(archive_path, directory / MANAGER_EXECUTABLE)
+
+
 def initialize_database(jar, database, options):
     if database.exists():
         raise FileExistsError("Refusing to initialize an existing database.")
@@ -301,26 +330,41 @@ def initialize_database(jar, database, options):
     database.chmod(0o600)
 
 
-def write_configuration(directory, final_directory, options, java):
+def write_configuration(directory, final_directory, options, java, previous_client_properties=None):
+    """Write the client and server configuration into directory.
+
+    On an upgrade, previous_client_properties is the existing client file. Its other settings and comments are
+    kept; only the connection to this server and the server JAR are updated.
+    """
     server_properties = options.resolved_server_properties(final_directory)
-    parser = ConfigParser(interpolation=None)
-    parser.read_dict({
+    managed = {
         "connection": {"host": "127.0.0.1", "port": server_properties["server.port"],
                        "use_encryption": server_properties["useEncryption"],
                        "user_id": str(options.user_id),
                        "user_name": f"{options.first_name.strip()} {options.last_name.strip()}",
                        "password": options.password},
         "server": {"jar_path": str(final_directory / "server.jar")},
+    }
+    defaults = {
         "system_status": {"refresh_interval_seconds": "15"},
         "messaging": {"poll_interval_seconds": "300"},
         "maintenance": {"chat_room_retention_days": "30"},
-        "appearance": {"color_scheme": "brown"},
+        "appearance": {"color_scheme": SYSTEM_COLOR_SCHEME},
         "files": {"download_path": str(final_directory / "downloads")},
         "plugins": {"path": str(final_directory / "client-plugins")},
-    })
-    properties = directory / "application.properties"
-    with properties.open("x", encoding="utf-8") as output:
-        parser.write(output)
+    }
+    properties = directory / CLIENT_PROPERTIES
+    if previous_client_properties is not None and previous_client_properties.is_file():
+        logger.info("Updating the existing client settings from %s.", previous_client_properties)
+        text = update_client_properties(
+            previous_client_properties.read_text(encoding="utf-8"), managed, defaults)
+        with properties.open("x", encoding="utf-8") as output:
+            output.write(text)
+    else:
+        parser = ConfigParser(interpolation=None)
+        parser.read_dict({**managed, **defaults})
+        with properties.open("x", encoding="utf-8") as output:
+            parser.write(output)
     properties.chmod(0o600)
     # JSON escapes paths and avoids Java .properties backslash/Unicode rules.
     settings = {"spring.datasource.url": f"jdbc:sqlite:{final_directory / DATABASE_NAME}",
@@ -373,6 +417,7 @@ def install(payload, options, progress, expected_upgrade=None):
                 (stage / "server.jar").chmod(0o600)
                 extract_executable(Path(payload) / "client.zip", stage / "SubSpace-client")
                 extract_executable(Path(payload) / "theme-builder.zip", stage / "SubSpace-theme-builder")
+                extract_server_manager(Path(payload) / "server-manager.zip", stage)
                 progress(40, "Extracting client source")
                 extract_source(Path(payload) / "ui.zip", stage / "ui")
                 if upgrading:
@@ -387,7 +432,8 @@ def install(payload, options, progress, expected_upgrade=None):
                     progress(60, "Creating database and sole super administrator")
                     initialize_database(stage / "server.jar", stage / DATABASE_NAME, options)
                 progress(80, "Saving client and server configuration")
-                write_configuration(stage, destination, options, java)
+                write_configuration(stage, destination, options, java,
+                                    destination / CLIENT_PROPERTIES if upgrading else None)
                 for name in ("downloads", "client-plugins", "server-plugins", "server-plugin-data", "color_scheme"):
                     (stage / name).mkdir(mode=0o700, exist_ok=True)
                 progress(95, "Completing installation")

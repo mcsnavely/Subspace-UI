@@ -3,7 +3,7 @@ from typing import Callable
 
 from PyQt6 import QtWidgets
 from PyQt6.QtWidgets import QWidget
-from utils.color_scheme import status_color
+from utils.color_scheme import on_application_palette_change, status_color
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 
 
@@ -21,6 +21,7 @@ class ButtonBar(QtWidgets.QWidget):
         self.setLayout(ButtonFlowLayout())
         for button in self.buttons.values():
             self.layout().addWidget(button)
+        on_application_palette_change(self.__refresh_unread_color)
 
     @staticmethod
     def __create_button(parent: QWidget | None, text: str, enabled: bool) -> QtWidgets.QPushButton:
@@ -44,6 +45,11 @@ class ButtonBar(QtWidgets.QWidget):
                 role = "attention_selected" if label == button_label else "attention"
                 colors += "color: {};".format(status_color(role).name())
             button.setStyleSheet("QPushButton{" + colors + "}" if colors else "")
+
+    def __refresh_unread_color(self) -> None:
+        # Unread colors are baked into style sheets, so refresh them when the OS switches light/dark.
+        if self.__notification_unread:
+            self.highlight_button(self.__highlighted_button)
 
     def set_notification_unread(self, unread: bool) -> None:
         self.__notification_unread = unread

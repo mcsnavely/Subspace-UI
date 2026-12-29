@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 import sqlite3
 import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -44,6 +45,7 @@ def test_install_creates_only_admin_and_configures_colocated_server(payload, opt
     assert config.host == "127.0.0.1"
     assert config.use_encryption
     assert config.plugin_path == str(destination / "client-plugins")
+    assert "\n[appearance]\ncolor_scheme = system\n" in (destination / "application.properties").read_text()
     settings = json.loads((destination / "installation.json").read_text())
     assert settings["spring"]["spring.datasource.url"] == f"jdbc:sqlite:{destination / core.DATABASE_NAME}"
     assert settings["spring"]["server.port"] == config.port
@@ -62,6 +64,10 @@ def test_install_creates_only_admin_and_configures_colocated_server(payload, opt
     assert (destination / "SubSpace-client").stat().st_mode & 0o777 == 0o700
     assert (destination / "SubSpace-theme-builder").read_bytes() == b"mock theme builder"
     assert (destination / "SubSpace-theme-builder").stat().st_mode & 0o777 == 0o700
+    if sys.platform == "darwin":
+        assert (destination / core.MANAGER_APP / "Contents" / "MacOS" / "SubSpace Server").is_file()
+    else:
+        assert (destination / core.MANAGER_EXECUTABLE).read_bytes() == b"mock server manager"
     assert (destination / "color_scheme").is_dir()
     assert destination.stat().st_mode & 0o777 == 0o700
     for name in ("server.jar", core.DATABASE_NAME, "application.properties", "installation.json",
@@ -572,6 +578,41 @@ def test_executable_archives_must_contain_exactly_one_expected_executable(payloa
     assert not options.directory.exists()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="The menu-bar app is a .app bundle only on macOS.")
+@pytest.mark.parametrize("name", ["Other.app/Contents/Info.plist", "../SubSpace Server.app/x",
+                                  "SubSpace Server.app/../../x"])
+def test_menu_bar_app_archive_must_contain_only_the_application(payload, options, name):
+    with zipfile.ZipFile(payload / "server-manager.zip", "w") as archive:
+        archive.writestr(name, b"bad")
+    refresh_manifest(payload)
+    with pytest.raises(ValueError, match="only the SubSpace Server.app"):
+        core.install(payload, options, lambda *args: None)
+    assert not options.directory.exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="The menu-bar app is a .app bundle only on macOS.")
+def test_menu_bar_app_links_cannot_leave_the_application(payload, options):
+    with zipfile.ZipFile(payload / "server-manager.zip", "w") as archive:
+        entry = zipfile.ZipInfo(f"{core.MANAGER_APP}/Contents/Frameworks/escape")
+        entry.external_attr = (0o120777 << 16)
+        entry.create_system = 3
+        archive.writestr(entry, "/etc")
+    refresh_manifest(payload)
+    with pytest.raises(ValueError, match="link outside"):
+        core.install(payload, options, lambda *args: None)
+    assert not options.directory.exists()
+
+
+def test_menu_bar_app_extraction_failure_is_reported(tmp_path, monkeypatch):
+    archive_path = tmp_path / "manager.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(f"{core.MANAGER_APP}/Contents/Info.plist", b"<plist/>")
+    monkeypatch.setattr(core.subprocess, "run", lambda *args, **kwargs:
+                        core.subprocess.CompletedProcess(args, 1, "", "ditto: damaged archive"))
+    with pytest.raises(RuntimeError, match="damaged archive"):
+        core.extract_application_bundle(archive_path, tmp_path, core.MANAGER_APP)
+
+
 def test_source_directory_entries_are_supported(payload, options):
     with zipfile.ZipFile(payload / "ui.zip", "w") as archive:
         archive.writestr("utils/", b"")
@@ -679,3 +720,20 @@ def test_external_process_environment_is_sanitized(monkeypatch):
     assert "QT_PLUGIN_PATH" not in result
     assert "SPRING_APPLICATION_JSON" not in result
     assert result["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+
+
+def test_upgrade_keeps_the_existing_client_settings(payload, options):
+    core.install(payload, options, lambda *args: None)
+    client = options.directory / "application.properties"
+    text = client.read_text().replace("color_scheme = system", "color_scheme = cyberpunk")
+    client.write_text("# keep this note\n" + text.replace("poll_interval_seconds = 300", "poll_interval_seconds = 45"))
+
+    core.install(payload, replace(options, password="new-secret", server_properties={
+        **options.server_properties, "useEncryption": "false"}), lambda *args: None)
+
+    upgraded = client.read_text()
+    assert upgraded.startswith("# keep this note\n")
+    config = load_config(client)
+    assert (config.color_scheme, config.message_poll_interval_seconds) == ("cyberpunk", 45)
+    assert (config.password, config.use_encryption) == ("new-secret", False)
+    assert client.stat().st_mode & 0o777 == 0o600

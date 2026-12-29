@@ -27,6 +27,7 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
             from application_context import ApplicationContext
             from config import AppConfig
             from utils.color_scheme import apply_color_scheme
+            from utils.window_placement import WindowPlacementManager
             from view.custom_ui_components.main_control_bar import UiMainWindow
             if ui_version is not None:
                 import controller.services.session.remote_session as remote_session
@@ -40,7 +41,10 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
             config = AppConfig(**config_values)
             apply_color_scheme(app, config.color_scheme)
             context = ApplicationContext(config=config)
+            window_placement = WindowPlacementManager(
+                app, QtCore.QSettings(str(directory / "window_placement.ini"), QtCore.QSettings.Format.IniFormat))
             window = QtWidgets.QMainWindow()
+            window_placement.center_popups_on(window)
             ui = UiMainWindow(window, context, context.message_container)
             ui.dashboard_edges.remember_state(
                 QtCore.QSettings(str(directory / "dashboard.ini"), QtCore.QSettings.Format.IniFormat))
@@ -1875,11 +1879,16 @@ class UiDriver:
         if expected_collapsed:
             return
 
+        def click_edge(rail, tab):
+            self.test.QTest.mouseClick(rail, qt.MouseButton.LeftButton, pos=rail.tabRect(tab).center())
+            # QTest reports a quick second click on the same spot as a double-click, which the rail ignores.
+            self.test.QTest.qWait(self.app.styleHints().mouseDoubleClickInterval() + 50)
+
         for rail, tab, panel in controls:
             assert panel.isVisible()
-            self.test.QTest.mouseClick(rail, qt.LeftButton, pos=rail.tabRect(tab).center())
+            click_edge(rail, tab)
             assert panel.isHidden() and rail.tabText(tab).startswith("+ ")
-            self.test.QTest.mouseClick(rail, qt.LeftButton, pos=rail.tabRect(tab).center())
+            click_edge(rail, tab)
             assert panel.isVisible() and rail.tabText(tab).startswith("- ")
 
         assert self.ui.application_log.isVisible()
@@ -1887,7 +1896,7 @@ class UiDriver:
         assert self.ui.application_log.isHidden()
         self.click(self.ui.log_toggle_button)
         assert self.ui.application_log.isVisible()
-        self.test.QTest.mouseClick(right, qt.LeftButton, pos=right.tabRect(0).center())
+        click_edge(right, 0)
         assert self.ui.notifications_panel.isHidden()
 
     def network_messages(self):
@@ -2136,8 +2145,63 @@ class UiDriver:
         return {"items": [tab.results_list.item(index).text() for index in range(tab.results_list.count())],
                 "payloads": responses[-1], "seconds": finished[0] - started}
 
+    def popup_placement(self, request):
+        browser = self.ui.client_window.system_browser
+        self.ui.client_window.tab_widget.setCurrentWidget(browser)
+        view = browser.remote_systems_tab_group.currentWidget().messaging
+        self.click(browser.button_bar.get_button("Messaging"))
+        self.wait(view.new_topic_button.isVisible, "New Topic button")
+        available = self.window.screen().availableGeometry()
+        original = self.window.geometry()
+        placements = []
+        for x, y in request["dashboard_offsets"]:
+            self.window.move(available.left() + x, available.top() + y)
+            self.app.processEvents()
+            self.click(view.new_topic_button)
+            dialog = view.add_topic_dialog
+            self.wait(dialog.isVisible, "New Topic dialog")
+            self.app.processEvents()
+            placements.append({"dashboard": self.window.geometry().getRect(),
+                               "client": self.ui.client_window.geometry().getRect(),
+                               "popup": dialog.geometry().getRect(),
+                               "screen": available.getRect()})
+            dialog.close()
+            self.wait(lambda: not dialog.isVisible(), "New Topic dialog closed")
+        self.window.setGeometry(original)
+        return placements
+
+    def os_appearance(self, request):
+        from PyQt6 import QtGui
+        from utils.color_scheme import PALETTE_ROLES, load_color_scheme, status_color
+        window_role = QtGui.QPalette.ColorRole.Window
+        result = {"style": self.app.style().name(), "native_style": self.app.property("nativeStyle"),
+                  "style_sheet": self.app.styleSheet(),
+                  "window": self.window.grab().toImage().pixelColor(4, 4).name(), "appearances": {}}
+        try:
+            for appearance in request["appearances"]:
+                # Stands in for the OS switching between light and dark, which installs a new palette.
+                palette = QtGui.QPalette()
+                for key, color in load_color_scheme(appearance).items():
+                    if key in PALETTE_ROLES:
+                        palette.setColor(PALETTE_ROLES[key], color)
+                self.app.setPalette(palette)
+                self.app.processEvents()
+                result["appearances"][appearance] = {
+                    "window": self.window.grab().toImage().pixelColor(4, 4).name(),
+                    "panels": {panel.objectName(): panel.palette().color(window_role).name()
+                               for panel in (self.ui.main_panel, self.ui.client_panel, self.ui.admin_panel)},
+                    "attention": status_color("attention").name(),
+                }
+        finally:
+            self.app.setPalette(QtGui.QPalette())
+        return result
+
     def execute(self, request):
         action = request["action"]
+        if action == "os_appearance":
+            return self.os_appearance(request)
+        if action == "popup_placement":
+            return self.popup_placement(request)
         if action == "dashboard_controls":
             return self.dashboard_controls(request["expected_collapsed"])
         if action == "network_messages":

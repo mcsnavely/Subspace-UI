@@ -4,7 +4,7 @@ from config import AppConfig, load_config
 
 
 @pytest.mark.parametrize("appearance,expected_scheme", [
-    ("", "light"),
+    ("", "system"),
     ("\n[appearance]\ncolor_scheme = brown\n", "brown"),
     ("\n[appearance]\ncolor_scheme = colorful\n", "colorful"),
 ])

@@ -271,3 +271,10 @@ def test_prompt_ignores_non_printable_keys(workspace, fake_curses):
     screen = FakeScreen(keys(curses.KEY_LEFT, "ab", curses.KEY_F1, ENTER))
     application = ThemeBuilderApp(screen, fake_curses, workspace)
     assert application.prompt("Name: ") == "ab"
+
+
+def test_o_activates_the_operating_system_theme(workspace, fake_curses, config_path):
+    application, screen = run_app(workspace, fake_curses, "o", "q")
+    assert read_active_theme(config_path) == "system"
+    assert "Select a theme (active: system)" in screen.text()
+    assert application.message == "system is now the active theme. Restart SubSpace-client to apply it."

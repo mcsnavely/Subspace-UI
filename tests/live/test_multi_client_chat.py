@@ -18,12 +18,10 @@ def live_database_seed(request):
             if request.node.name.startswith("test_kick_permissions"):
                 connection.execute(
                     "DELETE FROM RoleFieldMapping WHERE component='ChatComponent' AND action='KICK_ROOM_MEMBER'")
-            for action in ("GET_CHAT_CAPABILITIES", "GET_MESSAGES_AFTER_ID", "MARK_ROOM_READ"):
-                connection.execute(
-                    "INSERT INTO RoleFieldMapping (component,action,fieldName) "
-                    "SELECT 'ChatComponent',?,'ChatRooms' WHERE NOT EXISTS "
-                    "(SELECT 1 FROM RoleFieldMapping WHERE component='ChatComponent' AND action=?)",
-                    (action, action))
+            # Databases created before pushed chat lack these mappings; the server's startup migration restores them.
+            connection.execute(
+                "DELETE FROM RoleFieldMapping WHERE component='ChatComponent' AND action IN "
+                "('GET_CHAT_CAPABILITIES','GET_MESSAGES_AFTER_ID','MARK_ROOM_READ')")
             groups = dict(connection.execute("SELECT name, id FROM PropertyGroup"))
             role_value, = connection.execute(
                 "SELECT value FROM Property WHERE groupId = ?", (groups["roles"],)).fetchone()
@@ -60,6 +58,26 @@ def wait_read_position(cluster, room_id, user_id, expected):
             return
         time.sleep(0.05)
     assert position == expected
+
+
+def test_ordinary_member_read_position_advances_on_a_database_from_before_pushed_chat(live_cluster):
+    member, owner = live_cluster.clients[:2]
+    users = live_cluster.users
+    room_id = owner.command("create_room", name="Ordinary member read position")
+    owner.command("invite", user_ids=[users[0]["user_id"]])
+    assert member.command("join_room", room_id=room_id) == room_id
+    messages = []
+    for number in range(3):
+        text = f"For the ordinary member {number + 1}"
+        owner.command("send", message=text)
+        messages.append({"fromUserId": users[1]["user_id"], "message": text})
+    assert member.command("messages", room_id=room_id, expected=messages) == messages
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        latest = connection.execute("SELECT MAX(id) FROM Chat_Message WHERE roomId = ?", (room_id,)).fetchone()[0]
+    wait_read_position(live_cluster, room_id, users[0]["user_id"], latest)
+    log = (live_cluster.directory / "server.log").read_text(encoding="utf-8")
+    for action in ("GET_CHAT_CAPABILITIES", "GET_MESSAGES_AFTER_ID", "MARK_ROOM_READ"):
+        assert f"Target action not authorized: {action}" not in log
 
 
 def test_super_admin_can_read_then_join_rooms_without_an_invitation(live_cluster):

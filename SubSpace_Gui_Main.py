@@ -26,18 +26,11 @@ class QtLogStream(QtCore.QObject):
 def main(config_path=None):
     app = QtWidgets.QApplication(sys.argv)
     config = load_config(config_path) if config_path is not None else load_config()
-    if "--server" in sys.argv:
-        from installer.wizard import ServerLauncher
-        from pathlib import Path
-
-        apply_color_scheme(app, config.color_scheme)
-        launcher = ServerLauncher(Path(config.server_jar_path).parent)
-        launcher.show()
-        return app.exec()
     apply_color_scheme(app, config.color_scheme)
     context = ApplicationContext(config=config)
     window_placement = WindowPlacementManager(app)
     MainWindow = QtWidgets.QMainWindow()
+    window_placement.center_popups_on(MainWindow)
 
     ui = UiMainWindow(MainWindow, context, context.message_container,
                       max_log_size_bytes=config.max_log_size_bytes)
@@ -64,6 +57,5 @@ def main(config_path=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="SubSpace desktop client")
     parser.add_argument("--config", help="Client properties path (defaults to beside the executable).")
-    parser.add_argument("--server", action="store_true", help="Open the installed server launcher.")
     arguments = parser.parse_args()
     sys.exit(main(arguments.config))

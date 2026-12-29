@@ -1,17 +1,18 @@
 import logging
 from pathlib import Path
+import sys
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 from installer.core import InstallOptions, install, installation_destination
-from installer.launch import start_client, start_server
-from installer.runtime_ui import ServerLauncher as QtServerLauncher
+from installer.previous_installation import load_previous_installation
 from installer.server_properties import (
     PASSWORD_PROPERTIES,
     PROPERTY_DEFAULTS,
     PROPERTY_LABELS,
     default_server_properties,
 )
+from server_manager.registration import open_manager, register_installation
 from installer.server_property_widgets import (
     create_property_editor,
     property_editor_value,
@@ -71,11 +72,11 @@ class SettingsPage(QtWidgets.QWizardPage):
         folder_label.setBuddy(self.directory)
         self.directory.setAccessibleName("Installation folder")
         form.addRow(folder_label, folder_row)
-        self.user_id = QtWidgets.QLineEdit("1000")
+        self.user_id = QtWidgets.QLineEdit()
         self.user_id.setValidator(QtGui.QRegularExpressionValidator(
             QtCore.QRegularExpression("[1-9][0-9]{0,18}"), self.user_id))
-        self.first_name = QtWidgets.QLineEdit("Admin")
-        self.last_name = QtWidgets.QLineEdit("User")
+        self.first_name = QtWidgets.QLineEdit()
+        self.last_name = QtWidgets.QLineEdit()
         self.password = QtWidgets.QLineEdit()
         self.confirm_password = QtWidgets.QLineEdit()
         for field in (self.password, self.confirm_password):
@@ -97,32 +98,71 @@ class SettingsPage(QtWidgets.QWizardPage):
         server_group = QtWidgets.QGroupBox("Server properties")
         server_form = QtWidgets.QFormLayout(server_group)
         self.server_property_fields = {}
-        self._automatic_plugin_paths = {}
-        defaults = default_server_properties(Path(self.directory.text()).expanduser(), 1776)
         for key in PROPERTY_DEFAULTS:
             editor = create_property_editor(key, server_group, installation=True)
-            set_property_editor_value(key, editor, defaults[key])
             self.server_property_fields[key] = editor
             server_form.addRow(PROPERTY_LABELS[key] + ":", editor)
         self.port = self.server_property_fields["server.port"]
-        self._automatic_plugin_paths = {
-            key: defaults[key] for key in ("plugins.directory", "plugins.data-directory")}
-        self.directory.textChanged.connect(self._update_default_plugin_paths)
         layout.addWidget(server_group)
+        self.previous_installation = description("")
+        layout.addWidget(self.previous_installation)
+        self._applied_defaults = {}
+        self._apply_folder_defaults(self.directory.text(), replace_all=True)
+        self.directory.textChanged.connect(self._apply_folder_defaults)
+        self.start_at_login = QtWidgets.QCheckBox("Start SubSpace Server at login")
+        self.start_at_login.setChecked(sys.platform == "darwin")
+        self.start_at_login.setVisible(sys.platform == "darwin")
+        layout.addWidget(self.start_at_login)
+        if sys.platform == "darwin":
+            layout.addWidget(description(
+                "The SubSpace Server menu-bar app opens at login and starts this server in the background. "
+                "The server stops when you log out. You can change this later from the menu bar."))
         self.error = description("")
         layout.addWidget(self.error)
         layout.addStretch()
         scroll.setWidget(content)
         page_layout.addWidget(scroll)
 
-    def _update_default_plugin_paths(self, directory):
-        defaults = default_server_properties(Path(directory).expanduser(),
-                                             self.server_property_fields["server.port"].value())
-        for key, previous in self._automatic_plugin_paths.items():
-            editor = self.server_property_fields[key]
-            if editor.text() == previous:
-                editor.setText(defaults[key])
-            self._automatic_plugin_paths[key] = defaults[key]
+    def _folder_defaults(self, directory):
+        """Form values for directory: an existing installation's settings, or those of a fresh install."""
+        defaults = {"user_id": "1000", "first_name": "Admin", "last_name": "User",
+                    "password": "", "confirm_password": "",
+                    **default_server_properties(Path(directory).expanduser(), 1776)}
+        try:
+            folder, upgrading = installation_destination(directory)
+        except (ValueError, OSError):
+            upgrading = False
+        if not upgrading:
+            self.previous_installation.clear()
+            return defaults
+        previous = load_previous_installation(folder)
+        loaded = {"user_id": previous.user_id, "first_name": previous.first_name, "last_name": previous.last_name,
+                  "password": previous.password, "confirm_password": previous.password,
+                  **previous.server_properties}
+        defaults.update({key: value for key, value in loaded.items() if value})
+        self.previous_installation.setText(
+            "Settings were loaded from the existing installation in this folder. "
+            "Review them before upgrading.")
+        return defaults
+
+    def _apply_folder_defaults(self, directory, replace_all=False):
+        """Fill the form for directory, keeping any value the user changed from the previous defaults."""
+        defaults = self._folder_defaults(directory)
+        for name, value in defaults.items():
+            if replace_all or self._field_value(name) == self._applied_defaults.get(name):
+                self._set_field_value(name, value)
+        self._applied_defaults = defaults
+
+    def _field_value(self, name):
+        if name in self.server_property_fields:
+            return property_editor_value(name, self.server_property_fields[name])
+        return getattr(self, name).text()
+
+    def _set_field_value(self, name, value):
+        if name in self.server_property_fields:
+            set_property_editor_value(name, self.server_property_fields[name], value)
+        else:
+            getattr(self, name).setText(value)
 
     def browse(self):
         folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose an installation folder",
@@ -190,7 +230,9 @@ class ReviewPage(QtWidgets.QWizardPage):
                "Click Back to edit these entries, or Install to create the database using the "
                "server's init_db_create.sql and init_db_load.sql. ")
             + "Java is not bundled. "
-            "No server is started until you explicitly choose to launch it after installation.")
+            + ("The server will start now and at every login from the SubSpace Server menu-bar app."
+               if self.wizard().settings.start_at_login.isChecked() else
+               "No server is started until you start it from the SubSpace Server menu-bar app."))
 
     def validatePage(self):
         return self.wizard().settings.validatePage()
@@ -221,10 +263,13 @@ class InstallPage(QtWidgets.QWizardPage):
         wizard = self.wizard()
         options = wizard.settings.options()
         self.upgrading = wizard.review.upgrading
-        wizard.run_operation(lambda progress: install(wizard.payload, options, progress, self.upgrading),
+        start_at_login = wizard.settings.start_at_login.isChecked()
+        wizard.run_operation(lambda progress: wizard.install_and_register(options, progress, self.upgrading,
+                                                                          start_at_login),
                              self.installed, self.install_failed)
 
-    def installed(self, directory):
+    def installed(self, result):
+        directory, warning = result
         self.directory = directory
         self.complete = True
         self.setTitle("Installation complete")
@@ -232,9 +277,9 @@ class InstallPage(QtWidgets.QWizardPage):
             f"Installed in {directory}\n\n"
             + ("The existing database was upgraded. A backup of the original installation is next to this folder. "
                if self.upgrading else "The database contains exactly one super administrator. ")
-            + "Click Finish to close this "
-            "installer, then use the installed SubSpace client to start the server when ready. "
-            "No background service was installed.")
+            + (f"{warning}\n\n" if warning else "")
+            + "Click Finish to close this installer and open the SubSpace Server menu-bar app, where you "
+            "can start, stop and monitor the server, change its settings and open the client.")
         self.wizard().settings.password.clear()
         self.wizard().settings.confirm_password.clear()
         self.completeChanged.emit()
@@ -247,9 +292,11 @@ class InstallPage(QtWidgets.QWizardPage):
         self.completeChanged.emit()
 
 class InstallerWizard(QtWidgets.QWizard):
-    def __init__(self, payload):
+    def __init__(self, payload, registration=None, opener=None):
         super().__init__()
         self.payload = Path(payload)
+        self.registration = registration or register_installation
+        self.opener = opener or open_manager
         self.busy = False
         self.worker = None
         self.setWindowTitle("SubSpace Installer")
@@ -275,6 +322,26 @@ class InstallerWizard(QtWidgets.QWizard):
         for page in (intro, self.settings, self.review, self.install_page):
             self.addPage(page)
 
+    def install_and_register(self, options, progress, upgrading, start_at_login):
+        directory = install(self.payload, options, progress, upgrading)
+        try:
+            warning = self.registration(directory, start_at_login)
+        except (OSError, RuntimeError, ValueError) as error:
+            logger.exception("Unable to register the installation with the SubSpace Server menu-bar app.")
+            warning = (f"The SubSpace Server menu-bar app could not be set up: {error}. "
+                       "Open SubSpace Server from this folder to add the installation.")
+        return directory, warning
+
+    def accept(self):
+        directory = self.install_page.directory
+        super().accept()
+        if directory is None:
+            return
+        try:
+            self.opener(directory)
+        except OSError:
+            logger.exception("Unable to open the SubSpace Server menu-bar app.")
+
     def run_operation(self, operation, succeeded, failed):
         self.busy = True
         for button in (QtWidgets.QWizard.WizardButton.BackButton, QtWidgets.QWizard.WizardButton.CancelButton,
@@ -296,7 +363,8 @@ class InstallerWizard(QtWidgets.QWizard):
         self.busy = False
         cancel_button = self.button(QtWidgets.QWizard.WizardButton.CancelButton)
         cancel_button.setEnabled(not self.install_page.complete)
-        cancel_button.setVisible(not self.install_page.complete)
+        # QWizard re-shows Cancel whenever it refreshes its buttons, so hide it through the wizard option instead.
+        self.setOption(QtWidgets.QWizard.WizardOption.NoCancelButtonOnLastPage, self.install_page.complete)
         self.install_page.completeChanged.emit()
 
     def reject(self):
@@ -309,7 +377,3 @@ class InstallerWizard(QtWidgets.QWizard):
         else:
             super().closeEvent(event)
 
-
-class ServerLauncher(QtServerLauncher):
-    def __init__(self, directory):
-        super().__init__(directory, OperationWorker, start_server, start_client)

@@ -242,3 +242,126 @@ def test_splitter_positions_are_not_overwritten_during_shutdown(qtbot, settings,
     manager.save_all_visible()
     splitter.moveSplitter(220, 1)
     assert settings.value(key) == saved
+
+
+@pytest.fixture
+def dashboard(qtbot, qapp, manager):
+    window = QtWidgets.QMainWindow()
+    qtbot.addWidget(window)
+    window.setObjectName("dashboard")
+    window.setGeometry(inside_rect(qapp, 500, 360))
+    window.show()
+    qtbot.waitExposed(window)
+    manager.center_popups_on(window)
+    return window
+
+
+def assert_centered_on(popup, dashboard):
+    assert abs(popup.geometry().center().x() - dashboard.geometry().center().x()) <= 1
+    assert abs(popup.geometry().center().y() - dashboard.geometry().center().y()) <= 1
+
+
+class ModalWindow(QtWidgets.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
+
+
+def test_dialogs_open_centered_on_the_dashboard_with_their_remembered_size(qtbot, qapp, settings, dashboard):
+    other_window = PlacedWindow()
+    qtbot.addWidget(other_window)
+    other_window.setGeometry(inside_rect(qapp, 220, 160).translated(400, 200))
+    other_window.show()
+    dialog = QtWidgets.QDialog(other_window)
+    dialog.setObjectName("savedDialog")
+    save_placement(settings, "savedDialog", QtCore.QRect(0, 0, 260, 140))
+
+    dialog.show()
+    qtbot.waitExposed(dialog)
+
+    assert dialog.size() == QtCore.QSize(260, 140)
+    assert_centered_on(dialog, dashboard)
+
+
+@pytest.mark.parametrize("make_popup", [
+    lambda parent: QtWidgets.QMessageBox(
+        QtWidgets.QMessageBox.Icon.Critical, "Failed", "A long explanation of what went wrong. " * 6,
+        QtWidgets.QMessageBox.StandardButton.Close, parent),
+    lambda parent: ModalWindow(),
+], ids=["message box sized while showing", "parentless modal window"])
+def test_popups_are_centered_after_qt_finishes_sizing_them(qtbot, qapp, dashboard, make_popup):
+    other_window = PlacedWindow()
+    qtbot.addWidget(other_window)
+    other_window.setGeometry(inside_rect(qapp, 220, 160))
+    other_window.show()
+    popup = make_popup(other_window)
+    qtbot.addWidget(popup)
+
+    popup.show()
+    qtbot.waitExposed(popup)
+    qapp.processEvents()
+
+    assert_centered_on(popup, dashboard)
+
+
+def test_popup_can_be_moved_after_it_appears(qtbot, qapp, dashboard):
+    dialog = QtWidgets.QDialog(dashboard)
+    dialog.resize(200, 100)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    qapp.processEvents()
+    moved = dialog.pos() + QtCore.QPoint(30, 20)
+
+    dialog.move(moved)
+    dialog.resize(220, 110)
+
+    assert dialog.pos() == moved
+
+
+def test_popup_near_the_screen_edge_stays_on_the_dashboards_screen(qtbot, qapp, dashboard):
+    available = dashboard.screen().availableGeometry()
+    dashboard.setGeometry(available.right() - 120, available.bottom() - 80, 300, 200)
+    dialog = QtWidgets.QDialog(dashboard)
+    dialog.resize(260, 180)
+
+    dialog.show()
+    qtbot.waitExposed(dialog)
+
+    assert available.contains(dialog.geometry())
+
+
+def test_ordinary_windows_keep_their_own_position_when_a_dashboard_is_set(qtbot, qapp, settings, dashboard):
+    rect = inside_rect(qapp, 210, 150).translated(150, 120)
+    save_placement(settings, "PlacedWindow", rect)
+    window = PlacedWindow()
+    qtbot.addWidget(window)
+
+    window.show()
+
+    assert window.geometry() == rect
+
+
+def test_popups_restore_their_own_position_while_the_dashboard_is_hidden(qtbot, qapp, settings, dashboard):
+    dashboard.hide()
+    rect = inside_rect(qapp, 240, 130).translated(60, 40)
+    save_placement(settings, "hiddenDashboardDialog", rect)
+    dialog = QtWidgets.QDialog()
+    qtbot.addWidget(dialog)
+    dialog.setObjectName("hiddenDashboardDialog")
+
+    dialog.show()
+
+    assert dialog.geometry() == rect
+
+
+def test_popup_stops_following_a_dashboard_that_closes_while_it_opens(qtbot, qapp, dashboard):
+    dialog = QtWidgets.QDialog()
+    qtbot.addWidget(dialog)
+    dialog.resize(200, 100)
+    dialog.show()
+    dashboard.hide()
+    moved = dialog.pos() + QtCore.QPoint(25, 15)
+
+    dialog.move(moved)
+
+    assert dialog.pos() == moved

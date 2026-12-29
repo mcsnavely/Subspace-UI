@@ -13,6 +13,15 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture(autouse=True)
+def manager_home(tmp_path, monkeypatch):
+    """Keep every test's menu-bar settings, server state and launchd plists out of the user's Library."""
+    home = tmp_path / "manager-home"
+    monkeypatch.setenv("SUBSPACE_SERVER_MANAGER_HOME", str(home))
+    monkeypatch.setenv("SUBSPACE_LAUNCH_AGENTS_DIR", str(tmp_path / "LaunchAgents"))
+    return home
+
+
+@pytest.fixture(autouse=True)
 def isolate_button_visibility_filter():
     """ApplicationContext installs an app-wide filter; keep it from hiding buttons in later tests."""
     app = QApplication.instance()

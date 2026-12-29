@@ -22,4 +22,5 @@ chat_room_retention_days = 30
 max_size_bytes = 5242880
 
 [appearance]
-color_scheme = brown
+# system follows the operating system's look and light/dark mode; or name a theme such as brown.
+color_scheme = system

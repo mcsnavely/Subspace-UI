@@ -1,11 +1,30 @@
 from PyQt6 import QtCore, QtGui, QtWidgets
 
+from utils.color_scheme import dashboard_panel_color, on_application_palette_change
+
 
 class DashboardPanel(QtWidgets.QGroupBox):
-    def __init__(self, title, name, background, foreground):
+    def __init__(self, title, name):
         super().__init__()
         self.setObjectName(name)
         self.setAccessibleName(title)
+        self.title_bar = QtWidgets.QLabel(title, self)
+        self.title_bar.setObjectName(name + "_title")
+        self.title_bar.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.__colors = None
+        self.__apply_colors()
+        on_application_palette_change(self.__apply_colors)
+        self.title_bar.setFixedHeight(self.title_bar.sizeHint().height())
+
+    def __apply_colors(self):
+        application_palette = QtWidgets.QApplication.palette()
+        name = self.objectName()
+        background = dashboard_panel_color(application_palette.color(QtGui.QPalette.ColorRole.Window), name)
+        foreground = application_palette.color(QtGui.QPalette.ColorRole.WindowText)
+        # An OS light/dark switch sends several palette changes; only recolor when the colors really change.
+        if self.__colors == (background, foreground):
+            return
+        self.__colors = (background, foreground)
         palette = self.palette()
         palette.setColor(QtGui.QPalette.ColorRole.Window, background)
         self.setPalette(palette)
@@ -21,10 +40,6 @@ class DashboardPanel(QtWidgets.QGroupBox):
                 background-color: %(background)s;
             }
         """ % {"name": name, "background": background.name()})
-
-        self.title_bar = QtWidgets.QLabel(title, self)
-        self.title_bar.setObjectName(name + "_title")
-        self.title_bar.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.AlignmentFlag.AlignLeft)
         self.title_bar.setStyleSheet("""
             QLabel {
                 background-color: %s;
@@ -35,7 +50,6 @@ class DashboardPanel(QtWidgets.QGroupBox):
                 border-top-right-radius: 9px;
             }
         """ % (background.darker(115).name(), foreground.name()))
-        self.title_bar.setFixedHeight(self.title_bar.sizeHint().height())
 
     def title(self):
         return self.title_bar.text()

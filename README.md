@@ -34,6 +34,31 @@ group ID from the loaded list.
 For a self-contained server/client installation or upgrade, see the
 [Python/Qt installer and automatic packaging guide](installer/README.md).
 
+### SubSpace Server menu-bar app
+
+`SubSpace_Server_Manager.py` (package `server_manager/`) runs SubSpace servers in the
+background and manages them from the macOS menu bar, in a window styled like System
+Settings. It replaces the old `--server` launcher and the server project's
+`tools/run_local_manager.sh`. It manages installed servers and the server project's
+development build (`build/libs`): start, stop, restart, status, logs, server settings,
+database create/load, users and roles, and opening the client.
+
+```sh
+./.venv/bin/python SubSpace_Server_Manager.py            # the menu-bar app
+./.venv/bin/python SubSpace_Server_Manager.py --version
+```
+
+Layers: `runtime.py` (files, properties, database records), `supervisor.py` (the
+foreground process launchd runs: Java from a JAR snapshot, bounded `server.log`,
+`caffeinate -i` while **Keep Mac Awake** is on, stopping a JVM left running after
+`Application run failed`), `service.py` (per-user launchd agents for each server and for
+**Open at Login**; a detached-process fallback off macOS), `settings.py`, `registration.py`
+(the installer hand-off) and `ui/` (Qt menu-bar item, window, dialogs). Servers keep running
+when the app quits; logging out stops them, and **Start Server at Login** starts them again.
+Only idle sleep is prevented. State lives in `~/Library/Application Support/SubSpace Server/`;
+set `SUBSPACE_SERVER_MANAGER_HOME` and `SUBSPACE_LAUNCH_AGENTS_DIR` to isolate it (the test
+suite does this automatically). See the [User Guide](USER_GUIDE.md#the-server-menu-bar-app).
+
 The client opens on **System Browser**. System banner and owner-avatar previews
 scale to their display areas while preserving aspect ratio and original saved pixels.
 In **Admin > System**, check **Remove Image** beneath the System Banner or Owner Avatar label,
@@ -550,18 +575,21 @@ Or individually:
 * Select the application's color scheme in `application.properties`:
   ```ini
   [appearance]
-  color_scheme = brown
+  color_scheme = system
   ```
-  Available schemes are `brown`, `dark`, `light`, `colorful`, `aurora` (high-contrast navy and violet),
+  `system`, the default, uses the operating system's own look: native macOS or Windows widgets, the OS accent
+  color, and Light or Dark appearance. Panels and accents switch immediately when the OS appearance changes. The
+  name `system` is reserved, so it cannot be edited or used for a custom theme. The other available schemes are
+  `brown`, `dark`, `light`, `colorful`, `aurora` (high-contrast navy and violet),
   `earthy` (parchment and olive), `cyberpunk` (neon yellow, magenta, and cyan on deep plum),
   and `tokyo_night` (periwinkle and lavender on midnight blue). The value is the base filename of a
-  `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change.
+  `.properties` file in `color_scheme/` (without the extension). Restart the app to apply a change of theme.
   Each scheme defines `[colors]` entries using `#RRGGBB` values for windows, text, inputs, buttons,
   selections, links, tooltips, borders, and disabled text. Copy an existing file to create a custom scheme,
   or use the [theme builder](theme_builder/README.md) (`python SubSpace_Theme_Builder.py`, or
   `./SubSpace-theme-builder` in an installation), a PyQt tool with a color picker and live preview that edits,
   saves and activates themes. Themes in the `color_scheme/` folder beside the client executable override
-  bundled themes of the same name. An omitted appearance setting uses `light`; missing files and invalid colors
+  bundled themes of the same name. An omitted appearance setting uses `system`; missing files and invalid colors
   produce explicit startup errors.
   Every scheme also defines `attention`, `attention_selected`, and `outgoing` colors. Network Messages uses
   distinct attention/incoming and outgoing accents, with arrows continuing to identify direction.
@@ -640,4 +668,7 @@ Or individually:
 * Window positions and sizes are remembered between runs (in the platform's `QSettings` store under
   `SubSpace/SubSpace-UI`, group `WindowPlacement`). If a saved position no longer fits on any connected screen, the
   window is centered on the primary screen instead. Delete that group to reset all window placements.
+* Popups (dialogs and messages) open centered on the main dashboard window, wherever it is, and keep only their
+  remembered size; they stay fully on the dashboard's screen. While the dashboard is hidden or minimized they use
+  their own remembered position. Native macOS file pickers are positioned by macOS.
 * If you get connection reset by peer errors, it could be due to a JSON parse error (like it needs double quotes around name.)

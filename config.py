@@ -8,6 +8,8 @@ from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES
 
 DEFAULT_CONFIG_PATH = (Path(sys.executable) if getattr(sys, "frozen", False)
                        else Path(__file__)).with_name("application.properties")
+# Not a theme file: the operating system's native style, colors and light/dark appearance.
+SYSTEM_COLOR_SCHEME = "system"
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class AppConfig:
     user_name: str
     password: str = field(repr=False)
     system_status_refresh_interval_seconds: int
-    color_scheme: str = "light"
+    color_scheme: str = SYSTEM_COLOR_SCHEME
     message_poll_interval_seconds: int = 300
     download_path: str = ""
     plugin_path: str = "~/.subspace/client-plugins"
@@ -53,7 +55,7 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         user_name=parser.get("connection", "user_name"),
         password=parser.get("connection", "password"),
         system_status_refresh_interval_seconds=refresh_interval,
-        color_scheme=parser.get("appearance", "color_scheme", fallback="light").strip(),
+        color_scheme=parser.get("appearance", "color_scheme", fallback=SYSTEM_COLOR_SCHEME).strip(),
         message_poll_interval_seconds=parser.getint("messaging", "poll_interval_seconds", fallback=300),
         download_path=parser.get("files", "download_path", fallback=""),
         plugin_path=parser.get("plugins", "path", fallback="~/.subspace/client-plugins"),

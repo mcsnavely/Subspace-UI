@@ -58,6 +58,12 @@ sample updates immediately whenever a color changes.
 5. Choose **Activate** to select it in the client properties, then restart
    `SubSpace-client`.
 
+**Use System Theme** selects the built-in `system` theme instead, which gives
+the client the operating system's native look and follows its Light and Dark
+appearance. It has no colors to edit, so it is not in the theme selector, and
+the name `system` cannot be used for a saved theme. The active theme label
+shows when it is in use.
+
 The editor marks unsaved changes in the **Save** button and asks before
 discarding them when switching themes, reloading or closing. Theme names may
 contain only letters, digits, `-` and `_`. Creating a theme with an existing
@@ -156,8 +162,9 @@ color_scheme = ocean
 Activation changes only that line. All other settings and comments are kept,
 an `[appearance]` section is added if missing, and the file's permissions are
 preserved. The client reads its theme at startup, so restart `SubSpace-client`
-after activating. The server launcher (`SubSpace-client --server`) uses the
-same active theme; the installer wizard always uses `brown`.
+after activating. New installations use `system`, and the installer wizard
+uses the `system` look too; the SubSpace Server menu-bar app uses the native
+macOS appearance.
 
 To share a theme, copy its `.properties` file into another installation's
 `color_scheme/` folder, then activate it there with the tool (press **r** to
@@ -174,7 +181,7 @@ SubSpace-theme-builder [--config PATH] [--theme-dir PATH] [--log-file PATH] [--l
 | `--config PATH` | `application.properties` beside the executable | Client properties updated when activating a theme |
 | `--theme-dir PATH` | `color_scheme/` beside the executable | Writable folder where themes are saved |
 | `--log-file PATH` | `theme-builder.log` beside `--config` | Log file |
-| `--list` | | Print `name`, flags and path for each theme, tab-separated, then exit |
+| `--list` | | Print `name`, flags and path for each theme, tab-separated, then exit. The first line is always the built-in `system` theme. |
 
 `--list` does not need an interactive terminal, so it is suitable for scripts:
 
@@ -183,6 +190,7 @@ SubSpace-theme-builder [--config PATH] [--theme-dir PATH] [--log-file PATH] [--l
 ```
 
 ```text
+system	built-in	(operating system)
 aurora	built-in	/…/color_scheme/aurora.properties
 brown	active,built-in	/…/color_scheme/brown.properties
 ocean	installed	/Users/me/SubSpace/color_scheme/ocean.properties

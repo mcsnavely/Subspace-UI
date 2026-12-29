@@ -97,7 +97,7 @@ def test_activation_adds_setting_to_existing_section(tmp_path):
 def test_activation_appends_missing_section(tmp_path):
     path = tmp_path / "application.properties"
     path.write_text("[connection]\nhost = x")
-    assert read_active_theme(path) == "light"
+    assert read_active_theme(path) == "system"
     set_active_theme(path, "ocean")
     assert path.read_text() == "[connection]\nhost = x\n\n[appearance]\ncolor_scheme = ocean\n"
 
@@ -129,3 +129,11 @@ def test_activation_failures_are_explicit(tmp_path, monkeypatch):
 
 def test_missing_configuration_has_no_active_theme(tmp_path):
     assert read_active_theme(tmp_path / "missing.properties") is None
+
+
+def test_system_name_is_reserved_for_the_operating_system_theme(tmp_path):
+    colors = theme_files.read_theme(BUNDLED_THEME_DIRECTORY / "light.properties")
+    with pytest.raises(ValueError, match="reserved"):
+        write_theme(tmp_path, "system", colors)
+    (tmp_path / "system.properties").write_text(format_theme(colors))
+    assert [theme.name for theme in list_themes([tmp_path])] == []

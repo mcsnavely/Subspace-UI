@@ -1,6 +1,13 @@
-from PyQt6 import QtGui, QtWidgets
+from functools import lru_cache
+import logging
 
+from PyQt6 import QtCore, QtGui, QtWidgets
+
+from config import SYSTEM_COLOR_SCHEME
 from utils.theme_files import BUNDLED_THEME_DIRECTORY, find_theme, read_theme
+
+
+logger = logging.getLogger(__name__)
 
 
 SCHEME_DIRECTORY = BUNDLED_THEME_DIRECTORY
@@ -40,8 +47,43 @@ def status_color(role):
     app = QtWidgets.QApplication.instance()
     colors = app.property("statusColors") if app is not None else None
     if colors is None:
-        colors = load_color_scheme("light")
+        # Chosen when read, so the system theme follows the OS switching between light and dark.
+        colors = _status_colors("dark" if app is not None and _is_dark(app.palette()) else "light")
     return QtGui.QColor(colors[role])
+
+
+@lru_cache(maxsize=None)
+def _status_colors(name):
+    return load_color_scheme(name)
+
+
+def _is_dark(palette):
+    return palette.color(QtGui.QPalette.ColorRole.Window).lightnessF() < 0.5
+
+
+class _PaletteChangeNotifier(QtCore.QObject):
+    """Announces application palette changes, such as the OS switching between light and dark."""
+
+    changed = QtCore.pyqtSignal()
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        if watched is self.parent() and event.type() == QtCore.QEvent.Type.ApplicationPaletteChange:
+            self.changed.emit()
+        return False
+
+
+def on_application_palette_change(slot) -> None:
+    """Calls slot whenever the application palette changes.
+
+    Widgets that bake theme colors into style sheets use this to follow the system theme. Style sheets stop Qt from
+    passing palette changes down to those widgets, so the application itself is watched instead.
+    """
+    app = QtWidgets.QApplication.instance()
+    notifier = app.findChild(_PaletteChangeNotifier, options=QtCore.Qt.FindChildOption.FindDirectChildrenOnly)
+    if notifier is None:
+        notifier = _PaletteChangeNotifier(app)
+        app.installEventFilter(notifier)
+    notifier.changed.connect(slot)
 
 
 def dashboard_panel_color(background, name):
@@ -57,6 +99,13 @@ def dashboard_panel_color(background, name):
 
 
 def apply_color_scheme(app: QtWidgets.QApplication, name: str):
+    native_style = app.property("nativeStyle")
+    if native_style is None:
+        native_style = app.style().name()
+        app.setProperty("nativeStyle", native_style)
+    if name == SYSTEM_COLOR_SCHEME:
+        _apply_system_scheme(app, native_style)
+        return
     colors = load_color_scheme(name)
     app.setProperty("statusColors", {key: colors[key] for key in STATUS_COLORS})
     app.setStyle("Fusion")
@@ -123,3 +172,14 @@ def apply_color_scheme(app: QtWidgets.QApplication, name: str):
             padding: 4px;
         }
     """ % {"disabled_text": colors["disabled_text"].name()})
+
+
+def _apply_system_scheme(app: QtWidgets.QApplication, native_style: str):
+    """Hand styling back to the OS: its widgets, accent color and live light/dark appearance."""
+    app.setProperty("statusColors", None)
+    app.setStyleSheet("")
+    app.setStyle(native_style)
+    # An empty palette clears any theme colors, so Qt follows the OS palette again.
+    app.setPalette(QtGui.QPalette())
+    logger.info("Using the %s style with the operating system's %s colors.",
+                native_style, "dark" if _is_dark(app.palette()) else "light")

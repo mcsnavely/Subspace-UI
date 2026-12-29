@@ -26,3 +26,15 @@ def test_gui_mode_runs_without_a_terminal_and_logs_failures(workspace, monkeypat
     with pytest.raises(RuntimeError):
         entry.main(arguments(workspace))
     assert "Theme builder failed (RuntimeError)." in caplog.text
+
+
+def test_list_offers_the_system_theme_and_flags_it_when_active(workspace, capsys):
+    entry.main(arguments(workspace, "--list"))
+    assert dict(line.split("\t", 1) for line in capsys.readouterr().out.splitlines())["system"] == \
+        "built-in\t(operating system)"
+
+    workspace.activate("system")
+    entry.main(arguments(workspace, "--list"))
+    lines = dict(line.split("\t", 1) for line in capsys.readouterr().out.splitlines())
+    assert lines["system"].startswith("active,built-in\t")
+    assert lines["brown"].startswith("built-in\t")

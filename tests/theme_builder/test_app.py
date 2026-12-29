@@ -152,3 +152,25 @@ def test_save_failure_is_shown_to_the_user(workspace, qtbot, monkeypatch):
 
     assert "Could not save" in window.statusBar().currentMessage()
     assert "read-only" in window.statusBar().currentMessage()
+
+
+def test_use_system_theme_activates_the_operating_system_look(workspace, qtbot, config_path):
+    window = create_window(workspace, qtbot)
+    assert window.system_theme_button.isEnabled()
+
+    qtbot.mouseClick(window.system_theme_button, Qt.MouseButton.LeftButton)
+
+    assert workspace.active_theme() == "system"
+    assert window.active_label.text() == "Active theme: system (follows the operating system)"
+    assert not window.system_theme_button.isEnabled()
+    assert "Restart SubSpace-client" in window.statusBar().currentMessage()
+    assert window.draft is not None
+
+
+def test_use_system_theme_failure_is_shown_to_the_user(workspace, qtbot, monkeypatch):
+    window = create_window(workspace, qtbot)
+    monkeypatch.setattr(workspace, "activate", Mock(side_effect=PermissionError("read-only")))
+
+    assert not window.use_system_theme()
+    assert "Could not use the system theme: read-only" in window.statusBar().currentMessage()
+    assert workspace.active_theme() == "brown"

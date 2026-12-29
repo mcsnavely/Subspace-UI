@@ -1,5 +1,6 @@
 import base64
 import threading
+from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -87,3 +88,25 @@ def test_invalid_image_shows_error_instead_of_aborting(qtbot, monkeypatch):
     model.contents = [asset('<img src="data:image/png;base64,bm90LWFuLWltYWdl"/>')]
     qtbot.waitUntil(lambda: view.render_worker is None)
     assert "Unable to render welcome content" in view.remote_content_window.toPlainText()
+
+
+def test_sample_welcome_pages_render_with_every_inline_image():
+    pages = sorted((Path(__file__).parents[1] / "resources" / "welcome").glob("*.html"))
+    assert len(pages) == 4
+    assets = [asset(page.read_text(encoding="utf-8"), sequence) for sequence, page in enumerate(pages, 1)]
+    content, images = prepare_welcome(assets)
+    assert "data:image" not in content and images
+    assert all(not image.isNull() for image in images.values())
+
+    document = QtGui.QTextDocument()
+    document.setHtml(content)
+    text = document.toPlainText()
+    feed_entries = [
+        "Electric Gypsy Daily Feed",
+        "New Year's Eve in the Lobby",
+        "New Topic opens over the dashboard",
+        "A macOS menu-bar app for server operators",
+        "Six Degrees search is working again",
+    ]
+    positions = [text.index(entry) for entry in feed_entries]
+    assert positions == sorted(positions)

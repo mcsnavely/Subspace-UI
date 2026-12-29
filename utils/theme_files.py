@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from config import DEFAULT_CONFIG_PATH
+from config import DEFAULT_CONFIG_PATH, SYSTEM_COLOR_SCHEME
 
 
 logger = logging.getLogger(__name__)
@@ -123,7 +123,8 @@ def list_themes(directories=None):
             continue
         for path in sorted(directory.glob("*" + THEME_SUFFIX)):
             name = path.name[:-len(THEME_SUFFIX)]
-            if name in themes or not _NAME_PATTERN.fullmatch(name) or not path.is_file():
+            if (name in themes or name == SYSTEM_COLOR_SCHEME or not _NAME_PATTERN.fullmatch(name)
+                    or not path.is_file()):
                 continue
             themes[name] = ThemeEntry(name, path, directory.resolve() != writable)
     return [themes[name] for name in sorted(themes, key=str.lower)]
@@ -140,6 +141,8 @@ def format_theme(colors):
 
 def write_theme(directory, name, colors):
     validate_theme_name(name)
+    if name == SYSTEM_COLOR_SCHEME:
+        raise ValueError("{} is reserved for the operating system's colors; choose another name".format(name))
     text = format_theme(colors)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -158,7 +161,7 @@ def read_active_theme(config_path=DEFAULT_CONFIG_PATH):
     parser = ConfigParser(interpolation=None)
     if not parser.read(config_path, encoding="utf-8"):
         return None
-    return parser.get("appearance", "color_scheme", fallback="light").strip()
+    return parser.get("appearance", "color_scheme", fallback=SYSTEM_COLOR_SCHEME).strip()
 
 
 def set_active_theme(config_path, name):

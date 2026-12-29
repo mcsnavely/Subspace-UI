@@ -5,19 +5,24 @@ import json
 import logging
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
 
-from installer.core import PAYLOAD_FILES, validate_java
+from installer.core import MANAGER_EXECUTABLE, PAYLOAD_FILES, validate_java
+from server_manager import __version__ as MANAGER_VERSION
+from server_manager.paths import APP_NAME as MANAGER_NAME, MANAGER_ENTRY
 
 
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE_PACKAGES = ("controller", "model", "view", "tools", "utils", "plugins", "installer", "theme_builder")
-SOURCE_FILES = ("SubSpace_Gui_Main.py", "SubSpace_Theme_Builder.py", "application_context.py", "config.py",
+SOURCE_PACKAGES = ("controller", "model", "view", "tools", "utils", "plugins", "installer", "theme_builder",
+                   "server_manager")
+SOURCE_FILES = ("SubSpace_Gui_Main.py", "SubSpace_Theme_Builder.py", MANAGER_ENTRY, "application_context.py",
+                "config.py",
                 "requirements.txt", "application.properties.example", "README.md", "installer/README.md",
                 "theme_builder/README.md")
 
@@ -42,9 +47,15 @@ def package_sources(root, target):
             archive.write(path, path.relative_to(root).as_posix())
 
 
-def freeze(entry, name, work, data, hidden_imports=()):
-    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile",
-               "--console", "--name", name, "--distpath", str(work / "dist"),
+MANAGER_BUNDLE_IDENTIFIER = "app.mikoshi.subspace.servermanager"
+
+
+def freeze(entry, name, work, data, hidden_imports=(), bundle_identifier=None):
+    """Freeze one entry point: a single console executable, or a macOS .app when a bundle ID is given."""
+    packaging = (["--onedir", "--windowed", "--osx-bundle-identifier", bundle_identifier]
+                 if bundle_identifier else ["--onefile", "--console"])
+    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", *packaging,
+               "--name", name, "--distpath", str(work / "dist"),
                "--workpath", str(work / "work"), "--specpath", str(work / "spec"),
                "--paths", str(ROOT)]
     for source, destination in data:
@@ -53,7 +64,36 @@ def freeze(entry, name, work, data, hidden_imports=()):
         command.extend(["--hidden-import", module])
     command.append(str(entry))
     subprocess.run(command, cwd=ROOT, check=True)
-    return work / "dist" / name
+    return work / "dist" / (f"{name}.app" if bundle_identifier else name)
+
+
+def configure_menu_bar_bundle(app):
+    """Hide the Dock icon (menu-bar only) and stamp the manager version into Info.plist."""
+    info = app / "Contents" / "Info.plist"
+    with info.open("rb") as source:
+        properties = plistlib.load(source)
+    properties.update({"LSUIElement": True, "CFBundleDisplayName": MANAGER_NAME,
+                       "CFBundleShortVersionString": MANAGER_VERSION, "CFBundleVersion": MANAGER_VERSION,
+                       "LSMinimumSystemVersion": "13.0"})
+    with info.open("wb") as target:
+        plistlib.dump(properties, target)
+
+
+def package_application(app, archive):
+    # Editing Info.plist invalidates PyInstaller's ad-hoc signature; macOS refuses to launch it unsigned.
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True, timeout=600)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True, timeout=600)
+
+
+def build_server_manager(work, archive):
+    if sys.platform == "darwin":
+        app = freeze(ROOT / MANAGER_ENTRY, MANAGER_NAME, work, [], bundle_identifier=MANAGER_BUNDLE_IDENTIFIER)
+        configure_menu_bar_bundle(app)
+        package_application(app, archive)
+        return
+    executable = freeze(ROOT / MANAGER_ENTRY, MANAGER_EXECUTABLE, work, [])
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        target.write(executable, MANAGER_EXECUTABLE)
 
 
 def build_server(server_project):
@@ -121,6 +161,8 @@ def build(server_project, output):
                                work / "theme-builder", [(ROOT / "color_scheme", "color_scheme")])
         with zipfile.ZipFile(payload / "theme-builder.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(theme_builder, "SubSpace-theme-builder")
+        logger.info("Freezing the SubSpace Server menu-bar app.")
+        build_server_manager(work / "server-manager", payload / "server-manager.zip")
         shutil.copyfile(jar, payload / "server.jar")
         package_sources(ROOT, payload / "ui.zip")
         checksums = {}
@@ -136,7 +178,7 @@ def build(server_project, output):
         for artifact in (target, archive_target):
             if artifact.exists():
                 raise FileExistsError(f"Installer output already exists: {artifact}")
-        logger.info("Embedding the client, theme builder, server and source in the Qt installer.")
+        logger.info("Embedding the client, theme builder, server manager, server and source in the Qt installer.")
         executable = freeze(ROOT / "SubSpace_Installer.py", name, work / "installer",
                             [(ROOT / "color_scheme", "color_scheme"), (payload, "payload")])
         # Publish only the finished artifact, never an incomplete installer.

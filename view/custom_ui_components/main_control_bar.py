@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 from controller.services.messaging.Protocol import ProtocolFramingError
 from utils.byte_size import format_byte_size
 from utils.utilities import decode_and_parse
-from utils.color_scheme import status_color, dashboard_panel_color
+from utils.color_scheme import status_color
 from view.custom_ui_components.admin.admin_main_ui import UiAdminWindow
 from view.custom_ui_components.admin.welcome_editor import WelcomeEditWindow
 from view.custom_ui_components.network_messages.network_message_viewer import NetworkMessageViewer
@@ -338,10 +338,7 @@ class UiMainWindow(QtCore.QObject):
 
     @staticmethod
     def create_panel(title, name):
-        background = dashboard_panel_color(
-            QtWidgets.QApplication.palette().color(QtGui.QPalette.ColorRole.Window), name)
-        foreground = QtWidgets.QApplication.palette().color(QtGui.QPalette.ColorRole.WindowText)
-        panel = DashboardPanel(title, name, background, foreground)
+        panel = DashboardPanel(title, name)
         panel.setMinimumWidth(280)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(8, panel.title_bar.height() + 8, 8, 8)

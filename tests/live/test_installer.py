@@ -1,9 +1,13 @@
+from contextlib import contextmanager
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 import secrets
 import shutil
 import socket
 import sqlite3
+import sys
+import time
 import zipfile
 
 import pytest
@@ -11,28 +15,82 @@ from PyQt6 import QtCore, QtWidgets
 
 from config import load_config
 from installer.core import InstallOptions, install, validate_java
-from installer.launch import start_server
 from installer.server_properties import PROPERTY_DEFAULTS
+from installer.server_property_widgets import property_editor_value
 from installer.wizard import InstallerWizard
+from server_manager.paths import manager_command
+from server_manager.registration import register_installation
+from server_manager.runtime import INSTALLED, ServerRuntime, ServerTarget
+from server_manager.service import LaunchdService, LoginItem, ServerState
+from server_manager.settings import ManagerSettings
 from tests.installer.conftest import payload, refresh_manifest
-from tests.live.harness import LiveClient, discover_server_jar, stop_process
+from tests.live.harness import LiveClient, discover_server_jar
+from utils.theme_files import set_active_theme
 
 
-def start_upgrade_wizard(qtbot, payload, options):
-    wizard = InstallerWizard(payload)
+pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Installed servers run under launchd on macOS.")
+
+
+def installed_service(directory):
+    # Run from source: the installed .app in the test payload is only a placeholder.
+    return LaunchdService(ServerTarget(INSTALLED, directory), command=manager_command())
+
+
+def wait_until_running(directory, service, timeout=120):
+    runtime = ServerRuntime(ServerTarget(INSTALLED, directory))
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = service.status(runtime)
+        if status.state == ServerState.RUNNING:
+            return status
+        if status.state == ServerState.FAILED:
+            raise AssertionError(f"The installed server failed: {status.detail}")
+        time.sleep(0.5)
+    raise AssertionError("The installed server did not start in time.")
+
+
+@contextmanager
+def running_server(directory):
+    """Run an installed server in the background through launchd, as the menu-bar app does."""
+    service = installed_service(directory)
+    service.start()
+    try:
+        yield wait_until_running(directory, service)
+    finally:
+        service.forget()
+
+
+def start_upgrade_wizard(qtbot, payload, options, opened, previous=None):
+    """Run the wizard to upgrade options.directory.
+
+    With previous, the wizard must have loaded that installation's settings; only the name and password are typed.
+    """
+    wizard = InstallerWizard(payload, registration=partial(register_installation, command=manager_command()),
+                             opener=opened.append)
     qtbot.addWidget(wizard)
     wizard.show()
     qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.NextButton), QtCore.Qt.MouseButton.LeftButton)
     settings = wizard.settings
     settings.directory.setText(str(options.directory))
-    settings.user_id.setText(str(options.user_id))
-    settings.first_name.setText(options.first_name)
-    settings.last_name.setText(options.last_name)
-    settings.password.setText(options.password)
-    settings.confirm_password.setText(options.password)
-    settings.port.setValue(options.port)
-    for key, value in options.server_properties.items():
-        settings.server_property_fields[key].setText(value)
+    if previous is not None:
+        assert "loaded from the existing installation" in settings.previous_installation.text()
+        assert (settings.user_id.text(), settings.first_name.text(), settings.last_name.text()) == (
+            str(previous.user_id), previous.first_name, previous.last_name)
+        assert settings.password.text() == settings.confirm_password.text() == previous.password
+        assert {key: property_editor_value(key, editor) for key, editor in settings.server_property_fields.items()} \
+            == previous.resolved_server_properties()
+        settings.first_name.setText(options.first_name)
+        settings.password.setText(options.password)
+        settings.confirm_password.setText(options.password)
+    else:
+        settings.user_id.setText(str(options.user_id))
+        settings.first_name.setText(options.first_name)
+        settings.last_name.setText(options.last_name)
+        settings.password.setText(options.password)
+        settings.confirm_password.setText(options.password)
+        settings.port.setValue(options.port)
+        for key, value in options.server_properties.items():
+            settings.server_property_fields[key].setText(value)
     qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.NextButton), QtCore.Qt.MouseButton.LeftButton)
     assert wizard.currentPage() is wizard.review
     qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.CommitButton), QtCore.Qt.MouseButton.LeftButton)
@@ -64,9 +122,7 @@ def test_wizard_upgrades_old_database_and_preserves_live_ui_data(request, qtbot,
     updated = replace(original, first_name="Updated", password=secrets.token_urlsafe(24))
     database_path = original.directory / "subspace_db.sqlite"
     initial_config = load_config(original.directory / "application.properties")
-    initial_server = start_server(original.directory, lambda *args: None)
-    initial_client = None
-    try:
+    with running_server(original.directory):
         initial_client = LiveClient({
             "host": initial_config.host, "port": initial_config.port,
             "use_encryption": initial_config.use_encryption, "user_id": initial_config.user_id,
@@ -74,24 +130,43 @@ def test_wizard_upgrades_old_database_and_preserves_live_ui_data(request, qtbot,
             "system_status_refresh_interval_seconds": 1, "color_scheme": initial_config.color_scheme,
             "plugin_path": initial_config.plugin_path,
         }, tmp_path / "original-client")
-        assert initial_client.ready()["connected"] is True
-        assert "Preserved topic" in initial_client.command("board_create_topic", name="Preserved topic")
-        running_wizard = start_upgrade_wizard(qtbot, payload, updated)
-        assert not running_wizard.install_page.complete
-        assert "Stop the existing server" in running_wizard.install_page.status.text()
-        running_wizard.close()
-    finally:
-        if initial_client is not None:
+        try:
+            assert initial_client.ready()["connected"] is True
+            assert "Preserved topic" in initial_client.command("board_create_topic", name="Preserved topic")
+            opened = []
+            running_wizard = start_upgrade_wizard(qtbot, payload, updated, opened)
+            assert not running_wizard.install_page.complete
+            assert "Stop the existing server" in running_wizard.install_page.status.text()
+            running_wizard.close()
+            assert opened == [], "A blocked upgrade must not open the menu-bar app."
+        finally:
             initial_client.close()
-        stop_process(initial_server)
     with sqlite3.connect(database_path) as database:
         database.execute("ALTER TABLE Topic DROP COLUMN requiresRoleId")
         database.execute("CREATE TABLE PluginData (id INTEGER PRIMARY KEY, value TEXT)")
         database.execute("INSERT INTO PluginData VALUES (1, 'preserved')")
     (original.directory / "downloads" / "keep.txt").write_text("preserved")
-    wizard = start_upgrade_wizard(qtbot, payload, updated)
-    assert wizard.install_page.complete, wizard.install_page.status.text()
-    assert "existing database was upgraded" in wizard.install_page.status.text()
+    set_active_theme(original.directory / "application.properties", "cyberpunk")
+    opened = []
+    wizard = start_upgrade_wizard(qtbot, payload, updated, opened, previous=original)
+    service = installed_service(original.directory)
+    try:
+        assert wizard.install_page.complete, wizard.install_page.status.text()
+        assert "existing database was upgraded" in wizard.install_page.status.text()
+        # The wizard hands the upgrade to the menu-bar app, which starts the server now and at every login.
+        assert wizard.settings.start_at_login.isChecked()
+        assert [target.path for target in ManagerSettings().targets] == [original.directory]
+        assert LoginItem().enabled and service.starts_at_login
+        wait_until_running(original.directory, service)
+        qtbot.mouseClick(wizard.button(QtWidgets.QWizard.WizardButton.FinishButton), QtCore.Qt.MouseButton.LeftButton)
+        assert opened == [original.directory]
+        verify_upgraded_installation(original, tmp_path)
+    finally:
+        service.forget()
+
+
+def verify_upgraded_installation(original, tmp_path):
+    database_path = original.directory / "subspace_db.sqlite"
     backup, = original.directory.parent.glob(original.directory.name + "-backup-*/" + original.directory.name)
     with sqlite3.connect(database_path) as database, sqlite3.connect(backup / "subspace_db.sqlite") as old:
         assert database.execute("SELECT name, requiresRoleId FROM Topic").fetchall() == [
@@ -101,22 +176,19 @@ def test_wizard_upgrades_old_database_and_preserves_live_ui_data(request, qtbot,
     assert (original.directory / "downloads" / "keep.txt").read_text() == "preserved"
 
     config = load_config(original.directory / "application.properties")
-    server = start_server(original.directory, lambda *args: None)
-    client = None
+    assert config.color_scheme == "cyberpunk"
+    client = LiveClient({
+        "host": config.host, "port": config.port, "use_encryption": config.use_encryption,
+        "user_id": config.user_id, "user_name": config.user_name, "password": config.password,
+        "system_status_refresh_interval_seconds": 1, "color_scheme": config.color_scheme,
+        "plugin_path": config.plugin_path,
+    }, tmp_path / "upgraded-client")
     try:
-        client = LiveClient({
-            "host": config.host, "port": config.port, "use_encryption": config.use_encryption,
-            "user_id": config.user_id, "user_name": config.user_name, "password": config.password,
-            "system_status_refresh_interval_seconds": 1, "color_scheme": config.color_scheme,
-            "plugin_path": config.plugin_path,
-        }, tmp_path / "upgraded-client")
         assert client.ready()["connected"] is True
         topics = client.command("board_create_topic", name="Created after upgrade")
         assert {"Preserved topic", "Created after upgrade"}.issubset(topics)
     finally:
-        if client is not None:
-            client.close()
-        stop_process(server)
+        client.close()
 
 
 def test_installed_database_authenticates_only_chosen_super_admin(request, tmp_path, payload, monkeypatch):
@@ -169,20 +241,18 @@ def test_installed_database_authenticates_only_chosen_super_admin(request, tmp_p
         role_count = database.execute("SELECT COUNT(*) FROM Property WHERE groupId = ?",
                                      (groups["roles"],)).fetchone()[0]
         assert role_count >= 1
-    server = start_server(directory, lambda *args: None)
-    client = None
-    try:
+    assert (directory / "SubSpace Server.app").is_dir()
+    with running_server(directory):
         client = LiveClient({
             "host": settings.host, "port": settings.port, "use_encryption": settings.use_encryption,
             "user_id": settings.user_id, "user_name": settings.user_name, "password": settings.password,
             "system_status_refresh_interval_seconds": 1, "color_scheme": settings.color_scheme,
             "plugin_path": settings.plugin_path,
         }, tmp_path / "client", False)
-        assert client.ready()["connected"]
-        result = client.command("compact_database")
-        assert result["success"] is True  # Maintenance is hard-gated to super administrators.
-    finally:
-        if client is not None:
+        try:
+            assert client.ready()["connected"]
+            result = client.command("compact_database")
+            assert result["success"] is True  # Maintenance is hard-gated to super administrators.
+        finally:
             client.close()
-        stop_process(server)
-    assert server.poll() is not None
+    assert not (directory / "server.pid").exists()

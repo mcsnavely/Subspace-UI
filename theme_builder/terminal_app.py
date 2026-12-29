@@ -4,6 +4,7 @@ import curses
 import logging
 import os
 
+from config import SYSTEM_COLOR_SCHEME
 from theme_builder.preview import PREVIEW_WIDTH, draw_preview
 from theme_builder.terminal_colors import TerminalPalette, contrast_text
 from theme_builder.workspace import ThemeDraft
@@ -26,7 +27,7 @@ CHANNEL_KEYS = {
     ord("g"): ("green", -CHANNEL_STEP), ord("G"): ("green", CHANNEL_STEP),
     ord("b"): ("blue", -CHANNEL_STEP), ord("B"): ("blue", CHANNEL_STEP),
 }
-PICKER_HINTS = "Up/Down select  Enter edit  n new  i activate  r reload  Tab preview  ? help  q quit"
+PICKER_HINTS = "Up/Down select  Enter edit  n new  i activate  o OS theme  r reload  Tab preview  ? help  q quit"
 EDITOR_HINTS = "Enter set hex  r/R g/G b/B -/+  u undo  s save  a save as  i save+activate  ? help  q back"
 HELP_LINES = (
     "Theme list",
@@ -34,6 +35,7 @@ HELP_LINES = (
     "  Enter, e      Edit the selected theme",
     "  n             New theme based on the selected theme",
     "  i             Activate the selected theme in the client",
+    "  o             Use the operating system's look and colors in the client",
     "  r             Reload themes from disk",
     "  q, Esc        Quit",
     "Theme editor",
@@ -140,6 +142,8 @@ class ThemeBuilderApp:
             self.new_theme()
         elif key == ord("i") and self.selected_theme is not None:
             self.activate(self.selected_theme.name)
+        elif key == ord("o"):
+            self.activate(SYSTEM_COLOR_SCHEME)
         elif key == ord("r"):
             self.reload_themes()
             self.message = "Reloaded {} themes.".format(len(self.themes))
@@ -321,7 +325,10 @@ class ThemeBuilderApp:
         self.screen.refresh()
 
     def _draw_picker(self, height, width):
-        self._put(1, 0, "Select a theme to edit", width, self.curses.A_BOLD)
+        title = "Select a theme to edit"
+        if self.active == SYSTEM_COLOR_SCHEME:
+            title = "Select a theme (active: system)"
+        self._put(1, 0, title, width, self.curses.A_BOLD)
         visible = height - 4
         self.picker_offset = scroll_offset(self.picker_offset, self.picker_index, visible)
         if not self.themes:

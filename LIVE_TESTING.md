@@ -409,21 +409,34 @@ Tips:
 ## Test inventory
 
 Coverage is tracked by workflow, not by whether a control was clicked incidentally.
-A known gap is the launcher's real desktop client handoff (the launch callback is stubbed).
-SMTP delivery to an external inbox is not exercised.
+SMTP delivery to an external inbox is not exercised. The menu-bar app's login and logout are
+replayed in the user's real `gui/<uid>` launchd domain: login bootstraps the server and **Open at
+Login** agents exactly as launchd does at login, and logout boots them out, which sends the same
+SIGTERM and applies the same `ExitTimeOut` as a real logout. Idle-sleep prevention is verified through
+the `caffeinate` assertion in `pmset -g assertions`. A real logout and login, a real sleep and wake, and
+the "Background Items Added" notice can't be automated; check them manually:
+
+1. Turn on **Start Server at Login** and **Open at Login**, then confirm that **System Settings ▸ General
+   ▸ Login Items** lists both items as allowed (`sfltool dumpbtm` shows them as `enabled, allowed`).
+2. Log out and back in. The server's `server.log` should show `Stopping the server (SIGTERM).` and
+   `Server stopped.` at the logout time, followed by a new `Starting …` line at login. The menu-bar
+   icon should reappear, and `manager.log` should show `SubSpace Server menu-bar app started.`.
+3. While the server runs, `pmset -g assertions` should list `PreventUserIdleSystemSleep` from
+   `caffeinate` on behalf of the Java process. Choose **Apple menu ▸ Sleep**, wake the Mac, and
+   confirm that the status returns to **Running** with the same PID and that a client can connect.
 
 | File | Scenarios |
 |---|---|
 | `test_system_graffiti.py` | Installs both the checked-in distribution ZIP and a fresh build through Admin > Plug-ins, then exercises the wall, search, permissions, and persistence across restarts. |
+| `test_popup_placement.py` | Moves the dashboard to two places and opens Client > Messaging > New Topic each time, checking the dialog opens centered on the dashboard rather than on the Client window. |
 | `test_plugins.py` | Exercises installation, activation, Super Admin-only client controls, and Admin removal of both modules (the default), server only, and client only. Verifies that unselected code and data remain and that replacement preserves an existing server copy. |
-| `test_dashboard_controls.py` | Clicks the rounded edge tabs and log controls, checks panel preferences across client restarts while verifying that Aurora, Cyberpunk, and Tokyo Night render on the connected dashboard, and switches between the Network Messages tabs while inspecting a real request/response exchange. |
-| `test_server_launcher.py` | Saves settings, starts/restarts/stops a packaged server, reads both log views, creates and seeds a database, and adds, edits and deletes users and roles in the launcher. |
-| `test_local_manager_status.py` | Drives the server project's terminal manager to edit installer-equivalent properties, verify password masking and persistence, and start a real server; checks room and topic creation after replacing the source jar, and failed-startup status even when another process owns the configured port. Requires `--live-server-project` and `lsof`. |
+| `test_dashboard_controls.py` | Clicks the rounded edge tabs and log controls, checks panel preferences across client restarts while verifying that Aurora, Cyberpunk, and Tokyo Night render on the connected dashboard, checks that the default `system` theme uses the native style and that the real dashboard's panels and accents follow a simulated OS switch between Light and Dark, and switches between the Network Messages tabs while inspecting a real request/response exchange. |
+| `test_server_manager.py` | macOS only. Drives the SubSpace Server menu-bar app (menu and window) against real servers run by launchd, with an isolated settings folder and LaunchAgents folder. For an installed server: adds it, saves every installer-equivalent setting with the SMTP password masked, starts it in the background, logs in from a client, replaces `server.jar` while it runs, toggles **Keep Mac Awake** from the menu and the window (checking the `caffeinate` idle-sleep assertion), restarts, enables **Start Server at Login** and **Open at Login**, replays logout and login, quits and relaunches the app with the server still running, reads both log views, stops, creates and renames a role, creates, edits and deletes a user, and removes the server from the list without deleting its files. Also checks that a port owned by another process shows **Port in use**, that a server that fails during startup (missing SMTP host) is stopped and reported with a notification, that logging in launches both the server and the menu-bar app from their LaunchAgents while logging out stops the server with SIGTERM before launchd's exit timeout, releases the idle-sleep assertion and keeps both login items, and that a development build can be configured, create and seed its database, gain a super-admin user, start and accept a client login. Checks that the app's property list matches the server project's `tools/server_properties.py`. Requires `--live-server-project`. |
 | `test_remote_systems.py` | Exercises remote-system persistence and deletion through the UI, including selection after deletion and removing the final entry. |
 | `test_unique_remote_connections.py` | Rejects duplicate logins and checks that the Connect button returns after a remote disconnect or connection loss. |
 | `test_available_services.py` | Exact authorized action lists for seeded super-admin, normal, and trial roles, including recovery of incomplete legacy catalogs at startup; Client-only navigation/action visibility; creates, edits, and deletes a Role Authorization mapping through the UI and verifies the effect on already-connected clients. |
 | `test_seed_startup.py` | Real database commands load every seed row unchanged; the server starts, and the bundled admin logs in through the UI, retrieves system statistics, and performs admin-only maintenance over encrypted and plaintext connections. |
-| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. A member can leave without removing the owner's room. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and the same messages render in tinted bubbles on opposite sides in the sender's and receiver's windows. |
+| `test_multi_client_chat.py` | Super-admin joins without invitations and at capacity, and deletes other owners' rooms without joining; room creators and super-admins can kick ordinary users, while other members cannot and super-admins are protected; verifies kick migration, invitation revocation and UI/server authorization. A member can leave without removing the owner's room. On a database without the pushed-chat permission mappings, the server's startup migration lets an ordinary member's read position advance with no authorization refusals. Three users exchange pushed chat without polling; member selection and scrollback survive refresh and restart, and the same messages render in tinted bubbles on opposite sides in the sender's and receiver's windows. |
 | `test_chat_invitation_notifications.py` | Online invitation join or ignore through notifications; offline invitation delivered on login. |
 | `test_message_board_reads.py` | Bold unread messages, threads and topics, tracked per user, surviving a reconnect. |
 | `test_message_board_live_updates.py` | Pushed topic creation, rename, and removal; only the addressed recipient receives the saved **New Message** notification. Exercises composing, replying, and editing, then opens the posts on a peer and checks the post counts, reader position, author initial, recipient defaults, and persistence in the same thread. |
@@ -464,10 +477,16 @@ every individual permission flag and plugin grant on the super-admin role, verif
 plugin installation and execution still work, and confirms undeclared actions reach
 normal component validation for admins while remaining unauthorized for non-admins.
 
-`test_installer.py` drives a wizard upgrade of an older database layout, verifies
-preserved data and backup, then logs in and uses the upgraded server through the UI.
+`test_installer.py` drives a wizard upgrade of an older database layout while the
+old server runs under launchd (the upgrade is refused), then again after it stops.
+The second upgrade relies on the settings the wizard loads from the existing
+installation (administrator, password and every server setting), changing only the
+name and password. It verifies preserved data, backup and the client's chosen theme, and the hand-off to the menu-bar app: the
+upgraded installation is registered, set to start at login, started in the background,
+and the app is opened on **Finish**. It then logs in and uses the upgraded server through the UI.
 It also checks that a real installation contains the
-`SubSpace-theme-builder` executable and its writable `color_scheme/` folder. The
+`SubSpace-theme-builder` executable, the `SubSpace Server.app` bundle and the writable
+`color_scheme/` folder. The
 theme builder never talks to the server, so its PyQt workflow is covered outside
 the live harness by `tests/theme_builder/test_end_to_end.py`, which creates,
 edits, saves and activates a theme in a temporary workspace.

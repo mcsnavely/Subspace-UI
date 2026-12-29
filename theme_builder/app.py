@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QColorDialog, QComboBox, QFrame, QGridLayout, QHBox
                              QPushButton, QScrollArea, QSplitter, QStatusBar, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget, QInputDialog)
 
+from config import SYSTEM_COLOR_SCHEME
 from theme_builder.workspace import ThemeDraft
 from utils.theme_files import COLOR_DESCRIPTIONS, COLOR_KEYS, normalize_color, validate_theme_name
 
@@ -251,9 +252,11 @@ class ThemeBuilderWindow(QMainWindow):
         self.save_button = QPushButton("Save")
         self.save_as_button = QPushButton("Save As…")
         self.activate_button = QPushButton("Activate")
+        self.system_theme_button = QPushButton("Use System Theme")
+        self.system_theme_button.setToolTip("Use the operating system's look, colors and light/dark appearance.")
         self.reload_button = QPushButton("Reload")
         for button in (self.new_button, self.save_button, self.save_as_button,
-                       self.activate_button, self.reload_button):
+                       self.activate_button, self.system_theme_button, self.reload_button):
             actions.addWidget(button)
         actions.addStretch(1)
         root.addLayout(actions)
@@ -317,6 +320,7 @@ class ThemeBuilderWindow(QMainWindow):
         self.save_button.clicked.connect(lambda: self.save_theme())
         self.save_as_button.clicked.connect(lambda: self.save_theme_as())
         self.activate_button.clicked.connect(lambda: self.activate_theme())
+        self.system_theme_button.clicked.connect(lambda: self.use_system_theme())
         self.reload_button.clicked.connect(self.reload_themes)
 
     def _refresh_theme_list(self, select_name=None):
@@ -329,8 +333,11 @@ class ThemeBuilderWindow(QMainWindow):
             self._show_message("Could not load themes: {}".format(error))
             logger.warning("Could not load theme list (%s).", type(error).__name__)
 
-        self.active_label.setText(
-            "Active theme: {}".format(self.active_name or "not set"))
+        active = self.active_name or "not set"
+        if self.active_name == SYSTEM_COLOR_SCHEME:
+            active += " (follows the operating system)"
+        self.active_label.setText("Active theme: {}".format(active))
+        self.system_theme_button.setEnabled(self.active_name != SYSTEM_COLOR_SCHEME)
         self.theme_combo.blockSignals(True)
         self.theme_combo.clear()
         for theme in self.themes:
@@ -543,6 +550,18 @@ class ThemeBuilderWindow(QMainWindow):
         self._refresh_theme_list(select_name=self.active_name)
         self._show_message(
             "{} is now active. Restart SubSpace-client to apply it.".format(self.active_name))
+        return True
+
+    def use_system_theme(self):
+        try:
+            self.workspace.activate(SYSTEM_COLOR_SCHEME)
+        except (OSError, ValueError, configparser.Error) as error:
+            self._show_message("Could not use the system theme: {}".format(error))
+            logger.warning("Could not activate the system theme (%s).", type(error).__name__)
+            return False
+        logger.info("Activated the system color theme.")
+        self._refresh_theme_list(select_name=self.current_name)
+        self._show_message("The system theme is now active. Restart SubSpace-client to apply it.")
         return True
 
     def reload_themes(self):

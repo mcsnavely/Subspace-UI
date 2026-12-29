@@ -1,11 +1,13 @@
 # SubSpace installer
 
 The installer is a Python/PyQt6 wizard, distributed as a native executable with
-Python, Qt, the compiled desktop client, the PyQt theme builder, the client
-source, and the server boot JAR embedded. It supports **fresh installs and upgrades on macOS and Linux**, on the OS and CPU
+Python, Qt, the compiled desktop client, the PyQt theme builder, the SubSpace
+Server menu-bar app, the client source, and the server boot JAR embedded. It supports **fresh installs and upgrades on macOS and Linux**, on the OS and CPU
 architecture where it was built. Java is **not bundled**: Java 19 or newer must
-be installed and available on `PATH`. No administrator/root privileges or
-background service are required. Choose a writable folder.
+be installed and available on `PATH`. No administrator/root privileges are
+required. Choose a writable folder. On macOS the server runs in the background as
+a per-user launchd agent managed by the **SubSpace Server** menu-bar app; nothing
+is installed system-wide.
 
 ## Quick start after installation
 
@@ -13,28 +15,38 @@ These examples assume you selected `$HOME/SubSpace` during installation.
 Substitute your chosen installation folder if different. The bundled client
 does not require a separate Python or Qt installation.
 
-1. Open Terminal and launch the server control window:
+1. On macOS, the installer opens the **SubSpace Server** menu-bar app
+   (`SubSpace Server.app` in the installation folder) when you click **Finish**.
+   If **Start SubSpace Server at login** was left checked, the server is already
+   running and starts again at every login. Reopen the app later by
+   double-clicking `SubSpace Server.app`, or from Terminal:
 
    ```sh
-   cd "$HOME/SubSpace"
-   ./SubSpace-client --server
+   open "$HOME/SubSpace/SubSpace Server.app"
    ```
 
-2. Use the Qt launcher’s **Overview** tab to start, stop or restart the server,
-   create the database schema, or load seed data. Opening the launcher alone
-   does not start the server.
-3. Use **Settings**, **Users** and **Roles** for editable server forms, and
-   **Logs** to inspect the retained log or its latest 500 lines. The launcher
-   temporarily stops and restarts its managed server for database and account
-   changes when it is running.
-   The Settings tab edits the installed server's non-database application
+   On Linux, run `./SubSpace-server-manager` from the installation folder. It shows a
+   system-tray icon if the desktop has a tray, otherwise its window.
+2. Use the menu-bar menu, or the window's **General** pane, to start, stop or
+   restart the server, open the client, create the database schema, or load seed
+   data. Database commands pause a running server and start it again afterwards.
+   The server keeps running when the window or the menu-bar app is closed.
+3. Use the **Settings**, **Users** and **Roles** panes for editable server
+   forms, and **Logs** to inspect the newest 500 lines or the entire retained log.
+   The Settings pane edits the installed server's non-database application
    properties, including logging, message cleanup, system identity, encryption,
-   plugin paths and port. The client connection properties remain separate.
-   Older log contents are truncated as new output exceeds the configured limit.
-   The role editor includes **View Users**, **Chat Rooms**, and **Six Degrees**
-   permissions, all disabled by default for new roles.
-   Click **Open client** to start the UI. Alternatively, run this in another
-   Terminal window:
+   plugin paths and port; saving offers to restart a running server. The client
+   connection properties remain separate. Older log contents are truncated as new
+   output exceeds the configured limit. The role editor includes **View Users**,
+   **Chat Rooms**, and **Six Degrees** permissions, all disabled by default for
+   new roles.
+4. On macOS, **Keep Mac Awake While Running** (on by default) holds an idle-sleep
+   assertion (`caffeinate -i`) only while the server runs; closing a laptop lid or
+   choosing **Sleep** still sleeps the Mac. **Start Server at Login** and **Open at
+   Login** add per-user login items; macOS 13 and later may show a "Background
+   Items Added" notice and lists them under **System Settings ▸ General ▸ Login
+   Items**. Logging out or shutting down stops the server.
+5. Click **Open SubSpace Client** to start the UI, or run it from Terminal:
 
    ```sh
    cd "$HOME/SubSpace"
@@ -58,10 +70,9 @@ running, open only the client; do not start a second server on the same port.
 The dashboard's in-memory application log is limited to 5 MiB by default.
 Configure `[logging] max_size_bytes` in the client's `application.properties`
 to change that limit; oversized content is trimmed from the beginning.
-Closing the UI or server launcher does **not** stop the server. No automatic
-startup service is installed; stop a launcher-managed server from the
-**Overview** tab. If the launcher cannot be used, verify the PID before stopping
-it as described in [Launch and troubleshooting commands](#launch-and-troubleshooting-commands).
+Closing the UI or the menu-bar app does **not** stop the server; stop it with
+**Stop Server**. If the menu-bar app cannot be used, see
+[Launch and troubleshooting commands](#launch-and-troubleshooting-commands).
 
 ## macOS installation and quarantine
 
@@ -119,8 +130,8 @@ Verify the bundle, then open the wizard:
 If Terminal reports `Permission denied`, restore the local copy's executable
 permission with `chmod u+x "./SubSpace-Installer-darwin-arm64"` and retry.
 Choose a new, empty, or existing SubSpace installation folder and follow the wizard.
-After installation, use the [quick-start commands](#quick-start-after-installation)
-to run the server and client.
+After installation, the SubSpace Server menu-bar app opens; see the
+[quick start](#quick-start-after-installation) to run the server and client.
 
 ### If macOS still kills the installer
 
@@ -255,6 +266,11 @@ python -m installer.build --server-project /path/to/SubSpace-Server \
    folder to upgrade. Symlink folders and unrecognized nonempty folders are refused.
    Stop the server and close other programs using its database before upgrading.
    The upgrade requires `lsof` to verify the database is not in use.
+   When the folder holds an existing installation, the form is filled from it:
+   every server setting from `server.properties`, the administrator ID and
+   password from `application.properties`, and the administrator's name from the
+   database. Choosing another folder fills in that folder's settings (or the fresh
+   install defaults) but keeps any value you have changed.
 3. Enter the administrator's numeric user ID, first/last names, password and
    password confirmation. The default proposed ID is `1000`; the server uses
    numeric database-property IDs, not textual login names. IDs reserved by seed
@@ -271,9 +287,12 @@ python -m installer.build --server-project /path/to/SubSpace-Server \
    Click **Install**.
 5. A worker thread reports progress while checking embedded SHA-256 checksums
    and Java, copying files, initializing SQLite, and saving configuration.
-6. Click **Finish** to close the installer. Start the server later from the
-   installed SubSpace client when ready. No service or auto-start task is
-   registered.
+6. On macOS, **Start SubSpace Server at login** (checked by default) registers
+   the installation with the menu-bar app, starts the server now and at every
+   login, and opens the menu-bar app at login. Uncheck it to only register the
+   installation. If the server cannot be started, the final page shows the reason;
+   the installation itself is kept. Click **Finish** to close the installer and
+   open the menu-bar app.
 
 Initialization runs `init_db_create.sql` and `init_db_load.sql` **from the embedded
 server JAR** in a single database transaction, removes every seeded user, then
@@ -288,7 +307,11 @@ or data that cannot satisfy the new layout stop the upgrade. The old installatio
 is left unchanged; that folder cannot be used for this upgrade, and a fresh
 installation elsewhere will not include the old database contents.
 
-Upgrades replace the client/server configuration with the entered settings. The
+Upgrades write the server configuration from the entered settings. The client's
+`application.properties` is updated in place: its `[connection]` settings and
+`[server] jar_path` are set for the upgraded server, missing settings are added,
+and everything else (theme, download and plugin folders, refresh intervals,
+logging and comments) is kept. The
 chosen administrator must be an existing, unbanned super administrator or an
 unused property ID; the installer updates that administrator's name and password
 or creates an additional super administrator, without deleting other users.
@@ -314,10 +337,11 @@ chosen-folder/
   subspace_db.sqlite
   SubSpace-client
   SubSpace-theme-builder    terminal color theme builder
+  SubSpace Server.app       macOS menu-bar app (SubSpace-server-manager on Linux)
   application.properties
   installation.json
   server.properties        installed non-database server settings, including SMTP credentials
-  server.pid               present while a launcher-managed server runs
+  server.pid               present while the server runs
   ui/                       Python UI source and sample configuration
   color_scheme/             themes saved by the theme builder; override bundled themes
   theme-builder.log         created when the theme builder runs
@@ -334,48 +358,48 @@ are persistent application data, separate from the replaceable executables and
 installation configuration files. Installed plugins are discovered again at
 startup; they do not need to be installed again.
 
-Run `./SubSpace-client --server` to open the Qt server launcher, or
-`./SubSpace-client` to open the client. The client reads properties beside its
-executable regardless of working directory. The server launcher uses the saved
+Run `./SubSpace-client` to open the client. The client reads properties beside
+its executable regardless of working directory. The menu-bar app uses the saved
 Java path and `installation.json` to set the absolute colocated SQLite path,
 port and plugin folders. Editable server options are stored separately in
 `server.properties`, leaving the client’s `application.properties` unchanged.
 The installer creates this file with all supported non-database properties from
-the server runtime configuration; the launcher Settings tab can edit them later.
-Email SMTP properties are required, and the password is masked in the installer
-and launcher. The file is restricted to the installing OS account. Database
-connection and JPA properties are intentionally not included in that file or
-exposed in the installer UI.
-The launcher refuses to start if the port is already in use. Changing ports
-later also requires updating the client connection settings.
+the server runtime configuration; the menu-bar app's Settings pane can edit them
+later. Email SMTP properties are required, and the password is masked in the
+installer and menu-bar app. The file is restricted to the installing OS account.
+Database connection and JPA properties are intentionally not included in that
+file or exposed in the installer UI.
+The menu-bar app shows **Port in use** and will not start a server when another
+process already listens on its port. Changing ports later also requires updating
+the client connection settings.
 
-With an updated server build, IDE and local-tool launches default to the server
-project's `build/libs` runtime, not their current working directory. To use an
-installation from the IDE, set `SUBSPACE_HOME` to the installed folder. To use
-the server's local manager, run:
+On macOS each server runs under a per-user launchd agent
+(`~/Library/LaunchAgents/app.mikoshi.subspace.server.<id>.plist` while it should
+start at login). A small supervisor runs Java from a snapshot of `server.jar`, so
+the JAR can be replaced while the server runs, writes the output to `server.log`,
+and records the exit status. If Spring reports `Application run failed` but the
+JVM keeps running, the supervisor stops it and the app reports the failure. The
+menu-bar app's own settings and log are in
+`~/Library/Application Support/SubSpace Server/`.
 
-```sh
-/path/to/SubSpace-Server/tools/run_local_manager.sh --home "$HOME/SubSpace"
-```
-
-The manager uses a separate `server.properties` file for server edits so it does
-not overwrite the installed client's properties. Stop a server started by a
-different launcher before starting another on the same port. Existing installers
-must be rebuilt to contain this server startup change; existing running servers
-must be restarted from an intact installation.
+With an updated server build, IDE launches default to the server project's
+`build/libs` runtime, not their current working directory. To use an
+installation from the IDE, set `SUBSPACE_HOME` to the installed folder. To manage
+the server project's development build, choose **Server ▸ Add Development
+Build…** in the menu-bar app and select the server project folder. Stop a server
+started elsewhere before starting another on the same port. Existing installers
+must be rebuilt to contain the menu-bar app.
 
 ### Launch and troubleshooting commands
 
-If you chose `$HOME/SubSpace` in the wizard, these commands work on macOS and
-Linux:
+If you chose `$HOME/SubSpace` in the wizard, open the menu-bar app on macOS:
 
 ```sh
-cd "$HOME/SubSpace"
-./SubSpace-client --server
+open "$HOME/SubSpace/SubSpace Server.app"
 ```
 
-Click **Start server** in the launcher, then **Open client**, or open the client
-from another terminal:
+or run `"$HOME/SubSpace/SubSpace-server-manager"` on Linux. Click **Start
+Server**, then **Open SubSpace Client**, or open the client from Terminal:
 
 ```sh
 cd "$HOME/SubSpace"
@@ -388,14 +412,16 @@ Inspect the most recent server log entries:
 tail -n 100 "$HOME/SubSpace/server.log"
 ```
 
-Use the launcher’s **Stop server** action to stop the server. If you need to
-stop it from a terminal, first verify the PID shown by the launcher. Replace
-`12345` with the server's actual PID:
+Use **Stop Server** in the menu-bar app to stop the server. On macOS, list the
+SubSpace launchd agents and stop one from Terminal if the app cannot be used
+(replace the label with one from the list):
 
 ```sh
-ps -p 12345 -o pid=,command=
-kill 12345
+launchctl list | grep app.mikoshi.subspace
+launchctl bootout "gui/$(id -u)/app.mikoshi.subspace.server.0123456789ab"
 ```
+
+The app's own log is `~/Library/Application Support/SubSpace Server/manager.log`.
 
 The chosen JAR location is saved in `[server] jar_path` and loaded as
 `AppConfig.server_jar_path`. Connection properties save the chosen ID, full
@@ -425,8 +451,9 @@ python ui/SubSpace_Gui_Main.py --config "$HOME/SubSpace/application.properties"
 ## Verification and tests
 
 Check the actual frozen installer's embedded checksums, frozen client startup,
-and that the frozen theme builder starts and lists its bundled themes, without
-creating a database or installing anything:
+that the frozen theme builder starts and lists its bundled themes, and that the
+bundled menu-bar app reports its version, without creating a database or
+installing anything:
 
 ```sh
 ./dist/SubSpace-Installer-darwin-arm64 --verify-bundle
@@ -435,7 +462,7 @@ creating a database or installing anything:
 Run focused installer/configuration tests:
 
 ```sh
-QT_QPA_PLATFORM=offscreen python -m pytest tests/installer tests/test_config.py tests/theme_builder -q
+QT_QPA_PLATFORM=offscreen python -m pytest tests/installer tests/server_manager tests/test_config.py tests/theme_builder -q
 ```
 
 Run an isolated real-server test:
@@ -445,17 +472,17 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/live/test_installer.py \
   --live --live-server-project /path/to/SubSpace-Server -q
 ```
 
-Exercise the Qt launcher against an isolated real server:
+Exercise the menu-bar app against isolated real servers under launchd (macOS):
 
 ```sh
-QT_QPA_PLATFORM=offscreen python -m pytest tests/live/test_server_launcher.py \
+QT_QPA_PLATFORM=offscreen python -m pytest tests/live/test_server_manager.py \
   --live --live-server-project /path/to/SubSpace-Server -q
 ```
 
 Tests cover sole-admin bootstrapping and hashing, configuration/password
 round trips, owner-only permissions, existing-file refusal, staging cleanup,
 SQL/checksum/Java errors, unsafe source entries, review and progress flows,
-explicit launch ordering, launch failures, source allowlisting and Gradle
+the menu-bar hand-off and its failures, source allowlisting and Gradle
 artifact selection. The live test uses a disposable database, logs in with the
 chosen credentials and exercises a super-admin-only action. It never starts
 or cleans your production database. Linux binaries must be built and validated
@@ -463,6 +490,6 @@ on Linux; macOS validation does not certify Linux compatibility.
 # User names
 
 User names must be unique, ignoring capitalization and leading/trailing spaces.
-The launcher and server reject duplicate creation or renaming. Access requests
+The menu-bar app and server reject duplicate creation or renaming. Access requests
 show an existing-name error on the form, retain entered values, and allow a
 corrected name to be submitted. Server approval rechecks the name.
