@@ -49,12 +49,12 @@ def test_remote_system_add_and_update_persist_through_ui(live_cluster):
     database = live_cluster.directory / "subspace_db.sqlite"
     request = {
         "name": 'Live "Remote" Station',
-        "ip_address": 'host:"quoted"',
+        "ip_address": "bbs.example.com:1776",
         "user_id": 'user"\\id',
         "user_name": 'name "quoted" \\ value',
         "password": 'pass"\\word',
         "updated_name": 'Live "Remote" Station Updated',
-        "updated_ip_address": 'updated:"host"',
+        "updated_ip_address": "updated.example.com:1777",
         "updated_user_id": 'updated"\\id',
         "updated_user_name": 'updated "name" \\ value',
         "updated_password": 'updated"\\pass',

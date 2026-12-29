@@ -12,6 +12,7 @@ from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from model.system_properties_model import SystemPropertiesModel
 from model.remote_systems_model import RemoteSystemsModel
+from utils.remote_endpoint import parse_remote_endpoint
 from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
@@ -235,12 +236,11 @@ class RemoteClientWindow(QtWidgets.QWidget):
         user_id = system.userId
         user_name = system.userName
         password = system.password
-        ip_and_port = system.ipAddress.split(":")
-
         # create an active remote session...
         try:
+            host, port = parse_remote_endpoint(system.ipAddress)
             session_id = self.__controller.connect_to_remote(
-                ip_and_port[0], ip_and_port[1], user_id, user_name, password,
+                host, str(port), user_id, user_name, password,
                 lambda connected_session_id: self.new_remote_connected(
                     system.systemName, connected_session_id, system),
                 lambda failed_session_id, error: self.remote_connection_failed.emit(

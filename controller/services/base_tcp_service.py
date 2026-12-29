@@ -16,12 +16,7 @@ class BaseTcpService(QObject):
 
     def connect(self, address, port):
         self.connection_progress.emit(10)
-        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        print("Socket successfully created")
-
-        self._socket.settimeout(5)
-        self._socket.connect((address, port))
+        self._socket = socket.create_connection((address, port), timeout=5)
         self.connection_progress.emit(35)
         print("Socket successfully connected")
         self._ready = True

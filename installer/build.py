@@ -175,29 +175,28 @@ def build(server_project, output):
         name = f"SubSpace-Installer-{sys.platform}-{os.uname().machine}"
         target = output / name
         archive_target = output / f"SubSpace-{version}-{sys.platform}-{os.uname().machine}.zip"
-        for artifact in (target, archive_target):
-            if artifact.exists():
-                raise FileExistsError(f"Installer output already exists: {artifact}")
         logger.info("Embedding the client, theme builder, server manager, server and source in the Qt installer.")
         executable = freeze(ROOT / "SubSpace_Installer.py", name, work / "installer",
                             [(ROOT / "color_scheme", "color_scheme"), (payload, "payload")])
-        # Publish only the finished artifact, never an incomplete installer.
-        with tempfile.NamedTemporaryFile(prefix=".subspace-package-", dir=output) as result:
-            with executable.open("rb") as source:
-                shutil.copyfileobj(source, result)
-            result.flush()
-            os.fsync(result.fileno())
-            os.chmod(result.name, 0o700)
-            os.link(result.name, target)
-        with tempfile.NamedTemporaryFile(prefix=".subspace-dist-", dir=output) as result:
-            with zipfile.ZipFile(result.name, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                archive.write(target, target.name)
+        # Stage both files on the destination filesystem before replacing either one.
+        with tempfile.TemporaryDirectory(prefix=".subspace-build-", dir=output) as staging:
+            staged_installer = Path(staging) / target.name
+            staged_archive = Path(staging) / archive_target.name
+            shutil.copyfile(executable, staged_installer)
+            staged_installer.chmod(0o700)
+            with zipfile.ZipFile(staged_archive, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(staged_installer, target.name)
                 archive.write(ROOT / "installer" / "README.md", "README.md")
                 archive.write(ROOT / "theme_builder" / "README.md", "THEME_BUILDER.md")
                 archive.writestr("VERSION.txt", version + "\n")
-            result.flush()
-            os.fsync(result.fileno())
-            os.link(result.name, archive_target)
+            staged_archive.chmod(0o600)
+            for staged in (staged_installer, staged_archive):
+                with staged.open("rb") as artifact:
+                    os.fsync(artifact.fileno())
+            for staged, destination in ((staged_installer, target), (staged_archive, archive_target)):
+                if destination.exists():
+                    logger.info("Replacing %s", destination)
+                staged.replace(destination)
     logger.info("Installer build completed: %s", target)
     logger.info("Versioned installer distribution completed: %s", archive_target)
     return target
@@ -206,10 +205,13 @@ def build(server_project, output):
 def main():
     parser = argparse.ArgumentParser(description="Build a self-contained native SubSpace installer.")
     parser.add_argument("--server-project", type=Path, required=True, help="SubSpace-Server Gradle project")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist", help="Artifact output directory")
+    parser.add_argument("--output", type=Path, help="Optional explicit path to the repository's dist directory")
     arguments = parser.parse_args()
+    output = ROOT / "dist"
+    if arguments.output is not None and arguments.output.expanduser().absolute() != output:
+        parser.error(f"Installer output must be {output}; omit --output to use it automatically.")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    build(arguments.server_project, arguments.output)
+    build(arguments.server_project, output)
 
 
 if __name__ == "__main__":

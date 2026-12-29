@@ -31,6 +31,12 @@ group IDs. Creating the first item in an empty group sends the group name instea
 which the server resolves (server 0.39.3 or newer). Deleting an item uses the
 group ID from the loaded list.
 
+**Welcome Feed (UI and server 0.43):** A superadmin can add one **Feed** resource
+in **Edit Welcome** and manage its cards. Anyone with Welcome access can read
+cards and comments; **Admin > User Roles > Post to Feed** grants commenting and
+reactions. Cards and comments show timestamps and support image attachments.
+See [Design your Welcome page](USER_GUIDE.md#design-your-welcome-page).
+
 For a self-contained server/client installation or upgrade, see the
 [Python/Qt installer and automatic packaging guide](installer/README.md).
 

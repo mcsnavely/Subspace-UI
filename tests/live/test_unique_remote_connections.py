@@ -25,7 +25,7 @@ def test_duplicate_user_and_remote_connection_lifecycle(live_cluster):
     client, administrator, existing = live_cluster.clients
     user = live_cluster.users[2]
     client.command("remote_connection_setup", name="Remote station",
-                   address=f"127.0.0.1:{live_cluster.server.port}", **user)
+                   address=f"localhost:{live_cluster.server.port}", **user)
     error = client.command("remote_connection_attempt", expect_error=True)
     assert "already connected" in error
     assert existing.command("connection_state")["connected"] is True

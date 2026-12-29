@@ -1103,7 +1103,7 @@ class UiDriver:
                 "download_enabled": view.download_button.isEnabled()}
 
     def welcome_template(self, request):
-        from PyQt6.QtGui import QTextCursor
+        from PyQt6.QtGui import QDesktopServices, QTextCursor
         from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
 
         action = request["action"]
@@ -1119,6 +1119,22 @@ class UiDriver:
                       and (not request.get("absent") or
                            request["absent"] not in welcome.remote_content_window.toPlainText()),
                       "rendered welcome content")
+            page = welcome.remote_content_window
+            if request.get("inline_image"):
+                assert "subspace-welcome:/image-" in page.toHtml()
+            if link := request.get("link"):
+                from unittest.mock import patch
+
+                cursor = page.document().find(link["label"])
+                assert not cursor.isNull()
+                cursor.setPosition(cursor.selectionStart())
+                page.setTextCursor(cursor)
+                page.ensureCursorVisible()
+                point = page.cursorRect(cursor).center() + self.core.QPoint(5, 0)
+                assert page.anchorAt(point) == link["url"]
+                with patch.object(QDesktopServices, "openUrl", return_value=True) as open_url:
+                    self.test.QTest.mouseClick(page.viewport(), self.core.Qt.MouseButton.LeftButton, pos=point)
+                    open_url.assert_called_once_with(self.core.QUrl(link["url"]))
             return welcome.remote_content_window.toPlainText()
 
         self.ui.admin_on_click()
@@ -1129,12 +1145,24 @@ class UiDriver:
         editor = tab.welcome_editor
         self.wait(lambda: editor.assets and editor.placeholder_table.rowCount(), "welcome templates and placeholders")
         selector = editor.welcome_selection_box
+        if action == "welcome_template_design":
+            return self.design_welcome_template(editor, request)
+        if action == "welcome_template_publish":
+            raw = editor.welcome_content_edit.toPlainText()
+            assert raw == request["raw"]
+            self.click(editor.submit_button)
+            self.wait(lambda: any(asset.content == raw for asset in editor.assets), "designed HTML published")
+            result = next(asset.id for asset in editor.assets if asset.content == raw)
+            editor.close()
+            return result
         if action == "welcome_template_create":
             selector.setCurrentIndex(0)
         else:
             index = selector.findText(request["id"])
             assert index > 0
             selector.setCurrentIndex(index)
+        if action == "welcome_template_edit_existing_design":
+            return self.edit_existing_welcome_layout(editor)
         if action == "welcome_template_delete":
             self.click(editor.delete_button)
             self.wait(lambda: selector.findText(request["id"]) == -1, "welcome template deletion")
@@ -1165,6 +1193,459 @@ class UiDriver:
         result = {"id": saved().id, "raw": raw, "preview": preview}
         editor.close()
         return result
+
+    def design_welcome_template(self, editor, request):
+        from PyQt6.QtGui import QDragEnterEvent, QDropEvent
+        from view.custom_ui_components.admin.welcome_html_editor import BlockDelegate, WelcomeHtmlEditor
+
+        assert not editor.html_button.isVisible()
+        editor.welcome_content_type_selection_box.setCurrentText("HTMLContent")
+        initial = "<!-- Existing content -->\n<p>Greeting: {{SystemName}}</p>"
+        editor.welcome_content_edit.setPlainText(initial)
+        editor.sequence_field.setText("999")
+        self.click(editor.html_button)
+        designer = self.widgets.QApplication.activeModalWidget()
+        assert isinstance(designer, WelcomeHtmlEditor)
+        designer.tabs.setCurrentIndex(1)
+        designer.source.appendPlainText("<p>Discarded draft</p>")
+        self.test.QTest.keyClick(designer, self.core.Qt.Key.Key_Escape)
+        assert editor.welcome_content_edit.toPlainText() == initial
+        self.click(editor.html_button)
+        designer = self.widgets.QApplication.activeModalWidget()
+        assert isinstance(designer, WelcomeHtmlEditor)
+        assert designer.source.toPlainText() == initial
+        names = [designer.palette.item(i).text() for i in range(designer.palette.count())]
+        assert names == sorted(names, key=str.casefold)
+
+        def drop(mime, point):
+            enter = QDragEnterEvent(point, self.core.Qt.DropAction.CopyAction, mime,
+                                    self.core.Qt.MouseButton.LeftButton, self.core.Qt.KeyboardModifier.NoModifier)
+            self.app.sendEvent(designer.canvas.viewport(), enter)
+            assert enter.isAccepted()
+            event = QDropEvent(self.core.QPointF(point), self.core.Qt.DropAction.CopyAction, mime,
+                               self.core.Qt.MouseButton.LeftButton, self.core.Qt.KeyboardModifier.NoModifier)
+            self.app.sendEvent(designer.canvas.viewport(), event)
+            assert event.isAccepted()
+
+        def palette_drop(label, point):
+            item, = designer.palette.findItems(label, self.core.Qt.MatchFlag.MatchExactly)
+            drop(designer.palette.mimeData([item]), point)
+
+        palette_drop("Heading", self.core.QPoint(16, 10))
+        assert designer.canvas.topLevelItem(0).text(0) == "h2"
+        self.edit_html_property(designer, "Content (HTML)", "Designed Heading")
+        self.edit_html_property(designer, "color", "#123456")
+        block = designer.canvas.currentItem()
+        block_box = BlockDelegate.box(designer.canvas.visualItemRect(block),
+                                     block.data(0, self.core.Qt.ItemDataRole.UserRole))
+        grip = BlockDelegate.grip(block_box).center()
+        viewport = designer.canvas.viewport()
+        target = grip + self.core.QPoint(-80, 35)
+        self.test.QTest.mousePress(viewport, self.core.Qt.MouseButton.LeftButton, pos=grip)
+        self.test.QTest.mouseMove(viewport, target)
+        self.test.QTest.mouseRelease(viewport, self.core.Qt.MouseButton.LeftButton, pos=target)
+        assert "data-subspace-size" in designer.source.toPlainText()
+        palette_drop("Container", self.core.QPoint(16, 220))
+        container = designer.canvas.currentItem()
+        assert container.text(0) == "div"
+        self.toggle_html_branch(designer.canvas, container)
+        paragraph = designer.canvas.visualItemRect(container.child(0))
+        palette_drop("Anchor (<a>)", self.core.QPoint(paragraph.center().x(), paragraph.bottom() - 3))
+        assert designer.canvas.currentItem().text(0) == "a"
+        self.edit_html_property(designer, "Content (HTML)", "External example")
+        self.edit_html_property(designer, "Link URL", "https://example.com/")
+        self.edit_html_property(designer, "Link target", "_blank")
+        self.edit_html_property(designer, "Link relationship", "noopener")
+        self.toggle_html_branch(designer.canvas, designer.canvas.topLevelItem(2))
+        mime = self.core.QMimeData()
+        mime.setUrls([self.core.QUrl.fromLocalFile(request["image"])])
+        first = designer.canvas.visualItemRect(designer.canvas.topLevelItem(0))
+        drop(mime, first.topLeft() + self.core.QPoint(12, 4))
+        assert designer.canvas.topLevelItem(0).text(0) == "img"
+        up = next(button for button in designer.findChildren(self.widgets.QPushButton) if button.text() == "Move up")
+        designer.canvas.setCurrentItem(designer.canvas.topLevelItem(1))
+        self.click(up)
+        assert designer.canvas.topLevelItem(0).text(0) == "h2"
+        designer.tabs.setCurrentIndex(1)
+        designer.source.appendPlainText("<p>Added in Source</p>")
+        designer.tabs.setCurrentIndex(2)
+        assert "Added in Source" in designer.preview.toPlainText()
+        assert "External example" in designer.preview.toPlainText()
+        raw = designer.source.toPlainText()
+        assert editor.welcome_content_edit.toPlainText() == initial
+        self.click(designer.apply_button)
+        assert editor.welcome_content_edit.toPlainText() == raw
+        return raw
+
+    def edit_html_property(self, designer, label, value):
+        table = designer.properties
+        row = next(row for row in range(table.rowCount()) if table.item(row, 0).text() == label)
+        item = table.item(row, 1)
+        table.scrollToItem(item)
+        table.setCurrentItem(item)
+        table.editItem(item)
+        field = next(field for field in table.findChildren(self.widgets.QLineEdit) if field.isVisible())
+        field.selectAll()
+        self.test.QTest.keyClicks(field, value)
+        self.test.QTest.keyClick(field, self.core.Qt.Key.Key_Return)
+        self.wait(lambda: value in designer.source.toPlainText(), f"HTML property {label} applied")
+        self.app.processEvents()
+        self.core.QCoreApplication.sendPostedEvents(None, self.core.QEvent.Type.DeferredDelete)
+
+    def toggle_html_branch(self, canvas, item):
+        canvas.scrollToItem(item)
+        self.app.processEvents()
+        rect = canvas.visualItemRect(item)
+        point = self.core.QPoint(rect.left() - canvas.indentation() // 2, rect.center().y())
+        expanded = item.isExpanded()
+        self.test.QTest.mouseClick(canvas.viewport(), self.core.Qt.MouseButton.LeftButton, pos=point)
+        assert item.isExpanded() != expanded, item.text(0)
+        self.app.processEvents()
+
+    def edit_existing_welcome_layout(self, editor):
+        from PyQt6.QtGui import QTextDocument
+        from view.custom_ui_components.admin.welcome_html_editor import WelcomeHtmlEditor
+
+        original = editor.welcome_content_edit.toPlainText()
+        self.click(editor.html_button)
+        designer = self.widgets.QApplication.activeModalWidget()
+        assert isinstance(designer, WelcomeHtmlEditor)
+        assert designer.source.toPlainText() == original
+        canvas = designer.canvas
+        root = canvas.topLevelItem(0)
+        assert root.text(0) == "html" and not root.isExpanded()
+        self.toggle_html_branch(canvas, root)
+        head, body = root.child(0), root.child(1)
+        assert (head.text(0), body.text(0)) == ("head", "body")
+        self.toggle_html_branch(canvas, head)
+        title = head.child(0)
+        assert title.text(0) == "title" and canvas.visualItemRect(title).isValid()
+        self.toggle_html_branch(canvas, body)
+        assert head.isExpanded() and canvas.itemAbove(body) is title
+        self.toggle_html_branch(canvas, head)
+        assert canvas.visualItemRect(title).isEmpty() and body.isExpanded()
+        item = body
+        for tag in ("table", "tbody", "tr", "td"):
+            item = item.child(0)
+            assert item.text(0) == tag
+            self.toggle_html_branch(canvas, item)
+        assert item.childCount() == 3 and item.child(0).text(0) == "h2"
+        image_item = item.child(2)
+        assert image_item.text(0) == "img"
+        document = image_item.data(0, self.core.Qt.ItemDataRole.UserRole + 1)
+        image_url = document.begin().begin().fragment().charFormat().toImageFormat().name()
+        image = document.resource(QTextDocument.ResourceType.ImageResource, self.core.QUrl(image_url))
+        assert image.size() == self.core.QSize(32, 16)
+        canvas.setCurrentItem(item.child(0))
+        self.edit_html_property(designer, "Content (HTML)", "Revised legacy heading")
+        self.edit_html_property(designer, "width", "65%")
+        list_item, = designer.palette.findItems("Unordered list", self.core.Qt.MatchFlag.MatchExactly)
+        designer.palette.scrollToItem(list_item)
+        self.app.processEvents()
+        list_pos = designer.palette.visualItemRect(list_item).center()
+        self.test.QTest.mouseClick(designer.palette.viewport(), self.core.Qt.MouseButton.LeftButton, pos=list_pos)
+        self.test.QTest.mouseDClick(designer.palette.viewport(), self.core.Qt.MouseButton.LeftButton,
+                                   pos=list_pos)
+        cell = canvas.currentItem().parent()
+        assert cell.isExpanded() and cell.child(3).text(0) == "ul"
+        self.toggle_html_branch(canvas, cell)
+        assert canvas.visualItemRect(cell.child(3)).isEmpty()
+        self.toggle_html_branch(canvas, cell)
+        assert canvas.visualItemRect(cell.child(3)).isValid()
+        designer.tabs.setCurrentIndex(2)
+        assert "Revised legacy heading" in designer.preview.toPlainText()
+        raw = designer.source.toPlainText()
+        assert editor.welcome_content_edit.toPlainText() == original
+        self.click(designer.apply_button)
+        assert editor.welcome_content_edit.toPlainText() == raw
+        return raw
+
+    def welcome_feed(self, request):
+        from pathlib import Path
+
+        from PyQt6.QtCore import QPoint
+        from PyQt6.QtGui import QColor, QTextCursor, QTextFormat
+        from view.custom_ui_components.welcome.feed_editor import CardColorPicker, FeedEditor, display_timestamp
+        from view.custom_ui_components.welcome.welcome_widget import WelcomeWidget
+
+        def action_buttons(browser):
+            block = browser.document().begin()
+            while block.isValid():
+                iterator = block.begin()
+                while not iterator.atEnd():
+                    fragment = iterator.fragment()
+                    fmt = fragment.charFormat()
+                    if fmt.isAnchor() and fmt.isImageFormat():
+                        yield fmt.stringProperty(QTextFormat.Property.ImageAltText), fragment.position(), fmt.anchorHref()
+                    iterator += 1
+                block = block.next()
+
+        def has_button(browser, label):
+            return any(text == label for text, _, _ in action_buttons(browser))
+
+        def click_link(browser, label):
+            _, start, href = next(button for button in action_buttons(browser) if button[0] == label)
+            cursor = QTextCursor(browser.document())
+            cursor.setPosition(start)
+            browser.setTextCursor(cursor)
+            browser.ensureCursorVisible()
+            point = browser.cursorRect(cursor).center() + QPoint(5, 0)
+            assert browser.anchorAt(point) == href, (label, point, browser.anchorAt(point), href)
+            self.test.QTest.mouseClick(browser.viewport(), self.core.Qt.MouseButton.LeftButton, pos=point)
+
+        def assert_dashboard_centered(popup):
+            screen = self.window.screen().availableGeometry()
+            center = self.window.geometry().center()
+            width, height = popup.width(), popup.height()
+            x = min(max(center.x() - (width - 1) // 2, screen.left()), screen.right() - width + 1)
+            y = min(max(center.y() - (height - 1) // 2, screen.top()), screen.bottom() - height + 1)
+            # Qt's offscreen window frame can nudge a screen-filling widget two pixels inward.
+            assert abs(popup.geometry().x() - x) <= 2, (popup.geometry(), self.window.geometry())
+            assert abs(popup.geometry().y() - y) <= 2, (popup.geometry(), self.window.geometry())
+
+        def pick_color(editor, color, expected_presets=None, use_preset=False, cancel=False):
+            before = editor.color_button.text()
+            checked = []
+
+            def choose():
+                picker = dialog()
+                try:
+                    assert isinstance(picker, CardColorPicker)
+                    assert_dashboard_centered(picker)
+                    presets = {button.accessibleName(): button for button in picker.findChildren(self.widgets.QPushButton)
+                               if button.accessibleName().startswith("#")}
+                    if expected_presets is not None:
+                        assert list(presets) == expected_presets
+                    if use_preset:
+                        self.click(presets[color])
+                        assert picker.currentColor().name() == color
+                    else:
+                        picker.setCurrentColor(QColor(color))
+                    buttons = picker.findChild(self.widgets.QDialogButtonBox)
+                    action = self.widgets.QDialogButtonBox.StandardButton
+                    self.click(buttons.button(action.Cancel if cancel else action.Ok))
+                except AssertionError as error:
+                    checked.append(error)
+                    picker.reject()
+                else:
+                    checked.append(None)
+
+            self.core.QTimer.singleShot(50, choose)
+            self.click(editor.color_button)
+            assert checked == [None], checked
+            if cancel:
+                assert editor.color_button.text() == before
+            else:
+                assert color in editor.color_button.text()
+
+        def dialog():
+            return self.widgets.QApplication.activeModalWidget()
+
+        def feed_dialog(title):
+            self.wait(lambda: isinstance(dialog(), FeedEditor) and dialog().windowTitle() == title, title)
+            editor = dialog()
+            self.wait(lambda: not editor.state.busy, "feed editor response")
+            assert not editor.status.text(), editor.status.text()
+            assert_dashboard_centered(editor)
+            return editor
+
+        def attach(attachments):
+            if "image" not in request:
+                return
+            image = request["image"]
+            original = self.widgets.QFileDialog.getOpenFileNames
+            try:
+                self.widgets.QFileDialog.getOpenFileNames = staticmethod(lambda *_: ([image], ""))
+                self.click(attachments.add_button)
+            finally:
+                self.widgets.QFileDialog.getOpenFileNames = staticmethod(original)
+            assert attachments.images.count() == 1, (Path(image).name, attachments.status.text())
+
+        def confirm(click):
+            def choose_yes():
+                box = dialog()
+                assert isinstance(box, self.widgets.QMessageBox)
+                self.click(box.button(self.widgets.QMessageBox.StandardButton.Yes))
+            self.core.QTimer.singleShot(100, choose_yes)
+            click()
+
+        action = request["action"]
+        colors = [f"#{index:02x}2255" for index in range(11)]
+        recent = colors[:0:-1]
+        if action in ("welcome_feed_create", "welcome_feed_remove"):
+            self.ui.admin_on_click()
+            tabs = self.ui.admin_window.tab_widget
+            tab = next(tabs.widget(i) for i in range(tabs.count()) if tabs.tabText(i) == "System")
+            tabs.setCurrentWidget(tab)
+            self.click(tab.welcome_button)
+            welcome_edit = tab.welcome_editor
+            self.wait(lambda: len(welcome_edit.assets) >= 2, "Welcome resources")
+            assert_dashboard_centered(welcome_edit)
+            selector = welcome_edit.welcome_content_type_selection_box
+            feed_type = selector.findText("Feed")
+            if action == "welcome_feed_remove":
+                index = welcome_edit.welcome_selection_box.findText(request["id"])
+                assert index > 0
+                welcome_edit.welcome_selection_box.setCurrentIndex(index)
+                confirm(lambda: self.click(welcome_edit.delete_button))
+                self.wait(lambda: welcome_edit.welcome_selection_box.findText(request["id"]) == -1, "feed removed")
+                welcome_edit.close()
+                return
+            selector.setCurrentIndex(feed_type)
+            welcome_edit.sequence_field.setText("801")
+            self.click(welcome_edit.submit_button)
+            self.wait(lambda: welcome_edit.feed_button.isVisible() or welcome_edit.save_status.text(), "saved feed")
+            assert not welcome_edit.save_status.text(), welcome_edit.save_status.text()
+            feed_id = welcome_edit.selected_asset.id
+            welcome_edit.welcome_selection_box.setCurrentIndex(0)
+            assert not selector.model().item(feed_type).isEnabled()
+            welcome_edit.welcome_selection_box.setCurrentIndex(welcome_edit.welcome_selection_box.findText(feed_id))
+            self.click(welcome_edit.feed_button)
+            feed = feed_dialog("Welcome Feed")
+            self.click(feed.new_button)
+            editor = feed_dialog("Feed Card")
+            editor.title_input.setText(request["title"])
+            editor.body_input.setPlainText("Card body")
+            for index, color in enumerate(colors):
+                pick_color(editor, color, expected_presets=colors[:index][::-1][:10])
+            pick_color(editor, "#eeeeee", expected_presets=recent, cancel=True)
+            pick_color(editor, recent[-1], expected_presets=recent, use_preset=True)
+            pick_color(editor, "#111111", expected_presets=[recent[-1], *recent[:-1]])
+            attach(editor.card_images)
+            self.click(editor.save_button)
+            self.wait(lambda: request["title"] in feed.content.toPlainText(), "saved card in feed")
+            feed.close()
+            welcome_edit.close()
+            return feed_id
+
+        self.ui.client_on_click()
+        client = self.ui.client_window
+        browser = client.system_browser
+        client.tab_widget.setCurrentWidget(browser)
+        self.click(next(button for button in browser.button_bar.findChildren(self.widgets.QPushButton)
+                        if button.text() == "Welcome"))
+        welcome = browser.remote_systems_tab_group.currentWidget().findChild(WelcomeWidget)
+        welcome.refresh_feed()
+        if action == "welcome_feed_absent":
+            self.wait(lambda: "Before feed" in welcome.remote_content_window.toPlainText()
+                      and "After feed" in welcome.remote_content_window.toPlainText()
+                      and "Welcome Feed" not in welcome.remote_content_window.toPlainText(), "Welcome without feed")
+            return welcome.remote_content_window.toPlainText()
+
+        title = request["title"]
+        page = welcome.remote_content_window
+        text = page.toPlainText
+        self.wait(lambda: title in text() and "Card body" in text()
+                  and not welcome.feed_state.busy, "full card in Welcome")
+        assert text().index("Before feed") < text().index(title) < text().index("Card body") < text().index("After feed")
+        if action in ("welcome_feed_post", "welcome_feed_read", "welcome_feed_edit"):
+            if has_button(page, "Hide comments"):
+                click_link(page, "Hide comments")
+            assert page.toHtml().count("subspace-feed-image:/") == 1
+            assert "A comment with an image" not in text()
+
+        if action == "welcome_feed_post":
+            assert all(not has_button(page, label) for label in ("New card", "Edit card", "Delete card", "Add comment"))
+            click_link(page, "Like")
+            self.wait(lambda: has_button(page, "Remove like"), "inline like")
+            click_link(page, "Dislike")
+            self.wait(lambda: has_button(page, "Remove dislike"), "inline dislike")
+            click_link(page, "Remove dislike")
+            self.wait(lambda: has_button(page, "Dislike"), "cleared inline reaction")
+            click_link(page, "Dislike")
+            self.wait(lambda: has_button(page, "Remove dislike"), "restored inline reaction")
+            click_link(page, "Show comments (0)")
+            click_link(page, "Add comment")
+            editor = feed_dialog("Feed Card")
+            editor.comment_input.setPlainText("A comment with an image")
+            attach(editor.comment_images)
+            self.click(editor.comment_button)
+            self.wait(lambda: "A comment with an image" in text(), "posted comment expanded on Welcome")
+            click_link(page, "Edit comment")
+            editor = feed_dialog("Feed Card")
+            assert editor.comment_input.toPlainText() == "A comment with an image"
+            assert editor.comment_images.images.count() == 1
+            editor.comment_input.setPlainText("Edited comment with an image")
+            self.click(editor.comment_button)
+            self.wait(lambda: "Edited comment with an image" in text(), "edited comment")
+            confirm(lambda: click_link(page, "Remove comment"))
+            self.wait(lambda: "No comments yet." in text(), "author removed comment")
+            click_link(page, "Add comment")
+            editor = feed_dialog("Feed Card")
+            editor.comment_input.setPlainText("Edited comment with an image")
+            attach(editor.comment_images)
+            self.click(editor.comment_button)
+            self.wait(lambda: "Edited comment with an image" in text(), "replacement comment")
+            for label, next_label in (
+                    ("Like comment", "Remove comment like"), ("Dislike comment", "Remove comment dislike"),
+                    ("Remove comment dislike", "Dislike comment"), ("Dislike comment", "Remove comment dislike")):
+                click_link(page, label)
+                self.wait(lambda: has_button(page, next_label), "updated comment reaction")
+            assert has_button(page, "Remove dislike"), "card reaction was changed by a comment reaction"
+        elif action == "welcome_feed_read":
+            assert all(not has_button(page, label) for label in ("New card", "Edit card", "Delete card", "Like", "Dislike"))
+            click_link(page, "Show comments (1)")
+            assert "Edited comment with an image" in text()
+            assert all(not has_button(page, label) for label in (
+                "Add comment", "Edit comment", "Remove comment", "Like comment", "Dislike comment"))
+            click_link(page, "Hide comments")
+            assert "Edited comment with an image" not in text()
+            assert page.toHtml().count("subspace-feed-image:/") == 1
+            click_link(page, "Show comments (1)")
+        elif action == "welcome_feed_edit":
+            assert has_button(page, "New card") and has_button(page, "Manage feed")
+            click_link(page, "Edit card")
+            editor = feed_dialog("Feed Card")
+            assert editor.title_input.isVisible() and editor.title_input.isEnabled()
+            assert editor.title_input.text() == title
+            editor.title_input.setText("Unsaved edit")
+            self.click(next(button for button in editor.findChildren(self.widgets.QPushButton)
+                            if button.text() == "Close"))
+            self.wait(lambda: dialog() is None and not welcome.feed_state.busy, "card editor closed")
+            click_link(page, "Edit card")
+            editor = feed_dialog("Feed Card")
+            assert editor.title_input.text() == title
+            assert "#111111" in editor.color_button.text()
+            for name in request["authors"]:
+                assert name + " ·" in editor.content.toPlainText()
+            comment_link = editor.content.document().find("Like comment")
+            assert not comment_link.isNull()
+            comment_link.setPosition(comment_link.selectionStart())
+            editor.content.setTextCursor(comment_link)
+            editor.content.ensureCursorVisible()
+            point = editor.content.cursorRect(comment_link).center() + QPoint(5, 0)
+            assert editor.content.anchorAt(point).startswith("subspace-feed-comment-reaction:")
+            self.test.QTest.mouseClick(editor.content.viewport(), self.core.Qt.MouseButton.LeftButton, pos=point)
+            self.wait(lambda: "Remove comment like" in editor.content.toPlainText(), "comment liked in card editor")
+            editor.title_input.setText(request["new_title"])
+            pick_color(editor, "#ffffff", expected_presets=["#111111", recent[-1], *recent[:8]])
+            self.click(editor.save_button)
+            title = request["new_title"]
+            self.wait(lambda: title in text(), "edited card on Welcome")
+            click_link(page, "Show comments (1)")
+        elif action == "welcome_feed_moderate":
+            if has_button(page, "Show comments (1)"):
+                click_link(page, "Show comments (1)")
+            assert not has_button(page, "Edit comment")
+            confirm(lambda: click_link(page, "Remove comment"))
+            self.wait(lambda: "No comments yet." in text(), "superadmin removed another user's comment")
+            return
+        elif action == "welcome_feed_delete_card":
+            confirm(lambda: click_link(page, "Delete card"))
+            self.wait(lambda: "No feed cards yet." in text(), "deleted inline card")
+            return
+        card = next(card for card in welcome.feed["cards"] if card["title"] == title)
+        body = page.document().find("Card body")
+        expected_foreground = "#ffffff" if card["color"] == "#111111" else "#000000"
+        assert body.charFormat().foreground().color().name() == expected_foreground, page.toHtml()
+        assert card["color"] in page.toHtml()
+        comment_dates = [comment["createdAt"] for comment in card["comments"]]
+        assert display_timestamp(card["createdAt"]) in text(), text()
+        assert all(display_timestamp(date) in text() for date in comment_dates), text()
+        return {"text": text(), "created_at": card["createdAt"], "comment_dates": comment_dates,
+                "visible_images": page.toHtml().count("subspace-feed-image:/"), "color": card["color"],
+                "card_reactions": (card["likes"], card["dislikes"], card["reaction"]),
+                "comment_reactions": [(item["likes"], item["dislikes"], item["reaction"]) for item in card["comments"]]}
 
     def system_images(self, request):
         from PyQt6 import QtGui
@@ -1742,7 +2223,7 @@ class UiDriver:
                     assert checkbox.width() >= checkbox.sizeHint().width()
                     assert checkbox.height() >= checkbox.sizeHint().height()
             dialog.name_input.setText(request["name"])
-            for checkbox in ("view_users_checkbox", "chat_rooms_checkbox", "six_degrees_checkbox"):
+            for checkbox in ("view_users_checkbox", "chat_rooms_checkbox", "six_degrees_checkbox", "post_to_feed_checkbox"):
                 getattr(dialog, checkbox).setChecked(True)
             save_button = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Save)
             self.click(save_button)
@@ -1759,6 +2240,7 @@ class UiDriver:
             "viewUsers": tab.view_users_checkbox.isChecked(),
             "chatRooms": tab.chat_rooms_checkbox.isChecked(),
             "sixDegrees": tab.six_degrees_checkbox.isChecked(),
+            "postToFeed": tab.post_to_feed_checkbox.isChecked(),
         }
         assert all(actual.values()), actual
         authorization_tab = next(tabs.widget(index) for index in range(tabs.count())
@@ -1809,6 +2291,10 @@ class UiDriver:
             else:
                 field.setPlainText(value)
         self.click(form.submit_button)
+        if request.get("expect_error"):
+            self.wait(lambda: form.error_label.text(), "guest access request error")
+            assert form.isVisible() and browser.button_bar.get_button("Request Access").isVisible()
+            return form.error_label.text()
         self.wait(lambda: guest.welcome.session.registration_form_model.is_accepted is True,
                   "server-accepted guest access request")
         access_button = browser.button_bar.get_button("Request Access")
@@ -2344,6 +2830,14 @@ class UiDriver:
             return self.accepted_user_role(request)
         if action == "review_registration":
             return self.review_registration(request["approve"])
+        if action == "await_registration_notification":
+            model = self.context.get_local_session().notification_model
+
+            def pending():
+                return next((notice for notice in model.contents if notice.subject == "Request for Access"), None)
+
+            self.wait(lambda: pending() is not None, "automatic registration notification", timeout=35)
+            return pending().id
         if action == "remote_connection_setup":
             return self.remote_connection_setup(request)
         if action == "remote_connection_attempt":
@@ -2443,6 +2937,8 @@ class UiDriver:
             return self.plugins(request)
         if action.startswith("welcome_template_") or action == "welcome_rendered":
             return self.welcome_template(request)
+        if action.startswith("welcome_feed_"):
+            return self.welcome_feed(request)
         if action.startswith("system_images_") or action == "system_properties_save":
             return self.system_images(request)
         if action.startswith("client_files_"):

@@ -61,13 +61,16 @@ def lan_address():
             return "127.0.0.1"
 
 
-def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host, self_entry=None):
+def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host, self_entry=None, peer_hosts=None):
     """Seed and start one server per entry in ``users``, each with a remote login to every other server at
     ``host``, then connect a normal-role client to the first server through ``host``."""
     encrypted = not request.config.getoption("--live-no-encryption")
     systems = tuple(users)
     servers = {name: LiveServer(live_server_jar, tmp_path / name, encrypted, server_properties(name))
                for name in systems}
+    peer_hosts = peer_hosts or {}
+    for name, peer_host in peer_hosts.items():
+        servers[name].properties["subspace.system.address"] = f"{peer_host}:{servers[name].port}"
     peer_logins = {}
     client_password = secrets.token_urlsafe(16)
     client_user = None
@@ -91,7 +94,7 @@ def start_mesh(request, tmp_path, live_server_jar, users, server_properties, hos
         with closing(sqlite3.connect(server.directory / "subspace_db.sqlite")) as connection, connection:
             connection.execute("DELETE FROM RemoteLogin")
             connection.execute("DELETE FROM AddressBook")
-            logins = [(f"Server {target}", f"{host}:{servers[target].port}", peer_logins[name, target])
+            logins = [(f"Server {target}", f"{peer_hosts.get(target, host)}:{servers[target].port}", peer_logins[name, target])
                       for target in systems if target != name]
             if self_entry:
                 logins.append((*self_entry, peer_logins[systems[1], systems[0]]))
@@ -122,7 +125,8 @@ def start_mesh(request, tmp_path, live_server_jar, users, server_properties, hos
 @pytest.fixture
 def six_degrees_mesh(request, tmp_path, live_server_jar):
     client, servers, cleanup = start_mesh(request, tmp_path, live_server_jar, USERS,
-                                          lambda name: {"subspace.system.name": name}, "127.0.0.1")
+                                          lambda name: {"subspace.system.name": name}, "127.0.0.1",
+                                          peer_hosts={"Bravo": "localhost"})
     with cleanup:
         yield client, servers
 
@@ -152,6 +156,7 @@ def test_six_degrees_search_finds_similar_names_on_every_server(six_degrees_mesh
     print(json.dumps(result, indent=2), flush=True)
     payload, = result["payloads"]
     addresses = {name: f"127.0.0.1:{server.port}" for name, server in servers.items()}
+    addresses["Bravo"] = f"localhost:{servers['Bravo'].port}"
     expected = sorted(match for server_matches in matches.values() for match in server_matches)
     # Several paths reach each server, so each match must still appear exactly once.
     assert sorted(payload["matchingIps"]) == expected

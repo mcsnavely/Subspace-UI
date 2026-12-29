@@ -9,6 +9,7 @@ class RoleBuilder:
         self.__edit_props = False
         self.__view_feeds = False
         self.__subscribe_feeds = False
+        self.__post_to_feed = False
         self.__view_messages = False
         self.__post_messages = False
         self.__view_users = False
@@ -69,6 +70,11 @@ class RoleBuilder:
     def subscribe_feeds(self, subscribe_feeds):
         if subscribe_feeds is not None:
             self.__subscribe_feeds = subscribe_feeds
+        return self
+
+    def post_to_feed(self, post_to_feed):
+        if post_to_feed is not None:
+            self.__post_to_feed = post_to_feed
         return self
 
     def view_messages(self, view_messages):
@@ -164,6 +170,7 @@ class RoleBuilder:
         role.editProps = self.__edit_props
         role.viewFeeds = self.__view_feeds
         role.subscribeFeeds = self.__subscribe_feeds
+        role.postToFeed = self.__post_to_feed
         role.viewMessages = self.__view_messages
         role.postMessages = self.__post_messages
         role.viewUsers = self.__view_users
@@ -194,6 +201,7 @@ class Role:
         self.editProps = False
         self.viewFeeds = False
         self.subscribeFeeds = False
+        self.postToFeed = False
         self.viewMessages = False
         self.postMessages = False
         self.viewUsers = False

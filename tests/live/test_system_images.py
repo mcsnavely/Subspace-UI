@@ -6,6 +6,10 @@ from PyQt6 import QtCore, QtGui
 
 
 NAMES = {"system_banner": "SystemBanner", "owner_avatar": "OwnerAvatar"}
+LEGACY_HTML = ('<!doctype html><html><head><title>Legacy</title></head><body>'
+               '<table width="600" align="center"><tbody><tr><td><h2 class="heading">Legacy heading</h2>'
+               '<p>Keep this paragraph</p><img src="data:image/png;base64,{{SystemBanner}}" alt="Banner">'
+               '</td></tr></tbody></table></body></html>')
 
 
 @pytest.fixture
@@ -31,6 +35,8 @@ def live_database_seed(legacy_property_groups):
             content = '<h1>Welcome</h1><img src="data:image/png;base64,{{SystemBanner}}"/><img src="data:image/png;base64,{{OwnerAvatar}}"/>'
             connection.execute("INSERT INTO Welcome(sequence,contentType,content) VALUES (1,2,?)",
                                (base64.b64encode(content.encode()).decode(),))
+            connection.execute("INSERT INTO Welcome(sequence,contentType,content) VALUES (995,2,?)",
+                               (base64.b64encode(LEGACY_HTML.encode()).decode(),))
             if legacy_property_groups:
                 connection.execute("UPDATE PropertyGroup SET id=id+80")
     return seed
@@ -66,6 +72,50 @@ def test_welcome_editor_preserves_template_and_clients_render_placeholder(live_c
     assert edited["preview"] not in admin.command("welcome_rendered", contains="Welcome", absent=edited["preview"])
     with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
         assert connection.execute("SELECT id FROM Welcome WHERE id=?", (created["id"],)).fetchone() is None
+
+
+def test_visual_welcome_html_stays_local_until_submit_and_opens_external_links(live_cluster):
+    admin, observer, _ = live_cluster.clients
+    image = live_cluster.directory / "designed.png"
+    sample = QtGui.QImage(20, 15, QtGui.QImage.Format.Format_RGB32)
+    sample.fill(QtGui.QColor("red"))
+    assert sample.save(str(image), "PNG")
+    raw = admin.command("welcome_template_design", image=str(image))
+    assert "<!-- Existing content -->" in raw
+    assert "{{SystemName}}" in raw
+    assert "color: #123456" in raw
+    assert "width:" in raw and "height:" in raw
+    assert "<div" in raw and raw.index("External example") < raw.index("</div>")
+    assert 'href="https://example.com/" target="_blank" rel="noopener">External example</a>' in raw
+    assert "data:image/png;base64," in raw
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        assert not connection.execute("SELECT id FROM Welcome WHERE sequence=999").fetchall()
+    assert "Designed Heading" not in observer.command("welcome_rendered", contains="Welcome")
+
+    entry_id = admin.command("welcome_template_publish", raw=raw)
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        kind, saved = connection.execute("SELECT contentType, content FROM Welcome WHERE id=?", (entry_id,)).fetchone()
+        assert kind == 2 and base64.b64decode(saved).decode() == raw
+    text = observer.command("welcome_rendered", contains="Added in Source", inline_image=True,
+                            link={"label": "External example", "url": "https://example.com/"})
+    assert text.index("Designed Heading") < text.index("Greeting: ") < text.index("External example")
+
+
+def test_visual_welcome_editor_edits_existing_nested_html(live_cluster):
+    admin, observer, _ = live_cluster.clients
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        entry_id, = connection.execute("SELECT id FROM Welcome WHERE sequence=995").fetchone()
+        raw = admin.command("welcome_template_edit_existing_design", id=str(entry_id))
+        stored, = connection.execute("SELECT content FROM Welcome WHERE id=?", (entry_id,)).fetchone()
+        assert base64.b64decode(stored).decode() == LEGACY_HTML
+
+    assert raw.startswith('<!doctype html><html><head><title>Legacy</title></head><body>'
+                          '<table width="600" align="center"><tbody><tr><td>')
+    assert '<p>Keep this paragraph</p><img src="data:image/png;base64,{{SystemBanner}}" alt="Banner">' in raw
+    assert raw.endswith("<ul><li>List item</li></ul>\n</td></tr></tbody></table></body></html>")
+    assert 'class="heading"' in raw and 'style="width: 65%"' in raw
+    assert admin.command("welcome_template_publish", raw=raw) == str(entry_id)
+    assert "Keep this paragraph" in observer.command("welcome_rendered", contains="Revised legacy heading")
 
 
 @pytest.mark.parametrize("legacy_property_groups", [False, True], ids=["seed-groups", "legacy-groups"])

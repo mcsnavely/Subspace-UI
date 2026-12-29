@@ -577,6 +577,7 @@ class AdminController(QObject):
                     .edit_props(role_data.get("editProps")) \
                     .view_feeds(role_data.get("viewFeeds")) \
                     .subscribe_feeds(role_data.get("subscribeFeeds")) \
+                    .post_to_feed(role_data.get("postToFeed")) \
                     .view_messages(role_data.get("viewMessages")) \
                     .post_messages(role_data.get("postMessages")) \
                     .view_users(role_data.get("viewUsers")) \

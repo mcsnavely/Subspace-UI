@@ -6,27 +6,50 @@ import pytest
 
 
 @pytest.fixture
-def live_database_seed():
+def live_database_seed(request):
+    no_reviewers = getattr(request, "param", False)
+
     def seed(database, users):
         with sqlite3.connect(database) as connection:
-            connection.execute("UPDATE Property SET id = 8 WHERE id = ?", (users[0]["user_id"],))
-        users[0]["user_id"] = "8"
+            member = users[2]
+            role_id, = connection.execute("SELECT id FROM Property WHERE name = 'NormalUsersRole'").fetchone()
+            for account in users if no_reviewers else [member]:
+                user_id = account["user_id"]
+                value, = connection.execute("SELECT value FROM Property WHERE id = ?", (user_id,)).fetchone()
+                user = json.loads(base64.b64decode(value))
+                user["assignedRoleIds"] = [str(role_id)]
+                connection.execute("UPDATE Property SET id = ?, value = ? WHERE id = ?",
+                                   (8 if account is member else user_id,
+                                    base64.b64encode(json.dumps(user).encode()).decode(), user_id))
+            member["user_id"] = "8"
+            if no_reviewers:
+                connection.executemany(
+                    "INSERT INTO RoleFieldMapping (component, action, fieldName) "
+                    "VALUES ('AddressBookComponent', ?, 'ConnectRemotely')",
+                    [("GET_ALL_ENTRIES",), ("ADD_ENTRY",)])
     return seed
 
 
 def test_approval_requires_selected_non_admin_role(live_cluster):
-    client = live_cluster.clients[0]
+    client, other_admin, _ = live_cluster.clients
     client.command("guest_access_request", name="Guest Station",
                    address=f"127.0.0.1:{live_cluster.server.port}",
                    form=("Guest", "Visitor", "guest@example.com", "Please approve"))
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        notification_id, = connection.execute(
+            "SELECT id FROM Notification WHERE subject = 'Request for Access'").fetchone()
+        recipients = connection.execute(
+            "SELECT toUserPropertyId FROM NotificationTo WHERE notificationId = ?", (notification_id,))
+        assert {str(user_id) for user_id, in recipients} == {user["user_id"] for user in live_cluster.users[:2]}
+    assert str(other_admin.command("await_registration_notification")) == str(notification_id)
     assert "accepted user role" in client.command("review_registration", approve=True)["status"].lower()
     initial = client.command("accepted_user_role")
     assert initial["selected"] is None
     assert initial["prompted"]
     assert "SuperAdminRole" not in initial["roles"]
     role_id = client.command("accepted_user_role", role="NormalUsersRole")["role_id"]
-    other_admin = live_cluster.clients[1].command("accepted_user_role")
-    assert other_admin["selected"] == role_id, other_admin
+    settings = other_admin.command("accepted_user_role")
+    assert settings["selected"] == role_id, settings
     assert client.command("review_registration", approve=True)["status"] == "Access decision submitted."
     with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
         value, = connection.execute("SELECT value FROM Property WHERE name = 'Guest.Visitor'").fetchone()
@@ -54,3 +77,14 @@ def test_admin_rejects_guest_request_without_creating_an_account(live_cluster, q
     with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
         assert connection.execute(
             "SELECT 1 FROM Property WHERE name = ?", ("Rejected.Visitor",)).fetchone() is None
+
+
+@pytest.mark.parametrize("live_database_seed", [True], indirect=True, ids=["no-reviewer"])
+def test_guest_sees_an_error_when_no_admin_can_receive_the_request(live_cluster):
+    error = live_cluster.clients[0].command(
+        "guest_access_request", name="Guest Station", address=f"127.0.0.1:{live_cluster.server.port}",
+        form=("Guest", "Visitor", "guest@example.com", "Please approve"), expect_error=True)
+    assert "No administrator is available" in error
+    with sqlite3.connect(live_cluster.directory / "subspace_db.sqlite") as connection:
+        assert connection.execute(
+            "SELECT id FROM Notification WHERE subject = 'Request for Access'").fetchone() is None

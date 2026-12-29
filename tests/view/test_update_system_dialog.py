@@ -18,7 +18,7 @@ class TestSystemUpdateWindow:
         system = SystemBuilder() \
             .with_id("25") \
             .with_name("Old System") \
-            .with_ip_address("0.0.0.0:0") \
+            .with_ip_address("localhost:1776") \
             .with_remote_login_id("26") \
             .with_user_id("user_10") \
             .with_user_name("Anonymous Mouse") \
@@ -63,7 +63,7 @@ class TestSystemUpdateWindow:
         assert TestSystemUpdateWindow.cancel_pressed is False
 
         assert dialog.name_input.text() == "Old System"
-        assert dialog.ip_input.text() == "0.0.0.0:0"
+        assert dialog.ip_input.text() == "localhost:1776"
         assert dialog.user_id_input.text() == "user_10"
         assert dialog.user_name_input.text() == "Anonymous Mouse"
         assert dialog.password_input.text() == "abc"
@@ -95,7 +95,7 @@ class TestSystemUpdateWindow:
         assert TestSystemUpdateWindow.cancel_pressed is False
 
         assert dialog.name_input.text() == "Overkill"
-        assert dialog.ip_input.text() == "0.0.0.0:0"
+        assert dialog.ip_input.text() == "localhost:1776"
         assert dialog.user_id_input.text() == "abc123"
         assert dialog.user_name_input.text() == "Smith"
         assert dialog.password_input.text() == "abc"

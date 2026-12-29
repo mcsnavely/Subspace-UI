@@ -215,7 +215,10 @@ The list on the left of the **Client** panel is your address book. Each entry is
 1. Click **Add System**.
 2. Fill in the form:
    - **Name:** a friendly label, like "Nebula Nook".
-   - **Ip Address:Port:** the system's address, like `192.168.1.20:1776`. Ask the system's owner for this.
+   - **Host or IP:Port:** enter a DNS hostname such as `bbs.example.com:1776`, an IPv4 address such as
+     `192.168.1.20:1776`, or a bracketed IPv6 address such as `[2001:db8::20]:1776`. The port is required.
+     Use the address and port from the system owner, not a web URL. The saved address also works for **Search**
+     when a remote login is configured; its hostname must resolve from your SubSpace server for that search.
    - **User Id**, **User Name** and **Password:** your account on that system.
      - Leave them blank to visit as a guest. 👋
      - **User Name** shows `first last` as a hint when empty.
@@ -265,6 +268,22 @@ Each connected system has its own tab. The top shows when you connected, your pr
 ### The Welcome page
 
 Click **Welcome** to see the system's front page: its banner, owner, description and news. Every system owner can design their own. (See [Design your Welcome page](#design-your-welcome-page).)
+
+If the page has a **Welcome Feed**, cards show their full text, author, timestamp
+and images right on the page. Expanded comments also show their authors and
+timestamps. Older posts with no recorded author show **Unknown author**.
+Cards and individual comments each have their own
+thumbs-up and thumbs-down counts. Use the buttons to react with **Post to Feed**.
+Click your current reaction again to remove it, or click the other thumb to switch.
+**Show comments** reveals all comments, images, timestamps, and available
+comment controls. Use the plus to post, the pencil to edit your own comment,
+or the minus to remove it. Superadmins can remove any comment. Older comments
+without a recorded author can only be removed by a superadmin.
+Use **Refresh feed** to see newer activity.
+
+When adding or editing a card, **Choose color** shows your ten most recent
+distinct card colors on this device. Click a preset and confirm with **OK**
+to reuse it. Canceling leaves the card color and recent colors unchanged.
 
 ### Visiting as a guest and requesting access 🙋
 
@@ -540,18 +559,51 @@ If you own a system, the **Admin** panel is your command deck. It has seven tabs
 ### Design your Welcome page 🖼️
 
 For a retro BBS-style starting point, open one of the standalone Electric Gypsy
-designs in [asserts/welcome](asserts/welcome/), copy its HTML source into a
+designs in [tests/resources/welcome](tests/resources/welcome/), copy its HTML source into a
 welcome asset with content type **HTMLContent**, and customize it in the editor.
 Each file is an alternative complete page; the designs are not installed
 automatically.
 
 1. Click **Edit Welcome**.
-2. Write your page in the editor.
-3. Double-click a **placeholder** (like `{{Name}}`) to drop in live details that update automatically.
-4. Click **Preview** to see the result.
-5. Click **Submit** to publish. Use **Clear** to start fresh or **Delete** to remove the entry.
+2. Select **HTMLContent** and click **Open HTML Editor**, or type HTML directly in **Edit Welcome**.
+3. In **Design**, drag elements from the alphabetical palette or double-click to append them.
+   To add a link, drag **Anchor (`<a>`)** and edit its **Link URL**, **Content (HTML)**,
+   **Link target**, or **Link relationship** in the property table. Welcome still opens
+   web links in the default browser regardless of the HTML target.
+   A right-pointing chevron expands an element inline; click the
+   downward chevron to collapse it. You can keep multiple branches open, or use the
+   Right and Left arrow keys on a selected element. On a complete page, expand
+   **`<html>` → `<body>`** for page content or **`<head>`** for metadata.
+   Double-click a palette item to append it to the selected expanded element or
+   beside the selected leaf. Use the property table for attributes and inline
+   styles, drag to reorder siblings, and resize supported blocks with their corner
+   handle. Embedded and placeholder images appear as fitted thumbnails. Adding
+   or replacing an image from disk embeds it as PNG data.
+4. Use **Source** to edit the HTML directly, including comments and declarations.
+   **Preview** shows what Welcome will render. Design and Preview use Qt rich text:
+   they do not run scripts, implement browser forms or media playback, or download
+   remote images. Embed images for reliable display. HTTP and HTTPS links open in
+   your default web browser.
+5. Click **Apply HTML** to return the source to **Edit Welcome** without
+   publishing. Double-click a **placeholder** (like `{{Name}}`) to insert live
+   values. Click **Submit** to publish. Use **Clear** to start fresh or **Delete**
+   to remove the entry.
 
 ![The Welcome editor](docs/user-guide/images/welcome-editor.png)
+
+To publish a feed as superadmin, select **Feed** as the content type, give it a
+sequence number to place it among the other Welcome resources, and click
+**Submit**. Only one feed is allowed. Use **Open Feed Editor** in Admin or
+**Manage feed** on the Welcome page. Superadmins can also use **New card**,
+**Edit card**, and **Delete card** directly on the Welcome page. Removing the
+feed or changing its content type deletes its cards, images, comments, and reactions.
+
+Use **Choose color** when adding or editing a card. Text switches to black or
+white automatically for contrast with the selected background.
+
+Cards and comments can each include up to three images. Use **Add images** to
+attach local images; the client scales them to fit within 1024 × 1024 pixels and
+stores them as PNGs, up to 512 KiB per image.
 
 ### Users: who's on board
 
@@ -567,7 +619,7 @@ Pick a user from the selector, then:
 
 ![Editing a user](docs/user-guide/images/admin-user-dialog.png)
 
-> 🙋 **Approving access requests:** when a guest clicks **Request Access**, you get a notification. Open it in **Notifications** and click **Approve** or **Reject**.
+> 🙋 **Approving access requests:** when a guest submits **Request Access**, the server saves a **Request for Access** notification for each non-banned account with an enabled superadmin role, even if they are offline. Open it in **Notifications** and click **Approve** or **Reject**. If no superadmin can receive the request, the guest sees an error instead of a confirmation.
 
 ### User Roles: what people can do
 
@@ -584,6 +636,9 @@ roles are not changed.
 3. Set time limits if you like.
 4. Choose which plug-ins the role may use.
 5. Save.
+
+In **Feeds**, **Post to Feed** allows users to comment on and react to Welcome
+feed cards. It does not grant card editing or change who can read Welcome.
 
 Use **Delete Role** to remove one.
 

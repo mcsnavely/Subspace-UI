@@ -1,3 +1,6 @@
+FEED_CONTENT_TYPE = 4
+
+
 class WelcomeAssetBuilder:
     def __init__(self):
         self.__id = ""

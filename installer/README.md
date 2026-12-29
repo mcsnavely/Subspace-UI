@@ -160,7 +160,7 @@ compatible with the wrapper: Java 27, for example, fails with
 
 ```sh
 python -m pip install -r requirements-installer.txt
-python -m installer.build --server-project /path/to/SubSpace-Server --output dist
+python -m installer.build --server-project /path/to/SubSpace-Server
 ```
 
 The tool runs Gradle's `bootJar`, asks Gradle for that task's exact artifact
@@ -185,9 +185,10 @@ plugins, tests, caches and scratch files are **not** packaged. Only the document
 source allowlist and color themes are included. Built-in sample property values
 are not used for administrator credentials.
 
-The builder refuses to replace an existing installer artifact. Choose a new
-output directory or explicitly remove the old artifact before rebuilding.
-Installer output is ignored by Git.
+The builder always writes directly to the UI repository's `dist` directory.
+It replaces the executable for the current platform and the ZIP for the
+current version once both are built. Other files, including ZIPs for older
+versions, are left alone. Installer output is ignored by Git.
 
 If an existing virtual environment refers to a Python version that has since
 been removed, start a new Terminal session and create a fresh environment in a
@@ -212,9 +213,7 @@ python -m pip install -r requirements-installer.txt
 export JAVA_HOME=$(/usr/libexec/java_home -v 23)
 export PATH="$JAVA_HOME/bin:$PATH"
 java -version
-python -m installer.build \
-  --server-project "$HOME/IdeaProjects/SubSpace-Server" \
-  --output dist
+python -m installer.build --server-project "$HOME/IdeaProjects/SubSpace-Server"
 ```
 
 For an Apple Silicon build, verify the bundle and open the installation wizard:
@@ -238,22 +237,15 @@ python -m pip install -r requirements-installer.txt
 export JAVA_HOME=/path/to/jdk-21
 export PATH="$JAVA_HOME/bin:$PATH"
 java -version
-python -m installer.build \
-  --server-project "$HOME/projects/SubSpace-Server" \
-  --output dist
+python -m installer.build --server-project "$HOME/projects/SubSpace-Server"
 ./dist/SubSpace-Installer-linux-x86_64 --verify-bundle
 ./dist/SubSpace-Installer-linux-x86_64
 ```
 
 The example assumes x86_64. Use the generated filename for another architecture.
 For the current Gradle 9.0.0 wrapper, set `JAVA_HOME` to JDK 21 or 23; the
-installed application itself requires Java 19 or newer. To rebuild without
-overwriting a previous artifact, use a new output directory:
-
-```sh
-python -m installer.build --server-project /path/to/SubSpace-Server \
-  --output dist/rebuild-1
-```
+installed application itself requires Java 19 or newer. Copy any installer
+artifacts you want to keep before rebuilding.
 
 ## Run an installation
 

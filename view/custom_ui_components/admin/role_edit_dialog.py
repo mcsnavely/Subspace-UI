@@ -22,6 +22,7 @@ ROLE_PERMISSION_GROUPS = (
     ("Feeds", (
         ("viewFeeds", "view_feeds_checkbox", "View Feeds"),
         ("subscribeFeeds", "subscribe_feeds_checkbox", "Feeds Subscribe"),
+        ("postToFeed", "post_to_feed_checkbox", "Post to Feed"),
     )),
     ("Messages", (
         ("viewMessages", "view_messages_checkbox", "View Messages"),

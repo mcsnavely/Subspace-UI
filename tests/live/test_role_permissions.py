@@ -29,7 +29,7 @@ def live_database_seed():
 def test_role_permissions_are_saved_and_existing_roles_migrate(live_cluster):
     name = "Live role permission test"
     result = live_cluster.clients[0].command("role_permissions_create", name=name)
-    assert result["permissions"] == {"viewUsers": True, "chatRooms": True, "sixDegrees": True}
+    assert result["permissions"] == {"viewUsers": True, "chatRooms": True, "sixDegrees": True, "postToFeed": True}
     assert result["groups"] == ["Administration", "Chat Rooms", "Feeds", "Files",
                                 "Messages", "Properties", "Users"]
     assert result["seeded_permissions"] == {
@@ -60,7 +60,7 @@ def test_role_permissions_are_saved_and_existing_roles_migrate(live_cluster):
         ]
 
     saved_role = next(role for role in roles if role["name"] == name)
-    assert all(saved_role[field] is True for field in ("viewUsers", "chatRooms", "sixDegrees"))
+    assert all(saved_role[field] is True for field in ("viewUsers", "chatRooms", "sixDegrees", "postToFeed"))
     migrated_roles = [role for role in roles if role.get("superAdmin")]
     assert migrated_roles
     for role in migrated_roles:

@@ -355,7 +355,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.client_window.add_system_dialog.password_input.setText("pencil")
         widget.client_window.add_system_dialog.user_name_input.setText("wargames")
         widget.client_window.add_system_dialog.user_id_input.setText("100")
-        widget.client_window.add_system_dialog.ip_input.setText("localhost")
+        widget.client_window.add_system_dialog.ip_input.setText("localhost:1776")
         widget.client_window.add_system_dialog.name_input.setText("Wizard of War")
 
         qtbot.mouseClick(widget.client_window.add_system_dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -375,7 +375,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         payload = json.loads(payload)
         assert payload is not None
         assert payload["systemName"] == "Wizard of War"
-        assert payload["ipAddress"] == "localhost"
+        assert payload["ipAddress"] == "localhost:1776"
         assert payload["userId"] == "100"
         assert payload["userName"] == "wargames"
         assert payload["password"] == "pencil"

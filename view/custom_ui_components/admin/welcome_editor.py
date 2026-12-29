@@ -4,23 +4,28 @@ from PyQt6.QtGui import QImage, QTextDocument
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QTextEdit, QLineEdit, QLabel, QTableWidget, \
     QTableWidgetItem, QAbstractItemView, QHeaderView
 
-from controller.data_transfer_objects.welcome_model import WelcomeAsset
+from controller.data_transfer_objects.welcome_model import FEED_CONTENT_TYPE, WelcomeAsset
 from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
+from view.custom_ui_components.admin.welcome_html_editor import WelcomeHtmlEditor
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
+from view.custom_ui_components.welcome.feed_editor import FeedEditor
+from view.custom_ui_components.welcome.web_links import open_web_link
 from utils.byte_size import format_byte_size
+from utils.welcome_html_layout import welcome_layout_html
 from utils.welcome_placeholders import substitute_placeholders, placeholder_token, image_mime_type, image_bytes, \
     placeholder_insert_text, replace_image_sources
 
 PREVIEW_IMAGE_SCHEME = "subspace-placeholder"
 
 
-class PlaceholderPreview(QTextEdit):
+class PlaceholderPreview(QtWidgets.QTextBrowser):
     """Preview that renders image placeholders from decoded images cached once per placeholder refresh,
     instead of re-decoding large base64 data: URIs on every keystroke."""
 
     def __init__(self):
         super().__init__()
+        self.setOpenLinks(False)
         self.image_values: dict[str, str] = {}
         self.__images: dict[str, QImage] = {}
 
@@ -41,7 +46,8 @@ class PlaceholderPreview(QTextEdit):
 class WelcomeEditWindow(QWidget):
 
     def __init__(self, session_id: str, welcome_controller : WelcomeController):
-        super().__init__()
+        super().__init__(flags=Qt.WindowType.Dialog)
+        self.resize(1048, 850)
         self.__session_id = session_id
         self.welcome_controller = welcome_controller
         self.assets: list[WelcomeAsset] = []
@@ -63,6 +69,7 @@ class WelcomeEditWindow(QWidget):
         welcome_content_type_selection_box.addItem("TextContent")
         welcome_content_type_selection_box.addItem("HTMLContent")
         welcome_content_type_selection_box.addItem("StyleSheetContent")
+        welcome_content_type_selection_box.addItem("Feed")
         welcome_content_type_selection_box.setMaximumWidth(200)
         window_layout.addWidget(welcome_content_type_selection_box)
         self.welcome_content_type_selection_box = welcome_content_type_selection_box
@@ -76,7 +83,8 @@ class WelcomeEditWindow(QWidget):
         # content could be set as HTML vv
         window_layout.addWidget(QLabel("Preview"))
         self.welcome_content_preview = PlaceholderPreview()
-        self.welcome_content_preview.setMinimumSize(1024, 350)
+        self.welcome_content_preview.anchorClicked.connect(self.open_preview_link)
+        self.welcome_content_preview.setMinimumHeight(160)
         window_layout.addWidget(self.welcome_content_preview)
         self.welcome_content_preview.setReadOnly(True)
 
@@ -85,7 +93,7 @@ class WelcomeEditWindow(QWidget):
         edit_column = QVBoxLayout()
         edit_column.addWidget(QLabel("Edit"))
         self.welcome_content_edit = QTextEdit()
-        self.welcome_content_edit.setMinimumSize(700, 350)
+        self.welcome_content_edit.setMinimumHeight(160)
         edit_column.addWidget(self.welcome_content_edit)
         edit_layout.addLayout(edit_column, 1)
 
@@ -122,7 +130,17 @@ class WelcomeEditWindow(QWidget):
         button_layout.addWidget(self.delete_button)
         self.delete_button.setText("Delete")
 
+        self.feed_button = QtWidgets.QPushButton("Open Feed Editor")
+        self.feed_button.hide()
+        button_layout.addWidget(self.feed_button)
+        self.html_button = QtWidgets.QPushButton("Open HTML Editor")
+        self.html_button.hide()
+        button_layout.addWidget(self.html_button)
         window_layout.addLayout(button_layout)
+        self.save_status = QLabel()
+        self.save_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.save_status.setWordWrap(True)
+        window_layout.addWidget(self.save_status)
 
         welcome_content_type_selection_box.currentIndexChanged.connect(self.update_preview_window)
         welcome_selection_box.currentIndexChanged.connect(self.asset_selection_changed)
@@ -130,6 +148,9 @@ class WelcomeEditWindow(QWidget):
         self.submit_button.clicked.connect(self.submit_clicked)
         self.clear_button.clicked.connect(self.clear_clicked)
         self.delete_button.clicked.connect(self.delete_clicked)
+        self.feed_button.clicked.connect(self.open_feed)
+        self.html_button.clicked.connect(self.open_html_editor)
+        welcome_controller.welcome_write_failed.connect(self.welcome_write_failed)
         self.placeholder_table.cellDoubleClicked.connect(self.insert_placeholder)
         session = SessionFactory.instance().get_session(session_id)
         # The editor works on raw templates so {{placeholders}} stay editable; the live welcome screen
@@ -145,15 +166,62 @@ class WelcomeEditWindow(QWidget):
     def update_preview_window(self) -> None:
         content = self.welcome_content_edit.toPlainText()
         self.welcome_content_preview.clear()
+        is_feed = self.selected_content_type == FEED_CONTENT_TYPE
+        self.welcome_content_edit.setEnabled(not is_feed)
+        self.placeholder_table.setEnabled(not is_feed)
+        self.clear_button.setEnabled(not is_feed)
+        self.html_button.setVisible(self.is_html())
+        self.feed_button.setVisible(is_feed and self.selected_asset is not None
+                                    and self.selected_asset.content_type == FEED_CONTENT_TYPE)
+        if is_feed:
+            self.welcome_content_preview.setPlainText("Save the Feed resource, then open its editor to manage cards.")
+            return
         if self.is_html():
-            sources = {name: f"{PREVIEW_IMAGE_SCHEME}:{name}" for name in self.welcome_content_preview.image_values}
-            content = substitute_placeholders(replace_image_sources(content, sources), self.placeholders)
-            self.welcome_content_preview.setHtml(content)
+            self.welcome_content_preview.setHtml(self.preview_html(content))
         else:
             self.welcome_content_preview.setPlainText(substitute_placeholders(content, self.placeholders))
 
     def is_html(self) -> bool:
         return self.welcome_content_type_selection_box.currentText() == "HTMLContent"
+
+    def preview_html(self, content: str) -> str:
+        sources = {name: f"{PREVIEW_IMAGE_SCHEME}:{name}" for name in self.welcome_content_preview.image_values}
+        return welcome_layout_html(substitute_placeholders(replace_image_sources(content, sources), self.placeholders))
+
+    def open_preview_link(self, url: QUrl):
+        if not open_web_link(url, self.welcome_content_preview) and not url.path() and url.hasFragment():
+            self.welcome_content_preview.scrollToAnchor(url.fragment())
+
+    def open_html_editor(self):
+        asset_id = self.selected_asset.id if self.selected_asset is not None else None
+        preview = PlaceholderPreview()
+        preview.set_image_values(self.welcome_content_preview.image_values)
+        editor = WelcomeHtmlEditor(self.welcome_content_edit.toPlainText(), preview, self.preview_html, self)
+
+        def apply_html():
+            current_id = self.selected_asset.id if self.selected_asset is not None else None
+            if not self.is_html() or current_id != asset_id:
+                self.save_status.setText("The selected Welcome resource changed. The HTML was not applied.")
+                return
+            self.welcome_content_edit.setPlainText(editor.source.toPlainText())
+
+        editor.accepted.connect(apply_html)
+        editor.show()
+
+    @property
+    def selected_content_type(self) -> int:
+        return self.welcome_content_type_selection_box.currentIndex() + 1
+
+    @pyqtSlot(str, str)
+    def welcome_write_failed(self, session_id: str, message: str) -> None:
+        if session_id == self.__session_id:
+            self.is_add = False
+            self.save_status.setText(message)
+
+    def open_feed(self):
+        session = SessionFactory.instance().get_session(self.__session_id)
+        editor = FeedEditor(session, self.welcome_controller, self.selected_asset.id, self)
+        editor.show()
 
     @pyqtSlot()
     def populate_placeholders(self) -> None:
@@ -201,55 +269,70 @@ class WelcomeEditWindow(QWidget):
 
     @pyqtSlot()
     def populate_asset_selection_box(self) -> None:
-        current_selected_index = self.welcome_selection_box.currentIndex()
-        self.welcome_selection_box.clear()
+        selected_id = self.selected_asset.id if self.selected_asset else None
+        previous_ids = {asset.id for asset in self.assets}
         self.assets = SessionFactory.instance().get_session(self.__session_id).welcome_template_model.contents
+        if self.is_add:
+            selected_id = next((asset.id for asset in self.assets if asset.id not in previous_ids), selected_id)
+            self.is_add = False
+        self.welcome_selection_box.blockSignals(True)
+        self.welcome_selection_box.clear()
         self.welcome_selection_box.addItem("< New >")
         for asset in self.assets:
             self.welcome_selection_box.addItem(asset.id)
-        if self.is_add:
-            self.is_add = False
-            self.welcome_selection_box.setCurrentIndex(self.welcome_selection_box.count() - 1)
-        else:
-            if current_selected_index >= self.welcome_selection_box.count():
-                current_selected_index = self.welcome_selection_box.count() - 1
-            self.welcome_selection_box.setCurrentIndex(current_selected_index)
+        self.welcome_selection_box.setCurrentIndex(max(0, self.welcome_selection_box.findText(selected_id or "")))
+        self.welcome_selection_box.blockSignals(False)
+        self.asset_selection_changed()
 
     def asset_selection_changed(self) -> None:
-        selected_index = self.welcome_selection_box.currentIndex()
-        if selected_index < 0:
-            self.welcome_selection_box.setCurrentIndex(self.welcome_selection_box.count() - 1)
-            return
-        if "< New >" == self.welcome_selection_box.currentText() and self.welcome_content_type_selection_box is not None:
+        asset_id = self.welcome_selection_box.currentText()
+        self.selected_asset = next((asset for asset in self.assets if asset.id == asset_id), None)
+        feed_available = not any(asset.content_type == FEED_CONTENT_TYPE and asset.id != asset_id
+                                 for asset in self.assets)
+        self.welcome_content_type_selection_box.model().item(FEED_CONTENT_TYPE - 1).setEnabled(feed_available)
+        if self.selected_asset is None:
             self.welcome_content_type_selection_box.setCurrentIndex(0)
             self.welcome_content_edit.clear()
-            return
-        asset_id = int(self.welcome_selection_box.itemText(selected_index))
-        for asset in self.assets:
-            if asset.id == str(asset_id):
-                self.selected_asset = asset
-                self.welcome_content_type_selection_box.setCurrentIndex(int(self.selected_asset.content_type) - 1)
-                self.sequence_field.setText(str(self.selected_asset.sequence))
-                self.welcome_content_edit.setPlainText(self.selected_asset.content)
-                self.update_preview_window()
-                break
+        else:
+            self.welcome_content_type_selection_box.setCurrentIndex(self.selected_asset.content_type - 1)
+            self.sequence_field.setText(str(self.selected_asset.sequence))
+            self.welcome_content_edit.setPlainText(self.selected_asset.content)
+        self.delete_button.setEnabled(self.selected_asset is not None)
+        self.update_preview_window()
 
     def submit_clicked(self) -> None:
-        if "< New >" == self.welcome_selection_box.currentText():
+        self.save_status.clear()
+        sequence = self.sequence_field.text().strip()
+        if not sequence.isascii() or not sequence.isdecimal() or not 1 <= int(sequence) <= 2147483647:
+            self.save_status.setText("Enter a positive sequence number up to 2,147,483,647.")
+            return
+        content_type = self.selected_content_type
+        if content_type == FEED_CONTENT_TYPE and not self.welcome_content_type_selection_box.model().item(
+                FEED_CONTENT_TYPE - 1).isEnabled():
+            self.save_status.setText("Only one Welcome feed is allowed.")
+            return
+        if (self.selected_asset and self.selected_asset.content_type == FEED_CONTENT_TYPE
+                and content_type != FEED_CONTENT_TYPE and not self.confirm_feed_removal()):
+            return
+        content = "" if content_type == FEED_CONTENT_TYPE else self.welcome_content_edit.toPlainText()
+        if self.selected_asset is None:
             self.is_add = True
-            self.welcome_controller.insert_welcome_asset(self.__session_id, self.sequence_field.text(),
-                str(self.welcome_content_type_selection_box.currentIndex()+1),
-                self.welcome_content_edit.toPlainText())
+            self.welcome_controller.insert_welcome_asset(self.__session_id, str(int(sequence)), str(content_type), content)
         else:
             self.welcome_controller.update_welcome_asset(self.__session_id, self.selected_asset.id,
-                                                         self.sequence_field.text(),
-                                                         str(self.welcome_content_type_selection_box.currentIndex()+1),
-                                                         self.welcome_content_edit.toPlainText())
+                                                         str(int(sequence)), str(content_type), content)
 
     def clear_clicked(self) -> None:
         self.welcome_content_edit.clear()
         self.welcome_content_preview.clear()
 
     def delete_clicked(self) -> None:
-        if self.selected_asset is not None:
+        self.save_status.clear()
+        if self.selected_asset is not None and (
+                self.selected_asset.content_type != FEED_CONTENT_TYPE or self.confirm_feed_removal()):
             self.welcome_controller.delete_welcome_asset(self.__session_id, self.selected_asset.id)
+
+    def confirm_feed_removal(self) -> bool:
+        return QtWidgets.QMessageBox.question(
+            self, "Remove Welcome Feed", "Remove this feed and all of its cards, images, comments, and reactions?"
+        ) == QtWidgets.QMessageBox.StandardButton.Yes

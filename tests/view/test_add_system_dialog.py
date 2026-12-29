@@ -7,6 +7,27 @@ from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 
 
 @pytest.mark.parametrize("editing", [False, True])
+@pytest.mark.parametrize("address", ["localhost", "bbs.example.com:65536", "https://bbs.example.com:1776",
+                                     "::1:1776", "[bad::g]:1776", "999.0.0.1:1776"])
+def test_remote_site_keeps_dialog_open_for_invalid_host_or_port(qtbot, editing, address):
+    dialog = (UpdateSystemDialog(SystemBuilder().with_name("Remote").with_ip_address("localhost:1776").build())
+              if editing else AddSystemDialog())
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.name_input.setText("Remote")
+    dialog.ip_input.setText(address)
+    signal = dialog.update_system_ok if editing else dialog.add_system_ok
+    with qtbot.assertNotEmitted(signal):
+        qtbot.mouseClick(dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+    assert dialog.address_error.isVisible() and "port" in dialog.address_error.text()
+    assert dialog.isVisible()
+    dialog.ip_input.setText("[::1]:1776")
+    with qtbot.waitSignal(signal, timeout=1000):
+        qtbot.mouseClick(dialog.ok_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+    assert not dialog.isVisible()
+
+
+@pytest.mark.parametrize("editing", [False, True])
 def test_remote_login_hint_and_password_visibility(qtbot, editing):
     dialog = (UpdateSystemDialog(SystemBuilder().with_name("Remote")
                                 .with_ip_address("localhost:1776")

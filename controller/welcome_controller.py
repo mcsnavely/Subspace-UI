@@ -1,4 +1,7 @@
 import json
+import logging
+
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from controller.data_transfer_objects.welcome_model import WelcomeAssetBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
@@ -6,7 +9,14 @@ from controller.services.network_service import NetworkService
 from controller.services.session.remote_session import RemoteSession
 from controller.services.session.session_factory import SessionFactory
 from controller.services.welcome_service import WelcomeService
-from utils.utilities import decode_and_parse, decode
+from utils.utilities import decode_and_parse, decode, decode_error_text
+
+
+logger = logging.getLogger(__name__)
+FEED_ACTIONS = ("GET_WELCOME_FEED", "ADD_FEED_CARD", "UPDATE_FEED_CARD", "DELETE_FEED_CARD",
+                "COMMENT_ON_FEED_CARD", "UPDATE_FEED_COMMENT", "DELETE_FEED_COMMENT", "REACT_TO_FEED_CARD",
+                "REACT_TO_FEED_COMMENT")
+WELCOME_WRITES = ("ADD_WELCOME_ENTRY", "UPDATE_WELCOME_ENTRY", "REMOVE_WELCOME_ENTRY")
 
 
 # Request ids the admin property screens use for edits to the "properties" and "system" groups; an OK response
@@ -19,13 +29,16 @@ PLACEHOLDER_PROPERTY_EDITS = (
 )
 
 
-class WelcomeController:
+class WelcomeController(QObject):
+    feed_response = pyqtSignal(str, object, str)
+    welcome_write_failed = pyqtSignal(str, str)
 
     """
     Initializes the WelcomeController.  There is no need to also call register_session with the same network as the
     passed service object(s).  These will get the listeners by default.
     """
     def __init__(self, welcome_service: WelcomeService):
+        super().__init__()
         self.welcome_service = welcome_service
         # Sessions whose server predates GET_ALL_WELCOME_TEMPLATES: the editor falls back to the live entries.
         self.__template_fallback_sessions: set[str] = set()
@@ -38,6 +51,12 @@ class WelcomeController:
         if any(registered is network for registered in self.__registered_networks):
             return
         self.__registered_networks.append(network)
+        for action in FEED_ACTIONS:
+            network.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(), self.received_feed_response)
+        for action in WELCOME_WRITES:
+            network.add_message_listener(
+                MessageMatcherBuilder(False).having("targetAction", action).build(), self.received_welcome_write)
         network.add_message_listener(
             MessageMatcherBuilder(False)
             .having("targetAction", "GET_ALL_WELCOME_ENTRIES")
@@ -102,6 +121,33 @@ class WelcomeController:
 
     def get_all_welcome_assets(self, session_id: str) -> None:
         self.welcome_service.get_all_welcome_assets(session_id)
+
+    def request_feed(self, session_id: str, request_id: str, action: str, payload: dict) -> None:
+        self.welcome_service.request_feed(session_id, request_id, action, payload)
+
+    @staticmethod
+    def response_error(response) -> str:
+        return (response.get("errorMessage") or decode_error_text(response.get("payload"))
+                or response.get("responseCode") or "Request failed.")
+
+    def received_feed_response(self, raw) -> None:
+        response = json.loads(raw)
+        try:
+            feed = decode_and_parse(response.get("payload")) if response.get("responseCode") == "OK" else None
+        except ValueError:
+            feed = None
+        error = ""
+        if not isinstance(feed, dict) or not isinstance(feed.get("cards"), list):
+            error = ("Invalid Welcome feed response." if response.get("responseCode") == "OK"
+                     else self.response_error(response))
+            logger.warning("Welcome feed action %s failed: %s", response.get("targetAction"),
+                           response.get("responseCode"))
+        self.feed_response.emit(response["requestId"], feed, error)
+
+    def received_welcome_write(self, raw) -> None:
+        response = json.loads(raw)
+        if response.get("responseCode") != "OK":
+            self.welcome_write_failed.emit(response["requestId"], self.response_error(response))
 
     def get_all_welcome_templates(self, session_id: str) -> None:
         self.welcome_service.get_all_welcome_templates(session_id)

@@ -1,3 +1,5 @@
+import json
+
 from controller.services.base_service import BaseService
 from controller.services.messaging.MessageCreator import MessageCreator
 from controller.services.session.session_factory import SessionFactory
@@ -7,6 +9,10 @@ from utils.utilities import encode
 class WelcomeService(BaseService):
     def __init__(self, network):
         super().__init__(network)
+
+    def request_feed(self, session_id: str, request_id: str, action: str, payload: dict) -> None:
+        message = MessageCreator.create_socket_message(request_id, "WelcomeComponent", action, json.dumps(payload))
+        SessionFactory.instance().get_session(session_id).network.send_bytes(message)
 
     def get_all_welcome_assets(self, session_id: str) -> None:
         payload = ""

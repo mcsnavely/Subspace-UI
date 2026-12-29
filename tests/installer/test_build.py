@@ -70,6 +70,7 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     monkeypatch.setattr(module, "build_server", lambda project: (payload / "server.jar", "0.35.2-SNAPSHOT"))
     freezes = []
     packaged = []
+    installer_bytes = b"executable"
 
     def freeze(entry, name, work, data, hidden_imports=(), bundle_identifier=None):
         work.mkdir(parents=True)
@@ -81,7 +82,7 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
                 plistlib.dump({"CFBundleIdentifier": bundle_identifier}, info)
             return app
         executable = work / name
-        executable.write_bytes(b"executable")
+        executable.write_bytes(installer_bytes if entry.name == "SubSpace_Installer.py" else b"executable")
         if entry.name == "SubSpace_Installer.py":
             embedded = data[1][0]
             manifest = verify_payload(embedded)
@@ -121,8 +122,33 @@ def test_build_embeds_server_client_and_source_without_local_properties(payload,
     assert freezes[3][0] == "SubSpace_Installer.py"
     assert sys.platform in output.name
     assert os.uname().machine in output.name
-    with pytest.raises(FileExistsError):
-        module.build(project, tmp_path / "output")
+    unrelated = output.parent / "older-release.zip"
+    unrelated.write_bytes(b"keep")
+    installer_bytes = b"rebuilt executable"
+    assert module.build(project, output.parent) == output
+    assert output.read_bytes() == installer_bytes
+    assert output.stat().st_mode & 0o777 == 0o700
+    with zipfile.ZipFile(distribution) as archive:
+        assert archive.read(output.name) == installer_bytes
+    assert set(output.parent.iterdir()) == {output, distribution, unrelated}
+    assert unrelated.read_bytes() == b"keep"
+
+    original_zip_file = zipfile.ZipFile
+
+    def fail_distribution(path, *args, **kwargs):
+        if Path(path).name == distribution.name:
+            raise OSError("Could not write distribution")
+        return original_zip_file(path, *args, **kwargs)
+
+    installer_bytes = b"unpublished executable"
+    with monkeypatch.context() as patch:
+        patch.setattr(module.zipfile, "ZipFile", fail_distribution)
+        with pytest.raises(OSError, match="Could not write distribution"):
+            module.build(project, output.parent)
+    assert output.read_bytes() == b"rebuilt executable"
+    with zipfile.ZipFile(distribution) as archive:
+        assert archive.read(output.name) == b"rebuilt executable"
+    assert set(output.parent.iterdir()) == {output, distribution, unrelated}
 
 
 def test_freezer_arguments_are_native_and_include_only_requested_assets(tmp_path, monkeypatch):
@@ -194,11 +220,23 @@ def test_build_prerequisite_failures_are_explicit(tmp_path, monkeypatch, missing
         module.build(tmp_path, tmp_path / "output")
 
 
-def test_build_command_line_dispatches_explicit_paths(tmp_path, monkeypatch):
+@pytest.mark.parametrize("output", [None, "dist", "dist/welcome-feed"])
+def test_build_command_line_only_allows_the_repository_dist(tmp_path, monkeypatch, output):
     from unittest.mock import Mock
 
     build = Mock()
     monkeypatch.setattr(module, "build", build)
-    monkeypatch.setattr(sys, "argv", ["build", "--server-project", str(tmp_path), "--output", str(tmp_path / "out")])
-    module.main()
-    build.assert_called_once_with(tmp_path, tmp_path / "out")
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    argv = ["build", "--server-project", str(tmp_path)]
+    if output is not None:
+        argv.extend(("--output", output))
+    monkeypatch.setattr(sys, "argv", argv)
+    if output == "dist/welcome-feed":
+        with pytest.raises(SystemExit) as error:
+            module.main()
+        assert error.value.code == 2
+        build.assert_not_called()
+    else:
+        module.main()
+        build.assert_called_once_with(tmp_path, tmp_path / "dist")
