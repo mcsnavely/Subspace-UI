@@ -53,7 +53,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
     # initialize the ui to where we have selected Client, and have received known systems...
     @staticmethod
     def select_client_and_get_systems(qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
-                                      main_window: QMainWindow, context: ApplicationContext):
+                                      main_window: QMainWindow, context: ApplicationContext,
+                                      remote_server_good_logon: MockServer):
 
         # create server and login
         TestWelcomeWidget.connect_and_login(qtbot, main_window, widget, context)
@@ -67,7 +68,9 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         # send remote server llist response from server to client
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code="OK"))
+            target_action="GET_ALL_ENTRIES",
+            payload=REMOTE_ALL_SYSTEMS_PAYLOAD.replace(
+                "127.0.0.1:800", f"127.0.0.1:{remote_server_good_logon.port}"), response_code="OK"))
 
         # In full-suite runs the model can update before the UI slot runs; wait on
         # model state first, then refresh the list on the UI thread.
@@ -87,7 +90,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         TestWelcomeWidget.select_list_box_item(qtbot, widget.client_window.systems_list, 0)
         qtbot.waitUntil(lambda: widget.client_window.connect_button.isEnabled())
 
-        # connect to remote system server (port 800) comes in as remote_server_good_logon
+        # Connect to the isolated remote mock server.
         qtbot.mouseClick(widget.client_window.connect_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
         # wait for the new connection to be added
@@ -103,7 +106,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
     def test_welcome_show(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):
         # set up server and login
-        TestWelcomeWidget.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        TestWelcomeWidget.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
         remote_tab = widget.client_window.system_browser.remote_systems_tab_group.currentWidget()
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -117,7 +121,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
                           widget: UiMainWindow, main_window: QMainWindow, context: ApplicationContext,
                           remote_server_good_logon: MockServer):
         # the remote system connected to in this fixture has userId/userName/password all populated
-        TestWelcomeWidget.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        TestWelcomeWidget.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
         assert widget.client_window.system_browser.button_bar.get_button("Request Access").isEnabled() is False
         # disconnect from remote system server
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
@@ -125,7 +130,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 
     def test_administrator_and_remote_controls_and_sessions_stay_separate(
             self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon):
-        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        self.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
         browser = widget.client_window.system_browser
         tabs = browser.remote_systems_tab_group
         remote = tabs.currentWidget()
@@ -157,7 +163,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
     @pytest.mark.parametrize("state", ["active", "background", "other-content"])
     def test_submitted_access_request_stays_hidden_for_that_connection(
             self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon, state):
-        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        self.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
         browser = widget.client_window.system_browser
         tabs = browser.remote_systems_tab_group
         remote = tabs.currentWidget()
@@ -197,7 +204,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
     def test_welcome_get_welcome_assets(self, qtbot: QtBot, server_good_logon: MockServer, widget: UiMainWindow,
                           main_window: QMainWindow, context: ApplicationContext, remote_server_good_logon: MockServer):
         # set up server and login
-        TestWelcomeWidget.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        TestWelcomeWidget.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
         # click welcome button
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Welcome"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         # send welcome assets response

@@ -4,8 +4,20 @@
 # Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
 # terms under section 7. See the LICENSE and NOTICE files in the project root.
 
+import argparse
+
 import pytest
 from PyQt6.QtWidgets import QApplication
+
+
+def _shard_option(value):
+    try:
+        index, count = (int(part) for part in value.split("/"))
+        if count < 1 or not 1 <= index <= count:
+            raise ValueError
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("shard must be INDEX/COUNT, with 1 <= INDEX <= COUNT") from error
+    return index, count
 
 
 def pytest_addoption(parser):
@@ -16,6 +28,21 @@ def pytest_addoption(parser):
     group.addoption("--live-build", action="store_true", help="Build the backend bootJar first")
     group.addoption("--live-visible", action="store_true", help="Show the automated Qt windows")
     group.addoption("--live-no-encryption", action="store_true", help="Test unencrypted transport")
+    parser.addoption("--ci-shard", type=_shard_option, metavar="INDEX/COUNT",
+                     help="Run one deterministic, 1-based shard of the collected tests")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    shard = config.getoption("--ci-shard")
+    if shard is None:
+        return
+    index, count = shard
+    selected_ids = {item.nodeid for position, item in enumerate(sorted(items, key=lambda item: item.nodeid))
+                    if position % count == index - 1}
+    deselected = [item for item in items if item.nodeid not in selected_ids]
+    items[:] = [item for item in items if item.nodeid in selected_ids]
+    config.hook.pytest_deselected(items=deselected)
 
 
 @pytest.fixture(autouse=True)

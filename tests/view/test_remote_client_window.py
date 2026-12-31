@@ -75,7 +75,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
     def test_switching_servers_uses_each_sessions_service_list(
             self, qtbot, server_good_logon, remote_server_good_logon, widget, main_window, context):
-        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        self.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon.port)
         client = widget.client_window
         browser = client.system_browser
         tabs = browser.remote_systems_tab_group
@@ -118,7 +119,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         qtbot.waitUntil(lambda: widget.client_window.tab_widget.currentWidget().results_list.count() == expected_count)
 
     # initialize the ui to where we have selected Client, and have received known systems...
-    def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context):
+    def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context,
+                                      remote_port=None):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
         qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
         widget.skip_network_timer = True
@@ -126,9 +128,12 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         widget.client_on_click()
         qtbot.waitUntil(lambda: widget.client_window.systems_list.count() == 0)
 
+        payload = REMOTE_ALL_SYSTEMS_PAYLOAD
+        if remote_port is not None:
+            payload = payload.replace("127.0.0.1:800", f"127.0.0.1:{remote_port}")
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="get_all_systems", processing_key="no_reply", originator="EventComponent",
-            target_action="GET_ALL_ENTRIES", payload=REMOTE_ALL_SYSTEMS_PAYLOAD, response_code="OK"))
+            target_action="GET_ALL_ENTRIES", payload=payload, response_code="OK"))
 
         # In full-suite runs the model can update before the UI slot runs; wait on
         # model state first, then refresh the list on the UI thread.
@@ -329,7 +334,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     @pytest.mark.parametrize("lost", [False, True])
     def test_connected_system_hides_connect_until_disconnect_or_loss(
             self, qtbot, server_good_logon, remote_server_good_logon, widget, main_window, context, lost):
-        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        self.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon.port)
         client = widget.client_window
         browser = client.system_browser
         self.select_list_box_item(qtbot, client.systems_list, 0)

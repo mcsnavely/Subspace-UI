@@ -32,11 +32,12 @@ env:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }})
+    name: Test (${{ matrix.os }}, shard ${{ matrix.shard }}/4)
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -88,25 +89,25 @@ jobs:
         working-directory: ui
         run: >-
           python -m pytest tests/ --live --live-server-project "$GITHUB_WORKSPACE/server"
-          -q --junitxml=test-results.xml
+          --ci-shard ${{ matrix.shard }}/4 -q --junitxml=test-results.xml --durations=20
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ui-test-results-${{ matrix.os }}
+          name: ui-test-results-${{ matrix.os }}-${{ matrix.shard }}
           path: ui/test-results.xml
           if-no-files-found: ignore
 
       - name: Build the installer
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.shard == 1
         working-directory: ui
         run: |
           python -m installer.build --server-project "$GITHUB_WORKSPACE/server"
           ./dist/SubSpace-Installer-darwin-* --verify-bundle
 
       - name: Upload the installer
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.shard == 1
         uses: actions/upload-artifact@v7
         with:
           name: subspace-installer-macos

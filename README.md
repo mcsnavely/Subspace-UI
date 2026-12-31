@@ -274,7 +274,9 @@ demand, and whenever server CI reports a new server build.
   server's files.
 * **Server version:** it tests against the server's default branch (`master`), or against the exact commit sent by server CI.
 * **Tests:** it builds the server with JDK 21, then runs every unit and live test with Python 3.14 on Ubuntu and
-  on macOS. The macOS run adds the launchd menu-bar app tests.
+  on macOS. Four isolated shards per platform each run a deterministic subset of the collected tests; no tests
+  are omitted. Each shard uploads its own results and reports its slowest tests. The macOS run adds the launchd
+  menu-bar app tests.
 * **Installer:** on macOS it also builds the installer and uploads the release ZIP as the
   `subspace-installer-macos` artifact.
 

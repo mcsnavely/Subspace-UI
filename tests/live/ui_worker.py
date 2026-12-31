@@ -13,6 +13,8 @@ import threading
 import time
 import traceback
 
+from utils.byte_size import format_byte_size
+
 
 def run_client(connection, config_values, directory, visible, ui_version=None):
     directory = Path(directory)
@@ -3048,11 +3050,17 @@ class UiDriver:
 
             self.wait(lambda: {key: statistics()[key] for key in expected} == expected,
                       f"server statistics {expected}")
-            current = statistics()
-            self.wait(lambda: rendered()["totalMessages"] == str(current["totalMessages"])
-                      and rendered()["databasePath"] == current["databasePath"]
-                      and all(rendered()[key] == str(current[key]) for key in file_keys if key in expected),
-                      "rendered statistics")
+            def rendered_matches_statistics():
+                current = statistics()
+                values = rendered()
+                count_keys = ("totalUsers", "totalMessages", "totalChatRooms") + tuple(
+                    key for key in file_keys if key in expected)
+                return (all(values[key] == str(current[key]) for key in count_keys)
+                        and values["databaseSize"] == format_byte_size(current["databaseSizeBytes"])
+                        and values["databasePath"] == current["databasePath"]
+                        and values["databasePathToolTip"] == current["databasePath"])
+
+            self.wait(rendered_matches_statistics, "rendered statistics")
             return {"statistics": statistics(), "rendered": rendered()}
         if action == "hide_chat":
             browser = self.ui.client_window.system_browser

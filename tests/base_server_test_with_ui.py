@@ -155,7 +155,7 @@ class BaseServerTestWithUi:
                     target_action="GET_AVAILABLE_SERVICES", payload=available_services_payload)))
 
         ts = MockServer(Protocol(use_encryption=False))
-        ts.startup(800, matcher_response_list)
+        ts.startup(0, matcher_response_list)
         yield ts
         # ===== AFTER =====
         ts.shutdown()

@@ -32,7 +32,8 @@ without starting an irrelevant server. Document any remaining gaps explicitly.
 ## Quick start
 
 GitHub Actions runs the whole live suite on Ubuntu and macOS for every push and pull request; see
-"Continuous integration" in the [README](README.md).
+"Continuous integration" in the [README](README.md). Each platform uses four isolated CI shards; the
+`--ci-shard INDEX/COUNT` option can also select a deterministic shard locally.
 
 Prerequisites: Java 19+, the UI virtualenv (`.venv`), and a checkout of SubSpace-Server.
 

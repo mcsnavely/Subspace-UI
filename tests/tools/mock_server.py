@@ -31,6 +31,10 @@ class MockServer:
     def matcher_response(self, value):
         self.__matcher_response = value
 
+    @property
+    def port(self):
+        return self.__socket.getsockname()[1]
+
     def startup(self, port, matcher_response=None):
         self.__stop = False
         self.__matcher_response = matcher_response

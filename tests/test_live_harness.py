@@ -10,6 +10,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+from types import SimpleNamespace
 from unittest.mock import Mock
 import zipfile
 
@@ -17,6 +18,7 @@ import pytest
 
 from controller.data_transfer_objects.user_model import UserBuilder
 from tests.live.harness import LiveServer, discover_server_jar, seed_database, stop_process
+from tests.live.ui_worker import UiDriver
 
 
 def test_complete_suite_accepts_live_options_before_collecting_nested_tests(tmp_path):
@@ -27,6 +29,77 @@ def test_complete_suite_accepts_live_options_before_collecting_nested_tests(tmp_
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
     assert result.returncode == 0, result.stdout
     assert "tests collected" in result.stdout
+
+
+def test_ci_shards_partition_collected_tests():
+    root = Path(__file__).resolve().parents[1]
+
+    def collect(*options):
+        return subprocess.run(
+            [sys.executable, "-m", "pytest", "tests/test_byte_size.py", "--collect-only", "-q", *options],
+            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+
+    complete = collect()
+    assert complete.returncode == 0, complete.stdout
+    expected = {line for line in complete.stdout.splitlines() if "::" in line}
+    shards = []
+    for index in range(1, 5):
+        result = collect("--ci-shard", f"{index}/4")
+        assert result.returncode == 0, result.stdout
+        shards.append({line for line in result.stdout.splitlines() if "::" in line})
+    assert expected
+    assert set.union(*shards) == expected
+    assert sum(map(len, shards)) == len(expected)
+    invalid = collect("--ci-shard", "0/4")
+    assert invalid.returncode != 0
+    assert "shard must be INDEX/COUNT" in invalid.stdout
+
+
+@pytest.mark.parametrize(("field", "method", "stale", "updated"), [
+    ("total_users_value", "text", "0", "3"),
+    ("total_messages_value", "text", "0", "3"),
+    ("total_chat_rooms_value", "text", "0", "2"),
+    ("database_size_value", "text", "0 B", "1.0 KB"),
+    ("database_path_value", "text", "/old", "/database"),
+    ("database_path_value", "toolTip", "/old", "/database"),
+    ("total_files_value", "text", "0", "4"),
+    ("uploads_today_value", "text", "0", "5"),
+    ("downloads_today_value", "text", "0", "6"),
+])
+def test_system_statistics_waits_for_all_rendered_values(field, method, stale, updated):
+    statistics = {"totalUsers": 3, "totalMessages": 3, "totalChatRooms": 2,
+                  "databaseSizeBytes": 1024, "databasePath": "/database",
+                  "totalFiles": 4, "uploadsToday": 5, "downloadsToday": 6}
+    labels = {
+        "total_users_value": Mock(text=Mock(return_value="3")),
+        "total_messages_value": Mock(text=Mock(return_value="3")),
+        "total_chat_rooms_value": Mock(text=Mock(return_value="2")),
+        "database_size_value": Mock(text=Mock(return_value="1.0 KB")),
+        "database_path_value": Mock(text=Mock(return_value="/database"),
+                                    toolTip=Mock(return_value="/database")),
+        "total_files_value": Mock(text=Mock(return_value="4")),
+        "uploads_today_value": Mock(text=Mock(return_value="5")),
+        "downloads_today_value": Mock(text=Mock(return_value="6")),
+    }
+    getattr(labels[field], method).return_value = stale
+    controller = SimpleNamespace(system_status_model=SimpleNamespace(contents=statistics),
+                                 request_system_status=Mock())
+    driver = UiDriver.__new__(UiDriver)
+    driver.context = SimpleNamespace(get_controller=lambda name: controller)
+    driver.ui = SimpleNamespace(**labels)
+
+    def wait(condition, description):
+        if description == "rendered statistics":
+            assert not condition()
+            getattr(labels[field], method).return_value = updated
+        assert condition()
+
+    driver.wait = wait
+    result = driver.execute({"action": "system_statistics",
+                             "expected": {"totalUsers": 3, "totalMessages": 3, "totalChatRooms": 2,
+                                          "totalFiles": 4, "uploadsToday": 5, "downloadsToday": 6}})
+    assert result["rendered"]["totalChatRooms"] == "2"
+    controller.request_system_status.assert_called_once()
 
 
 @pytest.fixture
