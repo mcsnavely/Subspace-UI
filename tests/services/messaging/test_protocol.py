@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import json
 import select
@@ -127,6 +133,34 @@ def test_recv_all_rejects_impossible_length_header_immediately():
     client, server = _nonblocking_pair()
     try:
         server.sendall(b'"}}\n' + b"trailing")
+        with pytest.raises(ProtocolFramingError):
+            protocol.recv_all(client)
+    finally:
+        client.close()
+        server.close()
+
+
+def test_recv_all_accepts_length_of_large_welcome_entries():
+    # GET_ALL_WELCOME_ENTRIES with two large system images inlined measured 159,383,536 bytes.
+    protocol = Protocol(use_encryption=False)
+    client, server = _nonblocking_pair()
+    try:
+        server.sendall(struct.pack(">1I", 159_383_536))
+        server.close()
+        select.select([client], [], [], 1.0)
+        assert protocol.recv_all(client) is None
+    finally:
+        client.close()
+
+
+def test_recv_all_rejects_length_header_starting_with_a_space():
+    from controller.services.messaging.Protocol import ProtocolFramingError
+
+    protocol = Protocol(use_encryption=False)
+    client, server = _nonblocking_pair()
+    try:
+        server.sendall(b" \x00\x00\x00")
+        select.select([client], [], [], 1.0)
         with pytest.raises(ProtocolFramingError):
             protocol.recv_all(client)
     finally:

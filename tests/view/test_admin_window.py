@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import hashlib
 import json
@@ -550,7 +556,7 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         assert widget.admin_window is not None
         TestAdminWindow.verify_system_props_ui(widget.admin_window.tab_widget.currentWidget(), "Electric Gypsy",
-                                               "De-Centralize!", "mac pro", "jane owner")
+                                               "De-Centralize!", "test host", "jane owner")
 
     def test_system_props_modify(self, qtbot, server_good_logon, widget, main_window, context):
         TestAdminWindow.setup_server_and_login(server_good_logon, qtbot, main_window, widget, context,
@@ -837,7 +843,7 @@ class TestAdminWindow(BaseServerTestWithUi):
 
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(0, 2).text() == "Electric Gypsy"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(1, 2).text() == "De-Centralize!"
-        assert widget.admin_window.tab_widget.currentWidget().table_widget.item(2, 2).text() == "mac pro"
+        assert widget.admin_window.tab_widget.currentWidget().table_widget.item(2, 2).text() == "test host"
         assert widget.admin_window.tab_widget.currentWidget().table_widget.item(4, 2).text() == "jane owner"
         table = widget.admin_window.tab_widget.currentWidget().table_widget
         assert "SubspaceVersion" not in [table.item(row, 1).text() for row in range(table.rowCount())]

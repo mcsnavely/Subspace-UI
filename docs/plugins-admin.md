@@ -12,9 +12,9 @@ Back up plugin data before updating/uninstalling. Uninstall is destructive.
 Built-in Messaging, Chat, Files, and other existing views remain installed and
 are not removed by third-party plugin uninstall.
 
-For a complete game-plugin installation, see the [Zork I ANSI-terminal example](../examples/zork1/README.md).
-Its server JAR includes the game/interpreter, and the same bundle installs its
-custom terminal widget. Saved games are private server plugin data.
+For a complete plugin installation, see the [System Graffiti example](../examples/system-graffiti/README.md).
+Its server JAR stores the shared wall, and the same bundle installs its custom
+ANSI-terminal widget.
 
 ## Install both halves
 

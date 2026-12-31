@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import curses
 from unittest.mock import Mock
 
@@ -278,3 +284,26 @@ def test_o_activates_the_operating_system_theme(workspace, fake_curses, config_p
     assert read_active_theme(config_path) == "system"
     assert "Select a theme (active: system)" in screen.text()
     assert application.message == "system is now the active theme. Restart SubSpace-client to apply it."
+
+
+def test_about_overlay_shows_attribution_and_any_key_closes_it(workspace, fake_curses):
+    screen = FakeScreen(keys("?", "A", "x", "q"), (24, 80))
+    application = ThemeBuilderApp(screen, fake_curses, workspace)
+    application.handle_key(screen.getch())
+    application.handle_key(screen.getch())
+    assert application.show_about and not application.show_help
+    application.render()
+    assert "Original author: Michael C Snavely, Sr." in screen.text()
+    assert "Press any key to close." in screen.text()
+    application.handle_key(screen.getch())
+    assert not application.show_about and application.running
+    application.run()
+    assert not application.running
+
+
+def test_about_overlay_truncates_on_short_terminals(workspace, fake_curses):
+    screen = FakeScreen(keys("A"), (16, 60))
+    application = ThemeBuilderApp(screen, fake_curses, workspace)
+    application.handle_key(screen.getch())
+    application.render()
+    assert "…" in screen.text() and "Press any key" not in screen.text()

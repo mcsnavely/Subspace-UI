@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from unittest.mock import Mock
 
 from PyQt6.QtCore import Qt
@@ -174,3 +180,9 @@ def test_use_system_theme_failure_is_shown_to_the_user(workspace, qtbot, monkeyp
     assert not window.use_system_theme()
     assert "Could not use the system theme: read-only" in window.statusBar().currentMessage()
     assert workspace.active_theme() == "brown"
+
+
+def test_help_menu_offers_about(workspace, qtbot):
+    window = create_window(workspace, qtbot)
+    assert window.about_action.text() == "About SubSpace Theme Builder"
+    assert window.menuBar().actions()

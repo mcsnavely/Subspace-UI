@@ -1,3 +1,10 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
+import logging
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +17,7 @@ from PyQt6 import QtCore, QtWidgets
 import SubSpace_Server_Manager as entry
 from server_manager import __version__, macos, paths
 from server_manager.service import LoginItem
+from utils.legal_notice import COPYRIGHT
 from server_manager.settings import ManagerSettings
 from server_manager.ui import app as app_module
 from server_manager.ui import prompts
@@ -91,7 +99,8 @@ def test_manager_log_is_written_to_the_manager_home(monkeypatch, manager_home):
             handler.close()
 
 
-def test_main_starts_a_menu_bar_only_app(monkeypatch, manager_home):
+def test_main_starts_a_menu_bar_only_app(monkeypatch, manager_home, caplog):
+    caplog.set_level(logging.INFO)
     application = Mock()
     application.exec.return_value = 0
     monkeypatch.setattr(app_module.QtWidgets, "QApplication", Mock(return_value=application))
@@ -105,6 +114,8 @@ def test_main_starts_a_menu_bar_only_app(monkeypatch, manager_home):
     application.setQuitOnLastWindowClosed.assert_called_once_with(False)
     menu_bar_only.assert_called_once_with(True)
     created.return_value.start.assert_called_once()
+    assert f"SubSpace Server menu-bar app {__version__}" in caplog.messages
+    assert COPYRIGHT in caplog.messages
 
 
 def test_entry_prints_version_and_dispatches_modes(monkeypatch, capsys, target):

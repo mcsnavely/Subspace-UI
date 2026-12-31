@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import json
 import unittest
@@ -106,10 +112,12 @@ class TestSocketMonitor(unittest.TestCase):
         sm = SocketMonitor(MinimalProtocol(), mock_socket)
         sm.add_listener(MessageMatcherBuilder(False).having("requestId", "123").build(), self.message_received, False)
 
-        sm.listen()
-        with self.assertRaises(Exception):
+        # select() on the mock's fake descriptor would fail and end the thread before the second listen().
+        with mock.patch("controller.services.messaging.SocketMonitor.select.select", return_value=([], [], [])):
             sm.listen()
-        sm.stop_listening()
+            with self.assertRaises(Exception):
+                sm.listen()
+            sm.stop_listening()
 
         self.assertIsNone(self.message)
         self.assertTrue(len(sm.get_undelivered_messages()) >= 1)

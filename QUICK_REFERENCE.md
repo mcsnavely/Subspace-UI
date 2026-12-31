@@ -155,11 +155,13 @@ class TestMyFeature(BaseServerTestWithUi):
 
 ### ApplicationContext
 ```python
-# Default — connects to 127.0.0.1:1776
-context = ApplicationContext(use_encryption=True)
+from config import load_config
 
-# Custom host/port
-context = ApplicationContext(use_encryption=True, host="192.168.1.10", port=1776)
+# Defaults — host, port, encryption and credentials from application.properties [connection]
+context = ApplicationContext(config=load_config())
+
+# Override host/port
+context = ApplicationContext(host="192.168.1.10", port=1776, config=load_config())
 
 context.get_service("network_service")
 context.get_controller("main_controller")
@@ -170,7 +172,7 @@ context.close()  # Cleanup / teardown (resets SessionFactory singleton)
 ### NetworkService
 ```python
 network.connect(address, port)
-network.login(req_id, user_id="8", user_name="AdminGUI User", password="letmein")
+network.login(req_id, user_id, user_name, password)
 network.send_object(dict_obj)
 network.send_string(str_message)
 network.send_bytes(bytes_message)
@@ -180,7 +182,7 @@ network.close()
 
 ### SocketMonitor (via NetworkService / internal)
 ```python
-monitor.add_listener(matcher, listener_callback, is_transient=False)
+monitor.add_listener(matcher, listener_callback, is_transient)  # is_transient is required here
 monitor.listen()                  # starts daemon thread
 monitor.stop_listening()          # graceful shutdown (joins thread)
 monitor.get_undelivered_messages()  # inspect queued messages
@@ -197,9 +199,6 @@ MessageCreator.create_socket_message_extended(original_request_id, request_id, t
 
 # Get available services for a user
 MessageCreator.create_get_available_services_message(session_id, user_id)
-
-# Shutdown message (bytes)
-MessageCreator.get_shutdown_message()
 ```
 
 ### MessageMatcherBuilder
@@ -264,16 +263,19 @@ Tests:           test_*.py
 
 ## Key Configuration Points
 
-**Hard-Coded (Should Be Externalized)**
-- Server address: `127.0.0.1` (application_context.py default — now overridable via `host=` param)
-- Server port: `1776` (application_context.py default — now overridable via `port=` param)
-- Credentials: `user_id="8"`, `password="letmein"` (application_context.py — still hard-coded)
-- Window size: `900x74` (main_control_bar.py)
+**Externalized in `application.properties`** (see `application.properties.example` and `config.py`)
+- `[connection]`: `host`, `port`, `use_encryption`, `user_id`, `user_name`, `password`
+- `[server]`: `jar_path`
+- `[system_status]`: `refresh_interval_seconds`
+- `[messaging]`: `poll_interval_seconds`
+- `[maintenance]`: `chat_room_retention_days`
+- `[logging]`: `max_size_bytes`
+- `[appearance]`: `color_scheme`
+
+The main window is a dashboard sized to at most 1440x940 (main_control_bar.py).
 
 **Should Add Configuration For**
-- Encryption settings
 - Logging levels
-- UI themes
 - Network timeouts
 - Message queue size limits
 
@@ -289,7 +291,7 @@ logger.info("Info message")
 logger.warning("Warning message")
 logger.error("Error message", exc_info=True)
 
-# ❌ DEPRECATED - All print() statements have been removed from codebase
+# ❌ DEPRECATED - avoid new print() calls (some remain, e.g. base_tcp_service.py, Protocol.py)
 print("This is bad practice")
 ```
 
@@ -319,7 +321,7 @@ qtbot.waitUntil(lambda: condition_true)
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `ConnectionRefusedError` | Server not running | Start SubSpace server on 127.0.0.1:1776 |
+| `ConnectionRefusedError` | Server not running | Start the SubSpace server at the `host`:`port` set in `[connection]` |
 | `json.JSONDecodeError` | Invalid JSON received | Check message format, ensure double quotes |
 | `AttributeError: 'NoneType' object` | Listener not registered | Check MessageMatcher pattern matches |
 | `RuntimeError: no running event loop` | PyQt6 context issue | Ensure QApplication initialized |
@@ -329,9 +331,9 @@ qtbot.waitUntil(lambda: condition_true)
 
 ## Security Checklist
 
-- [ ] Remaining print() statements replaced with logger (base_tcp_service.py, Protocol.py, remote_session.py, event_controller.py)
+- [ ] Remaining print() statements replaced with logger (e.g. base_tcp_service.py, Protocol.py, several controllers)
 - [x] 7 unused commented-out imports cleaned up (test_access_request.py) ✅ COMPLETED
-- [ ] No credentials in code (use env vars/config)
+- [x] No credentials in code ✅ COMPLETED (application.properties `[connection]`)
 - [ ] All user input validated
 - [ ] Proper logging framework implemented (next phase)
 - [ ] Proper exception handling

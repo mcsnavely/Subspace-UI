@@ -1,8 +1,30 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import json
 import sqlite3
 
 import pytest
+
+# The server authorizes Welcome feed actions by rule instead of by RoleFieldMapping.
+FEED_READ_ACTIONS = {"GET_WELCOME_FEED"}
+FEED_PARTICIPATION_ACTIONS = {"COMMENT_ON_FEED_CARD", "UPDATE_FEED_COMMENT", "DELETE_FEED_COMMENT",
+                              "REACT_TO_FEED_CARD", "REACT_TO_FEED_COMMENT"}
+FEED_AUTHORING_ACTIONS = {"ADD_FEED_CARD", "UPDATE_FEED_CARD", "DELETE_FEED_CARD"}
+
+
+def authorizing_field(component, action, mappings):
+    if component == "WelcomeComponent" and action in FEED_READ_ACTIONS:
+        return mappings.get(("WelcomeComponent", "GET_ALL_WELCOME_ENTRIES"), "")
+    if component == "WelcomeComponent" and action in FEED_PARTICIPATION_ACTIONS:
+        return "postToFeed"
+    if component == "WelcomeComponent" and action in FEED_AUTHORING_ACTIONS:
+        return ""
+    return mappings.get((component, action), "")
 
 
 @pytest.fixture
@@ -92,7 +114,7 @@ def test_available_services_lists_every_authorized_action_for_each_seeded_role(l
             if role["superadmin"] or (component == "PluginComponent" and action == "GET_PLUGINS"):
                 expected.add((component, action))
             elif component != "PluginComponent" and (component, action) != ("AdminComponent", "COMPACT_DATABASE"):
-                field = mappings.get((component, action), "").lower()
+                field = authorizing_field(component, action, mappings).lower()
                 if role.get(field) is True:
                     expected.add((component, action))
         services = client.command("available_services")

@@ -1,4 +1,12 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
+from dataclasses import replace
+from pathlib import Path
 import socket
 import string
 from time import sleep
@@ -9,6 +17,7 @@ from PyQt6.QtWidgets import QApplication
 from pytestqt.qt_compat import qt_api
 
 from application_context import ApplicationContext
+from config import load_config
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import Protocol
 from controller.services.session.session_factory import SessionFactory
@@ -19,13 +28,16 @@ from tests.view.view_data import SYSTEM_PROPS_RESPONSE, PLUGINS_RESPONSE, ROLES_
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
+TEST_CONFIG_PATH = Path(__file__).with_name("resources") / "application.properties"
+
+
 class BaseServerTestWithUi:
     @pytest.fixture()
     def available_services_payload(self):
         return None
 
     @pytest.fixture()
-    def context(self):
+    def context(self, tmp_path):
         # ===== BEFORE =====
         SessionFactory.reset()
         MessageWrapper.id_count = 0
@@ -35,7 +47,8 @@ class BaseServerTestWithUi:
             s.bind(("127.0.0.1", 0))
             local_port = s.getsockname()[1]
 
-        context = ApplicationContext(use_encryption=False, host="127.0.0.1", port=local_port)
+        config = replace(load_config(TEST_CONFIG_PATH), plugin_path=str(tmp_path / "client-plugins"))
+        context = ApplicationContext(use_encryption=False, host="127.0.0.1", port=local_port, config=config)
         yield context
         # ===== AFTER =====
         context.close()
@@ -255,9 +268,23 @@ class BaseServerTestWithUi:
         widget.admin_on_click()
         QApplication.processEvents()
         qtbot.waitUntil(lambda: BaseServerTestWithUi.__admin_tabs_loaded(widget.admin_window))
+        # Several tabs request the same group; a late duplicate reply would overwrite a test's later changes.
+        qtbot.waitUntil(lambda: BaseServerTestWithUi.__admin_requests_answered(context.message_container))
+        qtbot.wait(50)
 
         if tab_index is not None:
             widget.admin_window.tab_widget.setCurrentIndex(tab_index)
+
+    @staticmethod
+    def __admin_requests_answered(message_container) -> bool:
+        pending = {}
+        for wrapper in message_container.get_messages():
+            parsed = wrapper.parsed_message
+            if not isinstance(parsed, dict) or parsed.get("targetAction") != "GET_GROUP_PROPERTIES":
+                continue
+            request_id = parsed.get("requestId")
+            pending[request_id] = pending.get(request_id, 0) + (-1 if wrapper.is_incoming else 1)
+        return all(count <= 0 for count in pending.values())
 
     @staticmethod
     def __admin_tabs_loaded(admin_window) -> bool:

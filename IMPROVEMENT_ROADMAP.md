@@ -86,7 +86,9 @@ class SocketMonitor:
 ---
 
 #### Week 1-2: Remove Hard-Coded Credentials
-**Priority**: 🔴 CRITICAL | **Effort**: 6 hours | **Risk**: Medium
+**Priority**: 🔴 CRITICAL | **Effort**: 6 hours | **Risk**: Medium | **Status**: ✅ COMPLETED
+
+> Completed differently from the plan below: `config.py` (`AppConfig`, `load_config()`) reads host, port, encryption and credentials from the `[connection]` section of `application.properties` (see `application.properties.example`); no `python-dotenv` or environment variables are used.
 
 **Issue**: Credentials exposed in source code (application_context.py:25)
 
@@ -182,12 +184,11 @@ pytest tests/test_config.py
 #### Week 2: Add Logging Framework
 **Priority**: 🟡 MEDIUM | **Effort**: 4 hours | **Risk**: Low | **Status**: ⚠️ PARTIALLY COMPLETED
 
-**Issue**: No centralized logging. Most `print()` statements have been removed but the following still remain:
+**Issue**: No centralized logging. Many modules now use the `logging` module, and the prints in `remote_session.py` and `event_controller.py` are gone, but `print()` calls still remain, for example:
 
-- `controller/services/base_tcp_service.py` — "Socket successfully created/connected"
-- `controller/services/messaging/Protocol.py` — `print(e)` in `send_all` and `__decrypt_aes_gcm`
-- `controller/services/session/remote_session.py` — logon failure and skip-logon messages
-- `controller/event_controller.py` — "received EVENT message"
+- `controller/services/base_tcp_service.py` — "Socket successfully connected"
+- `controller/services/messaging/Protocol.py` — "Unable to decode protocol message" in `__decrypt_aes_gcm`
+- Controllers such as `main_controller.py`, `admin_controller.py`, `chat_controller.py` and `messaging_controller.py`, plus `SocketMonitor.py`
 
 **Next Step**: Remove remaining prints and implement proper logging framework
 
@@ -686,9 +687,11 @@ Deploy all changes, enable with flags
 ### Current Versions
 ```
 PyQt6==6.12.2
-cryptography==44.0.1  (latest)
-pytest==7.2.0  (consider updating)
+cryptography==44.0.1
+pytest==9.1.1
+pytest-cov==7.0.0
 ```
+(See `requirements.txt` for the current pins.)
 
 ### Recommended Updates (with Phase)
 

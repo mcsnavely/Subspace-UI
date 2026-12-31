@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import sqlite3
 
 import pytest
@@ -31,18 +37,22 @@ def live_database_seed():
     return seed
 
 
-def assert_no_saved_notifications(cluster):
+def assert_polling_saved_no_notifications(cluster, posted_titles=()):
+    # Posting saves one "New Message" notification per message; polling must never save any.
     with sqlite3.connect(cluster.directory / "subspace_db.sqlite") as connection:
-        assert connection.execute("SELECT COUNT(*) FROM Notification").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM NotificationTo").fetchone()[0] == 0
+        saved = connection.execute("SELECT subject, message FROM Notification ORDER BY id").fetchall()
+    assert [subject for subject, _ in saved] == ["New Message"] * len(posted_titles), saved
+    for (_, message), title in zip(saved, posted_titles):
+        assert title in message, saved
 
 
 def test_configured_polling_alerts_only_addressed_users_and_only_on_count_increase(live_cluster):
     owner, second, third = live_cluster.clients
-    assert owner.command("addressed_state", count=0, alerts=0, wait_polls=2)["temporary"] is None
+    assert owner.command("addressed_state", count=0, alerts=0, wait_polls=2,
+                         poll_interval_seconds=1)["temporary"] is None
     assert "2 unread" in second.command("addressed_state", count=2, alerts=1, wait_polls=2)["temporary"]
     assert "1 unread" in third.command("addressed_state", count=1, alerts=1, wait_polls=2)["temporary"]
-    assert_no_saved_notifications(live_cluster)
+    assert_polling_saved_no_notifications(live_cluster)
     second.command("addressed_dismiss")
     assert second.command("addressed_state", count=2, alerts=1, wait_polls=2)["temporary"] is None
     new_message = owner.command("addressed_post", title="Another public message",
@@ -55,7 +65,8 @@ def test_configured_polling_alerts_only_addressed_users_and_only_on_count_increa
     second.command("addressed_state", count=3, alerts=3)
     third.command("addressed_state", count=2, alerts=2)
     owner.command("addressed_state", count=0, alerts=0, wait_polls=2)
-    assert_no_saved_notifications(live_cluster)
+    assert_polling_saved_no_notifications(
+        live_cluster, ("Another public message", "Another private message"))
 
 
 def test_offline_ui_stops_polling_and_only_alerts_after_reconnecting(live_cluster):
@@ -66,7 +77,7 @@ def test_offline_ui_stops_polling_and_only_alerts_after_reconnecting(live_cluste
     owner.command("addressed_post", title="Public while offline",
                   recipients=[live_cluster.users[2]["user_id"]])
     second.command("addressed_state", count=2, alerts=1, wait_polls=2)
-    assert_no_saved_notifications(live_cluster)
+    assert_polling_saved_no_notifications(live_cluster, ("Public while offline",))
     user = live_cluster.users[2]
     reconnected = LiveClient({
         **user, "host": "127.0.0.1", "port": live_cluster.server.port,
@@ -77,8 +88,8 @@ def test_offline_ui_stops_polling_and_only_alerts_after_reconnecting(live_cluste
     try:
         assert reconnected.ready()["user_id"] == user["user_id"]
         result = reconnected.command("addressed_state", count=2, alerts=1, wait_polls=3,
-                                     minimum_interval=1.8)
+                                     poll_interval_seconds=2)
         assert "2 unread" in result["temporary"]
-        assert_no_saved_notifications(live_cluster)
+        assert_polling_saved_no_notifications(live_cluster, ("Public while offline",))
     finally:
         reconnected.close()

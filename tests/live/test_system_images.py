@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import sqlite3
 
@@ -191,3 +197,10 @@ def test_large_image_submission_and_automatic_welcome_refresh_remain_responsive(
     for image in result["images"].values():
         assert len(image["value"]) > 10_000_000
         assert image["preview"] == image["value"]
+    # The refreshed Welcome entries inline every large image (~160 MB); each client must still read the
+    # frame and stay connected, then answer a later round trip.
+    for client in live_cluster.clients:
+        refreshed = client.command("system_images_read")
+        assert {name: image["value"] for name, image in refreshed["images"].items()} == {
+            name: image["value"] for name, image in result["images"].items()}
+        assert client.command("connection_state")["connected"] is True

@@ -1,7 +1,14 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from PyQt6 import QtCore, QtWidgets, QtGui, sip
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from controller.services.messaging.Protocol import ProtocolFramingError
+from utils.about_dialog import add_about_menu
 from utils.byte_size import format_byte_size
 from utils.utilities import decode_and_parse
 from utils.color_scheme import status_color
@@ -17,6 +24,7 @@ from view.custom_ui_components.dashboard_panel import DashboardPanel
 from view.custom_ui_components.custom_ui_controls.button_flow_layout import ButtonFlowLayout
 from view.custom_ui_components.custom_ui_controls.compact_layout import contain_layout
 from utils.bounded_log import DEFAULT_LOG_SIZE_BYTES, tail_text_to_bytes
+from utils.version import UI_VERSION
 
 
 class UiMainWindow(QtCore.QObject):
@@ -52,6 +60,8 @@ class UiMainWindow(QtCore.QObject):
         main_window.resize(min(1440, available.width()), min(940, available.height()))
         main_window.setWindowOpacity(1.0)
         main_window.setWindowTitle("Sub-Space Dashboard")
+        self.about_action = add_about_menu(main_window, "SubSpace", UI_VERSION,
+                                           "Desktop client for SubSpace community servers.")
 
         self.centralwidget = QtWidgets.QWidget(main_window)
         self.centralwidget.setObjectName("centralwidget")
@@ -184,7 +194,7 @@ class UiMainWindow(QtCore.QObject):
         self.database_status_panel.setObjectName("database_status_panel")
         self.database_status_panel.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
         database_layout = QHBoxLayout(self.database_status_panel)
-        database_layout.setContentsMargins(6, 0, 0, 0)
+        database_layout.setContentsMargins(0, 0, 0, 0)
         database_layout.setSpacing(10)
         database_size_label = QtWidgets.QLabel("Database size", self.database_status_panel)
         self.database_size_value = QtWidgets.QLabel(self.database_status_panel)

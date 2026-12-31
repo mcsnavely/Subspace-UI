@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 """Live tests for the SubSpace Server menu-bar app driving real servers through launchd.
 
 Each test isolates the manager's settings and LaunchAgents folder, uses unique launchd labels derived from
@@ -28,8 +34,8 @@ from installer.server_property_widgets import set_property_editor_value
 from server_manager.paths import launch_agents_dir, manager_home
 from server_manager.runtime import DEVELOPMENT, INSTALLED, ServerRuntime, ServerTarget
 from server_manager.service import MANAGER_LABEL, LaunchdService, LoginItem, ServerState, process_alive
-from server_manager.settings import ManagerSettings
-from server_manager.ui import prompts
+from server_manager.settings import ManagerSettings, discover_default_targets
+from server_manager.ui import app as app_module, prompts
 from server_manager.ui.app import ServerManagerApplication, instance_name
 from server_manager.ui.controller import ServerController
 from tests.live.harness import LiveClient, seed_database
@@ -104,9 +110,13 @@ def answers(monkeypatch):
 
 
 @pytest.fixture
-def menu_bar_app(qtbot):
+def menu_bar_app(qtbot, tmp_path, monkeypatch):
     """Start menu-bar app instances like a login would, and boot out every launchd job they created."""
     applications = []
+    # Keep a developer's real ~/SubSpace installation out of the test (and out of teardown's forget()).
+    empty_home = tmp_path / "empty-home"
+    monkeypatch.setattr(app_module, "discover_default_targets",
+                        lambda settings: discover_default_targets(settings, home=empty_home))
 
     def open_app():
         settings = ManagerSettings()

@@ -1,8 +1,13 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import logging
 
 from PyQt6 import QtGui, QtWidgets
 
-from server_manager import __version__
 from server_manager.runtime import INSTALLED
 from server_manager.service import ServerState
 from server_manager.ui.icons import status_dot, status_icon
@@ -146,7 +151,4 @@ class MenuBarItem(QtWidgets.QSystemTrayIcon):
 
     def about(self):
         self.window.present()
-        QtWidgets.QMessageBox.about(
-            self.window, "About SubSpace Server",
-            f"SubSpace Server {__version__}\n\nRuns your SubSpace server in the background, starts it when you "
-            "log in and keeps your Mac awake while it runs.")
+        return self.window.show_about()

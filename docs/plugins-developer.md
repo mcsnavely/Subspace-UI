@@ -106,8 +106,6 @@ class EchoWidget(QtWidgets.QWidget):
 See the complete [Echo UI example](../examples/plugins/echo/client/echo.py).
 The [System Graffiti plugin](../examples/system-graffiti/README.md) demonstrates
 shared SQLite data, add/list/search actions, and a centered colored ANSI brick wall.
-The [Zork I example](../examples/zork1/README.md) demonstrates a real,
-bundled ANSI terminal, an embedded Java game runtime, and server-persisted user games.
 Save the context as `self.context`. `context.request(action, payload)` is
 asynchronous; `response(action, result)` and `error(action, message)` arrive on
 the GUI thread. Only declared actions may be sent. Do not perform blocking

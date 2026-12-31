@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import logging
 from logging.handlers import RotatingFileHandler
 import os
@@ -5,12 +11,13 @@ import sys
 
 from PyQt6 import QtCore, QtNetwork, QtWidgets
 
-from server_manager import macos
+from server_manager import __version__, macos
 from server_manager.paths import manager_home
 from server_manager.settings import ManagerSettings, discover_default_targets
 from server_manager.ui.controller import ServerController
 from server_manager.ui.menu_bar import MenuBarItem
 from server_manager.ui.window import ManagerWindow
+from utils.legal_notice import log_startup_notice
 
 
 logger = logging.getLogger(__name__)
@@ -86,6 +93,7 @@ class ServerManagerApplication(QtCore.QObject):
 
 def main():
     configure_logging()
+    log_startup_notice(logger, "SubSpace Server menu-bar app", __version__)
     application = QtWidgets.QApplication(sys.argv)
     application.setApplicationName("SubSpace Server")
     application.setApplicationDisplayName("SubSpace Server")

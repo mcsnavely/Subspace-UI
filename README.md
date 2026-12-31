@@ -1,5 +1,48 @@
+# SubSpace UI
+
+[![UI CI](https://github.com/mcsnavely/Subspace-UI/actions/workflows/ui-ci.yml/badge.svg)](https://github.com/mcsnavely/Subspace-UI/actions/workflows/ui-ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+
+The PyQt6 desktop client for SubSpace: your own little corner of the internet, run by you, for your people.
+It connects to a [SubSpace Server](https://github.com/mcsnavely/SubSpace-Server) for chat, messaging,
+notifications, the Welcome page and feed, file sharing, administration and plugins. It also includes the
+SubSpace Server menu-bar app, the Theme Builder and the installer.
 
 > 🚀 **New to SubSpace?** Start with the illustrated, step-by-step [User Guide](USER_GUIDE.md).
+
+## Documentation
+
+| Audience | Document | What it covers |
+| --- | --- | --- |
+| **Users** | [User Guide](USER_GUIDE.md) | Every end-user feature, step by step, with screenshots |
+| | [Theme Builder](theme_builder/README.md) | Creating, editing and installing color themes |
+| **Administrators** | [Installer](installer/README.md) | Installing and upgrading the server and client, and building the installer |
+| | [Installing and using plugins](docs/plugins-admin.md) | Uploading, enabling and granting access to plugin bundles |
+| | [SubSpace Server](https://github.com/mcsnavely/SubSpace-Server#readme) | Server setup, configuration and API (separate repository) |
+| **Developers** | [Developer Documentation](DEVELOPER_DOCUMENTATION.md) ⭐ | Architecture, components, data flow, testing and guidelines; start here |
+| | [Quick Reference](QUICK_REFERENCE.md) | Project layout, common patterns, key classes and debugging tips |
+| | [Technical Analysis](TECHNICAL_ANALYSIS.md) | Architecture diagrams, threading, security and performance |
+| | [Improvement Roadmap](IMPROVEMENT_ROADMAP.md) | Phased plan for future improvements |
+| | [Developer Documentation Index](DOCUMENTATION_INDEX.md) | Reading paths through the developer documents |
+| | [Developing plugins](docs/plugins-developer.md) | The plugin contract, bundle layout and the Java and Python sides |
+| **Testing** | [Live Testing](LIVE_TESTING.md) | End-to-end tests with a real server and several UI clients |
+| | [Sample Welcome screens](tests/resources/welcome/README.md) | Mock Welcome pages used in demos and tests |
+| **Examples** | [System Graffiti plugin](examples/system-graffiti/README.md) | A shared, server-persisted wall of user-submitted sites |
+| **Legal** | [License](LICENSE) and [Notice](NOTICE) | GPL v3 with additional terms; see [License](#license) below |
+
+## Contents of this README
+
+* [Connectivity](#connectivity) and [version compatibility](#version-compatibility)
+* [Run Application](#run-application): [server menu-bar app](#subspace-server-menu-bar-app),
+  [database cleanup](#database-cleanup), [addressed-message alerts](#addressed-message-alerts),
+  [live message-board updates](#live-message-board-updates)
+* [Continuous integration](#continuous-integration)
+* [Live multi-client tests](#live-multi-client-tests)
+* [Setup](#setup): [responsive action buttons](#responsive-action-buttons),
+  [admin file configuration](#admin-file-configuration), [client files and upload review](#client-files-and-upload-review)
+* [Pip Packages](#pip-packages)
+* [Tips](#tips)
+* [License](#license)
 
 ## Connectivity
 Peer-to-Peer (P2P) in all cases.  While private connections will search to connect thru contacts sharing the same name
@@ -12,7 +55,7 @@ every logon, including guest connections to remote systems, the UI calls the ope
 `AdminComponent` / `GET_SERVER_VERSION` endpoint (server 0.40.0-SNAPSHOT or newer) and compares the major and
 minor numbers with the server's build version; the patch number and suffixes such as `-SNAPSHOT` are ignored.
 On a mismatch, or when the server cannot report its version (older servers answer `NOT_AUTHORIZED`), the UI
-does not log on: the connection fails, an **Incompatible server version** dialog and status-bar message name
+does not log on: the connection fails, an **Incompatible Server Version** dialog and status-bar message name
 both versions, and the error is logged. Keep `UI_VERSION` in step with the server's `build.gradle` major and
 minor numbers. The verified server version is shown read-only as **Server version** in Main / System Status.
 The old `SubspaceVersion` system property is no longer shown in Admin > System.
@@ -93,7 +136,8 @@ The client Welcome view preserves its scroll position when content reloads and
 starts at the top after a new remote connection.
 Large image updates require server 0.33.2+ for complete TCP reads and an increased,
 bounded JSON string limit (64 MiB). No database migration is required.
-The UI accepts framed responses up to 128 MiB to allow for base64/encryption overhead.
+The UI accepts framed responses up to 512 MiB − 1 byte. A Welcome refresh inlines every system
+image in each entry, so two large images can produce frames of about 160 MB.
 
 ### Database cleanup
 
@@ -132,11 +176,8 @@ ordinary clients install their matching UI half through **Client > Plug-ins**.
 Built-in views remain unchanged. See the [plugin developer guide](docs/plugins-developer.md)
 and [plugin administrator guide](docs/plugins-admin.md) for descriptors, roles,
 containment, restart activation, and confirmed destructive uninstall.
-The [Zork I example](examples/zork1/README.md) bundles the open-source game
-with a self-contained Java interpreter and a separately installable ANSI-terminal
-PyQt6 client. Games persist per authenticated user on the server.
-The [OOII native-port research](examples/ooii/README.md) contains staged
-reverse-engineering documentation; it is not yet a playable plugin.
+The [System Graffiti example](examples/system-graffiti/README.md) bundles a
+server plugin with an ANSI-terminal PyQt6 client and shared, server-persisted data.
 Across the application, disabled action buttons are hidden and return when enabled;
 read-only checkboxes and radio buttons stay visible because they display values;
 explicitly hidden conditional actions remain hidden until their screen exposes them.
@@ -220,6 +261,28 @@ to generate a file containing all dependencies:
 
 ```
 pipreqs --force ./
+```
+
+## Continuous integration
+
+[`.github/workflows/ui-ci.yml`](.github/workflows/ui-ci.yml) runs on pushes to `master`, on pull requests, on
+demand, and whenever server CI reports a new server build.
+
+* **Repositories:** it checks out this repository into `ui/` and
+  [mcsnavely/SubSpace-Server](https://github.com/mcsnavely/SubSpace-Server) beside it in `server/`. The server
+  stays outside the UI checkout, so the UI's own checks (such as the license-header test) never see the
+  server's files.
+* **Server version:** it tests against the server's default branch (`master`), or against the exact commit sent by server CI.
+* **Tests:** it builds the server with JDK 21, then runs every unit and live test with Python 3.14 on Ubuntu and
+  on macOS. The macOS run adds the launchd menu-bar app tests.
+* **Installer:** on macOS it also builds the installer and uploads the release ZIP as the
+  `subspace-installer-macos` artifact.
+
+To repeat the CI run locally:
+
+```bash
+QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/ --live \
+  --live-server-project ~/IdeaProjects/SubSpace-Server
 ```
 
 ## Live multi-client tests
@@ -678,3 +741,33 @@ Or individually:
   remembered size; they stay fully on the dashboard's screen. While the dashboard is hidden or minimized they use
   their own remembered position. Native macOS file pickers are positioned by macOS.
 * If you get connection reset by peer errors, it could be due to a JSON parse error (like it needs double quotes around name.)
+
+## License
+
+Copyright (C) 2022-2026 Michael C Snavely, Sr. Original author: Michael C Snavely, Sr.
+
+SubSpace UI is licensed under the GNU General Public License version 3 only (`GPL-3.0-only`), with additional
+terms under section 7. The full license is in [LICENSE](LICENSE), and the copyright notice and additional terms
+are in [NOTICE](NOTICE). In summary, the additional terms require you to:
+
+* (b) keep the attribution "Original author: Michael C Snavely, Sr." in source file headers and in every
+  application's About dialog;
+* (c) clearly mark modified versions and not represent them as the original work.
+
+Under term (e), the license grants no rights to use the name "SubSpace" or its logos.
+
+Every source file starts with the copyright header, and `tests/test_license_headers.py` fails if a file is missing it.
+Every application shows these notices under **Help ▸ About**:
+
+* the client, Network Messages, the Welcome HTML editor, the Feed editor, the Theme Builder and the SubSpace Server
+  window;
+* the installer, through its **About…** button;
+* the terminal Theme Builder, by pressing `A`.
+
+On macOS, Qt moves the client's and the editors' About item into the application menu (for example **SubSpace ▸ About
+SubSpace**) rather than the Help menu.
+
+At startup, the client prints its name, version, copyright, attribution and license to its log (the **Application Log**
+panel). The Theme Builder, the SubSpace Server menu-bar app and the installer write the same lines to their logs.
+
+The text all comes from `utils/legal_notice.py`.

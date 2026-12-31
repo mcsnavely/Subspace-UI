@@ -22,7 +22,7 @@ SubSpace UI is a PyQt6-based desktop application that implements a **Peer-to-Pee
 - **P2P Networking**: Direct connections between client instances
 - **Session Management**: Secure session handling with optional encryption
 - **Event-Driven Architecture**: Real-time event notifications via pattern-based message routing
-- **Multi-Window UI**: Main control bar with modal dialogs for admin, client, and notification views
+- **Dashboard UI**: One main window with Main / System Status, Notifications, Client and Admin panels
 - **Message Filtering**: Sophisticated pattern-based message matching for event routing
 
 ### Technology Stack
@@ -70,12 +70,16 @@ The application follows a three-tier MVC architecture:
 The `ApplicationContext` class serves as a central dependency injection container:
 
 ```python
-context = ApplicationContext(use_encryption=True)
-# or with custom host/port:
-context = ApplicationContext(use_encryption=True, host="127.0.0.1", port=1776)
+from config import load_config
+
+context = ApplicationContext(config=load_config())
+# or override individual connection settings:
+context = ApplicationContext(host="192.168.1.10", port=1776, config=load_config())
 ```
 
-**Constructor signature**: `ApplicationContext(use_encryption=False, host="127.0.0.1", port=1776)`
+**Constructor signature**: `ApplicationContext(use_encryption=None, host=None, port=None, config=None)`.
+Arguments left as `None` come from `config` (or `load_config()`, which reads the `[connection]` section of
+`application.properties`).
 
 **Responsibilities**:
 - Instantiates all services and controllers
@@ -83,12 +87,8 @@ context = ApplicationContext(use_encryption=True, host="127.0.0.1", port=1776)
 - Provides access to services via `get_service(name)` and controllers via `get_controller(name)`
 - Centralizes configuration (session factory, message container)
 
-**Issues**:
-- ⚠️ **Hard-coded credentials**: Default login credentials embedded in constructor:
-  - User ID: "8"
-  - User Name: "AdminGUI User"
-  - Password: "letmein"
-  - These should be externalized to configuration files or environment variables
+**Configuration**: login credentials, host, port and encryption come from `AppConfig` (`config.py`),
+loaded from the `[connection]` section of `application.properties`. Nothing is hard-coded in the constructor.
 
 ### 3. **Service-Oriented Architecture**
 
@@ -169,8 +169,11 @@ Network Bytes → SocketMonitor → MessageMatcher → Matching Listeners
 ```
 SubSpace-UI/
 ├── SubSpace_Gui_Main.py           # Application entry point
-├── SubSpace_Theme_Builder.py      # Curses color theme builder entry point
+├── SubSpace_Theme_Builder.py      # PyQt color theme builder entry point
+├── SubSpace_Server_Manager.py     # SubSpace Server menu-bar app entry point
+├── SubSpace_Installer.py          # Installer wizard entry point
 ├── application_context.py         # DI container
+├── config.py                      # AppConfig loaded from application.properties
 ├── requirements.txt              # Dependencies
 │
 ├── controller/                   # Controllers & Services
@@ -181,6 +184,8 @@ SubSpace-UI/
 │   ├── notification_controller.py
 │   ├── welcome_controller.py
 │   ├── access_request_controller.py
+│   ├── chat_controller.py
+│   ├── messaging_controller.py
 │   │
 │   ├── services/
 │   │   ├── base_service.py
@@ -244,7 +249,13 @@ SubSpace-UI/
 ├── theme_builder/                 # Stand-alone PyQt theme builder (see its README.md)
 │   ├── app.py                     # Theme editor, color picker and live preview
 │   ├── workspace.py               # Theme listing, file operations and draft editing
-│   └── workspace.py               # Theme workspace and edited draft
+│   ├── terminal_app.py            # Retained terminal (curses) interface
+│   ├── preview.py                 # Terminal preview for the retained interface
+│   └── terminal_colors.py         # Terminal color conversion
+│
+├── server_manager/                # SubSpace Server menu-bar app (launchd agents, settings, ui/)
+├── installer/                     # Installer wizard, upgrade logic and build tool
+├── plugins/                       # Plugin bundles, registry and client runtime
 │
 ├── color_scheme/                  # Bundled themes (<name>.properties)
 │
@@ -264,8 +275,9 @@ SubSpace-UI/
 
 Manages the main application session lifecycle:
 - `connect_to_subspace()`: Initiates connection
-- `shutdown()`: Gracefully closes the session
-- Exposes: `network_status_model` (for UI state tracking)
+- `request_system_status()`: Requests the Main / System Status counts
+- `compact_database()`: Runs the super-admin database cleanup
+- Exposes: `network_status_model`, `system_status_model` and `server_version` (for UI state tracking)
 
 #### EventController
 **File**: `controller/event_controller.py`
@@ -292,21 +304,26 @@ Manages remote system connections and client operations.
 ### 1. **Application Initialization**
 
 ```python
-# SubSpace_Gui_Main.py
-context = ApplicationContext(use_encryption=True)
+# SubSpace_Gui_Main.py (simplified from main())
 app = QtWidgets.QApplication(sys.argv)
+config = load_config()
+apply_color_scheme(app, config.color_scheme)
+context = ApplicationContext(config=config)
 MainWindow = QtWidgets.QMainWindow()
-ui = UiMainWindow(MainWindow, context, context.message_container)
-MainWindow.show()
-sys.exit(app.exec())
+ui = UiMainWindow(MainWindow, context, context.message_container,
+                  max_log_size_bytes=config.max_log_size_bytes)
+write_startup_notice(sys.stdout)   # copyright notice in the Application log
+ui.start()
+exit_code = app.exec()
+context.close()
 ```
 
 ### 2. **Connection Flow**
 
 ```sequence
-User clicks "Connect" button
+Main window is shown
     ↓
-UiMainWindow.connect_on_click()
+UiMainWindow.start() opens StartupProgress
     ↓
 MainController.connect_to_subspace()
     ↓
@@ -375,17 +392,18 @@ Exception handling (closes on error)
 ### Main UI: UiMainWindow
 **File**: `view/custom_ui_components/main_control_bar.py`
 
-The primary user interface is a **compact control bar** (900x74px):
+The primary user interface is a **dashboard** window, sized to at most 1440x940 (limited by the available screen).
 
 #### Button Structure
 ```
-[Shutdown] [Connect] [Client] [Admin] [Notifications] [Network Messages]
+Panels: [Main / System Status] [Notifications] [Client] [Admin]
+Buttons: [Network Messages] [Compact Database] (super admin only)
 ```
 
 #### Button States
-- **Connect**: Enabled on startup, disabled when connected
-- **Shutdown**: Disabled on startup, enabled when connected
-- **Client/Admin/Notifications**: Disabled until connected, enabled after successful login
+- There are no Connect or Shutdown buttons: the connection starts automatically through `UiMainWindow.start()`
+- **Client/Admin/Notifications** panels: filled in after a successful login; guests see only the guest options
+- The status bar shows the connection phase (e.g. "Phase: not connected")
 
 #### State Management
 - Buttons enabled/disabled based on `network_status_model` signals
@@ -394,7 +412,7 @@ The primary user interface is a **compact control bar** (900x74px):
 
 #### PyQt6 Signal Integration
 ```python
-# From main_control_bar.py, line 98
+# From main_control_bar.py (UiMainWindow.__init__)
 self.__controller.network_status_model.network_status_model_changed.connect(
     self.connected_status_change
 )
@@ -511,6 +529,8 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 #### Key Test Utilities
 
 - **BaseServerTestWithUi**: Base class providing mock server setup
+  with a fixed test configuration from `tests/resources/application.properties`.
+  Tests never read your local `application.properties`.
 - **MockServer**: Simulates SubSpace server
 - **qtbot.waitUntil()**: Waits for async UI updates
 - **qtbot.mouseClick()**: Simulates user interactions
@@ -537,21 +557,18 @@ QT_QPA_PLATFORM=offscreen ./.venv/bin/python -m pytest tests/ \
   --cov=controller --cov=view --cov-branch --cov-report=term-missing
 ```
 
-#### Test Execution Script
-
-**File**: `run_all_tests.sh`
-
-Installs dependencies and runs all test suites sequentially.
-
 ---
 
 ## Known Issues & Technical Debt
 
 ### 🔴 **Critical Issues**
 
-#### 1. **Hard-Coded Credentials** (application_context.py:25)
+#### 1. **Hard-Coded Credentials** (application_context.py) ✅ RESOLVED
 **Severity**: HIGH - Security Risk
 
+> Resolved: `ApplicationContext` now takes `user_id`, `user_name` and `password` from the `[connection]` section of `application.properties` via `config.py` (`AppConfig`).
+
+Previously:
 ```python
 session_id = SessionFactory.instance().create_session(
     "127.0.0.1", 1776, "8", "AdminGUI User", 
@@ -705,8 +722,10 @@ class UiMainWindow:
 
 ---
 
-#### 6. **No Logging Framework** (Application-wide)
+#### 6. **No Logging Framework** (Application-wide) ⚠️ PARTIALLY RESOLVED
 **Severity**: MEDIUM - Observability
+
+> Partially resolved: many modules now use the standard `logging` module (for example `controller/client_controller.py`, `controller/services/session/remote_session.py`), and the Server Manager, Installer and Theme Builder configure it at startup. The desktop client still writes much of its output with `print()`, which `SubSpace_Gui_Main.QtLogStream` shows in the Application log.
 
 No centralized logging in place. Makes debugging production issues difficult.
 
@@ -728,7 +747,7 @@ logger = logging.getLogger(__name__)
 
 ### 🟢 **Minor Issues**
 
-#### 7. **Magic String Constants** (EventController.py:18-20)
+#### 7. **Magic String Constants** (controller/event_controller.py:24-26)
 **Severity**: LOW - Code Quality
 
 ```python
@@ -750,12 +769,11 @@ class MessageConstants:
 #### 8. **Print Statements Instead of Logging** ⚠️ PARTIALLY RESOLVED
 **Severity**: LOW - Best Practices
 
-Most debug `print()` statements have been removed, but the following files still contain `print()` calls as of the last review:
+Debug prints have been removed from `remote_session.py` (now commented out) and `event_controller.py`, but `print()` calls remain, for example:
 
-- `base_tcp_service.py` — connection lifecycle messages ("Socket successfully created", "Socket successfully connected")
-- `Protocol.py` — exception/error prints in `send_all` and `__decrypt_aes_gcm`
-- `controller/services/session/remote_session.py` — logon failure and skip-logon messages
-- `controller/event_controller.py` — "received EVENT message" debug print
+- `base_tcp_service.py` — "Socket successfully connected"
+- `Protocol.py` — "Unable to decode protocol message" in `__decrypt_aes_gcm`
+- Controllers such as `main_controller.py`, `admin_controller.py`, `chat_controller.py` and `messaging_controller.py`, plus `SocketMonitor.py` and some admin views
 
 **Recommendation**: Replace remaining `print()` statements with `logger` calls:
 ```python
@@ -787,7 +805,7 @@ No error dialogs or user feedback for network errors.
 
 **Fix**: Catch exceptions in UI callbacks and show error messages
 ```python
-def connect_on_click(self):
+def start_connection(self):
     try:
         self.__controller.connect_to_subspace()
     except Exception as e:
@@ -1032,7 +1050,7 @@ class TestMyUI(BaseServerTestWithUi):
 
 Before submitting code:
 
-- [ ] No print statements (use logger instead — some still remain in base_tcp_service.py, Protocol.py, remote_session.py, event_controller.py)
+- [ ] No print statements (use logger instead — some still remain, e.g. in base_tcp_service.py, Protocol.py and several controllers)
 - [x] Unused imports cleaned up
 - [ ] Follows MVC pattern
 - [ ] No hard-coded credentials or magic strings

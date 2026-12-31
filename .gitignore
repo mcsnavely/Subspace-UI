@@ -4,12 +4,18 @@
 venv*
 .venv*
 __pycache__
+*.py[cod]
 
 # code coverage
 .nyc_output
 coverage
+.coverage
+.coverage.*
+htmlcov/
 
 # files
+# Local client settings; copy application.properties.example to create it.
+/application.properties
 /assets/
 secrets.*.yml
 package-lock.json
@@ -18,7 +24,6 @@ nohup.out
 *.gz
 .pytest_cache
 messages_dump.txt
-/examples/zork1/dist/
 /dist/
 /build/installer/
 *.spec

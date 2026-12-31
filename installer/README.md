@@ -169,7 +169,7 @@ builder (`SubSpace-theme-builder`, with the bundled themes) with PyInstaller, an
 embeds them with the server and allowlisted source in a further frozen executable.
 The `dist` directory contains the native executable (for example
 `SubSpace-Installer-darwin-arm64`) and a versioned release ZIP such as
-`SubSpace-0.35.2-SNAPSHOT-darwin-arm64.zip`. The ZIP includes the executable,
+`SubSpace-<version>-darwin-arm64.zip`. The ZIP includes the executable,
 this README as `README.md`, the theme builder guide as `THEME_BUILDER.md`, and
 the server version in `VERSION.txt`, so the
 installation guide travels with the release artifact. Build separately on each
@@ -206,7 +206,7 @@ python -m pip install -r requirements-installer.txt
 Run these commands in Terminal. Adjust the repository paths to your checkout:
 
 ```sh
-cd "$HOME/PycharmProjects/SubSpace-UI-Quick-and-Dirty"
+cd "$HOME/PycharmProjects/Subspace-UI"
 python3 -m venv .venv-installer-fresh
 source .venv-installer-fresh/bin/activate
 python -m pip install -r requirements-installer.txt
@@ -230,7 +230,7 @@ For an Intel Mac build, substitute `SubSpace-Installer-darwin-x86_64`.
 Build on the Linux machine where you want to target that OS and architecture:
 
 ```sh
-cd "$HOME/projects/SubSpace-UI-Quick-and-Dirty"
+cd "$HOME/projects/Subspace-UI"
 python3 -m venv .venv-installer
 source .venv-installer/bin/activate
 python -m pip install -r requirements-installer.txt
@@ -253,7 +253,8 @@ artifacts you want to keep before rebuilding.
 ./dist/SubSpace-Installer-darwin-arm64
 ```
 
-1. Read the application and installation explanation.
+1. Read the application and installation explanation. **About…** at the bottom
+   of every page shows the version, copyright, author and license.
 2. Select a **new or empty** folder, or an existing installer-managed SubSpace
    folder to upgrade. Symlink folders and unrecognized nonempty folders are refused.
    Stop the server and close other programs using its database before upgrading.

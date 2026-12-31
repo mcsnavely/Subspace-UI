@@ -1,6 +1,7 @@
 # SubSpace UI Documentation Suite - Complete Index
 
-Comprehensive developer documentation for SubSpace UI application.
+Comprehensive developer documentation for SubSpace UI application. The [README](README.md#documentation) links
+every project document, including the user, administrator, plugin and example guides.
 
 ## 📚 Documentation Files
 
@@ -85,7 +86,7 @@ Comprehensive developer documentation for SubSpace UI application.
 ---
 
 ### 4. **IMPROVEMENT_ROADMAP.md**
-**Strategic Plan** | ~1500 lines | Phased improvements
+**Strategic Plan** | ~700 lines | Phased improvements
 
 **Contents**:
 - 4-phase improvement plan (16 weeks total)
@@ -135,10 +136,10 @@ Comprehensive developer documentation for SubSpace UI application.
 ---
 
 ### 6. **theme_builder/README.md**
-**Theme Builder Guide** | Curses tool for color themes
+**Theme Builder Guide** | PyQt tool for color themes
 
 **Contents**:
-- Creating, editing, saving and activating client color themes in a terminal
+- Creating, editing, saving and activating client color themes, with a color picker and live preview
 - Mock-screen preview and the role of each of the 23 theme colors
 - Installed vs bundled theme folders, file format, packaging and tests
 
@@ -194,22 +195,21 @@ Comprehensive developer documentation for SubSpace UI application.
 - **Status**: Fixed — `threading.Lock()`, `threading.Event()`, copy-under-lock pattern
 - **Documentation**: DEVELOPER_DOCUMENTATION.md (Issue #2 — RESOLVED), TECHNICAL_ANALYSIS.md (Thread Safety)
 
-### 2. Hard-Coded Credentials (HIGH SEVERITY — OPEN)
+### 2. Hard-Coded Credentials (✅ RESOLVED)
 - **Location**: `application_context.py` constructor
-- **Impact**: Security vulnerability, can't change credentials without code change
-- **Note**: `host` and `port` are now constructor params; only `user_id`/`user_name`/`password` remain hard-coded
+- **Status**: Fixed — host, port, encryption and credentials come from `application.properties` `[connection]` via `config.py`
 - **Documentation**: DEVELOPER_DOCUMENTATION.md (Issue #1), TECHNICAL_ANALYSIS.md (Security)
 - **Fix**: IMPROVEMENT_ROADMAP.md (Phase 1, Week 1-2)
 - **Effort**: 6 hours
 
 ### 3. Remaining Print Statements (MEDIUM SEVERITY — OPEN)
-- **Location**: `base_tcp_service.py`, `Protocol.py`, `remote_session.py`, `event_controller.py`
+- **Location**: e.g. `base_tcp_service.py`, `Protocol.py` and several controllers (shown in the Application log)
 - **Impact**: Noise in output, no log levels, hard to disable
 - **Fix**: Replace with `logging` module calls
 - **Effort**: 2 hours
 
-### 4. No Logging Framework (MEDIUM SEVERITY — OPEN)
-- **Location**: Application-wide
+### 4. No Logging Framework (MEDIUM SEVERITY — PARTIALLY RESOLVED)
+- **Location**: Application-wide; many modules now use the standard `logging` module
 - **Impact**: Difficult to debug production issues
 - **Documentation**: DEVELOPER_DOCUMENTATION.md (Issue #6)
 - **Fix**: IMPROVEMENT_ROADMAP.md (Phase 1, Week 2)
@@ -231,16 +231,16 @@ Comprehensive developer documentation for SubSpace UI application.
 ## 📊 Issue Summary
 
 ### By Severity
-- **Critical (🔴)**: 1 issue open
-  - Hard-coded credentials
+- **Critical (🔴)**: 0 issues open
 
 - **Medium (🟡)**: 4 issues open
   - Remaining print statements (partially resolved)
-  - No logging framework
+  - No logging framework (partially resolved)
   - No input validation
   - Silent exception handling
 
-- **Resolved (✅)**: 2 issues closed
+- **Resolved (✅)**: 3 issues closed
+  - Hard-coded credentials (moved to application.properties)
   - Thread safety (SocketMonitor)
   - Resource management (SocketMonitor stop_listening)
 
@@ -283,8 +283,8 @@ SubSpace UI Application
 ## 🛠️ Key Technologies
 
 - **GUI Framework**: PyQt6 6.12.2
-- **Testing**: pytest 7.2.0, pytest-qt 4.2.0
-- **Cryptography**: cryptography 44.0.1, pycryptodome 3.16.0
+- **Testing**: pytest, pytest-qt, pytest-cov (versions in requirements.txt)
+- **Cryptography**: cryptography, pycryptodome (versions in requirements.txt)
 - **Networking**: Python socket module with select()
 - **Architecture Pattern**: MVC + Service-Oriented + DI
 
@@ -414,6 +414,6 @@ Before submitting PR:
 
 **Documentation Suite Version**: 1.1  
 **Last Updated**: August 16, 2026  
-**Total Documentation**: ~3300 lines across 5 files  
+**Total Documentation**: ~3900 lines across 6 files  
 **Coverage**: Architecture, Design Patterns, Known Issues, Solutions, Roadmap
 

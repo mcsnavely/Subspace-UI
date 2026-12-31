@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from __future__ import annotations
 
 import base64
@@ -22,7 +28,9 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from controller.services.messaging.MessageCreator import MessageCreator
 
 
-MAX_MESSAGE_BYTES = 128 * 1024 * 1024
+# Welcome entries can inline several large system images (about 160 MB encrypted for two 2048x2048 photos).
+# A desynced stream reads message text as the length; printable ASCII in the first byte is >= 512 MiB.
+MAX_MESSAGE_BYTES = 512 * 1024 * 1024 - 1
 PARTIAL_MESSAGE_TIMEOUT_SECONDS = 10
 
 

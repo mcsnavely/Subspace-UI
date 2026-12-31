@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 from pathlib import Path
 
@@ -158,3 +164,10 @@ def test_only_web_links_are_dispatched_to_the_default_browser(qtbot, monkeypatch
     assert not open_web_link(QtCore.QUrl("subspace-feed:/button"), parent)
     assert open_web_link(QtCore.QUrl("https://example.com/"), parent)
     assert urls == ["https://example.com/"]
+
+
+def test_editor_offers_help_about(qtbot):
+    parent = QtWidgets.QWidget()
+    qtbot.addWidget(parent)
+    editor = WelcomeHtmlEditor("<p>Hi</p>", QtWidgets.QTextBrowser(), lambda html: html, parent)
+    assert editor.about_action.text() == "About SubSpace Welcome HTML Editor"

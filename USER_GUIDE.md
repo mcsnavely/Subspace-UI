@@ -44,7 +44,7 @@ Remember when the internet felt like a bunch of friendly little clubhouses? SubS
 - 🌍 **Visit other systems too.** Keep an address book of your friends' systems and hop between them in tabs.
 - 🛡️ **You make the rules.** Decide who gets in, what each person can do, and what's shared.
 - 🎨 **Make it look like you.** Pick a theme, or design your very own color scheme.
-- 🧩 **Add superpowers.** Install plug-ins like the classic text adventure *Zork* or a shared website directory.
+- 🧩 **Add superpowers.** Install plug-ins like a shared website directory.
 
 ---
 
@@ -124,6 +124,7 @@ Click the menu-bar icon to see the server's status and do everyday tasks:
 | **Keep Mac Awake While Running** | Stops your Mac from going to sleep on its own while the server runs (on by default). |
 | **Start Server at Login** | Starts the server automatically every time you log in. |
 | **Open at Login** | Shows the menu-bar icon every time you log in. |
+| **About SubSpace Server** | Shows the version, copyright, author and license. The window's **Help ▸ About** shows the same. |
 
 ### The window
 
@@ -201,6 +202,13 @@ Hide what you don't need and give the rest more room. 🧘
 ![Notifications panel](docs/user-guide/images/dashboard-notifications.png)
 
 > 🪄 **Smart buttons:** SubSpace only shows the buttons you can actually use. If a button is missing, either that system doesn't offer the feature or your account isn't allowed to use it. The screen stays tidy either way!
+
+### About SubSpace
+
+Choose **Help ▸ About SubSpace** to see your version, the copyright, the original author (Michael C Snavely, Sr.)
+and the license. On a Mac, the item is in the **SubSpace** application menu. The Network Messages window, the
+Welcome and Feed editors, the Theme Builder and the SubSpace Server window each have their own **Help ▸ About**,
+and the installer has an **About…** button.
 
 ---
 
@@ -414,8 +422,8 @@ Notifications is your inbox for alerts, invitations and short notes.
 
 1. Click a notification in the list to read it on the right.
 2. Use the buttons:
-   - **Delete:** throw it away.
-   - **Mark Un-read:** save it for later.
+   - **Delete notification** (icon button): throw it away.
+   - **Mark unread** (icon button): save it for later.
    - **Refresh:** check for new ones.
    - **Approve** / **Reject:** answer an access request (system owners only).
 
@@ -483,21 +491,6 @@ Keep a community list of favorite websites.
 Use **List All** to see every site, or **Search** to find one.
 
 ![The Graffiti plug-in](docs/user-guide/images/plugin-graffiti.png)
-
-### 🏰 Zork: a legendary text adventure
-
-*"You are standing in an open field west of a white house..."*
-
-1. Type a command, such as `open mailbox` or `read leaflet`.
-2. Click **Send**.
-3. Explore the game:
-   - Press **Up/Down** to recall earlier commands.
-   - Click **Resume** to continue a saved game.
-   - Click **New Game** to start over.
-
-Your progress is saved on the server, so you can pick up where you left off. Beware of grues! 👹
-
-![Playing Zork](docs/user-guide/images/plugin-zork.png)
 
 ---
 
@@ -861,6 +854,17 @@ Restart SubSpace after activating it. Check that `color_scheme` matches the them
 
 **I installed a plug-in but can't see it.**
 Restart the server and SubSpace, then click **Refresh Plug-ins**. Also check that your role is allowed to use it in **Admin > User Roles**.
+
+---
+
+**Who made SubSpace, and can I share it? 📜**
+SubSpace was created by Michael C Snavely, Sr. It is free software under the GNU General Public License version 3, with a few extra terms:
+
+- Keep the original author's credit.
+- Mark any changed version as modified.
+- Don't use the SubSpace name or logos.
+
+See **Help ▸ About** and the `LICENSE` and `NOTICE` files.
 
 ---
 

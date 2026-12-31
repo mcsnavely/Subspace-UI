@@ -30,10 +30,9 @@ From the UI project:
   --jar ~/IdeaProjects/SubSpace-Server/build/plugin-fixtures/system-graffiti-plugin.jar
 ```
 
-Output: `dist/system-graffiti-2.0.0.zip` in this example directory. The build
-bundles the existing reusable ANSI terminal from the Zork example alongside
-the graffiti client; users do not need Zork installed. No external code or
-dependencies are downloaded.
+Output: `dist/system-graffiti-2.0.0.zip` in this example directory. The client
+includes its own ANSI terminal widget (`client/ansi_terminal.py`). No external
+code or dependencies are downloaded.
 Build/install instructions are included in the ZIP as `client/README.md`.
 When changing the plugin, replace the checked-in ZIP in `dist/` with a fresh
 build. The tests validate that the distributed manifest matches the source

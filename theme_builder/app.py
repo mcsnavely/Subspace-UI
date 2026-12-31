@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 """PyQt theme editor and live SubSpace-style preview."""
 import configparser
 import logging
@@ -11,6 +17,8 @@ from PyQt6.QtWidgets import (QColorDialog, QComboBox, QFrame, QGridLayout, QHBox
 
 from config import SYSTEM_COLOR_SCHEME
 from theme_builder.workspace import ThemeDraft
+from utils.about_dialog import add_about_menu
+from utils.version import UI_VERSION
 from utils.theme_files import COLOR_DESCRIPTIONS, COLOR_KEYS, normalize_color, validate_theme_name
 
 
@@ -310,6 +318,8 @@ class ThemeBuilderWindow(QMainWindow):
         root.addWidget(splitter, 1)
         self.setCentralWidget(container)
         self.setStatusBar(QStatusBar())
+        self.about_action = add_about_menu(self, "SubSpace Theme Builder", UI_VERSION,
+                                           "Builds, edits and installs SubSpace client color themes.")
 
         self.theme_combo.currentIndexChanged.connect(self._theme_selection_changed)
         self.color_list.currentRowChanged.connect(self._color_selection_changed)

@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 
 from controller.services.messaging.SocketMonitor import SocketMonitor
 
@@ -63,21 +69,19 @@ def test_listener_drops_connection_when_stream_is_out_of_sync():
 
 def test_listener_stops_when_peer_closes_connection():
     import socket
-    import time
+    import threading
     from controller.services.messaging.Protocol import Protocol
     from controller.services.messaging.SocketMonitor import SocketMonitor
 
     client, server = socket.socketpair()
-    lost = []
-    monitor = SocketMonitor(Protocol(use_encryption=False), client, lambda: lost.append(True))
+    lost = threading.Event()
+    monitor = SocketMonitor(Protocol(use_encryption=False), client, lost.set)
     try:
         monitor.listen()
         server.close()
-        deadline = time.monotonic() + 3
-        while client.fileno() != -1 and time.monotonic() < deadline:
-            time.sleep(0.05)
-        assert client.fileno() == -1, "listener should stop instead of spinning on a closed socket"
-        assert lost == [True]
+        # The listener closes the socket before reporting the loss, so wait for the report itself.
+        assert lost.wait(3), "listener should report the lost connection instead of spinning on a closed socket"
+        assert client.fileno() == -1
     finally:
         monitor.stop_listening()
 

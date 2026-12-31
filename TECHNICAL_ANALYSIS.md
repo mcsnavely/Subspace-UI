@@ -85,7 +85,7 @@
 │          │                                   │                       │
 │          └───────────────────────────────────┘                      │
 │                   TCP Socket Connection                             │
-│                   SubSpace Server (127.0.0.1:1776)                  │
+│                   SubSpace Server ([connection] host:port)          │
 │                                                                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -100,9 +100,9 @@
 ┌─────────────────────────────────────────────────────────────────┐
 │  SubSpace_Gui_Main.py                                          │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │ 1. Create ApplicationContext(use_encryption=True)        │  │
+│  │ 1. load_config(); ApplicationContext(config=config)      │  │
 │  │    ├─ Initialize SessionFactory                          │  │
-│  │    ├─ Create session (host=127.0.0.1, port=1776)        │  │
+│  │    ├─ Create session (host, port from config)           │  │
 │  │    ├─ Initialize all Services                            │  │
 │  │    └─ Initialize all Controllers                         │  │
 │  │                                                            │  │
@@ -111,28 +111,25 @@
 │  │ 3. Create QMainWindow                                    │  │
 │  │                                                            │  │
 │  │ 4. Initialize UiMainWindow                               │  │
-│  │    └─ Setup buttons and status bar                       │  │
+│  │    └─ Setup dashboard panels and status bar              │  │
 │  │                                                            │  │
-│  │ 5. MainWindow.show()                                     │  │
+│  │ 5. ui.start()  [StartupProgress connects]                │  │
 │  │                                                            │  │
 │  │ 6. app.exec()  [Event Loop Starts]                      │  │
 │  └──────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
-                    User sees control bar
-                  (Initial buttons disabled)
+                    User sees the dashboard
+               (Phase: not connected until login)
 ```
 
 ### 2. Connect Button Flow
 
 ```
-User Clicks "Connect" Button
+UiMainWindow.start()  (no Connect button)
           │
-          ▼
-UiMainWindow.connect_on_click()
-          │
-          ├─ Emit signal: statusbar.showMessage("Connecting...")
+          ├─ StartupProgress shows connection progress
           │
           ▼
 MainController.connect_to_subspace()
@@ -140,7 +137,7 @@ MainController.connect_to_subspace()
           ▼
 LocalSession.connect()
           │
-          ├─ TCP Socket Connect (127.0.0.1:1776)
+          ├─ TCP Socket Connect ([connection] host:port)
           │
           ├─ BaseTcpService Handshake
           │
@@ -157,9 +154,7 @@ network_status_model.network_status_model_changed
           ▼
 [Signal] connected_status_change()
           │
-          ├─ Enable Client, Admin, Notifications buttons
-          ├─ Disable Connect button
-          ├─ Enable Shutdown button
+          ├─ Fill in Client, Admin, Notifications panels
           └─ Update statusbar message
 ```
 
@@ -520,32 +515,24 @@ UiMainWindow
 
 ### Hard-Coded Configuration
 
+✅ Resolved: credentials are no longer hard-coded; they come from the `[connection]` section of `application.properties` via `config.py` (`AppConfig`).
+
 ```python
 # application_context.py
-# Constructor: ApplicationContext(use_encryption=False, host="127.0.0.1", port=1776)
-# host and port are now overridable via constructor params, but credentials are still hard-coded:
+# Constructor: ApplicationContext(use_encryption=None, host=None, port=None, config=None)
+# Arguments left as None come from config (load_config() when config is None):
 session_id = SessionFactory.instance().create_session(
-    address=host,                   # overridable via constructor ✅
-    port=port,                      # overridable via constructor ✅
-    user_id="8",                    # Hard-coded ⚠️
-    user_name="AdminGUI User",      # Hard-coded ⚠️
-    password="letmein",             # Hard-coded ⚠️
-    use_encryption=use_encryption,
-    message_container=self.__message_container
+    host, port, config.user_id, config.user_name, config.password,
+    use_encryption, self.__message_container
 )
 ```
 
 ### Network Configuration Constants
 
-```python
-# BaseTcpService
-HANDSHAKE_TIMEOUT = 5  # seconds
-RECEIVE_BUFFER_SIZE = 4096  # bytes
-
-# SocketMonitor
-SELECT_TIMEOUT = 0.1  # seconds
-SLEEP_INTERVAL = 0.1  # seconds
-```
+There are no named network constants. Timeouts and buffer sizes are inline literals, for example
+`socket.recv(min(4096, remaining))` and `select.select(...)` timeouts in `Protocol.py`, and
+`select.select(...)` in `SocketMonitor.listen`. The message size limit is `MAX_MESSAGE_BYTES`
+(512 MiB - 1) in `Protocol.py`.
 
 ---
 
@@ -715,7 +702,8 @@ Example (network_service.py):
     try:
         self._protocol.send_all(self._socket, message_bytes)
     except Exception as e:
-        self.close()  # Silently closes!
+        self.close()
+        self._connection_lost()  # notifies the session the connection dropped
         raise e
     
 Recommendations:
@@ -790,20 +778,20 @@ Recommended:
 
 Supported Platforms:
     • macOS (tested)
-    • Linux (likely works)
+    • Linux (tested in CI on Ubuntu)
     • Windows (may need adjustments)
 ```
 
 ### Configuration
 
 ```
-Currently No Configuration File Support
-All settings hard-coded in:
-    • application_context.py
-    • SubSpace_Gui_Main.py
-    • Service classes
+Configuration File Support (config.py)
+Settings are read from application.properties (see application.properties.example):
+    • [connection]  host, port, use_encryption, user_id, user_name, password
+    • [server] [system_status] [messaging] [maintenance] [logging] [appearance]
+SubSpace_Gui_Main.py accepts --config <path> to choose another file.
 
-Recommended Configuration:
+Originally recommended configuration (for reference):
     config.yaml
     ────────────
     server:

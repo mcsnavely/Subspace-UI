@@ -1,5 +1,12 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import sqlite3
 import sys
+from unittest.mock import Mock
 
 from PyQt6 import QtWidgets
 import pytest
@@ -303,3 +310,14 @@ def test_unrecognized_folder_keeps_fresh_defaults(qtbot, payload, tmp_path):
     wizard.settings.directory.setText(str(folder))
     assert wizard.settings.first_name.text() == "Admin"
     assert wizard.settings.previous_installation.text() == ""
+
+
+def test_about_button_shows_the_license_and_attribution(qtbot, payload, monkeypatch):
+    wizard = InstallerWizard(payload)
+    qtbot.addWidget(wizard)
+    about = Mock()
+    monkeypatch.setattr(module, "show_about", about)
+    button = wizard.button(QtWidgets.QWizard.WizardButton.CustomButton1)
+    assert button.text() == "About…"
+    button.click()
+    assert about.call_args.args[:3] == (wizard, "SubSpace Installer", module.UI_VERSION)

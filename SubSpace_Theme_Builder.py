@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import argparse
 import logging
 from pathlib import Path
@@ -6,7 +12,9 @@ import sys
 from config import DEFAULT_CONFIG_PATH, SYSTEM_COLOR_SCHEME
 from theme_builder.app import run
 from theme_builder.workspace import ThemeWorkspace
+from utils.legal_notice import log_startup_notice
 from utils.theme_files import BUNDLED_THEME_DIRECTORY, INSTALLED_THEME_DIRECTORY
+from utils.version import UI_VERSION
 
 
 logger = logging.getLogger("theme_builder")
@@ -42,6 +50,7 @@ def main(argv=None):
     # Keep application logs out of the graphical interface.
     logging.basicConfig(filename=log_file, level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    log_startup_notice(logger, "SubSpace Theme Builder", UI_VERSION)
     workspace = ThemeWorkspace(arguments.theme_dir, BUNDLED_THEME_DIRECTORY, arguments.config)
     if arguments.list:
         print_themes(workspace)

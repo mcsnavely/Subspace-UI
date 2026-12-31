@@ -1,14 +1,23 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 """Interactive curses screens: the theme picker and the theme editor."""
 from configparser import Error as ConfigError
 import curses
 import logging
 import os
+import textwrap
 
 from config import SYSTEM_COLOR_SCHEME
 from theme_builder.preview import PREVIEW_WIDTH, draw_preview
 from theme_builder.terminal_colors import TerminalPalette, contrast_text
 from theme_builder.workspace import ThemeDraft
+from utils.legal_notice import about_lines
 from utils.theme_files import COLOR_DESCRIPTIONS, COLOR_KEYS, validate_theme_name
+from utils.version import UI_VERSION
 
 
 logger = logging.getLogger(__name__)
@@ -46,8 +55,10 @@ HELP_LINES = (
     "  s / a         Save / save under a new name",
     "  i             Save, then activate in the client",
     "  q, Esc        Return to the theme list",
-    "Anywhere: Tab toggles list/preview on narrow terminals; ? closes help",
+    "Anywhere: Tab toggles list/preview on narrow terminals; A shows About; ? closes help",
 )
+ABOUT_LINES = tuple(about_lines("SubSpace Theme Builder", UI_VERSION,
+                                "Builds, edits and installs SubSpace client color themes."))
 
 
 def scroll_offset(offset, selected, visible):
@@ -78,6 +89,7 @@ class ThemeBuilderApp:
         self.prompt_text = None
         self.show_preview = False
         self.show_help = False
+        self.show_about = False
         self.running = True
         self.reload_themes()
 
@@ -120,7 +132,13 @@ class ThemeBuilderApp:
         return self.preview_cache[theme.name]
 
     def handle_key(self, key):
-        if key == ord("?"):
+        if self.show_about:
+            self.show_about = False
+        elif key == ord("A"):
+            logger.info("Showing About in the terminal theme builder.")
+            self.show_about = True
+            self.show_help = False
+        elif key == ord("?"):
             self.show_help = not self.show_help
         elif key == ord("\t"):
             self.show_preview = not self.show_preview
@@ -314,6 +332,8 @@ class ThemeBuilderApp:
             self._draw_preview_area(height, width, LIST_WIDTH + 2 if side_by_side else 0)
         if self.show_help:
             self._draw_help(width)
+        if self.show_about:
+            self._draw_about(height, width)
         status = self.prompt_text if self.prompt_text is not None else self.message
         self._put(height - 2, 0, status, width, self.curses.A_BOLD)
         self._put(height - 1, 0, PICKER_HINTS if self.draft is None else EDITOR_HINTS, width, self.curses.A_DIM)
@@ -370,6 +390,16 @@ class ThemeBuilderApp:
         help_width = min(width - 4, max(len(line) for line in HELP_LINES) + 2)
         for row, line in enumerate(HELP_LINES):
             self._put(2 + row, 2, " " + line.ljust(help_width - 1), width, self.curses.A_REVERSE)
+
+    def _draw_about(self, height, width):
+        text_width = width - 6
+        rows = [row for line in ABOUT_LINES for row in (textwrap.wrap(line, text_width) or [""])]
+        rows.append("Press any key to close.")
+        visible = height - 2
+        if len(rows) > visible:
+            rows = rows[:visible - 1] + ["…"]
+        for row, line in enumerate(rows):
+            self._put(1 + row, 2, " " + line.ljust(text_width + 1), width, self.curses.A_REVERSE)
 
     def _put(self, row, column, text, width, attribute=0):
         if column >= width:

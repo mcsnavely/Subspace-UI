@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import sys
 import argparse
 
@@ -5,6 +11,8 @@ from PyQt6 import QtCore, QtWidgets
 from application_context import ApplicationContext
 from config import load_config
 from utils.color_scheme import apply_color_scheme
+from utils.legal_notice import startup_notice_lines
+from utils.version import UI_VERSION
 from utils.window_placement import WindowPlacementManager
 from view.custom_ui_components.main_control_bar import UiMainWindow
 
@@ -22,6 +30,13 @@ class QtLogStream(QtCore.QObject):
 
     def flush(self):
         self.__original_stream.flush()
+
+def write_startup_notice(stream):
+    """Writes the copyright notice to the console and, once redirected, to the Application Log panel."""
+    for line in startup_notice_lines("SubSpace", UI_VERSION):
+        stream.write(line + "\n")
+    stream.flush()
+
 
 def main(config_path=None):
     app = QtWidgets.QApplication(sys.argv)
@@ -44,6 +59,7 @@ def main(config_path=None):
     sys.stdout = stdout_stream
     sys.stderr = stderr_stream
     try:
+        write_startup_notice(sys.stdout)
         ui.start()
         exit_code = app.exec()
     finally:

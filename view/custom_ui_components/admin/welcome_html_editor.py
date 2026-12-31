@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from html import escape
 from pathlib import Path
 import re
@@ -5,6 +11,7 @@ from typing import Callable
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
+from utils.about_dialog import add_about_menu
 from utils.welcome_html_layout import NON_RENDERED_TAGS, TEXT_ONLY_TAGS, HtmlLayout, VOID_TAGS
 from view.custom_ui_components.welcome.feed_editor import MAX_IMAGE_SIDE, encode_image
 from view.custom_ui_components.welcome.web_links import open_web_link
@@ -273,6 +280,8 @@ class WelcomeHtmlEditor(QtWidgets.QDialog):
         self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout = QtWidgets.QVBoxLayout(self)
+        self.about_action = add_about_menu(self, "SubSpace Welcome HTML Editor",
+                                           description="Visually designs the Welcome page HTML.")
         layout.addWidget(self.tabs)
         layout.addWidget(self.status)
         layout.addWidget(buttons)

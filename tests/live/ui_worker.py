@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import json
 import logging
 import os
@@ -350,8 +356,10 @@ class UiDriver:
                   "expected addressed unread count")
         assert self.message_alerts == request["alerts"]
         assert not self.message_errors, self.message_errors
-        for first, second in zip(self.addressed_requests, self.addressed_requests[1:]):
-            assert second - first >= request.get("minimum_interval", 0.8), self.addressed_requests
+        if "poll_interval_seconds" in request:
+            # Board-change pushes poll immediately by design, so check the periodic timer itself.
+            timer = controller._MessagingController__poll_timers[session.id]
+            assert timer.isActive() and timer.interval() == request["poll_interval_seconds"] * 1000
         alert = session.notification_model.temporary_alert
         if alert is not None:
             self.wait(lambda: any(str(self.ui.notif_window.notif_list.item(index).id).startswith("local:")
@@ -367,6 +375,21 @@ class UiDriver:
                 raise TimeoutError(f"Timed out waiting for {description}; "
                                    f"dashboard: {self.ui.statusbar.currentMessage()}")
             self.test.QTest.qWait(25)
+
+    def wait_until_geometry_settles(self, widget, quiet_seconds=0.3):
+        # The offscreen platform applies its own adjustments to a window that hangs off the screen
+        # asynchronously, so wait until the geometry has stopped changing.
+        last = widget.geometry().getRect()
+        changed_at = time.monotonic()
+
+        def settled():
+            nonlocal last, changed_at
+            current = widget.geometry().getRect()
+            if current != last:
+                last, changed_at = current, time.monotonic()
+            return time.monotonic() - changed_at >= quiet_seconds
+
+        self.wait(settled, "dashboard geometry to settle")
 
     def notification_event_received(self):
         self.notification_events += 1
@@ -541,7 +564,14 @@ class UiDriver:
                                  if view.messages_list.item(index).data(self.core.Qt.ItemDataRole.UserRole)["id"] ==
                                  request["message_id"]), None)
 
-                self.wait(lambda: message_item() is not None, "message in selected topic")
+                def message_ready():
+                    # After an edit the list still holds the old body until the server's refresh rebuilds it.
+                    item = message_item()
+                    return item is not None and (action != "board_read_message" or
+                                                 item.data(self.core.Qt.ItemDataRole.UserRole).get("body") ==
+                                                 request["body"])
+
+                self.wait(message_ready, "message in selected topic")
                 item = message_item()
                 view.messages_list.scrollToItem(item)
                 self.test.QTest.mouseClick(
@@ -1446,6 +1476,7 @@ class UiDriver:
             editor = dialog()
             self.wait(lambda: not editor.state.busy, "feed editor response")
             assert not editor.status.text(), editor.status.text()
+            assert editor.about_action.text() == "About SubSpace Feed Editor"
             assert_dashboard_centered(editor)
             return editor
 
@@ -1696,6 +1727,16 @@ class UiDriver:
                         "preview": getattr(tab, name + "_view").image_to_base64(),
                         "enabled": getattr(tab, name + "_view").isEnabled(),
                     } for name in ("system_banner", "owner_avatar")}}
+            # An earlier GET_GROUP_PROPERTIES response can replace system_properties after the save, so wait
+            # for the refresh that actually holds the saved images rather than for any new object.
+            image_names = request.get("images", [])
+            stored_image = lambda name: getattr(tab.system_properties, "get_" + name)()[1]
+            if request["action"] == "system_images_replace":
+                dropped = {name: getattr(tab, name + "_view").image_to_base64() for name in image_names}
+                images_saved = lambda: all(stored_image(name) == value for name, value in dropped.items())
+            else:
+                before_save = {name: stored_image(name) for name in image_names}
+                images_saved = lambda: all(stored_image(name) != value for name, value in before_save.items())
             completed = []
             callback = lambda success, error: completed.append((success, error))
             controller.system_properties_save_completed.connect(callback)
@@ -1725,7 +1766,7 @@ class UiDriver:
                 self.wait(lambda: completed or tab.save_status.text().startswith(("Save failed:", "No changes")),
                           "System image save confirmation")
                 if completed and completed[0][0]:
-                    self.wait(lambda: tab.system_properties is not previous and all(
+                    self.wait(lambda: tab.system_properties is not previous and images_saved() and all(
                         getattr(tab, name + "_edit").toPlainText() == value
                         for name, value in request.get("fields", {}).items()),
                         "Saved system properties refresh")
@@ -1913,40 +1954,6 @@ class UiDriver:
                     "contained": widget.parent() is view.stack,
                     "ansi": widget.CAPABILITIES == frozenset({"ansi-terminal"}),
                     "colors": sorted({cell.style.foreground for row in widget.terminal.screen for cell in row})}
-        if request["action"] == "plugins_zork":
-            index = next((index for index in range(view.selection.count())
-                          if view.selection.itemData(index)
-                          and view.selection.itemData(index)["key"] == "example.zork1"), None)
-            assert index is not None, view.status.text()
-            view.selection.setCurrentIndex(index)
-            self.wait(lambda: view.stack.currentWidget() is not view.placeholder, "Contained ANSI Zork widget")
-            widget = view.stack.currentWidget()
-            self.wait(lambda: not widget.busy and widget.started
-                      and widget.status.text() != "Ready to resume your saved game.",
-                      "Zork saved game resume")
-            assert "failed:" not in widget.status.text(), widget.status.text()
-            output = widget.terminal.toPlainText()
-            if request.get("command") is not None:
-                replies = []
-                def received(action, result):
-                    if action == "ZORK_COMMAND":
-                        replies.append(result)
-                widget.context.response.connect(received)
-                try:
-                    widget.input.setText(request["command"])
-                    widget.input.setFocus()
-                    self.test.QTest.keyClick(widget.input, self.core.Qt.Key.Key_Return)
-                    self.wait(lambda: bool(replies) or "failed:" in widget.status.text(),
-                              "Zork command response")
-                    self.wait(lambda: not widget.busy, "Zork command controls")
-                    assert replies, widget.status.text()
-                    output = replies[-1]["output"]
-                finally:
-                    widget.context.response.disconnect(received)
-            return {"text": widget.terminal.toPlainText(), "status": widget.status.text(),
-                    "output": output,
-                    "ended": widget.ended, "contained": widget.parent() is view.stack,
-                    "ansi": widget.CAPABILITIES == frozenset({"ansi-terminal"})}
         if request["action"] == "plugins_echo":
             index = next((index for index in range(view.selection.count())
                           if view.selection.itemData(index)
@@ -2053,6 +2060,16 @@ class UiDriver:
             self.click(tab.delete_user_button)
             self.wait(lambda: all(user.id != user_id for user in tab.users), "deleted user removed from UI")
             return int(tab.total_users_value_label.text())
+        # The tab loads users once when the admin window is built, which may precede other clients' logons.
+        changed = self.context.get_controller("admin_controller").users_model.user_model_changed
+        reloaded = []
+        callback = lambda: reloaded.append(True)
+        changed.connect(callback)
+        try:
+            tab.get_users()
+            self.wait(lambda: bool(reloaded), "reloaded admin users")
+        finally:
+            changed.disconnect(callback)
         user = next(user for user in tab.users if user.id == request["user_id"])
         return {"last_connection": user.lastLogIn, "last_ip": user.ipAddress}
 
@@ -2354,6 +2371,24 @@ class UiDriver:
             ("Access decision failed:", "Access decision submitted.")), "registration decision response")
         return {"status": dashboard.access_review_status.text(), "notification_id": notification_id}
 
+    def help_about(self, window, title):
+        """Opens Help > About from the window's menu bar and checks the license attribution before closing it."""
+        menu = window.findChild(self.widgets.QMenu, "help_menu")
+        action = next(action for action in menu.actions() if action.objectName() == "about_action")
+        assert action.text() == title
+
+        def open_dialogs():
+            return [dialog for dialog in window.findChildren(self.widgets.QMessageBox, "about_dialog")
+                    if dialog.isVisible()]
+
+        action.trigger()
+        self.wait(open_dialogs, title)
+        dialog = open_dialogs()[0]
+        assert "Original author: Michael C Snavely, Sr." in dialog.text(), dialog.text()
+        assert "GPL-3.0-only" in dialog.text() and "SubSpace" in dialog.text()
+        self.click(dialog.button(self.widgets.QMessageBox.StandardButton.Ok))
+        self.wait(lambda: not open_dialogs(), f"{title} closed")
+
     def dashboard_controls(self, expected_collapsed):
         qt = self.core.Qt
         panels = (self.ui.main_panel, self.ui.notifications_panel, self.ui.client_panel, self.ui.admin_panel)
@@ -2384,6 +2419,7 @@ class UiDriver:
         assert self.ui.application_log.isVisible()
         click_edge(right, 0)
         assert self.ui.notifications_panel.isHidden()
+        self.help_about(self.window, "About SubSpace")
 
     def network_messages(self):
         import base64
@@ -2462,6 +2498,7 @@ class UiDriver:
         matching_request = grouped[index + 1]
         assert matching_request.is_outgoing
         assert matching_request.wrapped_message.parsed_message["requestId"] == parsed["requestId"]
+        self.help_about(viewer, "About SubSpace Network Messages")
         viewer.close()
 
     def remote_connection_setup(self, request):
@@ -2642,7 +2679,7 @@ class UiDriver:
         placements = []
         for x, y in request["dashboard_offsets"]:
             self.window.move(available.left() + x, available.top() + y)
-            self.app.processEvents()
+            self.wait_until_geometry_settles(self.window)
             self.click(view.new_topic_button)
             dialog = view.add_topic_dialog
             self.wait(dialog.isVisible, "New Topic dialog")

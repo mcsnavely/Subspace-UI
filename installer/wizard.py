@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import logging
 from pathlib import Path
 import sys
@@ -13,6 +19,8 @@ from installer.server_properties import (
     default_server_properties,
 )
 from server_manager.registration import open_manager, register_installation
+from utils.about_dialog import show_about
+from utils.version import UI_VERSION
 from installer.server_property_widgets import (
     create_property_editor,
     property_editor_value,
@@ -302,6 +310,10 @@ class InstallerWizard(QtWidgets.QWizard):
         self.setWindowTitle("SubSpace Installer")
         self.setWizardStyle(QtWidgets.QWizard.WizardStyle.ModernStyle)
         self.setOption(QtWidgets.QWizard.WizardOption.NoBackButtonOnLastPage)
+        # Wizards have no menu bar, so About is offered as an extra button beside Back and Next.
+        self.setOption(QtWidgets.QWizard.WizardOption.HaveCustomButton1)
+        self.setButtonText(QtWidgets.QWizard.WizardButton.CustomButton1, "About…")
+        self.customButtonClicked.connect(self.show_about)
         self.resize(680, 560)
         intro = QtWidgets.QWizardPage()
         intro.setTitle("Welcome to SubSpace")
@@ -321,6 +333,10 @@ class InstallerWizard(QtWidgets.QWizard):
         self.install_page = InstallPage()
         for page in (intro, self.settings, self.review, self.install_page):
             self.addPage(page)
+
+    def show_about(self, _button=None):
+        return show_about(self, "SubSpace Installer", UI_VERSION,
+                          "Installs or upgrades the SubSpace server and desktop client.")
 
     def install_and_register(self, options, progress, upgrading, start_at_login):
         directory = install(self.payload, options, progress, upgrading)

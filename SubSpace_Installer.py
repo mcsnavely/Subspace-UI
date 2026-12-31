@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import argparse
 import logging
 from pathlib import Path
@@ -13,6 +19,8 @@ from installer.core import child_environment, extract_executable, extract_server
 from server_manager.registration import installed_manager_command
 from config import SYSTEM_COLOR_SCHEME
 from utils.color_scheme import apply_color_scheme
+from utils.legal_notice import log_startup_notice
+from utils.version import UI_VERSION
 
 
 def main():
@@ -26,6 +34,7 @@ def main():
         parser.error("This installer supports macOS and Linux.")
     payload = arguments.payload or Path(__file__).resolve().parent / "payload"
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    log_startup_notice(logging.getLogger("installer"), "SubSpace Installer", UI_VERSION)
     if arguments.verify_bundle:
         manifest = verify_payload(payload)
         with tempfile.TemporaryDirectory(prefix="subspace-verify-") as temporary:

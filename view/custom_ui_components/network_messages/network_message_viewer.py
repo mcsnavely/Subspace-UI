@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from threading import Timer
 
 from PyQt6 import QtWidgets, QtCore
@@ -6,6 +12,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QWidget, QLabel, QVBoxLayout, QListWidg
     QListWidget, QCheckBox, QLineEdit, QFileDialog
 
 from tools.filter.message_filter import SearchFilter
+from utils.about_dialog import add_about_menu
 from utils.color_scheme import status_color
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.network_messages.message_viewer_field_tab import FieldViewTab
@@ -73,6 +80,8 @@ class NetworkMessageViewer(QtWidgets.QWidget):
 
         dash_layout = QHBoxLayout()
         self.setLayout(dash_layout)
+        self.about_action = add_about_menu(self, "SubSpace Network Messages",
+                                           description="Inspects the requests and responses exchanged with servers.")
         dash_sidebar_layout = QVBoxLayout()
         dash_layout.addLayout(dash_sidebar_layout)
         side_layout = QVBoxLayout()

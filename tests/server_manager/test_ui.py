@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 from concurrent.futures import Future
 import sys
 from unittest.mock import Mock
@@ -6,6 +12,7 @@ import pytest
 from PyQt6 import QtCore, QtWidgets
 
 from installer.server_properties import PROPERTY_DEFAULTS
+from server_manager import __version__
 from server_manager.runtime import DEVELOPMENT, INSTALLED, ServerRuntime, ServerTarget, hash_password
 from server_manager.service import ServerState, ServerStatus
 from server_manager.settings import ManagerSettings
@@ -13,6 +20,7 @@ from server_manager.ui import prompts
 from server_manager.ui.controller import ServerController
 from server_manager.ui.icons import status_dot, status_icon
 from server_manager.ui.menu_bar import MenuBarItem
+from server_manager.ui import window as window_module
 from server_manager.ui.window import ManagerWindow
 
 
@@ -279,7 +287,8 @@ def test_real_executor_delivers_results_on_the_ui_thread(qtbot, target, fake_ser
 
 
 def test_window_uses_a_settings_style_toolbar_of_panes(window, controller):
-    assert window.unifiedTitleAndToolBarOnMac()
+    # Qt only honours the unified title/toolbar flag on macOS.
+    assert window.unifiedTitleAndToolBarOnMac() == (sys.platform == "darwin")
     assert [action.text() for action in window.toolbar.actions()] == ["General", "Settings", "Users", "Roles", "Logs"]
     for key, title in (("settings", "Settings"), ("users", "Users"), ("roles", "Roles"), ("logs", "Logs")):
         window.pane_actions[key].trigger()
@@ -522,9 +531,9 @@ def test_menu_bar_without_servers_and_notifications(qtbot, fake_service, prompts
     controller.notification.emit("Title", "Body", False)
     assert shown.call_args.args[:3] == ("Title", "Body", QtWidgets.QSystemTrayIcon.MessageIcon.Information)
     about = Mock()
-    monkeypatch.setattr(QtWidgets.QMessageBox, "about", about)
+    monkeypatch.setattr(window_module, "show_about", about)
     item.about_action.trigger()
-    assert "SubSpace Server" in about.call_args.args[2]
+    assert about.call_args.args[:3] == (window, "SubSpace Server", __version__)
     item.hide()
 
 
@@ -535,7 +544,8 @@ def test_icons_are_templates_with_state_colours():
 
 
 def flame_pixels(state):
-    image = status_icon(state).pixmap(QtCore.QSize(18, 18)).toImage()
+    # Request the 1x pixmap: on a Retina screen the default would be 36x36 and the sample would miss the flame.
+    image = status_icon(state).pixmap(QtCore.QSize(18, 18), 1.0).toImage()
     # Below the rocket's nozzle and between its fins, only the exhaust fire is drawn.
     return sum(image.pixelColor(x, y).alpha() > 0 for x in range(6, 12) for y in range(13, 18))
 
@@ -545,3 +555,12 @@ def test_rocket_icon_shows_fire_only_while_the_server_is_active(qapp):
     assert fire[ServerState.RUNNING] > fire[ServerState.STARTING] == fire[ServerState.STOPPING] > 0
     for state in (ServerState.STOPPED, ServerState.EXTERNAL, ServerState.FAILED):
         assert fire[state] == 0, state
+
+
+def test_manager_window_help_menu_shows_about(window):
+    assert window.about_action.text() == "About SubSpace Server"
+    window.about_action.trigger()
+    dialog = window.findChild(QtWidgets.QMessageBox, "about_dialog")
+    assert dialog.isVisible()
+    assert f"SubSpace Server {__version__}" in dialog.text() and "Original author" in dialog.text()
+    dialog.accept()

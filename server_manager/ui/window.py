@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import logging
 import subprocess
 import sys
@@ -12,7 +18,9 @@ from installer.server_property_widgets import (
 )
 from server_manager.runtime import DEVELOPMENT, INSTALLED, default_role
 from server_manager.service import ServerState
+from server_manager import __version__
 from server_manager.ui import prompts
+from utils.about_dialog import add_about_menu, show_about
 from server_manager.ui.dialogs import RoleEditorDialog, UserEditorDialog
 from server_manager.ui.icons import status_dot
 
@@ -473,6 +481,10 @@ class LogsPane(QtWidgets.QWidget):
             prompts.show_error(self.window(), "Unable to Show the Log", str(error))
 
 
+ABOUT_DESCRIPTION = ("Runs your SubSpace server in the background, starts it when you log in and keeps your Mac "
+                     "awake while it runs.")
+
+
 class ManagerWindow(QtWidgets.QMainWindow):
     """Settings-style window: a toolbar of panes over a stacked content area."""
 
@@ -512,6 +524,7 @@ class ManagerWindow(QtWidgets.QMainWindow):
         close.setShortcut(QtGui.QKeySequence.StandardKey.Close)
         close.triggered.connect(self.close)
         self.addAction(close)
+        self.about_action = add_about_menu(self, "SubSpace Server", __version__, ABOUT_DESCRIPTION)
         controller.status_changed.connect(self.update_status)
         controller.busy_changed.connect(lambda _busy: self.update_status(controller.status))
         controller.targets_changed.connect(self.targets_changed)
@@ -529,6 +542,9 @@ class ManagerWindow(QtWidgets.QMainWindow):
             self.general.reload_info()
         elif hasattr(self.panes[key], "reload"):
             self.panes[key].reload()
+
+    def show_about(self):
+        return show_about(self, "SubSpace Server", __version__, ABOUT_DESCRIPTION)
 
     def present(self, key=None):
         if key:

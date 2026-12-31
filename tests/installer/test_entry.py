@@ -1,10 +1,19 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import json
+import logging
 import subprocess
 import sys
 from unittest.mock import Mock
 import pytest
 
 import SubSpace_Installer as entry
+from utils.legal_notice import COPYRIGHT
+from utils.version import UI_VERSION
 
 
 def bundled_programs(themes="brown\tbuilt-in\t/bundle/color_scheme/brown.properties\n",
@@ -44,7 +53,8 @@ def test_bundle_verification_rejects_programs_that_do_not_start(payload, monkeyp
         entry.main()
 
 
-def test_installation_entry_opens_the_themed_wizard(monkeypatch):
+def test_installation_entry_opens_the_themed_wizard(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     app = Mock()
     app.exec.return_value = 0
     wizard = Mock()
@@ -57,6 +67,7 @@ def test_installation_entry_opens_the_themed_wizard(monkeypatch):
     assert entry.main() == 0
     assert factory.call_args.args[0].name == "payload"
     style.assert_called_once_with(app, "system")
+    assert f"SubSpace Installer {UI_VERSION}" in caplog.messages and COPYRIGHT in caplog.messages
     wizard.show.assert_called_once()
     app.exec.assert_called_once()
 

@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import json
 
 
@@ -29,7 +35,7 @@ CLIENT_SERVICES_PAYLOAD = json.dumps({"availableServices": [
 SYSTEM_PROPS_RESPONSE = '{"properties":[{"id":1,"name":"SystemName","groupId":2,"groupName":"system",' \
                         '"value":"Electric Gypsy"},{"id":2,"name":"SystemDescription","groupId":2,' \
                         '"groupName":"system","value":"De-Centralize!"},{"id":3,"name":"SystemInfo",' \
-                        '"groupId":2,"groupName":"system","value":"mac pro"},{"id":5,' \
+                        '"groupId":2,"groupName":"system","value":"test host"},{"id":5,' \
                         '"name":"SystemBanner","groupId":2,"groupName":"system","value":""},{"id":6,' \
                         '"name":"OwnerName","groupId":2,"groupName":"system","value":"jane owner"},{"id":15,' \
                         '"name":"OwnerAvatar","groupId":2,"groupName":"system","value":" "}]}'
@@ -92,7 +98,7 @@ NOTIFICATION_EVENT = '{"eventType":"NOTIFICATIONS","data": { "notifications": [{
 NOTIFICATION_EVENT_2 = '{"eventType":"NOTIFICATIONS","data": { "notifications": [' \
                        '{"id":1,"subject":"Test Subject","message":"Hello World!","unread":true,"fromUserId":"Joe.Schmoe"},' \
                        '{"id":2,"subject":"Request for Access","message":"Hi! Would you please grant access to your system?","unread":true,"fromUserId":"Joe.Schmoe"},' \
-                       '{"id":3,"subject":"Request for Access","message":"EncodedObject:eyJmb3JtIjp7ImZpZWxkcyI6W3sibmFtZSI6IkZpcnN0IE5hbWUiLCJ2YWx1ZSI6ImFhYSIsInR5cGUiOjEsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBdezIsNTB9JCJ9LHsibmFtZSI6Ikxhc3QgTmFtZSIsInZhbHVlIjoiYmJiIiwidHlwZSI6MSwicGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIF17Miw1MH0kIn0seyJuYW1lIjoiZU1haWwgQWRkcmVzcyIsInZhbHVlIjoibWNzbmF2ZWx5QGdtYWlsLmNvbSIsInR5cGUiOjUsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsibmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJ2YWx1ZSI6IiIsInR5cGUiOjIsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBcXCFcXChcXClcXF5cXCRcXCdAXFwlXFwmXFwqXSokIn1dfX0=","unread":true,"fromUserId":"AdminGUI.User"}' \
+                       '{"id":3,"subject":"Request for Access","message":"EncodedObject:eyJmb3JtIjp7ImZpZWxkcyI6W3sibmFtZSI6IkZpcnN0IE5hbWUiLCJ2YWx1ZSI6ImFhYSIsInR5cGUiOjEsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBdezIsNTB9JCJ9LHsibmFtZSI6Ikxhc3QgTmFtZSIsInZhbHVlIjoiYmJiIiwidHlwZSI6MSwicGF0dGVybiI6Il5bYS16QS1aXFxkXFwuXFwtXFxfIF17Miw1MH0kIn0seyJuYW1lIjoiZU1haWwgQWRkcmVzcyIsInZhbHVlIjoiai5zbXl0aEBleGFtcGxlLmNvbSIsInR5cGUiOjUsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcX10qW2EtekEtWlxcZFxcLV1AW2EtekEtWlxcZF0rXFwuY29tfGVkdXxhcHB8bmV0JCJ9LHsibmFtZSI6Ik5vdGUgdG8gU3lzT3AiLCJ2YWx1ZSI6IiIsInR5cGUiOjIsInBhdHRlcm4iOiJeW2EtekEtWlxcZFxcLlxcLVxcXyBcXCFcXChcXClcXF5cXCRcXCdAXFwlXFwmXFwqXSokIn1dfX0=","unread":true,"fromUserId":"AdminGUI.User"}' \
                        '] } }'
 
 NOTIFICATION_EVENT_3 = '{"eventType":"NOTIFICATIONS","data": { "notifications": [' \

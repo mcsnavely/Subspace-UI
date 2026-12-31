@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import json
 
@@ -107,3 +113,10 @@ def test_incoming_messages_preserve_selected_field_scroll_and_text_selection(qtb
     assert not viewer.export_button.isEnabled()
     fields.decode_fields = False
     assert fields.fields_table.rowCount() == 0
+
+
+def test_viewer_offers_help_about(qtbot):
+    viewer = NetworkMessageViewer(MessageContainer(), skip_timer=True)
+    qtbot.addWidget(viewer)
+    assert viewer.about_action.text() == "About SubSpace Network Messages"
+    assert viewer.layout().menuBar() is not None

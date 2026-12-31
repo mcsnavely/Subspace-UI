@@ -38,7 +38,7 @@ Install the project's Python dependencies, including PyQt6, then start the
 graphical application (Python 3.11 or newer on macOS or Linux):
 
 ```sh
-cd /path/to/SubSpace-UI-Quick-and-Dirty
+cd /path/to/Subspace-UI
 python -m pip install -r requirements.txt
 python SubSpace_Theme_Builder.py
 ```
@@ -57,6 +57,9 @@ sample updates immediately whenever a color changes.
 4. Choose **Save** (or **Save As…**) to write the theme.
 5. Choose **Activate** to select it in the client properties, then restart
    `SubSpace-client`.
+
+**Help ▸ About SubSpace Theme Builder** shows the version, copyright, author and
+license. In the retained terminal interface, press `A` (`?` lists all keys).
 
 **Use System Theme** selects the built-in `system` theme instead, which gives
 the client the operating system's native look and follows its Light and Dark

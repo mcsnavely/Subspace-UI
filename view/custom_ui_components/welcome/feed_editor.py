@@ -1,3 +1,9 @@
+# Copyright (C) 2022-2026 Michael C Snavely, Sr.
+# Original author: Michael C Snavely, Sr.
+# SPDX-License-Identifier: GPL-3.0-only
+# Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
+# terms under section 7. See the LICENSE and NOTICE files in the project root.
+
 import base64
 import logging
 from html import escape
@@ -5,6 +11,7 @@ from uuid import uuid4
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
+from utils.about_dialog import add_about_menu
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 
 
@@ -247,6 +254,8 @@ class FeedEditor(QtWidgets.QDialog):
         self.resize(690, 650)
 
         layout = QtWidgets.QVBoxLayout(self)
+        self.about_action = add_about_menu(self, "SubSpace Feed Editor",
+                                           description="Reads and edits Welcome Feed cards and comments.")
         self.content = QtWidgets.QTextBrowser()
         self.content.setMinimumHeight(48)
         self.content.setOpenLinks(False)
