@@ -339,6 +339,8 @@ def test_login_starts_the_app_and_server_and_logout_stops_them(qtbot, tmp_path, 
         qtbot.waitUntil(lambda: manager_log.is_file() and
                         "SubSpace Server menu-bar app started." in manager_log.read_text(), timeout=30000)
         java_pid = service.status(ServerRuntime(target)).pid
+        supervisor_pid = service.service_pid()
+        assert supervisor_pid
         app_pid = job_pid(MANAGER_LABEL)
         assert app_pid and process_alive(app_pid)
         qtbot.waitUntil(lambda: caffeinate_watches(java_pid), timeout=15000)
@@ -348,7 +350,7 @@ def test_login_starts_the_app_and_server_and_logout_stops_them(qtbot, tmp_path, 
         started = time.monotonic()
         for label in (MANAGER_LABEL, service.label):
             subprocess.run(["launchctl", "bootout", f"{service.domain}/{label}"], check=True, timeout=30)
-        qtbot.waitUntil(lambda: not process_alive(java_pid) and not process_alive(app_pid),
+        qtbot.waitUntil(lambda: not any(map(process_alive, (java_pid, supervisor_pid, app_pid))),
                         timeout=exit_timeout * 1000)
         assert time.monotonic() - started < exit_timeout, "The server must stop before launchd kills it."
         server_log = (home / "server.log").read_text(errors="replace")

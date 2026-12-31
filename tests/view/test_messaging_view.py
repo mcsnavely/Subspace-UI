@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QListWidgetItem, QTreeWidgetItem
 from controller.messaging_controller import MessagingController
 from controller.services.messaging_service import MessagingService
 from controller.services.session.session_factory import SessionFactory
+from model.topics_model import TopicsModel
 from view.custom_ui_components.remote_client.views.messaging_view import MessagingView
 
 
@@ -23,6 +24,23 @@ class Topic:
     def __init__(self, name, topic_id):
         self.name = name
         self.id = topic_id
+
+
+def test_topics_are_rendered_when_the_initial_response_arrives_during_registration(qtbot, monkeypatch):
+    session = Mock()
+    session.topics_model = TopicsModel()
+    monkeypatch.setattr(SessionFactory.instance(), "get_session", lambda _: session)
+    controller = Mock()
+
+    def register_session(registered):
+        registered.topics_model.contents = [Topic("General", "42")]
+
+    controller.register_session.side_effect = register_session
+    view = MessagingView("session-1", Mock(), controller)
+    qtbot.addWidget(view)
+
+    assert view.topics_list.count() == 1
+    assert view.topics_list.item(0).data(Qt.ItemDataRole.UserRole) == "42"
 
 
 def test_message_removal_failure_is_visible_for_own_session(qtbot, monkeypatch):

@@ -16,6 +16,9 @@ import traceback
 from utils.byte_size import format_byte_size
 
 
+NOTIFICATION_DELIVERY_TIMEOUT = 65  # Allow two 30-second server watcher cycles plus scheduling slack.
+
+
 def run_client(connection, config_values, directory, visible, ui_version=None):
     directory = Path(directory)
     with (directory / "client.log").open("a", encoding="utf-8", buffering=1) as log:
@@ -266,11 +269,12 @@ class UiDriver:
                 assert not matching()
                 self.ui.notif_window.hide()
                 return None
+        elif action == "notification_received":
+            self.wait(lambda: len(matching()) == 1 and (not request.get("require_event") or
+                      self.notification_events > self.user_notification_event_offset),
+                      "automatic user notification delivery", timeout=NOTIFICATION_DELIVERY_TIMEOUT)
         else:
-            self.wait(lambda: len(matching()) == 1, "automatic user notification delivery", timeout=35)
-            if request.get("require_event"):
-                self.wait(lambda: self.notification_events > self.user_notification_event_offset,
-                          "automatic notification event", timeout=35)
+            self.wait(lambda: len(matching()) == 1, "notification in the client model")
         assert len(matching()) == 1
         notification = matching()[0]
         notification_id = str(notification.id)
@@ -3356,7 +3360,7 @@ class UiDriver:
         if action == "send":
             self.wait(lambda: view.send_button.isEnabled(), "chat composer")
             view.message_input.setFocus()
-            self.test.QTest.keyClicks(view.message_input, request["message"])
+            view.message_input.insert(request["message"])
             self.chat_action("SEND_MESSAGE", lambda: self.click(view.send_button))
             self.wait(lambda: view.message_input.text() == "", "server-confirmed composer clearing")
             return None

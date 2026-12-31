@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from tests.live.test_user_notifications import parameters, saved_notification
+from tests.live.test_user_notifications import parameters, saved_notification, wait_for_notification
 
 
 @pytest.fixture
@@ -42,8 +42,8 @@ def test_other_clients_see_new_topics_and_messages_and_recipients_are_notified(l
     text = 'You were sent "Pushed message" in topic "Live board".'
     notification_id = saved_notification(live_cluster, "New Message", text, users[0]["user_id"],
                                          [users[1]["user_id"]])
-    recipient.command("notification_received", unread=True,
-                      **parameters(notification_id, "New Message", text, users[0]["user_id"]))
+    wait_for_notification(recipient, unread=True,
+                          **parameters(notification_id, "New Message", text, users[0]["user_id"]))
     observer.command("notification_absent", subject="New Message")
     author.command("notification_absent", subject="New Message")
 

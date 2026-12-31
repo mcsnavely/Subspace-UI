@@ -663,7 +663,7 @@ class TestAdminWindow(BaseServerTestWithUi):
                 prop["value"] = None
         controller.received_system_properties_response(self.create_response_message(
             request_id="system", target_action="GET_GROUP_PROPERTIES", payload=json.dumps(response)))
-        assert tab.save_status.text() == "System properties saved."
+        qtbot.waitUntil(lambda: tab.save_status.text() == "System properties saved." and tab.save_worker is None)
         for name, (viewer, checkbox) in images.items():
             assert viewer.image_to_base64() == ("" if name in removed_names else encoded)
             assert not checkbox.isChecked()

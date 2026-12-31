@@ -8,6 +8,7 @@ import sqlite3
 import time
 
 from tests.live.harness import LiveClient
+from tests.live.ui_worker import NOTIFICATION_DELIVERY_TIMEOUT
 
 
 def saved_notification(cluster, subject, message, sender_id, recipient_ids):
@@ -44,6 +45,11 @@ def parameters(notification_id, subject, message, sender_id):
             "message": message, "sender_id": sender_id}
 
 
+def wait_for_notification(client, **parameters):
+    return client.command("notification_received", response_timeout=NOTIFICATION_DELIVERY_TIMEOUT + 5,
+                          **parameters)
+
+
 def test_online_user_notifications_send_receive_reply_and_recipient_isolation(live_cluster):
     sender, receiver, unrelated = live_cluster.clients
     users = live_cluster.users
@@ -69,7 +75,7 @@ def test_online_user_notifications_send_receive_reply_and_recipient_isolation(li
     notification_id = saved_notification(
         live_cluster, subject, message, users[0]["user_id"], [users[1]["user_id"]])
     args = parameters(notification_id, subject, message, users[0]["user_id"])
-    assert receiver.command("notification_received", require_event=True, unread=True, **args)["unread"]
+    assert wait_for_notification(receiver, require_event=True, unread=True, **args)["unread"]
     recipient_state(live_cluster, notification_id, {users[1]["user_id"]: 1})
     sender.command("notification_absent", subject=subject)
     unrelated.command("notification_absent", subject=subject)
@@ -90,8 +96,8 @@ def test_online_user_notifications_send_receive_reply_and_recipient_isolation(li
                      recipients={users[0]["user_id"]: "ONLINE"})
     reply_id = saved_notification(
         live_cluster, reply_subject, reply_body, users[1]["user_id"], [users[0]["user_id"]])
-    sender.command("notification_received", require_event=True, unread=True,
-                   **parameters(reply_id, reply_subject, reply_body, users[1]["user_id"]))
+    wait_for_notification(sender, require_event=True, unread=True,
+                          **parameters(reply_id, reply_subject, reply_body, users[1]["user_id"]))
     unrelated.command("notification_absent", subject=reply_subject)
 
 
@@ -110,7 +116,7 @@ def test_shared_notification_to_online_and_offline_users_persists_and_is_indepen
         live_cluster, subject, message, users[0]["user_id"],
         [users[1]["user_id"], users[2]["user_id"]])
     args = parameters(notification_id, subject, message, users[0]["user_id"])
-    online.command("notification_received", require_event=True, unread=True, **args)
+    wait_for_notification(online, require_event=True, unread=True, **args)
     recipient_state(live_cluster, notification_id, {users[1]["user_id"]: 1, users[2]["user_id"]: 1})
     online.command("notification_read", **args)
     recipient_state(live_cluster, notification_id, {users[1]["user_id"]: 0, users[2]["user_id"]: 1})
@@ -129,7 +135,7 @@ def test_shared_notification_to_online_and_offline_users_persists_and_is_indepen
         assert reconnected.ready()["user_id"] == user["user_id"]
         # Login/startup fetch and the normal event watcher deliver the saved notification,
         # without the test forcing a refresh.
-        reconnected.command("notification_received", **args)
+        wait_for_notification(reconnected, **args)
         reconnected.command("notification_read", **args)
         recipient_state(live_cluster, notification_id, {user["user_id"]: 0})
         reconnected.command("notification_refresh", unread=False, **args)

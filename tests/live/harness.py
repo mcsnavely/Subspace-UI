@@ -171,9 +171,9 @@ class LiveClient:
     def ready(self):
         return self.receive()
 
-    def command(self, action, **parameters):
+    def command(self, action, *, response_timeout=40, **parameters):
         self.connection.send({"action": action, **parameters})
-        return self.receive()
+        return self.receive(timeout=response_timeout)
 
     def close(self):
         try:

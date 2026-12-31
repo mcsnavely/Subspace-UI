@@ -4,7 +4,7 @@
 # Part of SubSpace. Licensed under the GNU General Public License version 3 with additional
 # terms under section 7. See the LICENSE and NOTICE files in the project root.
 
-from tests.live.test_user_notifications import parameters, saved_notification
+from tests.live.test_user_notifications import parameters, saved_notification, wait_for_notification
 
 
 def test_notification_push_only_sends_nonempty_lists(live_cluster):
@@ -23,7 +23,7 @@ def test_notification_push_only_sends_nonempty_lists(live_cluster):
     notification_id = saved_notification(
         live_cluster, subject, message, users[0]["user_id"], [users[1]["user_id"]])
     args = parameters(notification_id, subject, message, users[0]["user_id"])
-    recipient.command("notification_received", require_event=True, unread=True, **args)
+    wait_for_notification(recipient, require_event=True, unread=True, **args)
     pushes = recipient.command("notification_push_snapshot")
     assert pushes and all(count == 1 for count in pushes)
     assert sender.command("notification_push_snapshot") == []

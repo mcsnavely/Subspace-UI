@@ -15,11 +15,13 @@ A second mesh mimics servers installed on separate machines with default setting
 the same name and configured address, and the client and peers connect over the network address.
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 import json
 import secrets
 import socket
 import sqlite3
+from threading import Barrier
 
 import pytest
 
@@ -67,9 +69,10 @@ def lan_address():
             return "127.0.0.1"
 
 
-def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host, self_entry=None, peer_hosts=None):
+def start_mesh(request, tmp_path, live_server_jar, users, server_properties, host,
+               self_entry=None, peer_hosts=None, searchers=("Searcher",)):
     """Seed and start one server per entry in ``users``, each with a remote login to every other server at
-    ``host``, then connect a normal-role client to the first server through ``host``."""
+    ``host``, then connect the normal-role clients to the first server through ``host``."""
     encrypted = not request.config.getoption("--live-no-encryption")
     systems = tuple(users)
     servers = {name: LiveServer(live_server_jar, tmp_path / name, encrypted, server_properties(name))
@@ -78,15 +81,18 @@ def start_mesh(request, tmp_path, live_server_jar, users, server_properties, hos
     for name, peer_host in peer_hosts.items():
         servers[name].properties["subspace.system.address"] = f"{peer_host}:{servers[name].port}"
     peer_logins = {}
-    client_password = secrets.token_urlsafe(16)
-    client_user = None
+    client_users = []
     for name, server in servers.items():
         server.directory.mkdir()
         seed_database(live_server_jar, server.directory / "subspace_db.sqlite", client_count=1)
         with closing(sqlite3.connect(server.directory / "subspace_db.sqlite")) as connection, connection:
             if name == systems[0]:
-                client_user = {"user_id": insert_user(connection, "Normal", "Searcher", client_password),
-                               "user_name": "Normal Searcher", "password": client_password}
+                for searcher in searchers:
+                    password = secrets.token_urlsafe(16)
+                    client_users.append({
+                        "user_id": insert_user(connection, "Normal", searcher, password),
+                        "user_name": f"Normal {searcher}", "password": password,
+                    })
             for first_name, last_name, ip_address in users[name]:
                 insert_user(connection, first_name, last_name, secrets.token_urlsafe(16), ip_address)
             # Each simultaneously connected peer needs its own account.
@@ -117,22 +123,25 @@ def start_mesh(request, tmp_path, live_server_jar, users, server_properties, hos
         for server in servers.values():
             cleanup.callback(server.close)
             server.start()
-        client = LiveClient({
-            **client_user, "host": host, "port": servers[systems[0]].port, "use_encryption": encrypted,
-            "system_status_refresh_interval_seconds": 1, "color_scheme": "light",
-            "message_poll_interval_seconds": 300,
-            "plugin_path": str(tmp_path / "client" / "plugin-modules"),
-        }, tmp_path / "client", request.config.getoption("--live-visible"))
-        cleanup.callback(client.close)
-        assert client.ready()["connected"] is True
-        return client, servers, cleanup.pop_all()
+        clients = []
+        for index, user in enumerate(client_users, 1):
+            directory = tmp_path / ("client" if index == 1 else f"client-{index}")
+            client = LiveClient({
+                **user, "host": host, "port": servers[systems[0]].port, "use_encryption": encrypted,
+                "system_status_refresh_interval_seconds": 1, "color_scheme": "light",
+                "message_poll_interval_seconds": 300, "plugin_path": str(directory / "plugin-modules"),
+            }, directory, request.config.getoption("--live-visible"))
+            cleanup.callback(client.close)
+            assert client.ready()["connected"] is True
+            clients.append(client)
+        return clients, servers, cleanup.pop_all()
 
 
 @pytest.fixture
 def six_degrees_mesh(request, tmp_path, live_server_jar):
-    client, servers, cleanup = start_mesh(request, tmp_path, live_server_jar, USERS,
-                                          lambda name: {"subspace.system.name": name}, "127.0.0.1",
-                                          peer_hosts={"Bravo": "localhost"})
+    (client,), servers, cleanup = start_mesh(request, tmp_path, live_server_jar, USERS,
+                                             lambda name: {"subspace.system.name": name}, "127.0.0.1",
+                                             peer_hosts={"Bravo": "localhost"})
     with cleanup:
         yield client, servers
 
@@ -142,7 +151,7 @@ def default_identity_mesh(request, tmp_path, live_server_jar):
     # Like servers installed on separate machines with default settings: all share the seeded name and the
     # configured address, peers and the client connect over the network, and one address book entry points
     # back at the server itself.
-    client, servers, cleanup = start_mesh(
+    (client,), servers, cleanup = start_mesh(
         request, tmp_path, live_server_jar, TWIN_USERS, lambda name: {"subspace.system.address": DEFAULT_ADDRESS,
                       "logging.level.app.mikoshi.sixdegreessearch": "debug"},
         lan_address(), self_entry=("Blue Tile Lounge", DEFAULT_ADDRESS))
@@ -223,9 +232,44 @@ def test_six_degrees_search_reaches_servers_sharing_the_default_identity(default
             assert failure not in log, (name, failure)
 
 
+def test_concurrent_searches_share_one_logon_per_peer(request, tmp_path, live_server_jar):
+    clients, servers, cleanup = start_mesh(
+        request, tmp_path, live_server_jar, USERS, lambda name: {"subspace.system.name": name},
+        "127.0.0.1", searchers=("Searcher", "Researcher"),
+    )
+    with cleanup:
+        start = Barrier(len(clients), timeout=5)
+
+        def search(client, term):
+            start.wait()
+            return client.command("six_degrees_search", term=term)
+
+        terms = ("sMiTh", "Jo")
+        with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+            results = list(pool.map(search, clients, terms))
+
+        for name, server in servers.items():
+            log = (server.directory / "server.log").read_text(encoding="utf-8")
+            for failure in ("Rejected duplicate logon", "Connection is no longer available for logon",
+                            "Unauthorized ISC request", "no longer waiting on that system"):
+                assert failure not in log, (name, failure)
+            # Every peer has two inbound server connections; Alpha also hosts both UI clients.
+            assert log.count("Logon request received") == (4 if name == "Alpha" else 2), name
+        for result, term in zip(results, terms, strict=True):
+            payload, = result["payloads"]
+            expected = sorted((name, first, last, ip) for name, users in USERS.items()
+                              for first, last, ip in users if term.lower() in (first + last).lower())
+            assert sorted((match["systemName"], match["firstName"], match["lastName"], match["ipAddress"])
+                          for match in payload["matches"]) == expected
+            assert sorted(result["items"]) == sorted(
+                f"[ 127.0.0.1:{servers[name].port} ]  [ {name} ]  [ {first},{last}:{ip} ]"
+                for name, first, last, ip in expected)
+            assert result["seconds"] < 7
+
+
 @pytest.fixture
 def repeated_search_mesh(request, tmp_path, live_server_jar):
-    client, servers, cleanup = start_mesh(
+    (client,), servers, cleanup = start_mesh(
         request, tmp_path, live_server_jar, TWIN_USERS,
         lambda name: {"subspace.system.address": DEFAULT_ADDRESS}, "127.0.0.1")
     with cleanup:

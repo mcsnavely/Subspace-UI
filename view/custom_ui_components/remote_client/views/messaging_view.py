@@ -45,7 +45,6 @@ class MessagingView(BaseView):
         self._editing_thread_id = None
 
         session = SessionFactory.instance().get_session(session_id)
-        messaging_controller.register_session(session)
         session.topics_model.topics_model_changed.connect(self.topics_changed)
         session.messages_model.messages_model_changed.connect(self.messages_changed)
         session.messages_model.unread_state_changed.connect(self.unread_state_changed)
@@ -306,6 +305,7 @@ class MessagingView(BaseView):
             }
         """)
         compact_layout(self)
+        messaging_controller.register_session(session)
 
     @pyqtSlot()
     def toggle_navigation(self):
