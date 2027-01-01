@@ -122,9 +122,9 @@ height but can shrink further. Only the active tab constrains the window's
 minimum size. Action buttons retain readable natural sizes and wrap as needed;
 the window stops shrinking before controls are clipped. Scrolling inside text,
 tables, and lists remains available for overflowing content.
-Embedded Client and Admin dashboard panels also have no outer scroll area;
-their splitters and the dashboard window honor the active page's compact
-minimum so panel contents cannot be pushed outside the visible container.
+Client pages and the Admin window likewise have no outer scroll area;
+the window and the Admin window honor the active page's compact
+minimum so contents cannot be pushed outside the visible container.
 Submit snapshots the images, then encodes PNG data and sends the property update
 on a worker thread so large images or a slow connection do not block the UI.
 Submit remains unavailable until server confirmation; errors retain the images
@@ -159,7 +159,7 @@ chat_room_retention_days = 30
 ```
 
 Valid values are 1–36500 days; missing settings default to 30.
-The dashboard's in-memory application log is limited to 5 MiB by default.
+The status window's in-memory application log is limited to 5 MiB by default.
 Set `[logging] max_size_bytes` in `application.properties` to change this
 limit; old entries are trimmed when new output exceeds it.
 Passwords, file contents, and raw network payloads are not written to logs.
@@ -582,12 +582,22 @@ Or individually:
   requires `ViewMessages`, and loading the recipient directory requires `ViewProps` on the selected server.
   Server 0.22.2-SNAPSHOT fixes multi-recipient retrieval; existing servers also need the documented notification
   permission migration. Composing in a remote Client tab sends through that tab's server and logged-in user.
-* The main window is a resizable, tiled dashboard: Main / System Status and Notifications above Client and Admin.
-  Client and Admin load automatically after connecting and stay inside the dashboard. Drag the dividers to give
-  a panel more room; dense forms scroll without shrinking the text. The UI connects automatically at startup
+* The main window follows macOS conventions (UI and server 0.44): one unified window with a toolbar and a
+  sidebar. The sidebar lists your Connections and the pages of the selected system (Welcome, Messaging, Chat,
+  Files, Plug-ins, People and so on); a profile bar at its foot shows your avatar and name. The toolbar holds
+  **Status & Notifications** (a separate window with the log, status panels and notifications; it is marked
+  with a dot when notifications are unread), **Manage System…** (the Admin window, shown only to administrators,
+  with Settings-style tabs) and **Settings…**. The UI connects automatically at startup
   using the configured server and login settings. There are no Connect or Shutdown controls; the UI no longer
-  provides a server shutdown action. Closing the dashboard does not shut down the server.
-  Main / System Status shows connected, logged-in and not-logged-in users plus server-wide total users,
+  provides a server shutdown action. Closing the window does not shut down the server.
+  **Minimizing** the window shows a small, movable **status ribbon** with live connected users, logged-in users,
+  message totals and database size; its restore button brings the window back.
+  **Settings…** has an **Appearance** page to pick the color scheme (Aurora, Cyberpunk, Tokyo Night, or System
+  to follow the OS light/dark look; saved to `color_scheme` in the properties file) and a **Profile** page where
+  each registered user chooses or removes their avatar. Avatars are stored in the server database (server
+  0.44.0 or newer, `SET_USER_AVATAR` / `GET_USER_AVATARS`), limited to PNG or JPEG of at most 60,000 base64
+  characters after the UI downscales the chosen image, and appear in the sidebar profile bar and the People list.
+  Status & Notifications shows connected, logged-in and not-logged-in users plus server-wide total users,
   total messages, total chat rooms, database size (B/KB/MB/GB/TB, 1024-based) and the absolute database path
   with file name. These values need server 0.29.0-SNAPSHOT or newer and a super-admin login; values an older
   server does not send show as "Unavailable". The path is selectable, and its tooltip shows the full path.
@@ -597,20 +607,6 @@ Or individually:
   A compact, fixed-size **Network Messages** button opens network diagnostics.
   **Refresh** in the Notifications tile reloads notifications and clears its accented
   new-notification indicator.
-  Dashboard dividers are darker than the window background and remember their last dragged positions across
-  restarts, using the platform's `QSettings` store under `SubSpace/SubSpace-UI`, group `SplitterPositions`.
-  Delete that group to reset the dashboard dividers.
-  Vertical edge tabs toggle individual dashboard panels: Main and Client on the left, Notifications and
-  Admin on the right. A minus marks an open panel and a plus marks a collapsed panel. Click again to restore
-  it without losing its contents. Other panels expand into the freed space; the last open panel cannot
-  be collapsed. Edge controls remain usable even when disconnected.
-  Panel collapse states are saved automatically and restored at startup in the same `QSettings` store,
-  under `DashboardPanels/MainWindow`. Delete that group to reopen all four panels by default.
-  Main, Notifications, Client, and Admin each use a subtly different shade of the active theme's
-  window background. These shades are derived automatically for every color scheme, including custom schemes;
-  input backgrounds and text accents retain their theme colors.
-  Each dashboard panel has a full-width title strip darker than its own background, with subtly heavier
-  text at the normal font size. Title colors are derived from the active theme, so all schemes are supported.
   Selecting a notification also clears the indicator. Collapse the application log or Client's systems list
   to free space. Editors, auxiliary dialogs, and **Network Messages** still open separately.
   Client connection statistics use two compact rows for the current

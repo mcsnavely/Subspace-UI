@@ -207,6 +207,7 @@ System Browser Tab content
 
 class SystemBrowserTab(QtWidgets.QWidget):
     remote_disconnected = QtCore.pyqtSignal(str)
+    navigation_changed = QtCore.pyqtSignal()
 
     def __init__(self, tab_widget, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
@@ -267,6 +268,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
             for label in CLIENT_VIEW_SERVICES:
                 self.button_bar.get_button(label).setProperty(
                     "serviceAvailable", current_tab.can_select_content(label))
+        self.navigation_changed.emit()
 
     @pyqtSlot(str, bool)
     def notification_status_changed(self, session_id: str, unread: bool) -> None:
@@ -274,6 +276,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         current_tab = self.remote_systems_tab_group.currentWidget()
         if current_tab is not None and current_tab.session_id == session_id:
             self.button_bar.set_notification_unread(unread)
+        self.navigation_changed.emit()
 
     def __update_request_access_button(self, current_tab) -> None:
         remote_system = current_tab.remote_system
@@ -312,6 +315,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         # - highlight the clicked button
         self.button_bar.highlight_button(button.text())
         current_tab.button_bar_selected_name = button.text()
+        self.navigation_changed.emit()
 
     def __show_chat_room(self, remote_tab, room_key: str) -> None:
         if not remote_tab.can_select_content("Chat"):
@@ -322,6 +326,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         remote_tab.select_content("Chat")
         remote_tab.button_bar_selected_name = "Chat"
         self.button_bar.highlight_button("Chat")
+        self.navigation_changed.emit()
 
     def disconnect_button_clicked_listener(self, button: QtWidgets.QPushButton) -> None:
         if self.remote_systems_tab_group.currentWidget() is not None:
@@ -337,6 +342,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
                 tab.destroy_tab()
                 self.remote_systems_tab_group.removeTab(index)
                 self.remote_disconnected.emit(session_id)
+                self.navigation_changed.emit()
                 return
 
     def enable_all_buttons(self, enabled: bool) -> None:

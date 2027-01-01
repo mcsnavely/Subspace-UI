@@ -194,6 +194,7 @@ class BaseServerTestWithUi:
         qtbot.addWidget(main_window)
         main_window.show()
         qtbot.waitUntil(lambda: widget.statusbar.currentMessage() == "Phase: connected")
+        widget.show_status_window()
 
     @staticmethod
     def setup_matcher_response(server, action="", request_id="", response_code="OK", payload=""):
@@ -214,6 +215,7 @@ class BaseServerTestWithUi:
         BaseServerTestWithUi.connect_and_login(qtbot, main_window, widget, context)
 
         widget.admin_on_click()
+        widget.admin_host.show()
         QApplication.processEvents()
         if request_id:
             qtbot.waitUntil(lambda: BaseServerTestWithUi.__received_response(context, request_id))

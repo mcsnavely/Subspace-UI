@@ -8,7 +8,7 @@ import re
 from typing import NamedTuple
 
 # Bump with every UI release. The UI only connects to servers with the same major and minor numbers.
-UI_VERSION = "0.43.0"
+UI_VERSION = "0.44.0"
 
 _VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]*)?$")
 

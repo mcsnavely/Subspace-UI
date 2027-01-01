@@ -272,7 +272,7 @@ Tests:           test_*.py
 - `[logging]`: `max_size_bytes`
 - `[appearance]`: `color_scheme`
 
-The main window is a dashboard sized to at most 1440x940 (main_control_bar.py).
+The main window is a unified macOS-style window (default 1280x860, main_control_bar.py); minimizing shows a status ribbon.
 
 **Should Add Configuration For**
 - Logging levels

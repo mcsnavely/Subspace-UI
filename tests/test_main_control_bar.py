@@ -18,12 +18,10 @@ from SubSpace_Gui_Main import QtLogStream
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.messaging.Protocol import ProtocolFramingError
 from tests.base_server_test_with_ui import BaseServerTestWithUi
-from tests.view.view_data import CLIENT_SERVICES_PAYLOAD, NOTIFICATION_EVENT
-from utils.window_placement import WindowPlacementManager
+from tests.view.view_data import NOTIFICATION_EVENT
 from utils.color_scheme import status_color
 from utils.version import UI_VERSION
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
-from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
 class TestMainControlBar(BaseServerTestWithUi):
@@ -35,6 +33,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         monkeypatch.setattr(context.get_local_session().network, "send_bytes", Mock())
         qtbot.addWidget(main_window)
         main_window.show()
+        widget.show_status_window()
         controller.system_status_model.contents = {}
         context.get_local_session().available_services_model.contents = {"availableServices": [
             {"componentName": "AdminComponent", "targetAction": "COMPACT_DATABASE"}]}
@@ -83,124 +82,6 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert widget.last_compact_value.text().startswith("Last compact: ")
         session.network_status_model.connected = False
         assert not widget.compact_button.isEnabled()
-
-    @pytest.mark.parametrize("last_open", range(4))
-    def test_dashboard_collapse_state_survives_rebuilding_dashboard(
-            self, qtbot, qapp, widget, main_window, context, tmp_path, monkeypatch, last_open):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
-        manager = WindowPlacementManager(qapp, settings)
-        monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
-        qtbot.addWidget(main_window)
-        widget.dashboard_edges.remember_state(settings)
-        main_window.show()
-        for index in range(4):
-            if index != last_open:
-                widget.dashboard_edges.toggle(index)
-        main_window.close()
-        rebuilt = QtWidgets.QMainWindow()
-        qtbot.addWidget(rebuilt)
-        ui = UiMainWindow(rebuilt, context, context.message_container)
-        try:
-            restored_settings = qt_api.QtCore.QSettings(
-                str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
-            ui.dashboard_edges.remember_state(restored_settings)
-            rebuilt.show()
-            QtWidgets.QApplication.processEvents()
-            panels = (ui.main_panel, ui.notifications_panel, ui.client_panel, ui.admin_panel)
-            assert [index for index, panel in enumerate(panels) if panel.isVisible()] == [last_open]
-            assert panels[last_open].width() == ui.dashboard_splitter.width()
-            assert panels[last_open].height() == ui.dashboard_splitter.height()
-            ui.dashboard_edges.toggle(last_open)
-            assert panels[last_open].isVisible()
-            for index in range(4):
-                if index != last_open:
-                    ui.dashboard_edges.toggle(index)
-            assert all(panel.isVisible() for panel in panels)
-            assert settings.value("DashboardPanels/MainWindow/collapsed") == []
-        finally:
-            qapp.removeEventFilter(manager)
-            qapp.aboutToQuit.disconnect(manager.save_all_visible)
-            rebuilt.close()
-
-    @pytest.mark.parametrize("saved", [
-        "invalid", ["unknown_panel"],
-        ["main_panel", "notifications_panel", "client_panel", "admin_panel"]])
-    def test_invalid_saved_collapse_state_keeps_dashboard_usable(
-            self, qtbot, widget, main_window, context, tmp_path, monkeypatch, saved):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "collapse.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
-        settings.setValue("DashboardPanels/MainWindow/collapsed", saved)
-        monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
-        qtbot.addWidget(main_window)
-        widget.dashboard_edges.remember_state(settings)
-        main_window.show()
-        assert widget.main_panel.isVisible()
-        assert len(settings.value("DashboardPanels/MainWindow/collapsed")) < 4
-
-    @pytest.mark.parametrize("last_open", range(4))
-    def test_any_dashboard_panel_can_be_the_last_open_panel(
-            self, qtbot, widget, main_window, context, monkeypatch, last_open):
-        monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
-        qtbot.addWidget(main_window)
-        main_window.show()
-        panels = (widget.main_panel, widget.notifications_panel, widget.client_panel, widget.admin_panel)
-        for index in range(4):
-            if index != last_open:
-                widget.dashboard_edges.toggle(index)
-        QtWidgets.QApplication.processEvents()
-        assert [index for index, panel in enumerate(panels) if panel.isVisible()] == [last_open]
-        assert panels[last_open].width() == widget.dashboard_splitter.width()
-        assert panels[last_open].height() == widget.dashboard_splitter.height()
-        widget.dashboard_edges.toggle(last_open)
-        assert panels[last_open].isVisible()
-        for index in range(4):
-            if index != last_open:
-                widget.dashboard_edges.toggle(index)
-        QtWidgets.QApplication.processEvents()
-        assert all(panel.isVisible() for panel in panels)
-
-    def test_dashboard_panels_collapse_to_edges_and_last_panel_stays_open(
-            self, qtbot, widget, main_window, context, monkeypatch):
-        monkeypatch.setattr(context.get_controller("main_controller"), "connect_to_subspace", Mock())
-        qtbot.addWidget(main_window)
-        main_window.show()
-        panels = (widget.main_panel, widget.notifications_panel, widget.client_panel, widget.admin_panel)
-        left = main_window.findChild(QtWidgets.QTabBar, "dashboard_left_edge")
-        right = main_window.findChild(QtWidgets.QTabBar, "dashboard_right_edge")
-        original_main_width = widget.main_panel.width()
-        original_client_height = widget.client_panel.height()
-
-        def click(rail, tab):
-            qtbot.mouseClick(rail, qt_api.QtCore.Qt.MouseButton.LeftButton, pos=rail.tabRect(tab).center())
-            qApp = QtWidgets.QApplication.instance()
-            qApp.processEvents()
-
-        click(right, 0)
-        assert panels[1].isHidden()
-        assert widget.main_panel.width() > original_main_width
-        assert right.isVisible()
-        assert right.tabToolTip(0) == "Expand Notifications"
-        click(left, 0)
-        assert panels[0].isHidden()
-        assert widget.overview_splitter.isHidden()
-        assert widget.client_panel.height() > original_client_height
-        click(left, 1)
-        assert panels[2].isHidden()
-        assert panels[3].isVisible()
-        assert not right.isTabEnabled(1)
-        widget.dashboard_edges.toggle(3)
-        assert panels[3].isVisible()
-        assert widget.admin_panel.width() == widget.workspace_splitter.width()
-        assert widget.workspace_splitter.height() == widget.dashboard_splitter.height()
-        click(right, 0)
-        assert panels[1].isVisible()
-        assert widget.overview_splitter.isVisible()
-        assert right.isTabEnabled(1)
-        click(left, 0)
-        click(left, 1)
-        assert all(panel.isVisible() for panel in panels)
-        assert widget.application_log.isVisible()
-        assert widget.overview_splitter.sizes()[0] > 0
-        assert widget.workspace_splitter.sizes()[0] > 0
 
     def test_startup_progress_keeps_dashboard_hidden_and_ui_responsive(
             self, qtbot, widget, main_window, context, monkeypatch):
@@ -255,8 +136,9 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert startup.progress_bar.value() == 100
         assert not startup.isVisible()
         assert context.get_local_session().network_status_model.connected
-        assert widget.client_panel.isEnabled()
-        assert widget.admin_panel.isEnabled()
+        assert widget.centralwidget.isEnabled()
+        assert widget.client_window is not None
+        assert widget.admin_host is not None
         assert startup.worker.wait(5000)
 
     def test_startup_progress_failure_reveals_existing_error_display(
@@ -320,9 +202,9 @@ class TestMainControlBar(BaseServerTestWithUi):
         main_window.show()
         qtbot.waitUntil(lambda: "Connection failed:" in widget.statusbar.currentMessage())
         assert main_window.isVisible()
-        assert not widget.admin_panel.isEnabled()
-        assert not widget.client_panel.isEnabled()
+        assert not widget.centralwidget.isEnabled()
         assert not widget.notifications_panel.isEnabled()
+        assert not widget.admin_action.isVisible()
         assert not widget.system_status_refresh_timer.isActive()
         assert not context.get_local_session().network.is_ready()
         assert str(error) in widget.statusbar.currentMessage()
@@ -376,7 +258,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert server_good_logon.get_received_messages(
             MessageMatcherBuilder(False).having("targetAction", "LOGON").build()) == []
         assert not context.get_local_session().network.is_ready()
-        assert not widget.admin_panel.isEnabled()
+        assert not widget.centralwidget.isEnabled()
         assert not widget.system_status_refresh_timer.isActive()
         widget.show_version_incompatible("second failure")
         assert widget.version_incompatible_dialog.text() == "second failure"
@@ -409,7 +291,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert "color: {};".format(status_color("attention_selected").name()) not in notifications_button.styleSheet()
 
     def test_compact_controls_and_application_log(self, qtbot, widget, main_window):
-        assert main_window.minimumWidth() == 1100
+        assert main_window.minimumWidth() == 900
         assert main_window.maximumWidth() > main_window.minimumWidth()
         assert {button.text() for button in widget.main_panel.findChildren(QtWidgets.QPushButton)} == {
             "Network Messages", "Compact Database"}
@@ -439,6 +321,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert log_lines[0] == "line 2"
         assert log_lines[-1] == "line 1000"
 
+        widget.show_status_window()
         qtbot.mouseClick(widget.log_toggle_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert widget.application_log.isHidden()
         assert widget.log_toggle_button.arrowType() == qt_api.QtCore.Qt.ArrowType.RightArrow
@@ -457,105 +340,11 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert len(content.encode("utf-8")) <= 12
         assert content.endswith("éé")
 
-    def test_dashboard_dividers_are_dark_and_opt_in_to_persistence(self, qtbot, widget, main_window):
-        qtbot.addWidget(main_window)
-        main_window.show()
-        qtbot.mouseMove(widget.messages_button)
-        qt_api.QtWidgets.QApplication.processEvents()
-        for name in ("dashboard_splitter", "overview_splitter", "workspace_splitter"):
-            splitter = getattr(widget, name)
-            assert splitter.objectName() == name
-            assert splitter.property("rememberPosition") is True
-            assert splitter.handleWidth() == 6
-            handle = splitter.handle(1)
-            image = handle.grab().toImage()
-            assert image.pixelColor(image.width() // 2, image.height() // 2).name() == (
-                splitter.palette().color(QtGui.QPalette.ColorRole.Dark).name())
-
-    def test_all_dashboard_dividers_restore_in_a_new_dashboard(
-            self, qtbot, qapp, widget, main_window, context, tmp_path):
-        settings = qt_api.QtCore.QSettings(str(tmp_path / "dashboard.ini"), qt_api.QtCore.QSettings.Format.IniFormat)
-        manager = WindowPlacementManager(qapp, settings)
-        try:
-            qtbot.addWidget(main_window)
-            main_window.show()
-            qapp.processEvents()
-            names = ("dashboard_splitter", "overview_splitter", "workspace_splitter")
-            expected = {}
-            for name in names:
-                splitter = getattr(widget, name)
-                splitter.moveSplitter(splitter.sizes()[0] + 40, 1)
-                expected[name] = splitter.sizes()
-            main_window.close()
-            restored_window = QtWidgets.QMainWindow()
-            qtbot.addWidget(restored_window)
-            restored = UiMainWindow(restored_window, context, context.message_container)
-            restored_window.show()
-            qapp.processEvents()
-            for name in names:
-                assert getattr(restored, name).sizes() == expected[name]
-        finally:
-            qapp.removeEventFilter(manager)
-            qapp.aboutToQuit.disconnect(manager.save_all_visible)
-            manager.setParent(None)
-
-    @pytest.mark.parametrize("size", [(1100, 720), (1440, 940)])
-    def test_dashboard_tiles_are_contained_and_resizable(
-            self, qtbot, server_good_logon, widget, main_window, context, size):
-        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
-        server_good_logon.send_to_client(self.create_response_message(
-            target_action="GET_AVAILABLE_SERVICES", payload=CLIENT_SERVICES_PAYLOAD))
-        welcome = widget.client_window.system_browser.remote_systems_tab_group.widget(0).welcome
-        qtbot.waitUntil(welcome.isVisible)
-        context.get_controller("main_controller").system_status_model.contents = {
-            "connectedUsers": 3, "loggedInUsers": 1, "notLoggedInUsers": 2}
-        main_window.resize(*size)
-        qtbot.wait(30)
-        expected = qt_api.QtCore.QSize(*size).expandedTo(main_window.minimumSize())
-        assert main_window.size() == expected
-        panels = (widget.main_panel, widget.notifications_panel, widget.client_panel, widget.admin_panel)
-        rects = []
-        for panel in panels:
-            assert panel.isVisible()
-            assert main_window.isAncestorOf(panel)
-            assert panel.width() >= 280
-            assert panel.height() >= 150
-            rect = qt_api.QtCore.QRect(panel.mapTo(main_window, panel.rect().topLeft()), panel.size())
-            assert main_window.rect().contains(rect)
-            assert all(not rect.intersects(other) for other in rects), (rect, rects)
-            rects.append(rect)
-        for content in (widget.client_window, widget.admin_window, widget.notif_window):
-            assert content.isVisible()
-            assert content.isEnabled()
-            assert not content.isWindow()
-            assert main_window.isAncestorOf(content)
-        browser = widget.client_window.system_browser
-        widget.client_window.tab_widget.setCurrentWidget(browser)
-        qt_api.QtWidgets.QApplication.processEvents()
-        assert welcome.layout().itemAt(0).widget() is welcome.welcome_view
-        assert welcome.welcome_view.remote_content_window.height() >= \
-            welcome.welcome_view.remote_content_window.minimumHeight()
-        assert welcome.welcome_view.width() == welcome.width()
-
-        old_sizes = widget.workspace_splitter.sizes()
-        widget.workspace_splitter.setSizes([old_sizes[0] + 60, old_sizes[1] - 60])
-        assert widget.workspace_splitter.sizes() != old_sizes
-        client, admin, notifications = widget.client_window, widget.admin_window, widget.notif_window
-        widget.client_on_click()
-        widget.admin_on_click()
-        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        assert (widget.client_window, widget.admin_window, widget.notif_window) == (client, admin, notifications)
-
-        context.get_controller("main_controller").network_status_model.connected = False
-        qtbot.waitUntil(lambda: not widget.client_panel.isEnabled())
-        assert not widget.admin_panel.isEnabled()
-        assert not widget.notifications_panel.isEnabled()
-        assert widget.main_panel.isEnabled()
-
     def test_admin_forms_remain_accessible_in_compact_tiles(
             self, qtbot, server_good_logon, widget, main_window, context):
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
-        main_window.resize(1100, 720)
+        widget.admin_host.show()
+        widget.admin_host.resize(1100, 720)
         tabs = widget.admin_window.tab_widget
         for index, action_name, field_name in (
                 (0, "system_info_submit_button", "owner_name_edit"),
@@ -581,6 +370,7 @@ class TestMainControlBar(BaseServerTestWithUi):
     def test_system_status_displayed_after_connection(self, qtbot, server_good_logon, widget, main_window, context):
         assert not widget.system_status_panel.isVisible()
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        widget.show_status_window()
 
         matcher = MessageMatcherBuilder(False).having("targetAction", "GET_SYSTEM_STATUS").build()
         qtbot.waitUntil(lambda: len(server_good_logon.get_received_messages(matcher=matcher)) == 1)
@@ -663,7 +453,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert size_label.mapTo(panel, qt_api.QtCore.QPoint(0, 0)).x() == \
             session_label.mapTo(panel, qt_api.QtCore.QPoint(0, 0)).x()
         assert size_label.width() == session_label.width()
-        main_window.resize(main_window.minimumSize())
+        widget.status_window.resize(widget.status_window.minimumSizeHint())
         qt_api.QtWidgets.QApplication.processEvents()
         for label in (*widget.system_status_panel.findChildren(QtWidgets.QLabel),
                       *widget.database_status_panel.findChildren(QtWidgets.QLabel)):
@@ -688,11 +478,11 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert not widget.database_status_panel.isVisible()
 
     def test_logon(self, qtbot, server_good_logon, widget, main_window, context):
-        assert not widget.admin_panel.isEnabled()
+        assert not widget.centralwidget.isEnabled()
         assert not widget.notifications_panel.isEnabled()
         TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
 
-        assert widget.admin_panel.isEnabled()
+        assert widget.centralwidget.isEnabled()
         assert widget.notifications_panel.isEnabled()
         logons = server_good_logon.get_received_messages(
             matcher=MessageMatcherBuilder(False).having("targetAction", "LOGON").build())
@@ -717,3 +507,101 @@ class TestMainControlBar(BaseServerTestWithUi):
         qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert widget.notification_indicator.text() == ""
         assert widget.notification_indicator.palette().color(QtGui.QPalette.ColorRole.WindowText).name() != status_color("attention").name()
+
+    def test_unified_window_has_status_and_settings_actions_only_until_admin_is_allowed(
+            self, qtbot, widget, main_window, context):
+        qtbot.addWidget(main_window)
+        main_window.show()
+        assert main_window.windowTitle() == "SubSpace"
+        assert main_window.minimumWidth() == 900
+        assert [action.text() for action in widget.toolbar.actions() if action.text()] == [
+            "Status & Notifications", "Manage System…", "Settings…"]
+        assert not widget.admin_action.isVisible()
+        assert not widget.status_window.isVisible()
+        widget.status_action.trigger()
+        assert widget.status_window.isVisible()
+        assert widget.status_window.isAncestorOf(widget.application_log)
+
+    def test_admin_action_follows_connection_and_service_availability(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        model = context.get_local_session().available_services_model
+        model.contents = {"availableServices": [
+            {"componentName": "AdminComponent", "targetAction": "SET_PROPERTIES_BY_ID"}]}
+        model.available_services_model_changed.emit()
+        assert widget.admin_action.isVisible()
+        widget.admin_action.trigger()
+        assert widget.admin_host.isVisible()
+        model.contents = {"availableServices": []}
+        model.available_services_model_changed.emit()
+        assert not widget.admin_action.isVisible()
+        assert not widget.admin_host.isVisible()
+        widget.show_admin_window()
+        assert not widget.admin_host.isVisible()
+
+    def test_show_admin_window_is_inert_before_connecting(self, qtbot, widget, main_window):
+        assert widget.admin_host is None
+        widget.show_admin_window()
+
+    def test_admin_host_switches_panes_from_its_toolbar(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        host = widget.admin_host
+        tabs = widget.admin_window.tab_widget
+        assert tabs.tabBar().isHidden()
+        actions = host.toolbar.actions()
+        assert [action.text() for action in actions] == [tabs.tabText(i) for i in range(tabs.count())]
+        actions[2].trigger()
+        assert tabs.currentIndex() == 2
+        tabs.setCurrentIndex(1)
+        assert actions[1].isChecked() and not actions[2].isChecked()
+        host.show()
+        host.close()
+        assert not host.isVisible()
+
+    def test_preferences_opens_a_single_settings_window_with_the_connected_systems(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        assert widget.settings_window is None
+        widget.settings_action.trigger()
+        first = widget.settings_window
+        assert first.isVisible()
+        widget.client_window.settings_requested.emit()
+        assert widget.settings_window is first
+        assert first.system_combo.count() == len(widget.client_window.profile_systems())
+
+    def test_settings_requested_before_the_client_exists_lists_no_systems(self, qtbot, widget, main_window):
+        widget.show_settings_window()
+        assert widget.settings_window.system_combo.count() == 0
+
+    def test_minimizing_shows_a_live_ribbon_and_restoring_hides_it(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        widget.ribbon.show_status({"connectedUsers": 4})
+        assert widget.ribbon.state_label.text() == "● Connected"
+        main_window.showMinimized()
+        qtbot.waitUntil(widget.ribbon.isVisible)
+        widget.ribbon.restore_requested.emit()
+        assert not widget.ribbon.isVisible()
+        assert not main_window.isMinimized()
+
+    def test_ribbon_tracks_status_and_disconnects(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        context.get_controller("main_controller").system_status_model.contents = {
+            "connectedUsers": 6, "loggedInUsers": 2, "notLoggedInUsers": 4}
+        widget.system_status_change()
+        assert widget.ribbon.metric_labels["connectedUsers"][1].text().endswith("6")
+        context.get_controller("main_controller").network_status_model.connected = False
+        qtbot.waitUntil(lambda: widget.ribbon.state_label.text() == "○ Not connected")
+        assert widget.ribbon.metric_labels["connectedUsers"][1].isHidden()
+
+    def test_status_action_flags_unread_notifications(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        TestMainControlBar.connect_and_login(qtbot, main_window, widget, context)
+        server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
+            request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
+            target_action="send", payload=NOTIFICATION_EVENT, response_code="OK"))
+        qtbot.waitUntil(lambda: widget.status_action.text() == "Status & Notifications ●")
+        qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
+        assert widget.status_action.text() == "Status & Notifications"

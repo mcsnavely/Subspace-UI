@@ -16,7 +16,7 @@ stargazers, retro gamers and movie-night fans. It's hosted by Ada, with her frie
 1. [Why SubSpace? 🤔](#why-subspace)
 2. [Installing SubSpace 🛠️](#installing-subspace)
 3. [The SubSpace Server Menu-Bar App 🎛️](#the-server-menu-bar-app)
-4. [A Tour of the Dashboard 🗺️](#a-tour-of-the-dashboard)
+4. [A Tour of the Window 🗺️](#a-tour-of-the-dashboard)
 5. [Your Address Book 📇](#your-address-book)
 6. [Visiting a System 🛸](#visiting-a-system)
 7. [Messaging 💌](#messaging)
@@ -173,20 +173,22 @@ The window works like macOS System Settings: pick a pane from the toolbar.
 
 <a id="a-tour-of-the-dashboard"></a>
 
-## 🗺️ A Tour of the Dashboard
+## 🗺️ A Tour of the Window
 
-When SubSpace opens, you'll see the **dashboard**. Its four panels are arranged as
-rounded cards. Buttons and tabs follow your active theme, and the selected tab
-uses the theme's accent color.
+SubSpace opens as one macOS-style window. The toolbar has **Status & Notifications**, **Manage System…**
+(administrators only) and **Settings…**; the sidebar lists your connections and the pages of the selected
+system, with your avatar and name at the bottom. Minimize the window to get a small movable ribbon with live
+server statistics; its restore button brings the window back. Buttons and tabs follow your active theme.
 
-| Panel | What lives there |
+| Where | What lives there |
 |---|---|
-| 📊 **Main / System Status** | Who's online, totals, network messages and the application log |
-| 🔔 **Notifications** | Alerts, invitations and notes from other people |
-| 🛸 **Client** | Your address book and the systems you're visiting |
-| 👑 **Admin** | Settings for *your* system (administrators only) |
+| 📊 **Status & Notifications** | Who's online, totals, network messages, the application log and alerts |
+| 🛸 **Sidebar** | Your address book and the pages of the systems you're visiting |
+| 👑 **Manage System…** | Settings for *your* system (administrators only) |
+| ⚙️ **Settings…** | Color scheme and your avatar |
 
 ![The full dashboard](docs/user-guide/images/dashboard-full.png)
+*(Screenshot predates the unified window.)*
 
 ### Show or hide panels
 
@@ -819,7 +821,8 @@ Restart SubSpace to see your masterpiece! 🎉
 
 ### More ways to customize 🧰
 
-- 🗂️ **Arrange your dashboard:** show or hide panels with the edge tabs.
+- 🎨 **Pick your look:** **Settings…** offers Aurora, Cyberpunk, Tokyo Night, or System (follows macOS Light/Dark).
+- 🙂 **Set your avatar:** **Settings… ▸ Profile** lets each registered user choose or remove their picture.
 - 🖼️ **Design your Welcome page:** use the Welcome editor and live placeholders.
 - 🧩 **Add plug-ins:** add games and tools from **Admin > Plug-ins**.
 - 🔐 **Shape your community:** use roles and permissions to decide exactly who can do what.

@@ -56,9 +56,8 @@ def run_client(connection, config_values, directory, visible, ui_version=None):
                 app, QtCore.QSettings(str(directory / "window_placement.ini"), QtCore.QSettings.Format.IniFormat))
             window = QtWidgets.QMainWindow()
             window_placement.center_popups_on(window)
-            ui = UiMainWindow(window, context, context.message_container)
-            ui.dashboard_edges.remember_state(
-                QtCore.QSettings(str(directory / "dashboard.ini"), QtCore.QSettings.Format.IniFormat))
+            ui = UiMainWindow(window, context, context.message_container,
+                              config_path=directory / "subspace.properties")
             ui.start()
             driver = UiDriver(app, window, ui, context, QtCore, QtWidgets, QtTest, directory)
             driver.wait(lambda: window.isVisible(), "startup dashboard")
@@ -477,8 +476,34 @@ class UiDriver:
                        for room in tab.chat.session.chat_model.joined_rooms)
         return notification_id
 
+    def click_sidebar(self, title):
+        client = self.ui.client_window
+        navigation = client.navigation_list
+        item = navigation.findItems(title, self.core.Qt.MatchFlag.MatchExactly)[0]
+        if not item.flags() & self.core.Qt.ItemFlag.ItemIsEnabled or item.isHidden():
+            raise RuntimeError(f"Button unavailable: {title}")
+        self.test.QTest.mouseClick(navigation.viewport(), self.core.Qt.MouseButton.LeftButton,
+                                   pos=navigation.visualItemRect(item).center())
+
     def click(self, button):
         label = button.accessibleName() or button.toolTip() or button.text() or button.objectName()
+        client = self.ui.client_window
+        if not button.isVisible() and self.ui.status_window.isAncestorOf(button):
+            self.ui.status_action.trigger()
+            self.wait(button.isVisible, f"status popover showing {label}")
+        if client is not None and any(button is bar_button
+                                      for bar_button in client.system_browser.button_bar.buttons.values()):
+            from view.custom_ui_components.remote_client.remote_client_widget import NAVIGATION_ITEMS
+            titles = {bar_label: title for title, bar_label in NAVIGATION_ITEMS}
+            if button.text() in titles:
+                # The sidebar replaced the visible button bar; drive the same view through it.
+                self.click_sidebar(titles[button.text()])
+                return
+        if button.isEnabled():
+            try:
+                self.wait(button.isVisible, f"visible button {label}", timeout=3)
+            except TimeoutError:
+                pass
         if not button.isEnabled() or not button.isVisible():
             raise RuntimeError(f"Button unavailable: {label}")
         # Newly shown views apply their layout on a posted event; clicking a
@@ -816,7 +841,7 @@ class UiDriver:
                     "connected": session.network_status_model.connected,
                     "statusbar": self.ui.statusbar.currentMessage(),
                     "system_status_visible": self.ui.system_status_panel.isVisible(),
-                    "client_enabled": self.ui.client_panel.isEnabled(),
+                    "client_enabled": self.ui.centralwidget.isEnabled(),
                 }
 
             if "connected" in request:
@@ -1061,7 +1086,7 @@ class UiDriver:
         browser = self.ui.client_window.system_browser
         remote = browser.remote_systems_tab_group.currentWidget()
         if request["action"] == "client_files_available":
-            return browser.button_bar.get_button("Files").isVisible()
+            return not browser.button_bar.get_button("Files").isHidden()
         if request["action"] == "client_files_finish_transfer":
             self.file_transfer_release.set()
             view = remote.files
@@ -1979,9 +2004,14 @@ class UiDriver:
 
         original_size = self.window.size()
         snapshots = []
+        browser = self.ui.client_window.system_browser
+        self.ui.client_window.tab_widget.setCurrentWidget(browser)
+        self.click_sidebar("Files")
+        # The tab bar is hidden behind the sidebar; show it so its flow layout is exercised too.
+        browser.button_bar.show()
         try:
-            for width in (1100, 2200, 1100):
-                self.window.resize(width, 1000)
+            for width in (260, 1200, 260):
+                browser.button_bar.setFixedWidth(width)
                 self.test.QTest.qWait(250)
                 groups = []
                 for layout in self.window.findChildren(ButtonFlowLayout):
@@ -2010,6 +2040,9 @@ class UiDriver:
                 assert groups
                 snapshots.append(groups)
         finally:
+            browser.button_bar.setMinimumWidth(0)
+            browser.button_bar.setMaximumWidth(16777215)
+            browser.button_bar.hide()
             self.window.resize(original_size)
         return snapshots
 
@@ -2316,7 +2349,7 @@ class UiDriver:
         self.click(form.submit_button)
         if request.get("expect_error"):
             self.wait(lambda: form.error_label.text(), "guest access request error")
-            assert form.isVisible() and browser.button_bar.get_button("Request Access").isVisible()
+            assert form.isVisible() and not browser.button_bar.get_button("Request Access").isHidden()
             return form.error_label.text()
         self.wait(lambda: guest.welcome.session.registration_form_model.is_accepted is True,
                   "server-accepted guest access request")
@@ -2335,7 +2368,7 @@ class UiDriver:
         self.click(client.connect_button)
         self.wait(lambda: tabs.count() == opened + 1, "guest reconnected")
         tabs.setCurrentIndex(opened)
-        self.wait(lambda: access_button.isVisible() and access_button.isEnabled(),
+        self.wait(lambda: not access_button.isHidden() and access_button.isEnabled(),
                   "request access restored after reconnect")
         return {"navigation": navigation, "accepted": True, "restored": True}
 
@@ -2395,37 +2428,71 @@ class UiDriver:
         self.click(dialog.button(self.widgets.QMessageBox.StandardButton.Ok))
         self.wait(lambda: not open_dialogs(), f"{title} closed")
 
-    def dashboard_controls(self, expected_collapsed):
-        qt = self.core.Qt
-        panels = (self.ui.main_panel, self.ui.notifications_panel, self.ui.client_panel, self.ui.admin_panel)
-        left, right = (self.window.findChild(self.widgets.QTabBar, f"dashboard_{side}_edge")
-                       for side in ("left", "right"))
-        controls = list(zip((left, right, left, right), (0, 0, 1, 1), panels))
-        collapsed = [panel.title() for _, _, panel in controls if panel.isHidden()]
-        assert collapsed == expected_collapsed
-        if expected_collapsed:
-            return
+    def avatar(self, request):
+        from PyQt6.QtGui import QColor, QImage
 
-        def click_edge(rail, tab):
-            self.test.QTest.mouseClick(rail, qt.MouseButton.LeftButton, pos=rail.tabRect(tab).center())
-            # QTest reports a quick second click on the same spot as a double-click, which the rail ignores.
-            self.test.QTest.qWait(self.app.styleHints().mouseDoubleClickInterval() + 50)
+        operation = request["operation"]
+        client = self.ui.client_window
+        client.tab_widget.setCurrentWidget(client.system_browser)
+        system = client.profile_systems()[0]
+        controller = self.context.get_controller("client_controller")
+        if operation == "read":
+            expected = request["expected"]
+            owner = request["user_id"]
 
-        for rail, tab, panel in controls:
-            assert panel.isVisible()
-            click_edge(rail, tab)
-            assert panel.isHidden() and rail.tabText(tab).startswith("+ ")
-            click_edge(rail, tab)
-            assert panel.isVisible() and rail.tabText(tab).startswith("- ")
+            def loaded():
+                controller.request_user_avatars(system.session_id, [owner])
+                self.test.QTest.qWait(300)
+                return (controller.avatars_model.get(system.session_id, owner) is not None) == expected
 
+            self.wait(loaded, f"avatar present={expected}")
+            encoded = controller.avatars_model.get(system.session_id, owner)
+            return {"avatar": encoded}
+        self.ui.show_settings_window()
+        settings = self.ui.settings_window
+        settings.show_page("Profile")
+        settings.reload_profile_systems()
+        self.wait(settings.choose_avatar_button.isEnabled, "avatar controls")
+        if operation == "set":
+            path = self.directory / "avatar.png"
+            image = QImage(64, 64, QImage.Format.Format_RGB32)
+            image.fill(QColor(request["color"]))
+            assert image.save(str(path))
+            dialog = self.widgets.QFileDialog
+            original = dialog.getOpenFileName
+            dialog.getOpenFileName = staticmethod(lambda *args, **kwargs: (str(path), ""))
+            try:
+                self.click(settings.choose_avatar_button)
+            finally:
+                dialog.getOpenFileName = original
+        else:
+            self.click(settings.remove_avatar_button)
+        self.wait(lambda: settings.profile_status.text() == "Avatar saved.", "avatar saved")
+        return settings.profile_status.text()
+
+    def unified_window(self):
+        assert self.ui.client_window is not None and self.ui.client_window.isVisible()
+        assert self.ui.admin_host is not None
+        self.ui.status_action.trigger()
+        self.wait(self.ui.status_window.isVisible, "status popover")
         assert self.ui.application_log.isVisible()
         self.click(self.ui.log_toggle_button)
         assert self.ui.application_log.isHidden()
         self.click(self.ui.log_toggle_button)
         assert self.ui.application_log.isVisible()
-        click_edge(right, 0)
-        assert self.ui.notifications_panel.isHidden()
+        self.ui.status_window.hide()
         self.help_about(self.window, "About SubSpace")
+
+    def minimize_to_ribbon(self):
+        self.window.showMinimized()
+        self.wait(lambda: self.ui.ribbon.isVisible(), "status ribbon")
+        ribbon = self.ui.ribbon
+        self.wait(lambda: ribbon.metric_labels["connectedUsers"][1].text() != "", "ribbon stats")
+        stats = {key: ribbon.metric_labels[key][1].text()
+                 for key in ("connectedUsers", "loggedInUsers", "totalMessages")}
+        self.click(ribbon.restore_button)
+        self.wait(lambda: not ribbon.isVisible() and not self.window.isMinimized(), "window restored")
+        return stats
 
     def network_messages(self):
         import base64
@@ -2702,7 +2769,6 @@ class UiDriver:
     def os_appearance(self, request):
         from PyQt6 import QtGui
         from utils.color_scheme import PALETTE_ROLES, load_color_scheme, status_color
-        window_role = QtGui.QPalette.ColorRole.Window
         result = {"style": self.app.style().name(), "native_style": self.app.property("nativeStyle"),
                   "style_sheet": self.app.styleSheet(),
                   "window": self.window.grab().toImage().pixelColor(4, 4).name(), "appearances": {}}
@@ -2717,8 +2783,6 @@ class UiDriver:
                 self.app.processEvents()
                 result["appearances"][appearance] = {
                     "window": self.window.grab().toImage().pixelColor(4, 4).name(),
-                    "panels": {panel.objectName(): panel.palette().color(window_role).name()
-                               for panel in (self.ui.main_panel, self.ui.client_panel, self.ui.admin_panel)},
                     "attention": status_color("attention").name(),
                 }
         finally:
@@ -2727,12 +2791,22 @@ class UiDriver:
 
     def execute(self, request):
         action = request["action"]
+        if action not in ("unified_window", "minimize_to_ribbon", "popup_placement", "os_appearance"):
+            # Status and admin content lives in secondary windows; keep them open so their widgets lay out.
+            for name in ("admin_host", "status_window"):
+                window = getattr(self.ui, name, None)
+                if window is not None and not window.isVisible():
+                    window.show()
         if action == "os_appearance":
             return self.os_appearance(request)
         if action == "popup_placement":
             return self.popup_placement(request)
-        if action == "dashboard_controls":
-            return self.dashboard_controls(request["expected_collapsed"])
+        if action == "avatar":
+            return self.avatar(request)
+        if action == "unified_window":
+            return self.unified_window()
+        if action == "minimize_to_ribbon":
+            return self.minimize_to_ribbon()
         if action == "network_messages":
             return self.network_messages()
         if action == "client_service_visibility":
@@ -2778,29 +2852,23 @@ class UiDriver:
 
             self.ui.admin_on_click()
             admin = self.ui.admin_window
+            host = self.ui.admin_host
             client = self.ui.client_window
             browser = client.system_browser
             remote = browser.remote_systems_tab_group.currentWidget()
-            assert admin.parentWidget() is self.ui.admin_panel
-            assert client.parentWidget() is self.ui.client_panel
+            assert admin.parentWidget() is not None and host.isAncestorOf(admin)
             original_window = self.window.size()
-            original_dashboard = self.ui.dashboard_splitter.sizes()
-            original_workspace = self.ui.workspace_splitter.sizes()
+            original_host = host.size()
             results = []
             try:
+                host.show()
                 for index in range(admin.tab_widget.count()):
                     admin.tab_widget.setCurrentIndex(index)
                     page = admin.tab_widget.currentWidget()
                     for width in (520, 900):
-                        self.window.resize(width * 2 + 300, 1400)
-                        self.ui.workspace_splitter.setSizes([100000, width])
-                        self.test.QTest.qWait(150)
-                        self.ui.dashboard_splitter.setSizes([100000, 1])
+                        host.resize(width, 700)
                         self.test.QTest.qWait(150)
                         assert_controls_contained(page)
-                        assert admin.height() < 900, (
-                            admin.tab_widget.tabText(index), admin.size(), admin.minimumSizeHint(),
-                            page.minimumSize(), page.minimumSizeHint(), self.ui.dashboard_splitter.sizes())
                         for scroll in page.findChildren(self.widgets.QScrollArea):
                             assert scroll.verticalScrollBarPolicy() == self.core.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
                             assert scroll.horizontalScrollBarPolicy() == self.core.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
@@ -2810,24 +2878,15 @@ class UiDriver:
                     self.click(browser.button_bar.get_button(name))
                     page = remote.welcome if name == "Welcome" else remote.messaging
                     self.wait(page.isVisible, name + " page")
-                    for width in (520, 900):
-                        self.window.resize(width * 2 + 300, 1400)
-                        self.ui.workspace_splitter.setSizes([width, 100000])
-                        self.test.QTest.qWait(150)
-                        self.ui.dashboard_splitter.setSizes([100000, 1])
+                    for width in (700, 1000):
+                        self.window.resize(width, 800)
                         self.test.QTest.qWait(150)
                         assert_controls_contained(page)
-                        assert_controls_contained(browser.button_bar)
-                        assert client.height() < 900, (
-                            name, client.size(), client.minimumSize(), client.minimumSizeHint(),
-                            client.tab_widget.minimumSizeHint(), browser.minimumSizeHint(),
-                            browser.remote_systems_tab_group.minimumSizeHint(), page.minimumSizeHint())
                     results.append(name)
                 return results
             finally:
                 self.window.resize(original_window)
-                self.ui.dashboard_splitter.setSizes(original_dashboard)
-                self.ui.workspace_splitter.setSizes(original_workspace)
+                host.resize(original_host)
         if action == "admin_user_save":
             return self.admin_user_save(request)
         if action in {"admin_users_load", "admin_user_delete"}:

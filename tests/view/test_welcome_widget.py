@@ -58,7 +58,7 @@ class TestWelcomeWidget(BaseServerTestWithUi):
 
         # create server and login
         TestWelcomeWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
+        qtbot.waitUntil(lambda: widget.centralwidget.isEnabled())
         widget.skip_network_timer = True
 
         # open the client dialog widget
@@ -173,12 +173,12 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         remote.remote_system = None
         browser.tab_changed()
         button = browser.button_bar.get_button("Request Access")
-        qtbot.waitUntil(button.isVisible)
+        qtbot.waitUntil(lambda: not button.isHidden())
         qtbot.mouseClick(button, qt_api.QtCore.Qt.MouseButton.LeftButton)
         session.registration_form_model.contents = {"fields": []}
         session.registration_form_model.error_message = "Submission failed"
         session.registration_form_model.is_accepted = False
-        assert button.isVisible()
+        assert not button.isHidden()
         assert remote.access_request.isVisible()
         assert remote.access_request.error_label.text() == "Submission failed"
         if state == "background":

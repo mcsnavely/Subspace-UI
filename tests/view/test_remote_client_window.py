@@ -51,8 +51,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert remote.chat.isHidden()
         assert remote.welcome.isVisible()
         assert remote.button_bar_selected_name == "Welcome"
-        assert browser.button_bar.get_button("Welcome").isVisible()
-        assert browser.button_bar.get_button("Notifications").isVisible()
+        assert not browser.button_bar.get_button("Welcome").isHidden()
+        assert not browser.button_bar.get_button("Notifications").isHidden()
         assert remote.chat.new_room_button.isHidden()
         assert remote.notifications.notifications_dash.compose_button.isHidden()
         assert outside.compose_button.property("serviceAvailable") is None
@@ -93,7 +93,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
             {"componentName": "ChatComponent", "targetAction": "GET_JOINED_ROOMS"},
         ]}
         qtbot.waitUntil(remote.chat.new_room_button.isHidden)
-        assert browser.button_bar.get_button("Chat").isVisible()
+        assert not browser.button_bar.get_button("Chat").isHidden()
         qtbot.mouseClick(browser.button_bar.get_button("Chat"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         assert remote.chat.isVisible()
         assert remote.chat.new_room_button.isHidden()
@@ -103,11 +103,11 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert administrator.chat.new_room_button.isVisible()
         session.available_services_model.contents = {"availableServices": []}
         qtbot.waitUntil(lambda: not remote.can_select_content("Chat"))
-        assert browser.button_bar.get_button("Chat").isVisible()
+        assert not browser.button_bar.get_button("Chat").isHidden()
         tabs.setCurrentWidget(remote)
         assert browser.button_bar.get_button("Chat").isHidden()
         tabs.setCurrentWidget(administrator)
-        assert browser.button_bar.get_button("Chat").isVisible()
+        assert not browser.button_bar.get_button("Chat").isHidden()
 
     @staticmethod
     def wait_for_search_results(qtbot, widget, context, expected_count):
@@ -122,7 +122,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
     def select_client_and_get_systems(self, qtbot, server_good_logon, widget, main_window, context,
                                       remote_port=None):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
+        qtbot.waitUntil(lambda: widget.centralwidget.isEnabled())
         widget.skip_network_timer = True
 
         widget.client_on_click()
@@ -167,8 +167,8 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         client = widget.client_window
         qtbot.waitUntil(lambda: client.systems_list.width() > 140)
 
-        assert client.systems_sidebar.maximumWidth() == 182
-        assert client.systems_sidebar.width() == 182
+        assert client.systems_sidebar.maximumWidth() == 232
+        assert client.systems_sidebar.width() == 232
         buttons = (client.connect_button, client.add_system_button,
                    client.delete_system_button, client.update_system_button)
         assert all(not button.icon().isNull() for button in buttons)
@@ -181,8 +181,63 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         QApplication.processEvents()
         assert len({button.y() for button in buttons}) == 1
         assert [button.x() for button in buttons] == sorted(button.x() for button in buttons)
-        assert client.systems_sidebar.height() - buttons[-1].geometry().bottom() <= 2
+        list_bottom = client.systems_list.mapTo(client.systems_sidebar, client.systems_list.rect().bottomLeft()).y()
+        assert 0 <= buttons[0].geometry().top() - list_bottom <= 8
+        assert buttons[-1].geometry().bottom() < client.navigation_list.geometry().top()
         assert all(button.width() == button.height() == 26 for button in buttons)
+
+    def test_sidebar_lists_connections_and_drives_the_current_system(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        assert client.connections_list.count() == 1
+        assert client.connections_list.item(0).text().startswith("◆ Administrator")
+        titles = [client.navigation_list.item(row).text() for row in range(client.navigation_list.count())]
+        assert titles[:3] == ["Welcome", "Request Access", "Messaging"]
+        assert titles[-1] == "User System Search"
+        disconnect = client.navigation_list.findItems("Disconnect", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
+        assert not disconnect.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled
+        welcome = client.navigation_list.findItems("Welcome", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
+        assert welcome.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled
+        client.navigation_list.setCurrentItem(welcome)
+        qtbot.mouseClick(client.navigation_list.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton,
+                         pos=client.navigation_list.visualItemRect(welcome).center())
+        assert client.tab_widget.currentWidget() is client.system_browser
+        assert client.navigation_list.currentItem().text() == "Welcome"
+        client.navigation_list.itemClicked.emit(disconnect)
+        assert client.connections_list.count() == 1
+        client.connections_list.setCurrentRow(0)
+        assert client.tab_widget.currentWidget() is client.system_browser
+
+    def test_sidebar_search_item_opens_user_system_search(
+            self, qtbot, server_good_logon, widget, main_window, context):
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        search = client.navigation_list.findItems("User System Search", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
+        if not search.isHidden():
+            client.navigation_list.itemClicked.emit(search)
+            assert client.tab_widget.currentWidget() is client.search_tab
+            assert client.navigation_list.currentItem() is search
+
+    def test_sidebar_profile_bar_shows_the_user_and_requests_the_avatar_once(
+            self, qtbot, server_good_logon, widget, main_window, context, monkeypatch):
+        controller = context.get_controller("client_controller")
+        requested = []
+        monkeypatch.setattr(controller, "request_user_avatars", lambda *args: requested.append(args))
+        session = context.get_local_session()
+        monkeypatch.setattr(session, "_RemoteSession__user_id", "5")
+        self.select_client_and_get_systems(qtbot, server_good_logon, widget, main_window, context)
+        client = widget.client_window
+        client.sync_navigation()
+        client.sync_navigation()
+        assert requested == [(session.id, ["5"])]
+        assert client.profile_name.text() != ""
+        assert client.profile_systems()[0].session_id == session.id
+        controller.avatars_model.update(session.id, {5: "not-an-image"})
+        client.sync_navigation()
+        assert not client.profile_avatar.pixmap().isNull()
+        with qtbot.waitSignal(client.settings_requested, timeout=1000):
+            qtbot.mouseClick(client.settings_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
 
     def test_administrator_tab_reuses_startup_session_and_blocks_restricted_actions(
             self, qtbot, server_good_logon, widget, main_window, context):
@@ -659,7 +714,7 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
 
     def test_get_available_services(self, qtbot, server_good_logon, widget, main_window, context):
         TestRemoteClientWidget.connect_and_login(qtbot, main_window, widget, context)
-        qtbot.waitUntil(lambda: widget.client_panel.isEnabled())
+        qtbot.waitUntil(lambda: widget.centralwidget.isEnabled())
         widget.skip_network_timer = True
 
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(

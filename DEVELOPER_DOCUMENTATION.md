@@ -22,7 +22,7 @@ SubSpace UI is a PyQt6-based desktop application that implements a **Peer-to-Pee
 - **P2P Networking**: Direct connections between client instances
 - **Session Management**: Secure session handling with optional encryption
 - **Event-Driven Architecture**: Real-time event notifications via pattern-based message routing
-- **Dashboard UI**: One main window with Main / System Status, Notifications, Client and Admin panels
+- **Unified UI**: One macOS-style main window (toolbar + sidebar client) with Status & Notifications, Settings and Admin windows and a minimized status ribbon
 - **Message Filtering**: Sophisticated pattern-based message matching for event routing
 
 ### Technology Stack
@@ -392,7 +392,16 @@ Exception handling (closes on error)
 ### Main UI: UiMainWindow
 **File**: `view/custom_ui_components/main_control_bar.py`
 
-The primary user interface is a **dashboard** window, sized to at most 1440x940 (limited by the available screen).
+The primary user interface is a **unified window** (default 1280x860, limited by the available screen) with a
+toolbar (Status & Notifications, Manage System…, Settings…) and the `RemoteClientWindow` as its central widget,
+whose sidebar (`NAVIGATION_ITEMS`) drives the pages and whose profile bar shows the user's avatar.
+Secondary windows: `status_window` (log, status, notifications), `SettingsWindow` (`view/dialog/settings_window.py`:
+color scheme and avatar), `AdminHostWindow` (`view/custom_ui_components/admin/admin_host_window.py`, shown only
+when the `("AdminComponent", "SET_PROPERTIES_BY_ID")` service is available). Minimizing shows `StatusRibbon`
+(`view/custom_ui_components/status_ribbon.py`), a movable frameless ribbon fed by `system_status_change()`.
+Avatars: `SET_USER_AVATAR` / `GET_USER_AVATARS` via `ClientService` and `ClientController` into `AvatarsModel`
+(`model/avatars_model.py`); `utils/avatar.py` encodes (square crop, PNG, at most 60,000 base64 characters) and
+renders avatars. The server omits users without an avatar, so the controller clears requested users missing from a reply.
 
 #### Button Structure
 ```

@@ -9,7 +9,7 @@ import argparse
 
 from PyQt6 import QtCore, QtWidgets
 from application_context import ApplicationContext
-from config import load_config
+from config import DEFAULT_CONFIG_PATH, load_config
 from utils.color_scheme import apply_color_scheme
 from utils.legal_notice import startup_notice_lines
 from utils.version import UI_VERSION
@@ -48,8 +48,8 @@ def main(config_path=None):
     window_placement.center_popups_on(MainWindow)
 
     ui = UiMainWindow(MainWindow, context, context.message_container,
-                      max_log_size_bytes=config.max_log_size_bytes)
-    ui.dashboard_edges.remember_state()
+                      max_log_size_bytes=config.max_log_size_bytes,
+                      config_path=config_path if config_path is not None else DEFAULT_CONFIG_PATH)
     original_stdout = sys.stdout
     original_stderr = sys.stderr
     stdout_stream = QtLogStream(original_stdout, MainWindow)

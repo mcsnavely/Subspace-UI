@@ -10,11 +10,11 @@ def center(rect):
 
 
 def test_popups_open_centered_on_the_dashboard_wherever_it_is(live_cluster):
-    # The 1100x720 dashboard is wider than the 800x800 offscreen screen; these spots keep its center far
+    # The 900x800 window is wider than the 800x800 offscreen screen; these spots keep its center far
     # enough inside the screen that the popup fits without being clamped to the screen edge. Both keep the
-    # top at 0 so the dashboard never hangs off the bottom, which the offscreen platform answers by growing it.
+    # top at 0 so the window never hangs off the bottom, which the offscreen platform answers by growing it.
     placements = live_cluster.clients[0].command(
-        "popup_placement", dashboard_offsets=[(-200, 0), (-300, 0)])
+        "popup_placement", dashboard_offsets=[(-100, 0), (-200, 0)])
 
     for placement in placements:
         dashboard_x, dashboard_y = center(placement["dashboard"])

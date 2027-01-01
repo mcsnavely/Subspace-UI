@@ -10,13 +10,12 @@ import pytest
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 from utils.color_scheme import (
-    PALETTE_ROLES, SCHEME_DIRECTORY, STATUS_COLORS, apply_color_scheme, dashboard_panel_color, load_color_scheme,
+    PALETTE_ROLES, SCHEME_DIRECTORY, STATUS_COLORS, apply_color_scheme, load_color_scheme,
     status_color,
 )
 from view.custom_ui_components.custom_ui_controls.button_bar import ButtonBar
 from tools.network_message_container import MessageWrapper
 from view.custom_ui_components.network_messages.network_message_viewer import MessageListItem
-from view.custom_ui_components.main_control_bar import UiMainWindow
 
 
 BUNDLED_SCHEMES = ["aurora", "brown", "colorful", "cyberpunk", "dark", "earthy", "light", "tokyo_night"]
@@ -177,9 +176,7 @@ def contrast_ratio(first, second):
 @pytest.mark.parametrize("foreground,background,minimum", [
     ("mid", "base", 3),
     ("mid", "button", 3),
-    ("mid", "admin_panel", 3),
     ("midlight", "alternate_base", 3),
-    ("dark", "admin_panel", 3),
     ("highlight", "window", 3),
     ("highlight", "button", 2),
     ("highlighted_text", "highlight", 4.5),
@@ -188,7 +185,6 @@ def contrast_ratio(first, second):
 ])
 def test_controls_and_states_have_visible_contrast(name, foreground, background, minimum):
     colors = load_color_scheme(name, SCHEME_DIRECTORY)
-    colors["admin_panel"] = dashboard_panel_color(colors["window"], "admin_panel")
     ratio = contrast_ratio(colors[foreground], colors[background])
     assert ratio >= minimum, f"{name}: {foreground} on {background}: {ratio:.2f}:1 (expected {minimum}:1)"
 
@@ -211,72 +207,6 @@ def test_status_colors_are_readable_in_every_scheme(name, foreground, background
 def test_unknown_status_color_is_rejected():
     with pytest.raises(ValueError, match="Unknown status color"):
         status_color("unknown")
-
-
-@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
-def test_dashboard_panels_have_distinct_readable_theme_shades(themed_app, qtbot, name):
-    colors = load_color_scheme(name)
-    apply_color_scheme(themed_app, name)
-    shades = []
-    for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
-        panel = UiMainWindow.create_panel("Panel", panel_name)
-        qtbot.addWidget(panel)
-        background = panel.palette().color(QtGui.QPalette.ColorRole.Window)
-        shades.append(background.name())
-        assert background != colors["window"]
-        assert contrast_ratio(colors["window_text"], background) >= 4.5
-        assert contrast_ratio(colors["attention"], background) >= 4.5
-        assert panel.palette().color(QtGui.QPalette.ColorRole.Base) == colors["base"]
-        child = QtWidgets.QWidget(panel)
-        child.setGeometry(10, 30, 80, 40)
-        panel.show()
-        child.ensurePolished()
-        image = child.grab().toImage()
-        assert image.pixelColor(40, 20) == background
-        editor = QtWidgets.QLineEdit(child)
-        editor.ensurePolished()
-        assert editor.palette().color(QtGui.QPalette.ColorRole.Base) == colors["base"]
-    assert len(set(shades)) == 4
-
-
-@pytest.mark.parametrize("name", BUNDLED_SCHEMES)
-def test_dashboard_title_bars_are_darker_readable_and_scoped(themed_app, qtbot, name):
-    colors = load_color_scheme(name)
-    apply_color_scheme(themed_app, name)
-    for panel_name in ("main_panel", "notifications_panel", "client_panel", "admin_panel"):
-        window = QtWidgets.QWidget()
-        qtbot.addWidget(window)
-        panel = UiMainWindow.create_panel("Dashboard Title", panel_name)
-        panel.setParent(window)
-        panel.move(10, 10)
-        content = QtWidgets.QLabel("Normal content", panel)
-        panel.layout().addWidget(content)
-        panel.resize(420, 180)
-        window.resize(620, 200)
-        window.show()
-        panel.ensurePolished()
-        title = panel.title_bar
-        title.ensurePolished()
-        background = panel.palette().color(QtGui.QPalette.ColorRole.Window)
-        title_background = title.palette().color(QtGui.QPalette.ColorRole.Window)
-        foreground = title.palette().color(QtGui.QPalette.ColorRole.WindowText)
-        assert title_background.lightnessF() < background.lightnessF()
-        assert contrast_ratio(foreground, title_background) >= 4.5
-        assert title.font().weight() > content.font().weight()
-        assert title.font().pointSize() == content.font().pointSize()
-        assert panel.title() == title.text()
-        assert title.width() == panel.width() - 2
-        assert content.geometry().top() > title.geometry().bottom()
-        image = window.grab().toImage().scaled(window.size())
-        bounds = panel.geometry()
-        assert image.pixelColor(bounds.topLeft()) == colors["window"]
-        assert image.pixelColor(bounds.bottomRight()) == colors["window"]
-        assert image.pixelColor(bounds.right() - 15, bounds.top() + title.height() // 2) == title_background
-        assert image.pixelColor(bounds.right() - 15, bounds.bottom() - 15) == background
-        assert image.pixelColor(bounds.center().x(), bounds.bottom()) == colors["mid"]
-        panel.resize(600, 180)
-        QtWidgets.QApplication.processEvents()
-        assert title.width() == panel.width() - 2
 
 
 def test_theme_file_keys_cover_every_client_color():
@@ -333,37 +263,25 @@ def test_system_status_colors_follow_the_operating_system_appearance(themed_app,
         assert status_color(role) == colors[role]
 
 
-def test_dashboard_panels_and_unread_buttons_recolor_when_the_os_appearance_changes(themed_app, qtbot):
+def test_unread_buttons_recolor_when_the_os_appearance_changes(themed_app, qtbot):
     apply_color_scheme(themed_app, "system")
-    dashboard = QtWidgets.QWidget()
-    qtbot.addWidget(dashboard)
-    panel = UiMainWindow.create_panel("Panel", "client_panel")
-    panel.setParent(dashboard)
     bar = ButtonBar(True, "Welcome", "Notifications")
-    bar.setParent(dashboard)
+    qtbot.addWidget(bar)
     bar.set_notification_unread(True)
 
     for appearance in ("light", "dark"):
         colors, palette = os_palette(appearance)
         themed_app.setPalette(palette)
-        background = dashboard_panel_color(colors["window"], "client_panel")
-        assert panel.palette().color(QtGui.QPalette.ColorRole.Window) == background
-        assert background.darker(115).name() in panel.title_bar.styleSheet()
-        assert colors["window_text"].name() in panel.title_bar.styleSheet()
-        assert background.name() in panel.styleSheet()
         assert colors["attention"].name() in bar.get_button("Notifications").styleSheet()
 
 
-def test_palette_changes_that_keep_the_colors_do_not_restyle_panels_or_read_buttons(themed_app, qtbot, monkeypatch):
+def test_palette_changes_that_keep_the_colors_do_not_restyle_read_buttons(themed_app, qtbot, monkeypatch):
     apply_color_scheme(themed_app, "system")
-    panel = UiMainWindow.create_panel("Panel", "client_panel")
-    qtbot.addWidget(panel)
     bar = ButtonBar(True, "Welcome", "Notifications")
     qtbot.addWidget(bar)
     colors, palette = os_palette("dark")
     themed_app.setPalette(palette)
     restyled = []
-    monkeypatch.setattr(panel, "setStyleSheet", restyled.append)
     monkeypatch.setattr(bar, "highlight_button", restyled.append)
 
     palette.setColor(QtGui.QPalette.ColorRole.Highlight, QtGui.QColor("#123456"))

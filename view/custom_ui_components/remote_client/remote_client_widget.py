@@ -7,6 +7,7 @@
 from PyQt6 import QtWidgets, QtCore, QtGui
 from PyQt6.QtCore import pyqtSlot
 from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QListWidget
+import logging
 
 from controller.access_request_controller import AccessRequestController
 from controller.client_controller import ClientController
@@ -18,12 +19,26 @@ from controller.services.session.session_factory import SessionFactory
 from controller.welcome_controller import WelcomeController
 from model.system_properties_model import SystemPropertiesModel
 from model.remote_systems_model import RemoteSystemsModel
+from utils.avatar import avatar_pixmap
+from utils.color_scheme import status_color
 from utils.remote_endpoint import parse_remote_endpoint
 from view.custom_ui_components.custom_ui_controls.compact_layout import CompactTabWidget, contain_layout
 from view.custom_ui_components.remote_client.remote_client_content_container import SystemBrowserTab, SearchTab
 from view.custom_ui_components.remote_client.service_visibility import ServiceVisibility
 from view.dialog.add_system_dialog import AddSystemDialog
+from view.dialog.settings_window import ProfileSystem
 from view.dialog.update_system_dialog import UpdateSystemDialog
+
+
+logger = logging.getLogger(__name__)
+
+# Sidebar label -> the button bar label that drives the same view.
+NAVIGATION_ITEMS = (
+    ("Welcome", "Welcome"), ("Request Access", "Request Access"), ("Messaging", "Messaging"),
+    ("Chat", "Chat"), ("Notifications", "Notifications"), ("Files", "Files"), ("Plug-ins", "Plug-ins"),
+    ("People", "List All Users"), ("Disconnect", "Disconnect"))
+SEARCH_LABEL = "User System Search"
+SIDEBAR_AVATAR_SIZE = 28
 
 
 def _create_system_action_icon(action, palette):
@@ -64,6 +79,7 @@ def _create_system_action_icon(action, palette):
 
 class RemoteClientWindow(QtWidgets.QWidget):
     remote_connection_failed = QtCore.pyqtSignal(str, str, str)
+    settings_requested = QtCore.pyqtSignal()
 
     def __init__(self, client_controller: ClientController, notification_controller: NotificationController,
                  access_request_controller: AccessRequestController, welcome_controller: WelcomeController,
@@ -113,8 +129,8 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.systems_list = QListWidget()
         self.systems_list.setMinimumSize(100, 50)
-        self.systems_list.setMaximumSize(200, 800)
-        self.systems_sidebar.setMaximumWidth(182)
+        self.systems_sidebar.setMaximumWidth(232)
+        self.systems_list.setMaximumSize(232, 800)
         dash_sidebar_layout.addWidget(self.systems_list)
 
         system_actions = QHBoxLayout()
@@ -138,6 +154,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.update_system_button.clicked.connect(self.update_system_button_clicked)
 
         self.enable_system_related_buttons(False)
+        self.__build_sidebar_sections(dash_sidebar_layout)
         contain_layout(self.systems_sidebar)
 
         self.tab_widget = CompactTabWidget()
@@ -161,6 +178,14 @@ class RemoteClientWindow(QtWidgets.QWidget):
 
         self.tab_widget.setCurrentWidget(self.system_browser)
         side_layout.addWidget(self.tab_widget)
+        # The sidebar is the navigation; the tab bars and the button bar stay only as the views' controller.
+        self.tab_widget.tabBar().hide()
+        self.system_browser.remote_systems_tab_group.tabBar().hide()
+        self.system_browser.button_bar.hide()
+        self.system_browser.navigation_changed.connect(self.sync_navigation)
+        self.tab_widget.currentChanged.connect(self.sync_navigation)
+        self.__controller.avatars_model.avatars_changed.connect(self.__refresh_profile_bar)
+        self.sync_navigation()
 
         self.__controller.remote_systems_model.remote_systems_model_changed.connect(self.remote_systems_change)
         self.get_remote_systems()
@@ -197,6 +222,161 @@ class RemoteClientWindow(QtWidgets.QWidget):
         self.tab_widget.setTabVisible(
             self.tab_widget.indexOf(self.search_tab),
             self.services.allows(("SixDegreesComponent", "FIND_USER")))
+        self.sync_navigation()
+
+    @staticmethod
+    def __section_header(text):
+        label = QtWidgets.QLabel(text.upper())
+        font = label.font()
+        font.setPointSizeF(max(8.0, font.pointSizeF() * 0.85))
+        font.setBold(True)
+        label.setFont(font)
+        label.setEnabled(False)
+        label.setContentsMargins(4, 6, 0, 0)
+        return label
+
+    def __build_sidebar_sections(self, layout) -> None:
+        self.connections_list = QListWidget()
+        self.connections_list.setObjectName("connections_list")
+        self.connections_list.setMaximumHeight(110)
+        self.connections_list.currentRowChanged.connect(self.__connection_selected)
+        layout.insertWidget(0, self.__section_header("Connected"))
+        layout.insertWidget(1, self.connections_list)
+        layout.insertWidget(2, self.__section_header("Address Book"))
+
+        layout.addWidget(self.__section_header("Current System"))
+        self.navigation_list = QListWidget()
+        self.navigation_list.setObjectName("navigation_list")
+        for title, _label in NAVIGATION_ITEMS:
+            self.navigation_list.addItem(title)
+        self.navigation_list.addItem(SEARCH_LABEL)
+        self.navigation_list.itemClicked.connect(self.__navigation_clicked)
+        layout.addWidget(self.navigation_list, 1)
+
+        self.profile_bar = QtWidgets.QWidget()
+        self.profile_bar.setObjectName("profile_bar")
+        profile_layout = QHBoxLayout(self.profile_bar)
+        profile_layout.setContentsMargins(4, 2, 0, 2)
+        self.profile_avatar = QtWidgets.QLabel()
+        self.profile_avatar.setObjectName("sidebar_avatar")
+        self.profile_avatar.setFixedSize(SIDEBAR_AVATAR_SIZE, SIDEBAR_AVATAR_SIZE)
+        self.profile_name = QtWidgets.QLabel()
+        self.profile_name.setObjectName("sidebar_user_name")
+        self.settings_button = QtWidgets.QToolButton()
+        self.settings_button.setObjectName("sidebar_settings_button")
+        self.settings_button.setText("⚙")
+        self.settings_button.setToolTip("Settings")
+        self.settings_button.setAccessibleName("Settings")
+        self.settings_button.setAutoRaise(True)
+        self.settings_button.clicked.connect(self.settings_requested)
+        profile_layout.addWidget(self.profile_avatar)
+        profile_layout.addWidget(self.profile_name, 1)
+        profile_layout.addWidget(self.settings_button)
+        layout.addWidget(self.profile_bar)
+        self.__avatar_requests = set()
+
+    @pyqtSlot(int)
+    def __connection_selected(self, row) -> None:
+        tabs = self.system_browser.remote_systems_tab_group
+        if 0 <= row < tabs.count() and tabs.currentIndex() != row:
+            tabs.setCurrentIndex(row)
+        self.tab_widget.setCurrentWidget(self.system_browser)
+
+    def __navigation_clicked(self, item) -> None:
+        if not item.flags() & QtCore.Qt.ItemFlag.ItemIsEnabled:
+            return
+        title = item.text()
+        if title == SEARCH_LABEL:
+            self.tab_widget.setCurrentWidget(self.search_tab)
+            self.sync_navigation()
+            return
+        label = dict(NAVIGATION_ITEMS)[title]
+        self.tab_widget.setCurrentWidget(self.system_browser)
+        self.system_browser.button_bar.get_button(label).click()
+
+    def current_remote_tab(self):
+        return self.system_browser.remote_systems_tab_group.currentWidget()
+
+    @pyqtSlot()
+    def sync_navigation(self) -> None:
+        tabs = self.system_browser.remote_systems_tab_group
+        current = self.current_remote_tab()
+        self.connections_list.blockSignals(True)
+        self.connections_list.clear()
+        for index in range(tabs.count()):
+            tab = tabs.widget(index)
+            self.connections_list.addItem("● " + tabs.tabText(index) if not tab.is_administrator
+                                          else "◆ " + tabs.tabText(index))
+        self.connections_list.setCurrentRow(tabs.currentIndex())
+        self.connections_list.blockSignals(False)
+
+        searching = self.tab_widget.currentWidget() is self.search_tab
+        selected = None if searching or current is None else current.button_bar_selected_name
+        unread = current is not None and current.has_unread_notifications
+        for row in range(self.navigation_list.count()):
+            item = self.navigation_list.item(row)
+            title = item.text()
+            if title == SEARCH_LABEL:
+                allowed = self.tab_widget.isTabVisible(self.tab_widget.indexOf(self.search_tab))
+                item.setHidden(not allowed)
+                enabled = allowed
+                chosen = searching
+            else:
+                label = dict(NAVIGATION_ITEMS)[title]
+                enabled = current is not None and (
+                    not current.is_administrator if label == "Disconnect" else current.can_select_content(label))
+                chosen = label == selected
+            flags = item.flags()
+            item.setFlags(flags | QtCore.Qt.ItemFlag.ItemIsEnabled if enabled
+                          else flags & ~QtCore.Qt.ItemFlag.ItemIsEnabled)
+            item.setForeground(status_color("attention") if title == "Notifications" and unread and enabled
+                               else self.navigation_list.palette().color(QtGui.QPalette.ColorRole.Text))
+            if chosen:
+                self.navigation_list.blockSignals(True)
+                self.navigation_list.setCurrentRow(row)
+                self.navigation_list.blockSignals(False)
+        self.__refresh_profile_bar()
+
+    def __profile_session(self):
+        current = self.current_remote_tab()
+        if current is None:
+            return None, None
+        session = SessionFactory.instance().get_session(current.session_id)
+        user_id = getattr(session, "user_id", None)
+        return current, (user_id if user_id not in (None, "") else None)
+
+    @pyqtSlot()
+    def __refresh_profile_bar(self, _session_id=None) -> None:
+        current, user_id = self.__profile_session()
+        name = ""
+        if current is not None:
+            name = (current.remote_system.userName if current.remote_system is not None
+                    and current.remote_system.userName else current.name)
+        self.profile_name.setText(name)
+        encoded = None
+        if user_id is not None:
+            encoded = self.__controller.avatars_model.get(current.session_id, user_id)
+            if current.session_id not in self.__avatar_requests:
+                self.__avatar_requests.add(current.session_id)
+                try:
+                    self.__controller.request_user_avatars(current.session_id, [user_id])
+                except (OSError, RuntimeError, ValueError) as error:
+                    logger.warning("Unable to request avatar for %s: %s", current.name, error)
+        self.profile_avatar.setPixmap(avatar_pixmap(encoded, name, SIDEBAR_AVATAR_SIZE))
+
+    def profile_systems(self):
+        """Connected systems on which the signed-in user can change their avatar."""
+        tabs = self.system_browser.remote_systems_tab_group
+        systems = []
+        for index in range(tabs.count()):
+            tab = tabs.widget(index)
+            session = SessionFactory.instance().get_session(tab.session_id)
+            if session is None or getattr(session, "user_id", None) in (None, ""):
+                continue
+            name = (tab.remote_system.userName if tab.remote_system is not None and tab.remote_system.userName
+                    else tab.name)
+            systems.append(ProfileSystem(tabs.tabText(index), tab.session_id, name))
+        return systems
 
     @pyqtSlot()
     def update_administrator_tab_name(self):

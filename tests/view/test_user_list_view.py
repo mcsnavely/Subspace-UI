@@ -309,3 +309,37 @@ def test_force_offline_errors_keep_table(user_list):
     assert view.status_label.text() == "Unable to force users offline: Plain text error"
     assert view.users_table.rowCount() == 3
     service.request_all_users_with_status.assert_not_called()
+
+
+def test_user_list_shows_avatars_and_requests_missing_ones(user_list, monkeypatch):
+    from PyQt6 import QtGui
+    from utils.avatar import encode_avatar_image
+    view, controller, service, session = user_list
+    image = QtGui.QImage(32, 32, QtGui.QImage.Format.Format_RGB32)
+    image.fill(QtGui.QColor("#0000ff"))
+    requested = []
+    monkeypatch.setattr(controller, "request_user_avatars", lambda *args: requested.append(args))
+    view.refresh()
+    controller.received_users_with_status(session.id, response([
+        {"id": 5, "username": "Ada Lovelace", "status": "ONLINE"},
+        {"id": 6, "username": "bob", "status": "OFFLINE"},
+        {"username": "no id", "status": "OFFLINE"},
+    ]))
+    assert requested == [(session.id, [5, 6])]
+    table = view.users_table
+    assert not table.item(0, 0).icon().isNull()
+    controller.avatars_model.update(session.id, {5: encode_avatar_image(image)})
+    shown = table.item(0, 0).icon().pixmap(24, 24).toImage()
+    assert shown.pixelColor(shown.width() // 2, shown.height() // 2) == QtGui.QColor("#0000ff")
+    controller.avatars_model.update("another-session", {6: "x"})
+    view.show_avatars("another-session")
+
+
+def test_user_list_survives_avatar_request_failures(user_list, monkeypatch):
+    view, controller, service, session = user_list
+    monkeypatch.setattr(controller, "request_user_avatars", Mock(side_effect=RuntimeError("offline")))
+    view.refresh()
+    controller.received_users_with_status(session.id, response([{"id": 5, "username": "Ada", "status": "ONLINE"}]))
+    assert view.users_table.rowCount() == 1
+    controller.received_users_with_status(session.id, response([]))
+    assert view.status_label.text() == "No users found"

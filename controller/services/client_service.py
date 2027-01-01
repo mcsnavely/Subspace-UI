@@ -32,6 +32,23 @@ class ClientService(BaseService):
             session_id, "AdminComponent", "DISCONNECT_USERS", payload)
         session.network.send_bytes(message)
 
+    def request_set_user_avatar(self, session_id: str, avatar: str) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot update the avatar for an inactive session")
+        message = MessageCreator.create_socket_message(
+            session_id, "AdminComponent", "SET_USER_AVATAR", json.dumps({"avatar": avatar or ""}))
+        session.network.send_bytes(message)
+
+    def request_user_avatars(self, session_id: str, user_ids=None) -> None:
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot load avatars for an inactive session")
+        payload = json.dumps({"userIds": [int(user_id) for user_id in user_ids or []]})
+        message = MessageCreator.create_socket_message(
+            session_id, "AdminComponent", "GET_USER_AVATARS", payload)
+        session.network.send_bytes(message)
+
     def request_all_remote_systems(self) -> None:
         get_systems_message = \
             MessageCreator.create_socket_message("get_all_systems", "AddressBookComponent",

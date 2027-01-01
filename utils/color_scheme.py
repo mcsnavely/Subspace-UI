@@ -92,19 +92,8 @@ def on_application_palette_change(slot) -> None:
     notifier.changed.connect(slot)
 
 
-def dashboard_panel_color(background, name):
-    amount = {
-        "main_panel": 0.02,
-        "notifications_panel": 0.04,
-        "client_panel": 0.06,
-        "admin_panel": 0.08,
-    }[name]
-    target = 0 if background.lightnessF() > 0.5 else 255
-    return QtGui.QColor(*(round(channel + (target - channel) * amount)
-                          for channel in (background.red(), background.green(), background.blue())))
-
-
 def apply_color_scheme(app: QtWidgets.QApplication, name: str):
+    app.setProperty("activeColorScheme", name)
     native_style = app.property("nativeStyle")
     if native_style is None:
         native_style = app.style().name()

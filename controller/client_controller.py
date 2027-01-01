@@ -14,6 +14,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from controller.data_transfer_objects.remote_system_dto import SystemBuilder
 from controller.services.messaging.MessageMatcher import MessageMatcherBuilder
 from controller.services.session.session_factory import SessionFactory
+from model.avatars_model import AvatarsModel
 from model.remote_systems_model import RemoteSystemsModel
 from model.system_search_model import SystemSearchModel
 from utils.utilities import decode_and_parse, decode_error_text
@@ -27,6 +28,8 @@ class ClientController(QObject):
     user_status_changed = pyqtSignal(str)
     users_disconnected = pyqtSignal(str, dict)
     users_disconnect_failed = pyqtSignal(str, str)
+    avatar_update_succeeded = pyqtSignal(str)
+    avatar_update_failed = pyqtSignal(str, str)
 
     def __init__(self, client_service, use_encryption, message_container, plugin_runtime=None):
         super().__init__()
@@ -40,6 +43,10 @@ class ClientController(QObject):
         self.__user_list_sessions = set()
         self.__user_list_requests = {}
         self.__user_list_requests_lock = Lock()
+        self.__avatar_sessions = set()
+        self.__pending_avatars = {}
+        self.__requested_avatar_ids = {}
+        self.__avatars_model = AvatarsModel()
 
         self.__client_service.add_message_listener(
             MessageMatcherBuilder(False)
@@ -112,6 +119,79 @@ class ClientController(QObject):
             .having("processingKey", "no_reply")
             .build(),
             lambda response: self.user_status_changed.emit(session.id))
+
+    @property
+    def avatars_model(self) -> AvatarsModel:
+        return self.__avatars_model
+
+    def register_avatar_session(self, session) -> None:
+        if session.id in self.__avatar_sessions:
+            return
+        self.__avatar_sessions.add(session.id)
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False).having("targetAction", "GET_USER_AVATARS").build(),
+            lambda response: self.received_user_avatars(session.id, response))
+        session.network.add_message_listener(
+            MessageMatcherBuilder(False).having("targetAction", "SET_USER_AVATAR").build(),
+            lambda response: self.received_set_avatar(session.id, response))
+
+    def __avatar_session(self, session_id: str):
+        session = SessionFactory.instance().get_session(session_id)
+        if session is None:
+            raise RuntimeError("Cannot use avatars for an inactive session")
+        self.register_avatar_session(session)
+        return session
+
+    def request_user_avatars(self, session_id: str, user_ids=None) -> None:
+        self.__avatar_session(session_id)
+        logger.info("Requesting avatars for session %s", session_id)
+        self.__client_service.request_user_avatars(session_id, user_ids)
+        self.__requested_avatar_ids.setdefault(session_id, []).append(list(user_ids) if user_ids else None)
+
+    def set_user_avatar(self, session_id: str, avatar: str) -> None:
+        self.__avatar_session(session_id)
+        logger.info("Updating own avatar on session %s", session_id)
+        self.__client_service.request_set_user_avatar(session_id, avatar)
+        self.__pending_avatars[session_id] = avatar or None
+
+    def received_user_avatars(self, session_id: str, response) -> None:
+        try:
+            response = json.loads(response)
+            if response.get("responseCode") != "OK":
+                logger.warning("Avatar list request failed on session %s: %s", session_id,
+                               response.get("responseCode"))
+                return
+            avatars = decode_and_parse(response["payload"])
+            if not isinstance(avatars, list):
+                raise ValueError("Invalid avatar list")
+            received = {entry["userId"]: entry.get("avatar") for entry in avatars}
+            queue = self.__requested_avatar_ids.get(session_id)
+            requested = queue.pop(0) if queue else None
+            # The server omits users without an avatar, so requested users missing from the reply have none.
+            cleared = requested if requested else self.__avatars_model.user_ids(session_id)
+            self.__avatars_model.update(session_id, {**{int(user_id): None for user_id in cleared}, **received})
+            logger.info("Received %d avatar(s) on session %s", len(avatars), session_id)
+        except (ValueError, TypeError, KeyError, AttributeError, UnicodeError) as error:
+            logger.warning("Unable to read avatar list on session %s: %s", session_id, error)
+
+    def received_set_avatar(self, session_id: str, response) -> None:
+        pending = self.__pending_avatars.pop(session_id, None)
+        try:
+            response = json.loads(response)
+            code = response.get("responseCode")
+            if code != "OK":
+                message = decode_error_text(response.get("payload")) or code or "Request failed"
+                logger.warning("Avatar update failed on session %s: %s", session_id, message)
+                self.avatar_update_failed.emit(session_id, str(message))
+                return
+        except (ValueError, TypeError, AttributeError) as error:
+            self.avatar_update_failed.emit(session_id, "Unable to read avatar response: {0}".format(error))
+            return
+        session = SessionFactory.instance().get_session(session_id)
+        if session is not None and session.user_id not in (None, ""):
+            self.__avatars_model.update(session_id, {session.user_id: pending})
+        logger.info("Avatar updated on session %s", session_id)
+        self.avatar_update_succeeded.emit(session_id)
 
     def get_all_users_with_status(self, session_id: str) -> None:
         request_id = str(uuid4())

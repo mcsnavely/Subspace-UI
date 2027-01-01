@@ -6,7 +6,8 @@
 
 import logging
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
+from utils.avatar import avatar_pixmap
 from utils.color_scheme import status_color
 
 from view.custom_ui_components.remote_client.views.base_view import BaseView
@@ -15,6 +16,7 @@ from view.custom_ui_components.remote_client.views.base_view import BaseView
 USER_ID_ROLE = QtCore.Qt.ItemDataRole.UserRole
 ONLINE_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
 SUPER_ADMIN_ROLE = QtCore.Qt.ItemDataRole.UserRole + 2
+AVATAR_SIZE = 24
 logger = logging.getLogger(__name__)
 
 
@@ -66,6 +68,7 @@ class UserListView(BaseView):
         self.users_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.users_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.users_table.verticalHeader().hide()
+        self.users_table.setIconSize(QtCore.QSize(AVATAR_SIZE, AVATAR_SIZE))
         layout.addWidget(self.users_table)
         button_layout = QtWidgets.QHBoxLayout()
         button_layout.addStretch()
@@ -93,6 +96,7 @@ class UserListView(BaseView):
         client_controller.user_status_changed.connect(self.refresh_if_visible, QtCore.Qt.ConnectionType.QueuedConnection)
         client_controller.users_disconnected.connect(self.show_disconnect_result)
         client_controller.users_disconnect_failed.connect(self.show_disconnect_error)
+        client_controller.avatars_model.avatars_changed.connect(self.show_avatars)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -181,7 +185,29 @@ class UserListView(BaseView):
             status = "{0} - {1}".format(self._pending_result_message, status)
         self.status_label.setText(status)
         self.update_force_offline_button()
+        self.show_avatars(session_id)
+        self.__request_avatars(users)
         self.finish_request()
+
+    def __request_avatars(self, users):
+        user_ids = [user["id"] for user in users if user.get("id") is not None]
+        if not user_ids:
+            return
+        try:
+            self._client_controller.request_user_avatars(self._session_id, user_ids)
+        except (OSError, RuntimeError, ValueError) as error:
+            logger.warning("Unable to request avatars for session %s: %s", self._session_id, error)
+
+    @QtCore.pyqtSlot(str)
+    def show_avatars(self, session_id):
+        if session_id != self._session_id:
+            return
+        model = self._client_controller.avatars_model
+        for row in range(self.users_table.rowCount()):
+            item = self.users_table.item(row, 0)
+            if item is not None:
+                item.setIcon(QtGui.QIcon(avatar_pixmap(
+                    model.get(session_id, item.data(USER_ID_ROLE)), item.text(), AVATAR_SIZE)))
 
     @QtCore.pyqtSlot(str, str)
     def show_error(self, session_id, message):
