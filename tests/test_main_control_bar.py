@@ -515,7 +515,7 @@ class TestMainControlBar(BaseServerTestWithUi):
         assert main_window.windowTitle() == "SubSpace"
         assert main_window.minimumWidth() == 900
         assert [action.text() for action in widget.toolbar.actions() if action.text()] == [
-            "Status & Notifications", "Manage System…", "Settings…"]
+            "Status && Notifications", "Manage System…", "Settings…"]
         assert not widget.admin_action.isVisible()
         assert not widget.status_window.isVisible()
         widget.status_action.trigger()
@@ -602,6 +602,6 @@ class TestMainControlBar(BaseServerTestWithUi):
         server_good_logon.send_to_client(BaseServerTestWithUi.create_response_message(
             request_id="EventDispatchComponent10", processing_key="no_reply", originator="EventComponent",
             target_action="send", payload=NOTIFICATION_EVENT, response_code="OK"))
-        qtbot.waitUntil(lambda: widget.status_action.text() == "Status & Notifications ●")
+        qtbot.waitUntil(lambda: widget.status_action.text() == "Status && Notifications ●")
         qtbot.mouseClick(widget.refresh_notifications_button, qt_api.QtCore.Qt.MouseButton.LeftButton)
-        assert widget.status_action.text() == "Status & Notifications"
+        assert widget.status_action.text() == "Status && Notifications"

@@ -2363,8 +2363,14 @@ class UiDriver:
         self.click(browser.button_bar.get_button("Disconnect"))
         self.wait(lambda: tabs.count() == opened, "guest disconnected")
         entries.setCurrentItem(guest_entry())
-        self.wait(lambda: client.connect_button.isVisible() and client.connect_button.isEnabled(),
-                  "guest Connect restored")
+
+        def guest_connect_ready():
+            # The systems list can be rebuilt by a model refresh, dropping the selection; keep reselecting it.
+            if entries.currentItem() is not guest_entry():
+                entries.setCurrentItem(guest_entry())
+            return client.connect_button.isVisible() and client.connect_button.isEnabled()
+
+        self.wait(guest_connect_ready, "guest Connect restored")
         self.click(client.connect_button)
         self.wait(lambda: tabs.count() == opened + 1, "guest reconnected")
         tabs.setCurrentIndex(opened)

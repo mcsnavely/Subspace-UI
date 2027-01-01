@@ -187,21 +187,22 @@ server statistics; its restore button brings the window back. Buttons and tabs f
 | 👑 **Manage System…** | Settings for *your* system (administrators only) |
 | ⚙️ **Settings…** | Color scheme and your avatar |
 
-![The full dashboard](docs/user-guide/images/dashboard-full.png)
-*(Screenshot predates the unified window.)*
+![The unified window](docs/user-guide/images/unified-window.png)
 
-### Show or hide panels
+### Status & Notifications
 
-Look at the **tabs on the left and right edges** of the window.
+Choose **Status & Notifications** on the toolbar to open a separate window with who's online, totals, the
+application log and your notifications. It is marked with a dot (●) when something is unread. Close it whenever
+you like; the main window stays tidy. 🧘
 
-- A tab marked **+** shows that panel (for example **+ Notifications**).
-- A tab marked **−** hides it.
+![Status & Notifications window](docs/user-guide/images/status-window.png)
 
-Hide what you don't need and give the rest more room. 🧘
+### Settings
 
-![Main status panel](docs/user-guide/images/dashboard-main.png)
+Choose **Settings…** to pick a color scheme, or **System** to follow macOS Light/Dark, and to set your avatar
+on the **Profile** page.
 
-![Notifications panel](docs/user-guide/images/dashboard-notifications.png)
+![Settings window](docs/user-guide/images/settings-window.png)
 
 > 🪄 **Smart buttons:** SubSpace only shows the buttons you can actually use. If a button is missing, either that system doesn't offer the feature or your account isn't allowed to use it. The screen stays tidy either way!
 

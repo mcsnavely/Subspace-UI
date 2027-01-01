@@ -356,7 +356,7 @@ class UiMainWindow(QtCore.QObject):
         self.toolbar.setMovable(False)
         self.toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
         main_window.addToolBar(QtCore.Qt.ToolBarArea.TopToolBarArea, self.toolbar)
-        self.status_action = self.toolbar.addAction("Status & Notifications")
+        self.status_action = self.toolbar.addAction("Status && Notifications")
         self.status_action.triggered.connect(self.show_status_window)
         spacer = QtWidgets.QWidget(self.toolbar)
         spacer.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
@@ -572,7 +572,7 @@ class UiMainWindow(QtCore.QObject):
             palette.setColor(QtGui.QPalette.ColorRole.WindowText, status_color("attention"))
             self.notification_indicator.setPalette(palette)
             self.notification_indicator.setText("New notifications")
-            self.status_action.setText("Status & Notifications ●")
+            self.status_action.setText("Status && Notifications ●")
             self.__notif_controller.receive_events(self.__session.id, payload_dict)
 
     def connect_to_server(self):
@@ -631,7 +631,7 @@ class UiMainWindow(QtCore.QObject):
             palette.setColor(QtGui.QPalette.ColorRole.WindowText, self.__notification_default_color)
             self.notification_indicator.setPalette(palette)
         self.notification_indicator.clear()
-        self.status_action.setText("Status & Notifications")
+        self.status_action.setText("Status && Notifications")
 
     def notif_on_click(self):
         self.clear_notification_indicator()
