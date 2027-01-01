@@ -584,7 +584,7 @@ Or individually:
   permission migration. Composing in a remote Client tab sends through that tab's server and logged-in user.
 * The main window follows macOS conventions (UI and server 0.44): one unified window with a toolbar and a
   sidebar. The sidebar lists your Connections and the pages of the selected system (Welcome, Messaging, Chat,
-  Files, Plug-ins, People and so on); areas your account or the system doesn't offer are hidden rather than greyed out; a profile bar at its foot shows your avatar and name. The toolbar holds
+  Files, Plug-ins, People and so on); areas your account or the system doesn't offer are hidden rather than greyed out (Request Access appears only on guest connections, those saved without a password, and disappears once a request is submitted); a profile bar at its foot shows your avatar and name. The toolbar holds
   **Status & Notifications** (a separate window with the log, status panels and notifications; it is marked
   with a dot when notifications are unread), **Manage System…** (the Admin window, shown only to administrators,
   with Settings-style tabs) and **Settings…**. The UI connects automatically at startup

@@ -2337,6 +2337,8 @@ class UiDriver:
         guest = tabs.currentWidget()
         self.wait(lambda: not browser.button_bar.get_button("Request Access").isHidden(),
                   "guest Request Access button")
+        request_item = client.navigation_list.findItems("Request Access", self.core.Qt.MatchFlag.MatchExactly)[0]
+        self.wait(lambda: not request_item.isHidden(), "guest Request Access sidebar item")
         navigation = {label: not button.isHidden() for label, button in browser.button_bar.buttons.items()}
         self.click(browser.button_bar.get_button("Request Access"))
         form = guest.access_request
@@ -2355,6 +2357,7 @@ class UiDriver:
                   "server-accepted guest access request")
         access_button = browser.button_bar.get_button("Request Access")
         self.wait(access_button.isHidden, "submitted request hidden")
+        self.wait(request_item.isHidden, "submitted request hidden from the sidebar")
         assert guest.button_bar_selected_name == "Welcome"
         assert guest.welcome.isVisible() and not form.isVisible()
         tabs.setCurrentIndex(0)
@@ -2617,6 +2620,11 @@ class UiDriver:
             return text
         self.wait(lambda: tabs.count() == before + 1, "remote connected")
         self.wait(client.connect_button.isHidden, "Connect hidden for connected system")
+        tabs.setCurrentIndex(before)
+        remote = tabs.currentWidget()
+        if remote.has_credentials:
+            item = client.navigation_list.findItems("Request Access", self.core.Qt.MatchFlag.MatchExactly)[0]
+            self.wait(item.isHidden, "Request Access hidden for a logged-on remote")
         return True
 
     def remote_system_crud(self, request):

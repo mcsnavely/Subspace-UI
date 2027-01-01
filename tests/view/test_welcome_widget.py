@@ -128,6 +128,27 @@ class TestWelcomeWidget(BaseServerTestWithUi):
         qtbot.mouseClick(widget.client_window.system_browser.button_bar.get_button("Disconnect"), qt_api.QtCore.Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: len(widget.client_window.system_browser.remotes) == 1)
 
+    def test_sidebar_request_access_follows_credentials_and_acceptance(
+            self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon):
+        self.select_client_and_get_systems(
+            qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon)
+        client = widget.client_window
+        browser = client.system_browser
+        remote = browser.remote_systems_tab_group.currentWidget()
+        session = SessionFactory.instance().get_session(remote.session_id)
+        item = client.navigation_list.findItems("Request Access", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
+
+        assert remote.has_credentials
+        assert item.isHidden()
+
+        remote.remote_system.password = ""
+        browser.tab_changed()
+        assert not remote.has_credentials
+        qtbot.waitUntil(lambda: not item.isHidden())
+
+        session.registration_form_model.is_accepted = True
+        qtbot.waitUntil(item.isHidden)
+
     def test_administrator_and_remote_controls_and_sessions_stay_separate(
             self, qtbot, server_good_logon, widget, main_window, context, remote_server_good_logon):
         self.select_client_and_get_systems(

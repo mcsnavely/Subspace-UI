@@ -279,11 +279,7 @@ class SystemBrowserTab(QtWidgets.QWidget):
         self.navigation_changed.emit()
 
     def __update_request_access_button(self, current_tab) -> None:
-        remote_system = current_tab.remote_system
-        has_all_credentials = bool(
-            remote_system and remote_system.userId and remote_system.userName and remote_system.password)
-        self.button_bar.set_state(
-            not current_tab.is_administrator and not has_all_credentials, "Request Access")
+        self.button_bar.set_state(current_tab.can_select_content("Request Access"), "Request Access")
 
     def add_new_connection(self, remote_name, session_id, remote_system=None, is_administrator=False):
         self.remotes[remote_name] = session_id
@@ -559,10 +555,16 @@ class RemoteTab(QtWidgets.QWidget):
         for action in ("READ_FILE_CHUNK", "CANCEL_FILE_DOWNLOAD"):
             self.services.bind(self.files.download_button, ("FileComponent", action))
 
+    @property
+    def has_credentials(self) -> bool:
+        """True when the system was saved with a password, so the server session is a logged-on user, not a guest."""
+        return bool(self.remote_system and self.remote_system.password)
+
     def can_select_content(self, label: str) -> bool:
         return (label in CLIENT_VIEW_SERVICES
                 and not (label == "Request Access"
-                         and (self.is_administrator or self.__request_access_submitted))
+                         and (self.is_administrator or self.__request_access_submitted
+                              or self.has_credentials))
                 and self.services.allows(*CLIENT_VIEW_SERVICES[label]))
 
     @pyqtSlot()
