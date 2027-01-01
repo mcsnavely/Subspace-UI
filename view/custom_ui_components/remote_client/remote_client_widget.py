@@ -318,7 +318,6 @@ class RemoteClientWindow(QtWidgets.QWidget):
             title = item.text()
             if title == SEARCH_LABEL:
                 allowed = self.tab_widget.isTabVisible(self.tab_widget.indexOf(self.search_tab))
-                item.setHidden(not allowed)
                 enabled = allowed
                 chosen = searching
             else:
@@ -326,6 +325,7 @@ class RemoteClientWindow(QtWidgets.QWidget):
                 enabled = current is not None and (
                     not current.is_administrator if label == "Disconnect" else current.can_select_content(label))
                 chosen = label == selected
+            item.setHidden(not enabled)
             flags = item.flags()
             item.setFlags(flags | QtCore.Qt.ItemFlag.ItemIsEnabled if enabled
                           else flags & ~QtCore.Qt.ItemFlag.ItemIsEnabled)

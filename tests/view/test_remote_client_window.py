@@ -197,8 +197,12 @@ class TestRemoteClientWidget(BaseServerTestWithUi):
         assert titles[-1] == "User System Search"
         disconnect = client.navigation_list.findItems("Disconnect", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
         assert not disconnect.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled
+        for row in range(client.navigation_list.count()):
+            item = client.navigation_list.item(row)
+            assert item.isHidden() == (not item.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled)
+        assert disconnect.isHidden()
         welcome = client.navigation_list.findItems("Welcome", qt_api.QtCore.Qt.MatchFlag.MatchExactly)[0]
-        assert welcome.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled
+        assert welcome.flags() & qt_api.QtCore.Qt.ItemFlag.ItemIsEnabled and not welcome.isHidden()
         client.navigation_list.setCurrentItem(welcome)
         qtbot.mouseClick(client.navigation_list.viewport(), qt_api.QtCore.Qt.MouseButton.LeftButton,
                          pos=client.navigation_list.visualItemRect(welcome).center())
